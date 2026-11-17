@@ -136,6 +136,21 @@ try
 }
 catch (FormatException) { }
 
+
+var scenarioReport = TimelineScenarioReporter.Create(timeline, timelineStart);
+if (scenarioReport.EventCount != 2 || scenarioReport.OccurrenceCount != 4 ||
+    scenarioReport.Categories.Count != 2 || scenarioReport.EndAt != timelineStart.AddSeconds(10))
+    throw new Exception("Timeline report summary is incorrect.");
+var reportJson = TimelineScenarioReporter.ToJson(scenarioReport);
+if (!reportJson.Contains("\"ScenarioTitle\": \"Deterministic test\"", StringComparison.Ordinal))
+    throw new Exception("Timeline JSON report did not include its scenario metadata.");
+var reportCsv = TimelineScenarioReporter.ToCsv(scenarioReport);
+if (!reportCsv.StartsWith("timestamp,event_id,event_name,category,boundary", StringComparison.Ordinal) ||
+    !reportCsv.Contains("\"Boss cast\"", StringComparison.Ordinal) ||
+    !reportCsv.Contains(",start", StringComparison.Ordinal) ||
+    !reportCsv.Contains(",end", StringComparison.Ordinal))
+    throw new Exception("Timeline CSV report is missing expected fields or boundaries.");
+
 Console.WriteLine("PASS: timeline JSON validation and deterministic start/end orchestration.");
 
 Console.WriteLine("PASS: resolver trace, deterministic simulation, timeline orchestration, spatial geometry/path preview, and extension manifest validation.");
