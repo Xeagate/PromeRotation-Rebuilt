@@ -11,6 +11,7 @@
 - [x] Add tests for target/player statuses, in-combat/out-of-combat rules and malformed snapshots.
 - [x] Add ordered per-rule explainability traces for priority evaluation.
 - [x] Extend host-neutral snapshots and rules with generic HP, target range, resource and gauge predicates.
+- [x] Add deterministic named-scenario runner with expected-action assertions and regression traces.
 - [x] Add deterministic smoke test and virtual clock.
 - [x] Add browser timeline editor and JSON schemas.
 - [x] Run .NET 10 and Node.js CI smoke tests.
