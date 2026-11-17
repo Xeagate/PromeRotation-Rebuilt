@@ -8,8 +8,11 @@ namespace Xaiver.Dalamud;
 
 internal sealed class StatusWindow : Window
 {
-    public StatusWindow() : base("Xaiver — Read-only Preview")
+    private readonly Configuration configuration;
+
+    public StatusWindow(Configuration configuration) : base("Xaiver — Read-only Preview")
     {
+        this.configuration = configuration;
         Size = new Vector2(560, 360);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
@@ -21,15 +24,23 @@ internal sealed class StatusWindow : Window
 
         ImGui.TextWrapped("The Dalamud API 15 plugin shell is loaded. The offline resolver engine is linked into this plugin build.");
         ImGui.BulletText($"Engine contract: {typeof(CombatSnapshot).FullName}");
-        ImGui.BulletText("Host combat snapshot: not connected");
-        var acrRegistry = new XaiverAcrRegistry();
-        ImGui.BulletText($"Xaiver job catalog: {acrRegistry.Jobs.Count} jobs");
-        ImGui.BulletText($"Registered resolvers: {acrRegistry.RegisteredRotationCount}");
-        ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Where(job => job.Status == XaiverImplementationStatus.Prototype).Count()}");
-        ImGui.BulletText($"Production-ready profiles: {acrRegistry.Jobs.Where(job => job.Status == XaiverImplementationStatus.Available).Count()} / {acrRegistry.Jobs.Count}");
-        ImGui.BulletText("ACR host registration: not enabled");
-        ImGui.BulletText("Action submission: disabled");
-        ImGui.BulletText("Movement commands: disabled");
+
+        if (configuration.ShowAdvancedDiagnostics)
+        {
+            ImGui.BulletText("Host combat snapshot: not connected");
+            var acrRegistry = new XaiverAcrRegistry();
+            ImGui.BulletText($"Xaiver job catalog: {acrRegistry.Jobs.Count} jobs");
+            ImGui.BulletText($"Registered resolvers: {acrRegistry.RegisteredRotationCount}");
+            ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Prototype)}");
+            ImGui.BulletText($"Production-ready profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Available)} / {acrRegistry.Jobs.Count}");
+            ImGui.BulletText("ACR host registration: not enabled");
+            ImGui.BulletText("Action submission: disabled");
+            ImGui.BulletText("Movement commands: disabled");
+        }
+        else
+        {
+            ImGui.TextWrapped("Advanced diagnostics are hidden. Open Xaiver Settings to show them.");
+        }
 
         ImGui.Spacing();
         ImGui.TextWrapped("This build is intentionally read-only. It does not read game memory, intercept packets, submit actions, or automate combat. A live adapter remains blocked pending a verified public host contract and an approved compatibility test environment.");
