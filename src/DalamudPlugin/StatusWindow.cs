@@ -13,7 +13,7 @@ internal sealed class StatusWindow : Window
     public StatusWindow(Configuration configuration) : base("Xaiver — Read-only Preview")
     {
         this.configuration = configuration;
-        Size = new Vector2(560, 360);
+        Size = new Vector2(560, 390);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
@@ -24,6 +24,8 @@ internal sealed class StatusWindow : Window
 
         ImGui.TextWrapped("The Dalamud API 15 plugin shell is loaded. The offline resolver engine is linked into this plugin build.");
         ImGui.BulletText($"Engine contract: {typeof(CombatSnapshot).FullName}");
+        ImGui.BulletText($"Default rotation provider: {configuration.DefaultRotationProvider}");
+        ImGui.BulletText("Provider mode: built-in Xaiver provider selected; read-only preview only");
 
         if (configuration.ShowAdvancedDiagnostics)
         {
@@ -33,6 +35,7 @@ internal sealed class StatusWindow : Window
             ImGui.BulletText($"Registered resolvers: {acrRegistry.RegisteredRotationCount}");
             ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Prototype)}");
             ImGui.BulletText($"Production-ready profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Available)} / {acrRegistry.Jobs.Count}");
+            ImGui.BulletText("Job rotation coverage: not implemented yet");
             ImGui.BulletText("ACR host registration: not enabled");
             ImGui.BulletText("Action submission: disabled");
             ImGui.BulletText("Movement commands: disabled");
