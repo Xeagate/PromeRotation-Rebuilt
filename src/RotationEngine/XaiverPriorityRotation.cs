@@ -49,8 +49,11 @@ public sealed class XaiverPriorityRotation
             .Select(item => item.Rule)
             .ToArray();
 
-        if (this.rules.Any(rule => string.IsNullOrWhiteSpace(rule.Name) || rule.ActionId == 0))
+        if (this.rules.Any(rule => rule is null || string.IsNullOrWhiteSpace(rule.Name) || rule.ActionId == 0))
             throw new ArgumentException("Every rule requires a name and a non-zero action ID.", nameof(rules));
+
+        foreach (var rule in this.rules)
+            ValidateRule(rule);
     }
 
     public IReadOnlyList<XaiverActionRule> Rules => Array.AsReadOnly(rules);
@@ -80,7 +83,7 @@ public sealed class XaiverPriorityRotation
                 continue;
             }
 
-            if (!snapshotActionsContain(context.Snapshot, rule.ActionId, out var action))
+            if (!TryGetAction(context.Snapshot, rule.ActionId, out var action))
             {
                 trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is absent from the snapshot."));
                 continue;
@@ -119,7 +122,34 @@ public sealed class XaiverPriorityRotation
         return new XaiverRotationEvaluation(null, trace.AsReadOnly());
     }
 
-    private static bool snapshotActionsContain(
+    private static void ValidateRule(XaiverActionRule rule)
+    {
+        if (!Enum.IsDefined(rule.CombatRequirement))
+            throw new ArgumentOutOfRangeException(nameof(rule), "Unknown combat requirement.");
+        if (rule.PlayerHpAtOrBelowPercent is { } playerHp && (!double.IsFinite(playerHp) || playerHp < 0 || playerHp > 100))
+            throw new ArgumentOutOfRangeException(nameof(rule), "Player HP threshold must be between 0 and 100.");
+        if (rule.TargetHpAtOrBelowPercent is { } targetHp && (!double.IsFinite(targetHp) || targetHp < 0 || targetHp > 100))
+            throw new ArgumentOutOfRangeException(nameof(rule), "Target HP threshold must be between 0 and 100.");
+        if (rule.MaximumTargetDistance is { } distance && (!double.IsFinite(distance) || distance < 0))
+            throw new ArgumentOutOfRangeException(nameof(rule), "Maximum target distance must be finite and non-negative.");
+        ValidateMinimumMap(rule.MinimumResources, "resource");
+        ValidateMinimumMap(rule.MinimumGauge, "gauge");
+        if (rule.RequiredPlayerStatuses?.Contains(0) == true ||
+            rule.ForbiddenPlayerStatuses?.Contains(0) == true ||
+            rule.RequiredTargetStatuses?.Contains(0) == true ||
+            rule.ForbiddenTargetStatuses?.Contains(0) == true)
+            throw new ArgumentException("Status requirements cannot contain status ID zero.", nameof(rule));
+    }
+
+    private static void ValidateMinimumMap(IReadOnlyDictionary<string, double>? values, string label)
+    {
+        if (values is null)
+            return;
+        if (values.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || !double.IsFinite(pair.Value) || pair.Value < 0))
+            throw new ArgumentException($"Minimum {label} requirements must have names and finite non-negative values.", nameof(values));
+    }
+
+    private static bool TryGetAction(
         CombatSnapshot snapshot,
         uint actionId,
         out ActionSnapshot action)
