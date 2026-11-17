@@ -40,6 +40,11 @@ if (simulationState.Actions[500].CurrentCharges != 2)
 var statusClock = new VirtualClock();
 var statusState = new SimulationState();
 var statusSimulator = new SimulationEngine(statusClock, statusState);
+statusSimulator.SetGlobalCooldown(DateTimeOffset.UnixEpoch.AddSeconds(4));
+if (statusState.IsGlobalCooldownReady(DateTimeOffset.UnixEpoch.AddSeconds(3)))
+    throw new Exception("Global cooldown became ready too early.");
+if (!statusState.IsGlobalCooldownReady(DateTimeOffset.UnixEpoch.AddSeconds(4)))
+    throw new Exception("Global cooldown did not become ready at its scheduled time.");
 statusSimulator.ApplyStatus(900, 1, DateTimeOffset.UnixEpoch.AddSeconds(5));
 statusSimulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(2));
 statusSimulator.ApplyStatus(900, 2, DateTimeOffset.UnixEpoch.AddSeconds(8));
