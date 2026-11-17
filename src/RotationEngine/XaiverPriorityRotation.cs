@@ -40,6 +40,8 @@ public sealed class XaiverPriorityRotation
     public RotationDecision? Evaluate(RotationContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (XaiverSnapshotValidator.Validate(context.Snapshot).Count > 0)
+            return null;
 
         foreach (var rule in rules)
         {
