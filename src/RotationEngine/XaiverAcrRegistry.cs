@@ -50,9 +50,20 @@ public sealed class XaiverAcrRegistry
 
     private readonly Dictionary<string, Func<RotationContext, RotationDecision?>> resolvers =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, XaiverRotationProfile> profiles =
+        new(StringComparer.OrdinalIgnoreCase);
 
-    public IReadOnlyList<XaiverJobDefinition> Jobs { get; } =
-        Array.AsReadOnly(Definitions);
+    public IReadOnlyList<XaiverJobDefinition> Jobs =>
+        Array.AsReadOnly(Definitions.Select(definition =>
+            definition with
+            {
+                Status = profiles.ContainsKey(definition.Id)
+                    ? XaiverImplementationStatus.Prototype
+                    : XaiverImplementationStatus.Planned
+            }).ToArray());
+
+    public IReadOnlyList<XaiverRotationProfile> Profiles =>
+        Array.AsReadOnly(profiles.Values.OrderBy(profile => profile.Job, StringComparer.Ordinal).ToArray());
 
     public int RegisteredRotationCount => resolvers.Count;
 
@@ -66,6 +77,39 @@ public sealed class XaiverAcrRegistry
         var normalizedJob = NormalizeJob(job);
         if (!resolvers.TryAdd(normalizedJob, resolver))
             throw new InvalidOperationException($"A Xaiver resolver is already registered for {normalizedJob}.");
+    }
+
+    /// <summary>
+    /// Registers a profile only after every named synthetic regression scenario
+    /// passes. Passing synthetic tests marks it Prototype, never Available.
+    /// </summary>
+    public IReadOnlyList<XaiverScenarioResult> RegisterProfile(XaiverRotationProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        ArgumentNullException.ThrowIfNull(profile.Rotation);
+        ArgumentNullException.ThrowIfNull(profile.RegressionScenarios);
+        if (string.IsNullOrWhiteSpace(profile.Name) || string.IsNullOrWhiteSpace(profile.Version))
+            throw new ArgumentException("Profile name and version are required.", nameof(profile));
+
+        var job = NormalizeJob(profile.Job);
+        if (profile.RegressionScenarios.Count == 0)
+            throw new ArgumentException("A profile must include at least one regression scenario.", nameof(profile));
+        if (profile.RegressionScenarios.Any(scenario =>
+            !string.Equals(scenario.Snapshot.Job, job, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException("Every profile scenario must target the profile's job.", nameof(profile));
+        if (profiles.ContainsKey(job) || resolvers.ContainsKey(job))
+            throw new InvalidOperationException($"A Xaiver resolver is already registered for {job}.");
+
+        var results = XaiverRotationScenarioRunner.RunAll(profile.Rotation, profile.RegressionScenarios);
+        var failures = results.Where(result => !result.Passed).ToArray();
+        if (failures.Length > 0)
+            throw new InvalidOperationException(
+                $"Profile {profile.Name} failed regression scenarios: " +
+                string.Join(", ", failures.Select(result => result.Name)));
+
+        Register(job, profile.Rotation.Evaluate);
+        profiles.Add(job, profile);
+        return results;
     }
 
     public AcrResolution Resolve(RotationContext context)
