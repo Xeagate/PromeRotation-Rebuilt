@@ -1,0 +1,41 @@
+# Xaiver ACR — Clean-room architecture
+
+## Goal
+
+Build a first-party, host-neutral rotation system from independently authored contracts and tests. This project does not derive implementation from MirukuACR source, binaries, private symbols or undocumented SDK behavior.
+
+## Current implementation
+
+- `XaiverAcrRegistry` owns a canonical 21-job catalog.
+- Job definitions expose a stable abbreviation, display name, role and explicit implementation state.
+- Resolver registration is keyed by job abbreviation, rejects unknown jobs and duplicate registrations, and accepts only host-neutral `RotationContext` input.
+- Resolution returns a structured result that distinguishes an implemented resolver with no decision from a job that has no implementation.
+- The smoke suite validates catalog uniqueness, empty initial implementation state, synthetic resolver registration, resolution, duplicate rejection and unknown-job rejection.
+- The Dalamud preview reports catalog size and actual registered resolver count; it does not claim any job rotation is complete.
+
+## Boundaries
+
+The registry is not an ACR host entry point. It does not discover or call PromeRotation APIs, read game memory, intercept packets, inject code, submit actions, issue movement commands or automate gameplay. The current 21-job catalog is project metadata, not a claim of support or a statement about any third-party ACR's coverage.
+
+## Implementation sequence
+
+1. **Core contract** — job catalog, registration lifecycle, result states and deterministic tests. (In progress)
+2. **Synthetic host fixtures** — authored snapshots for each supported capability; no game client required.
+3. **Rotation primitives** — target selection policy, resource thresholds, cooldown planning, GCD/oGCD windows, combo and status predicates, all operating on immutable snapshots.
+4. **Job profiles** — implement one job at a time from independently written specifications and synthetic scenarios; each profile remains unavailable until its tests pass.
+5. **Adapter boundary** — define a narrow read-only host adapter only after the API15 host contract and permission model are verified.
+6. **ACR registration** — implement a real host entry point only when the supported public contract is known and compatible.
+7. **Release qualification** — Windows build, deterministic regression suite, host compatibility tests in an approved environment, artifact and manifest verification.
+
+## Definition of done for a job
+
+A job is not marked available merely because a folder or profile class exists. It must have:
+- an independently authored profile and documented assumptions;
+- deterministic tests for opener/priority/resource/cooldown/target edge cases that the profile claims to handle;
+- no fabricated action IDs or undocumented game data;
+- repeatable smoke/regression results;
+- explicit compatibility status for the intended game/client and host API.
+
+## Default ACR status
+
+**Not integrated yet.** The current project has a loadable read-only Dalamud shell and a host-neutral resolver registry. It does not yet register with PromeRotation. ACR registration and live game integration remain blocked until the host's public entry-point contract, SDK terms and permitted read surface are verified.
