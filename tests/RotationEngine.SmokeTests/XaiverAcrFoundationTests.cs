@@ -88,8 +88,8 @@ internal static class XaiverAcrFoundationTests
                 "Target mark present.",
                 RequiredTargetStatuses: new HashSet<uint> { XaiverSyntheticSnapshots.TestTargetDebuff },
                 ForbiddenPlayerStatuses: new HashSet<uint> { 12345 }),
-            new XaiverActionRule("fallback", 20, XaiverSyntheticSnapshots.TestBurstAction,
-                "Fallback rule.", RequireCombat: false)
+            new XaiverActionRule("out-of-combat", 20, XaiverSyntheticSnapshots.TestBurstAction,
+                "Out of combat utility.", CombatRequirement: XaiverCombatRequirement.OutOfCombat)
         });
         if (conditionRotation.Evaluate(new RotationContext(
             XaiverSyntheticSnapshots.Create(inCombat: true), new Dictionary<string, bool>()))?.Resolver != "out-of-combat")
