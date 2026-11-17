@@ -15,6 +15,8 @@
 - [x] Strict JSON import validation and export.
 - [x] Keyboard editing and accessible status/focus affordances.
 - [x] Automated Node.js test coverage.
+- [x] Loopback-only timeline server, read-only HTTP methods, path containment and security headers.
+- [x] Double-click Windows launcher for the local timeline editor.
 
 ## P2 — Offline simulator
 - [x] Stable event queue and deterministic state transitions.
