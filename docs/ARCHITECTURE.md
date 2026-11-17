@@ -10,7 +10,7 @@ Rotation Engine -----> decision + resolver trace
 Offline Simulation --------------+
        ^
        |
-Timeline JSON -> scenario input (future orchestration)
+Timeline JSON -> validated scenario -> deterministic occurrence stream
 
 Spatial Geometry -> safe-zone scoring -> offline A* path preview
 ```
@@ -31,7 +31,9 @@ Spatial Geometry -> safe-zone scoring -> offline A* path preview
 ## Timeline
 - Versioned JSON contract for boss/player/mitigation/manual/simulated events.
 - Local editor supports event editing, history, keyboard adjustments and validated import/export.
-- Timeline-to-combat orchestration remains future work.
+- Timeline JSON is validated independently of the browser editor and expanded into deterministic start/end occurrences.
+- Equal-time starts are ordered before ends; events with the same boundary type retain source order.
+- Occurrences are descriptive only. Combat-state bindings and report export remain future work.
 
 ## Spatial
 - Independent 2D primitives: circle, axis-aligned rectangle, donut, cone and simple polygon.
