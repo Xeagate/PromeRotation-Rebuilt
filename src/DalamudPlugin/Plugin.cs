@@ -19,12 +19,18 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static IPluginLog Log { get; private set; } = null!;
 
+    public Configuration Configuration { get; }
     private readonly WindowSystem windowSystem = new("Xaiver");
-    private readonly StatusWindow statusWindow = new();
+    private readonly StatusWindow statusWindow;
+    private readonly SettingsWindow settingsWindow;
 
     public Plugin()
     {
+        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        statusWindow = new StatusWindow(Configuration);
+        settingsWindow = new SettingsWindow(Configuration);
         windowSystem.AddWindow(statusWindow);
+        windowSystem.AddWindow(settingsWindow);
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
@@ -33,6 +39,7 @@ public sealed class Plugin : IDalamudPlugin
 
         PluginInterface.UiBuilder.Draw += windowSystem.Draw;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
+        PluginInterface.UiBuilder.OpenConfigUi += ToggleSettingsUi;
 
         Log.Information("Xaiver API 15 read-only shell loaded.");
     }
@@ -41,6 +48,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
+        PluginInterface.UiBuilder.OpenConfigUi -= ToggleSettingsUi;
         CommandManager.RemoveHandler(CommandName);
         windowSystem.RemoveAllWindows();
 
@@ -50,4 +58,6 @@ public sealed class Plugin : IDalamudPlugin
     private void OnCommand(string command, string arguments) => ToggleMainUi();
 
     private void ToggleMainUi() => statusWindow.Toggle();
+
+    private void ToggleSettingsUi() => settingsWindow.Toggle();
 }
