@@ -11,7 +11,7 @@ internal static class XaiverMachinistPlannerTests
             true, true, 1, true, 40, 20,
             false, false, false, false, false, false, false, false,
             true, true, true, true, false, true,
-            true, true, true);
+            true, true, false);
 
         var single = planner.Evaluate(baseline);
         if (single.UseAoEMode || single.GcdIntent != XaiverMachinistIntent.UseDrill)
@@ -54,6 +54,14 @@ internal static class XaiverMachinistPlannerTests
         var delayedWildfire = planner.Evaluate(baseline with { WildfireReady = true, BurstWindowActive = false });
         if (delayedWildfire.OgcdIntent == XaiverMachinistIntent.UseWildfire)
             throw new Exception("MCH planner ignored the default burst-alignment policy.");
+
+        var barrelStabilizer = planner.Evaluate(baseline with { BarrelStabilizerReady = true });
+        if (barrelStabilizer.OgcdIntent != XaiverMachinistIntent.UseBarrelStabilizer)
+            throw new Exception("MCH planner did not use Barrel Stabilizer when its Hypercharged status was absent.");
+
+        var barrelAlreadyActive = planner.Evaluate(baseline with { BarrelStabilizerReady = true, HyperchargedStatusActive = true });
+        if (barrelAlreadyActive.OgcdIntent == XaiverMachinistIntent.UseBarrelStabilizer)
+            throw new Exception("MCH planner attempted to refresh an already-active Hypercharged status.");
 
         var hypercharge = planner.Evaluate(baseline with
         {
