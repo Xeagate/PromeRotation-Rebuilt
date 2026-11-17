@@ -1,12 +1,12 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
     <Version>0.1.0</Version>
-    <AssemblyName>PromeRotation.Rebuilt.Dalamud</AssemblyName>
-    <RootNamespace>PromeRotation.Rebuilt.Dalamud</RootNamespace>
+    <AssemblyName>Xaiver.Dalamud</AssemblyName>
+    <RootNamespace>Xaiver.Dalamud</RootNamespace>
     <Author>Xeagate</Author>
-    <Name>PromeRotation Rebuilt (Read-only Preview)</Name>
-    <Punchline>Offline rotation and timeline preview shell.</Punchline>
-    <Description>A read-only Dalamud API 15 shell for the independent PromeRotation Rebuilt offline engine. This preview displays integration status only; it does not submit actions, move the player, or automate gameplay.</Description>
+    <Name>Xaiver (Read-only Preview)</Name>
+    <Punchline>Offline ACR research and timeline preview shell.</Punchline>
+    <Description>A read-only Dalamud API 15 shell for the independent Xaiver offline engine. This preview displays integration status only; it does not submit actions, move the player, or automate gameplay.</Description>
     <RepoUrl>https://github.com/Xeagate/PromeRotation-Rebuilt</RepoUrl>
     <Tags>rotation;timeline;offline;preview</Tags>
     <DalamudApiLevel>15</DalamudApiLevel>
