@@ -39,6 +39,10 @@ Spatial Geometry -> safe-zone scoring -> offline A* path preview
 - Synthetic arena safe-zone scoring and bounded-grid A* path preview.
 - Spatial output is informational only; it never controls a live character.
 
+## Extensions
+- Strict manifest metadata validation: semantic version, relative assembly path, SHA-256, HTTPS source and a minimal permission allow-list.
+- Manifest validation does not load or execute assemblies. A plugin loader and signing/trust model are not implemented.
+
 ## Host Adapter
 - Not implemented.
 - Any future adapter must use permitted public APIs, respect SDK/license and host terms, own subscription/unload lifecycle and remain behind a feature boundary.
