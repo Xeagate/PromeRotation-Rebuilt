@@ -153,4 +153,18 @@ if (!reportCsv.StartsWith("timestamp,event_id,event_name,category,boundary", Str
 
 Console.WriteLine("PASS: timeline JSON validation and deterministic start/end orchestration.");
 
-Console.WriteLine("PASS: resolver trace, deterministic simulation, timeline orchestration, spatial geometry/path preview, and extension manifest validation.");
+
+var movingHazard = new MovingCircleHazard(
+    new Vec2(2, 5), new Vec2(1, 0), 1, DateTimeOffset.UnixEpoch);
+var movingNow = movingHazard.At(DateTimeOffset.UnixEpoch);
+var movingLater = movingHazard.At(DateTimeOffset.UnixEpoch.AddSeconds(3));
+if (!movingNow.Contains(new Vec2(2, 5)) || !movingLater.Contains(new Vec2(5, 5)) ||
+    movingLater.Contains(new Vec2(2, 5)))
+    throw new Exception("Moving hazard prediction did not translate the circle at the requested time.");
+var futureSafePoint = new MovingHazardPlanner().FindBestPoint(
+    new ArenaBounds(0, 0, 10, 10), new[] { movingHazard },
+    DateTimeOffset.UnixEpoch.AddSeconds(3), 1);
+if (futureSafePoint is null || movingLater.Contains(futureSafePoint.Position))
+    throw new Exception("Moving hazard planner selected a point inside a predicted future hazard.");
+
+Console.WriteLine("PASS: resolver trace, deterministic simulation, timeline orchestration, spatial geometry/path preview/moving hazards, and extension manifest validation.");
