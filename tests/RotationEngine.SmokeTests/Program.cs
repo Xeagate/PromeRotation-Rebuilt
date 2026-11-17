@@ -267,5 +267,32 @@ var futureSafePoint = new MovingHazardPlanner().FindBestPoint(
     DateTimeOffset.UnixEpoch.AddSeconds(3), 1);
 if (futureSafePoint is null || movingLater.Contains(futureSafePoint.Position))
     throw new Exception("Moving hazard planner selected a point inside a predicted future hazard.");
+var temporalPlanner = new TimeExpandedPathPlanner();
+var temporalBounds = new ArenaBounds(0, 0, 10, 4);
+var crossingHazard = new MovingCircleHazard(
+    new Vec2(5, 0), new Vec2(0, 1), 0.65, DateTimeOffset.UnixEpoch);
+var temporalPath = temporalPlanner.FindPath(
+    new Vec2(1, 2), new Vec2(9, 2), temporalBounds,
+    Array.Empty<IShape2D>(), new[] { crossingHazard },
+    DateTimeOffset.UnixEpoch, 1, TimeSpan.FromSeconds(1), 12);
+if (temporalPath is null || temporalPath.Count < 2 ||
+    temporalPath[0] != new Vec2(1, 2) || temporalPath[^1] != new Vec2(9, 2))
+    throw new Exception("Time-expanded planner failed to find a route around a crossing moving hazard.");
+var blockedTemporalPath = temporalPlanner.FindPath(
+    new Vec2(1, 2), new Vec2(9, 2), temporalBounds,
+    Array.Empty<IShape2D>(),
+    new[] { new MovingCircleHazard(new Vec2(5, 2), new Vec2(0, 0), 20, DateTimeOffset.UnixEpoch) },
+    DateTimeOffset.UnixEpoch, 1, TimeSpan.FromSeconds(1), 12);
+if (blockedTemporalPath is not null)
+    throw new Exception("Time-expanded planner crossed a hazard that covers the entire arena.");
+try
+{
+    temporalPlanner.FindPath(new Vec2(1, 2), new Vec2(9, 2), temporalBounds,
+        Array.Empty<IShape2D>(), Array.Empty<MovingCircleHazard>(),
+        DateTimeOffset.UnixEpoch, 1, TimeSpan.Zero, 12);
+    throw new Exception("Time-expanded planner accepted a zero time step.");
+}
+catch (ArgumentOutOfRangeException) { }
+
 
 Console.WriteLine("PASS: resolver trace, deterministic simulation, timeline orchestration, spatial geometry/path preview/moving hazards, and extension manifest validation.");
