@@ -49,7 +49,8 @@ public sealed record XaiverMachinistState(
     bool RicochetReady,
     bool BarrelStabilizerReady,
     bool GaussRoundAtChargeCap = false,
-    bool RicochetAtChargeCap = false);
+    bool RicochetAtChargeCap = false,
+    bool HyperchargedStatusActive = false);
 
 public sealed record XaiverMachinistOptions(
     bool AutoAoE = true,
@@ -61,8 +62,7 @@ public sealed record XaiverMachinistOptions(
     bool Reassemble = true,
     bool SpendChargesFreely = false,
     double HyperchargeHeatThreshold = 50,
-    double QueenBatteryThreshold = 50,
-    double HeatOvercapGuard = 90);
+    double QueenBatteryThreshold = 50);
 
 public sealed record XaiverMachinistPlan(
     XaiverMachinistIntent GcdIntent,
@@ -140,6 +140,11 @@ public sealed class XaiverMachinistPlanner
             ogcd = XaiverMachinistIntent.UseWildfire;
             ogcdReason = "Wildfire is enabled and the target is valid.";
         }
+        else if (state.BarrelStabilizerReady && !state.HyperchargedStatusActive)
+        {
+            ogcd = XaiverMachinistIntent.UseBarrelStabilizer;
+            ogcdReason = "Barrel Stabilizer is ready and its Hypercharged status is not already active.";
+        }
         else if (options.Overheat && !state.OverheatActive && state.HyperchargeReady &&
                  state.Heat >= options.HyperchargeHeatThreshold)
         {
@@ -151,11 +156,6 @@ public sealed class XaiverMachinistPlanner
         {
             ogcd = XaiverMachinistIntent.DeployAutomatonQueen;
             ogcdReason = "Battery meets the configured Queen deployment threshold.";
-        }
-        else if (state.BarrelStabilizerReady && state.Heat <= options.HeatOvercapGuard - 10)
-        {
-            ogcd = XaiverMachinistIntent.UseBarrelStabilizer;
-            ogcdReason = "Generate heat while preserving the configured overcap margin.";
         }
         else if (state.GaussRoundReady && (options.SpendChargesFreely || state.GaussRoundAtChargeCap))
         {
@@ -213,9 +213,6 @@ public sealed class XaiverMachinistPlanner
             throw new ArgumentOutOfRangeException(nameof(options), "AoE target threshold must be at least one.");
         ValidateGauge(options.HyperchargeHeatThreshold, nameof(options.HyperchargeHeatThreshold));
         ValidateGauge(options.QueenBatteryThreshold, nameof(options.QueenBatteryThreshold));
-        ValidateGauge(options.HeatOvercapGuard, nameof(options.HeatOvercapGuard));
-        if (options.HeatOvercapGuard < options.HyperchargeHeatThreshold)
-            throw new ArgumentException("Heat overcap guard must not be below the Hypercharge spend threshold.", nameof(options));
     }
 
     private static void ValidateGauge(double value, string name)
