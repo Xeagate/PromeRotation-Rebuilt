@@ -34,9 +34,12 @@ internal static class XaiverAcrFoundationTests
             new XaiverActionRule("basic", 10, 7, "Safe fallback.")
         });
         var priorityContext = new RotationContext(snapshot, new Dictionary<string, bool>());
-        var priorityDecision = priorityRotation.Evaluate(priorityContext);
-        if (priorityDecision?.ActionId != 7)
-            throw new Exception("Xaiver priority rotation did not fall through a failed status predicate.");
+        var priorityEvaluation = priorityRotation.EvaluateDetailed(priorityContext);
+        var priorityDecision = priorityEvaluation.Decision;
+        if (priorityDecision?.ActionId != 7 || priorityEvaluation.Trace.Count != 2 ||
+            priorityEvaluation.Trace[0].Eligible || !priorityEvaluation.Trace[1].Eligible ||
+            !priorityEvaluation.Trace[0].Explanation.Contains("status", StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Xaiver priority rotation did not trace a failed status predicate and select the fallback.");
 
         var burstSnapshot = snapshot with
         {
@@ -142,9 +145,11 @@ internal static class XaiverAcrFoundationTests
         {
             new XaiverActionRule("synthetic-basic", 1, XaiverSyntheticSnapshots.TestBasicAction, "Test only.")
         });
-        if (invalidPriority.Evaluate(new RotationContext(
-            invalidCooldown, new Dictionary<string, bool>())) is not null)
-            throw new Exception("Xaiver priority evaluator accepted an invalid snapshot.");
+        var invalidPriorityEvaluation = invalidPriority.EvaluateDetailed(new RotationContext(
+            invalidCooldown, new Dictionary<string, bool>()));
+        if (invalidPriorityEvaluation.Decision is not null || invalidPriorityEvaluation.Trace.Count != 1 ||
+            !invalidPriorityEvaluation.Trace[0].Explanation.Contains("Invalid snapshot", StringComparison.Ordinal))
+            throw new Exception("Xaiver priority evaluator accepted an invalid snapshot or omitted its validation trace.");
 
         try
         {
