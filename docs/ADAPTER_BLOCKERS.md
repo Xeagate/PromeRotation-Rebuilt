@@ -15,7 +15,7 @@ Reviewed 2026-11-17 against the public API15 SDK branch and public documentation
 
 The public documentation tree contains some usable references for game state, party/target helpers, drawing, and event subscriptions. However, the following relevant sections are placeholders or do not currently expose a complete, verifiable contract in the reviewed tree:
 
-- Plugin lifecycle and registration.
+- PromeRotation-specific ACR lifecycle and registration. The public Dalamud `IDalamudPlugin` lifecycle is now implemented by the API 15 shell, but that does not define the proprietary ACR registration contract.
 - ACR/resolver entry-point contract and required attributes.
 - Action availability/queueing semantics and combat-control permissions.
 - Spatial/movement adapter contracts.
