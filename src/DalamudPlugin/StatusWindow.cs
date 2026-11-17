@@ -3,11 +3,11 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using PromeRotation.Rebuilt.Engine;
 
-namespace PromeRotation.Rebuilt.Dalamud;
+namespace Xaiver.Dalamud;
 
 internal sealed class StatusWindow : Window
 {
-    public StatusWindow() : base("PromeRotation Rebuilt — Read-only Preview")
+    public StatusWindow() : base("Xaiver — Read-only Preview")
     {
         Size = new Vector2(560, 360);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -15,7 +15,7 @@ internal sealed class StatusWindow : Window
 
     public override void Draw()
     {
-        ImGui.TextUnformatted("PromeRotation Rebuilt");
+        ImGui.TextUnformatted("Xaiver");
         ImGui.Separator();
 
         ImGui.TextWrapped("The Dalamud API 15 plugin shell is loaded. The offline resolver engine is linked into this plugin build.");
