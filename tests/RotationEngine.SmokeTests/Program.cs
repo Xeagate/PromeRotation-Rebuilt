@@ -19,8 +19,8 @@ var pipeline = new ResolverPipeline(new IResolver[]
 });
 var evaluation = pipeline.EvaluateDetailed(new RotationContext(snapshot, new Dictionary<string, bool>()));
 var decision = evaluation.Decision;
-if (evaluation.Trace.Count != 3 || !evaluation.Trace[1].Matched || evaluation.Trace[1].Accepted)
-    throw new Exception("Resolver trace did not record the rejected high-priority action.");
+if (evaluation.Trace.Count != 3 || evaluation.Trace[1].Matched || evaluation.Trace[1].Accepted)
+    throw new Exception("Resolver trace did not record the unavailable high-priority action as a non-match.");
 if (decision.ActionId != 100 || decision.Resolver != "primary")
     throw new Exception($"Unexpected decision: {decision}");
 
