@@ -88,6 +88,9 @@ var manifest = new ExtensionManifest(1, "sample.rotation-helper", "Sample Helper
     new[] { "read-combat-snapshot", "read-timeline" }, "https://example.org/source");
 if (!ExtensionManifestValidator.Validate(manifest).IsValid)
     throw new Exception("Valid extension manifest was rejected.");
+if (!ExtensionManifestValidator.Validate(manifest with { Id = "x" }).IsValid)
+    throw new Exception("A valid single-character extension identifier was rejected.");
+
 var unsafeManifest = manifest with { EntryAssembly = "../outside.dll", Permissions = new[] { "live-game-control" } };
 var unsafeResult = ExtensionManifestValidator.Validate(unsafeManifest);
 if (unsafeResult.IsValid || unsafeResult.Errors.Count < 2)
