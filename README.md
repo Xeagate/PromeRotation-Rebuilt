@@ -7,7 +7,7 @@ Independent clean-room offline rotation engine, ACR research and timeline previe
 ## Status
 
 This repository is an independently implemented offline prototype with:
-- Host-neutral C# rotation resolver pipeline and explainable decision traces.
+- Host-neutral C# rotation resolver pipeline and explainable decision traces, with a read-only snapshot-source boundary that validates snapshot shape and freshness.
 - Independent Xaiver ACR foundation: canonical 21-job catalog, duplicate-safe resolver registry, validated combat snapshots (HP, range, resources and job gauge), deterministic synthetic fixtures, priority rules for combat/status/toggle/action/GCD/resource predicates, per-rule explainable evaluation traces, a deterministic scenario runner for profile regression suites, and profile registration gated by passing scenarios (Prototype status only). Job rotations remain explicitly unimplemented until independently specified and tested.
 - Deterministic simulation clock, event queue, sequential action-charge recovery, GCD readiness and refresh-safe status expiry.
 - Validated timeline JSON loading, deterministic start/end occurrence orchestration, ordered multiple action/status/GCD simulation bindings per timeline event, per-boundary state-diff traces, and JSON/CSV exports for both scenario timelines and full simulation-state reports.
@@ -49,7 +49,7 @@ Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
 - `src/Simulation`: deterministic event queue, virtual clock and combat-state primitives.
 - `src/Spatial`: geometry, safe-zone scoring and offline path preview.
 - `src/Extensions`: strict extension-manifest metadata validation plus local artifact SHA-256 and caller-defined license-allow-list verification; no assembly loading.
-- `src/DalamudPlugin`: read-only Xaiver Dalamud API 15 plugin shell and status UI. See [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md).
+- `src/DalamudPlugin`: read-only Xaiver Dalamud API 15 plugin shell and status UI. See [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md) and the [PromeRotation API15 compatibility audit](docs/PROMEROTATION_API15_COMPATIBILITY.md).
 - `web`: local timeline editor.
 - `schemas`: versioned JSON contracts.
 - `docs`: architecture, roadmap, authentication, provenance policy and [MirukuACR research/integration decision](docs/MIRUKU_ACR_REVIEW.md).
