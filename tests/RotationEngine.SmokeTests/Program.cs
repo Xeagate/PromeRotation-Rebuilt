@@ -147,8 +147,8 @@ if (!reportJson.Contains("\"ScenarioTitle\": \"Deterministic test\"", StringComp
 var reportCsv = TimelineScenarioReporter.ToCsv(scenarioReport);
 if (!reportCsv.StartsWith("timestamp,event_id,event_name,category,boundary", StringComparison.Ordinal) ||
     !reportCsv.Contains("\"Boss cast\"", StringComparison.Ordinal) ||
-    !reportCsv.Contains(",start", StringComparison.Ordinal) ||
-    !reportCsv.Contains(",end", StringComparison.Ordinal))
+    !reportCsv.Contains("\"start\"", StringComparison.Ordinal) ||
+    !reportCsv.Contains("\"end\"", StringComparison.Ordinal))
     throw new Exception("Timeline CSV report is missing expected fields or boundaries.");
 
 Console.WriteLine("PASS: timeline JSON validation and deterministic start/end orchestration.");
