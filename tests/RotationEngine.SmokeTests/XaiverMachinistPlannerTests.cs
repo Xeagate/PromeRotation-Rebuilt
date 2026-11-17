@@ -9,7 +9,7 @@ internal static class XaiverMachinistPlannerTests
         var planner = new XaiverMachinistPlanner();
         var baseline = new XaiverMachinistState(
             true, true, 1, true, 40, 20,
-            false, false, false, false, false, false, false,
+            false, false, false, false, false, false, false, false,
             true, true, true, true, true, true,
             true, true, true);
 
@@ -25,10 +25,26 @@ internal static class XaiverMachinistPlannerTests
         if (overheat.GcdIntent != XaiverMachinistIntent.ContinueOverheat)
             throw new Exception("MCH planner did not prioritize an active Overheat sequence.");
 
+        var aoeOverheat = planner.Evaluate(baseline with { TargetCount = 3, OverheatActive = true, AutoCrossbowReady = true });
+        if (aoeOverheat.GcdIntent != XaiverMachinistIntent.UseAutoCrossbow)
+            throw new Exception("MCH planner did not select Auto Crossbow during AoE Overheat.");
+
         var reassemble = planner.Evaluate(baseline with { ReassembleReady = true });
         if (reassemble.GcdIntent != XaiverMachinistIntent.UsePreparedTool ||
             reassemble.PreparedToolIntent != XaiverMachinistIntent.UseDrill)
             throw new Exception("MCH planner did not reserve a ready Reassemble for a ready tool.");
+
+        var reassembleFullMetalOnly = planner.Evaluate(baseline with
+        {
+            ReassembleReady = true,
+            DrillReady = false,
+            AirAnchorReady = false,
+            ChainsawReady = false,
+            ExcavatorReady = false,
+            FullMetalFieldReady = true
+        });
+        if (reassembleFullMetalOnly.GcdIntent != XaiverMachinistIntent.UseFullMetalField)
+            throw new Exception("MCH planner incorrectly treated Full Metal Field as Reassemble-eligible.");
 
         var wildfire = planner.Evaluate(baseline with { WildfireReady = true, BurstWindowActive = true });
         if (wildfire.OgcdIntent != XaiverMachinistIntent.UseWildfire)
