@@ -43,7 +43,8 @@ internal static class XaiverMachinistPlannerTests
             ExcavatorReady = false,
             FullMetalFieldReady = true
         });
-        if (reassembleFullMetalOnly.GcdIntent != XaiverMachinistIntent.UseFullMetalField)
+        if (reassembleFullMetalOnly.GcdIntent != XaiverMachinistIntent.UseFullMetalField ||
+            reassembleFullMetalOnly.PreparedToolIntent != XaiverMachinistIntent.None)
             throw new Exception("MCH planner incorrectly treated Full Metal Field as Reassemble-eligible.");
 
         var wildfire = planner.Evaluate(baseline with { WildfireReady = true, BurstWindowActive = true });
