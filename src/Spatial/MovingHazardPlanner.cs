@@ -8,6 +8,7 @@ public interface IMovingCircleHazard
 {
     double Radius { get; }
     CircleShape At(DateTimeOffset instant);
+    IReadOnlyList<DateTimeOffset> BreakpointsBetween(DateTimeOffset start, DateTimeOffset end);
 }
 
 public sealed record HazardWaypoint(DateTimeOffset At, Vec2 Center);
@@ -29,6 +30,9 @@ public sealed record MovingCircleHazard : IMovingCircleHazard
     public Vec2 VelocityPerSecond { get; }
     public double Radius { get; }
     public DateTimeOffset ReferenceTime { get; }
+
+    public IReadOnlyList<DateTimeOffset> BreakpointsBetween(DateTimeOffset start, DateTimeOffset end) =>
+        Array.Empty<DateTimeOffset>();
 
     public CircleShape At(DateTimeOffset instant)
     {
@@ -65,6 +69,10 @@ public sealed class PiecewiseLinearCircleHazard : IMovingCircleHazard
     }
 
     public double Radius { get; }
+
+    public IReadOnlyList<DateTimeOffset> BreakpointsBetween(DateTimeOffset start, DateTimeOffset end) =>
+        _waypoints.Where(point => point.At > start && point.At < end)
+            .Select(point => point.At).ToArray();
 
     public CircleShape At(DateTimeOffset instant)
     {
