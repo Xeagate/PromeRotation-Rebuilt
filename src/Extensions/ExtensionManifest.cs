@@ -20,7 +20,7 @@ public sealed record ExtensionValidationResult(bool IsValid, IReadOnlyList<strin
 public static class ExtensionManifestValidator
 {
     private static readonly System.Text.RegularExpressions.Regex IdPattern =
-        new("^[a-z0-9][a-z0-9.-]+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+        new("^[a-z0-9][a-z0-9.-]*$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
     private static readonly System.Text.RegularExpressions.Regex VersionPattern =
         new("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$",
             System.Text.RegularExpressions.RegexOptions.CultureInvariant);
