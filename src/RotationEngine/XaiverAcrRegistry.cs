@@ -71,6 +71,7 @@ public sealed class XaiverAcrRegistry
     public AcrResolution Resolve(RotationContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(context.Toggles);
         var snapshotErrors = XaiverSnapshotValidator.Validate(context.Snapshot);
         if (snapshotErrors.Count > 0)
             return new AcrResolution(context.Snapshot?.Job ?? string.Empty, null, false,
