@@ -1,4 +1,4 @@
-# Roadmap
+# Xaiver Roadmap
 
 ## P0 — Foundation
 - [x] Review six public repositories and their roles.
@@ -61,6 +61,15 @@
 - [x] Caller-supplied license compatibility allow-list; verification never loads or executes the artifact.
 - [ ] Cryptographic publisher signatures and trusted-key distribution.
 - [ ] Optional local extension loading only after a separate threat-model review; no loader is currently implemented.
+
+## P6 — MirukuACR / default ACR integration
+- [x] Review MirukuACR public README, project configuration, release workflow and repository tree metadata.
+- [x] Record job-list discrepancies and contributor attribution.
+- [x] Record missing upstream license and prohibit source/binary copying pending permission.
+- [x] Rename the read-only Dalamud preview identity and command to Xaiver.
+- [ ] Obtain written redistribution permission or an independent feature specification.
+- [ ] Verify the PromeRotation API15 ACR registration contract and SDK terms.
+- [ ] Implement and test job rotations only after legal and host-contract blockers are resolved.
 
 ## Product policy
 - [x] No product-owned activation code, license key, OTP, or account login.
