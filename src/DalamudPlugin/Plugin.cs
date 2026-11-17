@@ -4,11 +4,11 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Dalamud.Interface.Windowing;
 
-namespace PromeRotation.Rebuilt.Dalamud;
+namespace Xaiver.Dalamud;
 
 public sealed class Plugin : IDalamudPlugin
 {
-    private const string CommandName = "/prrebuilt";
+    private const string CommandName = "/xaiver";
 
     [PluginService]
     internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
@@ -19,7 +19,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static IPluginLog Log { get; private set; } = null!;
 
-    private readonly WindowSystem windowSystem = new("PromeRotationRebuilt");
+    private readonly WindowSystem windowSystem = new("Xaiver");
     private readonly StatusWindow statusWindow = new();
 
     public Plugin()
@@ -28,13 +28,13 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open the PromeRotation Rebuilt read-only status window."
+            HelpMessage = "Open the Xaiver read-only status window."
         });
 
         PluginInterface.UiBuilder.Draw += windowSystem.Draw;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
 
-        Log.Information("PromeRotation Rebuilt API 15 read-only shell loaded.");
+        Log.Information("Xaiver API 15 read-only shell loaded.");
     }
 
     public void Dispose()
@@ -44,7 +44,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandName);
         windowSystem.RemoveAllWindows();
 
-        Log.Information("PromeRotation Rebuilt API 15 read-only shell unloaded.");
+        Log.Information("Xaiver API 15 read-only shell unloaded.");
     }
 
     private void OnCommand(string command, string arguments) => ToggleMainUi();
