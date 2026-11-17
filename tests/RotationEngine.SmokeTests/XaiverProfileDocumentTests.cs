@@ -43,7 +43,9 @@ internal static class XaiverProfileDocumentTests
             registry.Jobs.Single(job => job.Id == "PLD").Status != XaiverImplementationStatus.Prototype)
             throw new Exception("A loaded profile did not pass its regression gate and register as Prototype.");
 
-        var jsonOptions = new JsonSerializerOptions();\n        jsonOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));\n        var jsonLoaded = XaiverProfileDocumentLoader.LoadJson(JsonSerializer.Serialize(document, jsonOptions));
+        var jsonOptions = new JsonSerializerOptions();
+        jsonOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));
+        var jsonLoaded = XaiverProfileDocumentLoader.LoadJson(JsonSerializer.Serialize(document, jsonOptions));
         if (!jsonLoaded.IsValid || jsonLoaded.Profile is null ||
             jsonLoaded.Profile.RegressionScenarios.Count != 1)
             throw new Exception("A valid serialized JSON profile did not load successfully.");
