@@ -63,6 +63,10 @@ internal static class XaiverMachinistPlannerTests
         if (hypercharge.OgcdIntent != XaiverMachinistIntent.ActivateHypercharge)
             throw new Exception("MCH planner did not activate Hypercharge above its configured heat threshold.");
 
+        var overheatNoRestart = planner.Evaluate(baseline with { OverheatActive = true, HyperchargeReady = true, Heat = 95 }, new XaiverMachinistOptions(Wildfire: false));
+        if (overheatNoRestart.OgcdIntent == XaiverMachinistIntent.ActivateHypercharge)
+            throw new Exception("MCH planner attempted to restart Hypercharge while already overheated.");
+
         var highHeat = planner.Evaluate(baseline with { Heat = 95, HyperchargeReady = true }, new XaiverMachinistOptions(Wildfire: false));
         if (highHeat.OgcdIntent != XaiverMachinistIntent.ActivateHypercharge)
             throw new Exception("MCH planner failed to spend Hypercharge to avoid a high-heat overcap.");
@@ -78,6 +82,31 @@ internal static class XaiverMachinistPlannerTests
         var highBattery = planner.Evaluate(baseline with { Battery = 95, AutomatonQueenReady = true }, new XaiverMachinistOptions(Wildfire: false, Overheat: false));
         if (highBattery.OgcdIntent != XaiverMachinistIntent.DeployAutomatonQueen)
             throw new Exception("MCH planner failed to deploy the Queen to avoid a high-battery overcap.");
+
+        var chargeReserve = planner.Evaluate(baseline with
+        {
+            BarrelStabilizerReady = false,
+            GaussRoundReady = true
+        });
+        if (chargeReserve.OgcdIntent == XaiverMachinistIntent.UseGaussRound)
+            throw new Exception("MCH planner spent a charge before reaching its reserve policy threshold.");
+
+        var chargeAtCap = planner.Evaluate(baseline with
+        {
+            BarrelStabilizerReady = false,
+            GaussRoundReady = true,
+            GaussRoundAtChargeCap = true
+        });
+        if (chargeAtCap.OgcdIntent != XaiverMachinistIntent.UseGaussRound)
+            throw new Exception("MCH planner did not prevent charge overcap.");
+
+        var freeCharge = planner.Evaluate(baseline with
+        {
+            BarrelStabilizerReady = false,
+            GaussRoundReady = true
+        }, new XaiverMachinistOptions(SpendChargesFreely: true));
+        if (freeCharge.OgcdIntent != XaiverMachinistIntent.UseGaussRound)
+            throw new Exception("MCH planner ignored the free-charge-spending option.");
 
         var noTarget = planner.Evaluate(baseline with { HasTarget = false, WildfireReady = true });
         if (noTarget.GcdIntent != XaiverMachinistIntent.None ||
