@@ -307,6 +307,13 @@ var piecewiseSafe = new MovingHazardPlanner().FindBestPoint(
     DateTimeOffset.UnixEpoch.AddSeconds(3), 1);
 if (piecewiseSafe is null || piecewiseHazard.At(DateTimeOffset.UnixEpoch.AddSeconds(3)).Contains(piecewiseSafe.Position))
     throw new Exception("Safe-zone planner did not evaluate the piecewise hazard at the requested time.");
+var piecewiseTemporalPath = temporalPlanner.FindPath(
+    new Vec2(1, 2), new Vec2(9, 2), temporalBounds,
+    Array.Empty<IShape2D>(), new IMovingCircleHazard[] { piecewiseHazard },
+    DateTimeOffset.UnixEpoch, 1, TimeSpan.FromSeconds(1), 12);
+if (piecewiseTemporalPath is null || piecewiseTemporalPath[^1] != new Vec2(9, 2))
+    throw new Exception("Time-expanded route planner did not accept a piecewise-linear hazard trajectory.");
+
 try
 {
     _ = new PiecewiseLinearCircleHazard(
