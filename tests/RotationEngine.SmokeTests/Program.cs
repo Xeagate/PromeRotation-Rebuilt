@@ -184,13 +184,8 @@ var simulationCsv = TimelineSimulationReportExporter.ToCsv(integratedResult);
 if (!simulationCsv.StartsWith("timestamp,event_id,event_name,category,boundary,outcome,", StringComparison.Ordinal) ||
     !simulationCsv.Contains("\"action-used\"", StringComparison.Ordinal) ||
     !simulationCsv.Contains("\"990\":2", StringComparison.Ordinal) ||
-    !simulationCsv.Contains("\"action-rejected\"", StringComparison.Ordinal) == false)
-{
-    // The integrated trace has no rejected action; the rejected outcome is covered separately below.
-    if (!simulationCsv.Contains("\"action-used\"", StringComparison.Ordinal) ||
-        !simulationCsv.Contains("action_charges_before", StringComparison.Ordinal))
-        throw new Exception("Timeline simulation CSV export omitted state-diff columns.");
-}
+    !simulationCsv.Contains("action_charges_before", StringComparison.Ordinal))
+    throw new Exception("Timeline simulation CSV export omitted state-diff columns or values.");
 
 var exhaustedClock = new VirtualClock();
 var exhaustedState = new SimulationState();
