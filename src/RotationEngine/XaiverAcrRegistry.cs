@@ -152,3 +152,101 @@ public sealed class XaiverAcrRegistry
         return normalized;
     }
 }
+
+
+/// <summary>Provenance attached to independently maintained game action data.</summary>
+public sealed record XaiverActionDataSource(
+    string Id,
+    string Name,
+    string Uri,
+    string GamePatch,
+    string ClientDistribution,
+    string Terms,
+    string Sha256,
+    DateTimeOffset RetrievedAt);
+
+/// <summary>A job action record; identifiers are never accepted without a source record.</summary>
+public sealed record XaiverActionDataEntry(
+    string Job,
+    uint ActionId,
+    string Name,
+    int RequiredLevel,
+    bool IsGlobalCooldown,
+    string SourceId);
+
+public sealed record XaiverActionDataValidationResult(IReadOnlyList<string> Errors)
+{
+    public bool IsValid => Errors.Count == 0;
+}
+
+/// <summary>
+/// Validates source-attributed action data before it can be used to author a real
+/// job profile. This validator deliberately does not provide or guess game IDs.
+/// </summary>
+public static class XaiverActionDataCatalog
+{
+    public static XaiverActionDataValidationResult Validate(
+        IEnumerable<XaiverActionDataSource> sources,
+        IEnumerable<XaiverActionDataEntry> entries)
+    {
+        ArgumentNullException.ThrowIfNull(sources);
+        ArgumentNullException.ThrowIfNull(entries);
+        var errors = new List<string>();
+        var sourceList = sources.ToArray();
+        var entryList = entries.ToArray();
+        var sourceById = new Dictionary<string, XaiverActionDataSource>(StringComparer.Ordinal);
+
+        foreach (var source in sourceList)
+        {
+            if (source is null)
+            {
+                errors.Add("Source catalog contains a null entry.");
+                continue;
+            }
+
+            if (string.IsNullOrWhiteSpace(source.Id) || !sourceById.TryAdd(source.Id, source))
+                errors.Add($"Source ID '{source.Id}' is empty or duplicated.");
+            if (string.IsNullOrWhiteSpace(source.Name))
+                errors.Add($"Source '{source.Id}' requires a name.");
+            if (!Uri.TryCreate(source.Uri, UriKind.Absolute, out var uri) ||
+                uri.Scheme != Uri.UriSchemeHttps)
+                errors.Add($"Source '{source.Id}' must use an absolute HTTPS URI.");
+            if (string.IsNullOrWhiteSpace(source.GamePatch))
+                errors.Add($"Source '{source.Id}' requires an explicit game patch.");
+            if (string.IsNullOrWhiteSpace(source.ClientDistribution))
+                errors.Add($"Source '{source.Id}' requires an explicit client distribution.");
+            if (string.IsNullOrWhiteSpace(source.Terms))
+                errors.Add($"Source '{source.Id}' requires license/terms metadata.");
+            if (source.Sha256 is null || source.Sha256.Length != 64 ||
+                !source.Sha256.All(Uri.IsHexDigit))
+                errors.Add($"Source '{source.Id}' requires a 64-character SHA-256 digest.");
+            if (source.RetrievedAt == default || source.RetrievedAt.Offset != TimeSpan.Zero)
+                errors.Add($"Source '{source.Id}' retrieval timestamp must be explicit UTC.");
+        }
+
+        var seenActions = new HashSet<(string Job, uint ActionId)>();
+        foreach (var entry in entryList)
+        {
+            if (entry is null)
+            {
+                errors.Add("Action catalog contains a null entry.");
+                continue;
+            }
+
+            if (!new XaiverAcrRegistry().IsKnownJob(entry.Job))
+                errors.Add($"Action {entry.ActionId} references unknown job '{entry.Job}'.");
+            if (entry.ActionId == 0)
+                errors.Add("Action ID zero is invalid.");
+            if (string.IsNullOrWhiteSpace(entry.Name))
+                errors.Add($"Action {entry.ActionId} requires a name.");
+            if (entry.RequiredLevel is < 1 or > 100)
+                errors.Add($"Action {entry.ActionId} required level must be between 1 and 100.");
+            if (!seenActions.Add((entry.Job.Trim().ToUpperInvariant(), entry.ActionId)))
+                errors.Add($"Duplicate action {entry.ActionId} for job '{entry.Job}'.");
+            if (string.IsNullOrWhiteSpace(entry.SourceId) || !sourceById.ContainsKey(entry.SourceId))
+                errors.Add($"Action {entry.ActionId} has no matching provenance source.");
+        }
+
+        return new XaiverActionDataValidationResult(errors.AsReadOnly());
+    }
+}
