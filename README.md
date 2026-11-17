@@ -23,7 +23,7 @@ Requires .NET 10 SDK and Node.js 20+.
 On Windows, run the verification script from the repository root:
 
 ```powershell
-.\\scripts\\verify.ps1
+.\scripts\verify.ps1
 ```
 
 Or run the checks directly:
@@ -36,12 +36,10 @@ node --test web/tests/*.test.mjs
 Start the local timeline editor on Windows:
 
 ```powershell
-.\\scripts\\start-timeline.ps1
+.\scripts\start-timeline.ps1
 ```
 
 Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
-
-Then open `http://127.0.0.1:4173`.
 
 ## Structure
 
