@@ -5,6 +5,8 @@ using PromeRotation.Rebuilt.Simulation;
 using PromeRotation.Rebuilt.Spatial;
 using PromeRotation.Rebuilt.Extensions;
 
+XaiverMachinistPlannerTests.Run();
+
 var snapshot = new CombatSnapshot(
     DateTimeOffset.UnixEpoch, "TEST", true, 0,
     new Dictionary<uint, ActionSnapshot>
