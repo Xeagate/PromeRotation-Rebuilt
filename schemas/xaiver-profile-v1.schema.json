@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://xeagate.github.io/PromeRotation-Rebuilt/schemas/xaiver-profile-v1.schema.json",
+  "title": "Xaiver Job Profile",
+  "description": "Declarative, host-neutral Xaiver profile data. This schema does not authorize live game control.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["SchemaVersion", "Job", "Name", "Version", "Rules", "RegressionScenarios"],
+  "properties": {
+    "SchemaVersion": { "const": 1 },
+    "Job": {
+      "type": "string",
+      "enum": ["PLD", "WAR", "DRK", "GNB", "WHM", "SCH", "AST", "SGE", "MNK", "DRG", "NIN", "SAM", "RPR", "VPR", "BRD", "MCH", "DNC", "BLM", "SMN", "RDM", "PCT"]
+    },
+    "Name": { "type": "string", "minLength": 1 },
+    "Version": { "type": "string", "minLength": 1 },
+    "Rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/rule" }
+    },
+    "RegressionScenarios": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/scenario" }
+    }
+  },
+  "$defs": {
+    "numberMap": {
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    },
+    "booleanMap": {
+      "type": "object",
+      "additionalProperties": { "type": "boolean" }
+    },
+    "statusIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "integer", "minimum": 1, "maximum": 4294967295 }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["Name", "Priority", "ActionId", "Reason"],
+      "properties": {
+        "Name": { "type": "string", "minLength": 1 },
+        "Priority": { "type": "integer" },
+        "ActionId": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        "Reason": { "type": "string", "minLength": 1 },
+        "RequiredPlayerStatuses": { "$ref": "#/$defs/statusIds" },
+        "ForbiddenPlayerStatuses": { "$ref": "#/$defs/statusIds" },
+        "RequiredTargetStatuses": { "$ref": "#/$defs/statusIds" },
+        "ForbiddenTargetStatuses": { "$ref": "#/$defs/statusIds" },
+        "RequiredToggles": { "$ref": "#/$defs/booleanMap" },
+        "CombatRequirement": { "type": "string", "enum": ["Any", "InCombat", "OutOfCombat"] },
+        "PlayerHpAtOrBelowPercent": { "type": "number", "minimum": 0, "maximum": 100 },
+        "TargetHpAtOrBelowPercent": { "type": "number", "minimum": 0, "maximum": 100 },
+        "MaximumTargetDistance": { "type": "number", "minimum": 0 },
+        "MinimumResources": { "$ref": "#/$defs/numberMap" },
+        "MinimumGauge": { "$ref": "#/$defs/numberMap" }
+      }
+    },
+    "actionSnapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ActionId", "IsUnlocked", "IsUsable", "CooldownRemainingSeconds", "Charges", "MaximumCharges", "IsGlobalCooldown"],
+      "properties": {
+        "ActionId": { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+        "IsUnlocked": { "type": "boolean" },
+        "IsUsable": { "type": "boolean" },
+        "CooldownRemainingSeconds": { "type": "number", "minimum": 0 },
+        "Charges": { "type": "integer", "minimum": 0 },
+        "MaximumCharges": { "type": "integer", "minimum": 0 },
+        "IsGlobalCooldown": { "type": "boolean" }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["CapturedAt", "Job", "InCombat", "GlobalCooldownRemainingSeconds", "Actions", "PlayerStatuses", "TargetStatuses"],
+      "properties": {
+        "CapturedAt": { "type": "string", "format": "date-time" },
+        "Job": { "type": "string", "minLength": 1 },
+        "InCombat": { "type": "boolean" },
+        "GlobalCooldownRemainingSeconds": { "type": "number", "minimum": 0 },
+        "Actions": { "type": "array", "items": { "$ref": "#/$defs/actionSnapshot" } },
+        "PlayerStatuses": { "$ref": "#/$defs/statusIds" },
+        "TargetStatuses": { "$ref": "#/$defs/statusIds" },
+        "PlayerHpPercent": { "type": "number", "minimum": 0, "maximum": 100 },
+        "TargetHpPercent": { "type": "number", "minimum": 0, "maximum": 100 },
+        "TargetDistance": { "type": "number", "minimum": 0 },
+        "Resources": { "$ref": "#/$defs/numberMap" },
+        "Gauge": { "$ref": "#/$defs/numberMap" }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["Name", "Snapshot", "ExpectedActionId"],
+      "properties": {
+        "Name": { "type": "string", "minLength": 1 },
+        "Snapshot": { "$ref": "#/$defs/snapshot" },
+        "Toggles": { "$ref": "#/$defs/booleanMap" },
+        "ExpectedActionId": {
+          "oneOf": [
+            { "type": "integer", "minimum": 1, "maximum": 4294967295 },
+            { "type": "null" }
+          ]
+        }
+      }
+    }
+  }
+}
