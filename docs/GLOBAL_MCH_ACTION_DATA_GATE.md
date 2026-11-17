@@ -47,7 +47,7 @@ This list is a coverage checklist, not a claim that all names are separate hotba
 
 - Official Global MCH job guide: https://na.finalfantasyxiv.com/jobguide/machinist/
 - XIVAPI v2 search documentation: https://v2.xivapi.com/docs/guides/search/
-- XIVAPI v2 version/schema stability documentation: https://v2.xivapi.com/docs/guides/versions/
+- XIVAPI v2 version/schema stability documentation: https://v2.xivapi.com/docs/guides/pinning/
 
 The official job guide currently documents the PvE MCH Heat Gauge, 50 Heat Hypercharge cost, five Overheated stacks, Heat Blast/Auto Crossbow branches, Battery Gauge/Automaton Queen, Wildfire, and the level-100 Full Metal Machinist follow-up. The guide is the semantic authority; XIVAPI is the numeric row-ID discovery source. Neither source alone is sufficient to mark the runtime adapter complete.
 
