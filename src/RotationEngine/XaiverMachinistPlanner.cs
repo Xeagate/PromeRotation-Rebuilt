@@ -8,6 +8,7 @@ public enum XaiverMachinistIntent
 {
     None,
     ContinueOverheat,
+    UseAutoCrossbow,
     UsePreparedTool,
     UseDrill,
     UseAirAnchor,
@@ -32,6 +33,7 @@ public sealed record XaiverMachinistState(
     double Battery,
     bool OverheatActive,
     bool HeatBlastReady,
+    bool AutoCrossbowReady,
     bool WildfireReady,
     bool BurstWindowActive,
     bool HyperchargeReady,
@@ -94,14 +96,17 @@ public sealed class XaiverMachinistPlanner
         var gcdReason = "No verified semantic GCD candidate is ready.";
         if (state.GcdReady)
         {
-            if (options.Overheat && state.OverheatActive && state.HeatBlastReady)
+            if (options.Overheat && state.OverheatActive &&
+                ((aoe && state.AutoCrossbowReady) || (!aoe && state.HeatBlastReady)))
             {
-                gcd = XaiverMachinistIntent.ContinueOverheat;
-                gcdReason = "Continue the active Overheat sequence.";
+                gcd = aoe ? XaiverMachinistIntent.UseAutoCrossbow : XaiverMachinistIntent.ContinueOverheat;
+                gcdReason = aoe
+                    ? "Continue the active Overheat sequence with its AoE action."
+                    : "Continue the active Overheat sequence with its single-target action.";
             }
             else if (options.Reassemble && state.ReassembleReady)
             {
-                var prepared = SelectBestTool(state, aoe);
+                var prepared = SelectBestReassembleTool(state);
                 if (prepared != XaiverMachinistIntent.None)
                 {
                     gcd = XaiverMachinistIntent.UsePreparedTool;
@@ -179,10 +184,20 @@ public sealed class XaiverMachinistPlanner
         // replacement validation must be supplied by the verified action catalog.
         if (state.DrillReady) return XaiverMachinistIntent.UseDrill;
         if (state.AirAnchorReady) return XaiverMachinistIntent.UseAirAnchor;
+        if (state.ExcavatorReady) return XaiverMachinistIntent.UseExcavator;
         if (state.ChainsawReady) return XaiverMachinistIntent.UseChainsaw;
-        if (aoe && state.ExcavatorReady) return XaiverMachinistIntent.UseExcavator;
         if (state.FullMetalFieldReady) return XaiverMachinistIntent.UseFullMetalField;
         if (!aoe && state.ExcavatorReady) return XaiverMachinistIntent.UseExcavator;
+        return XaiverMachinistIntent.None;
+    }
+
+    private static XaiverMachinistIntent SelectBestReassembleTool(XaiverMachinistState state)
+    {
+        // Full Metal Field is explicitly unaffected by Reassemble in the official job guide.
+        if (state.DrillReady) return XaiverMachinistIntent.UseDrill;
+        if (state.AirAnchorReady) return XaiverMachinistIntent.UseAirAnchor;
+        if (state.ChainsawReady) return XaiverMachinistIntent.UseChainsaw;
+        if (state.ExcavatorReady) return XaiverMachinistIntent.UseExcavator;
         return XaiverMachinistIntent.None;
     }
 
