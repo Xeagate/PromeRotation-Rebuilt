@@ -21,7 +21,10 @@ internal sealed class StatusWindow : Window
         ImGui.TextWrapped("The Dalamud API 15 plugin shell is loaded. The offline resolver engine is linked into this plugin build.");
         ImGui.BulletText($"Engine contract: {typeof(CombatSnapshot).FullName}");
         ImGui.BulletText("Host combat snapshot: not connected");
-        ImGui.BulletText("ACR resolver registration: not enabled");
+        var acrRegistry = new XaiverAcrRegistry();
+        ImGui.BulletText($"Xaiver job catalog: {acrRegistry.Jobs.Count} jobs");
+        ImGui.BulletText($"Implemented rotations: {acrRegistry.RegisteredRotationCount} / {acrRegistry.Jobs.Count}");
+        ImGui.BulletText("ACR host registration: not enabled");
         ImGui.BulletText("Action submission: disabled");
         ImGui.BulletText("Movement commands: disabled");
 
