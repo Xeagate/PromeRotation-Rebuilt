@@ -7,7 +7,8 @@ Independent clean-room offline rotation engine, ACR research and timeline previe
 ## Status
 
 This repository is an independently implemented offline prototype with:
-- Host-neutral C# rotation resolver pipeline and explainable decision traces, with a read-only snapshot-source boundary that validates snapshot shape and freshness.\n- Strict, versioned JSON profile documents with regression-gated registration; the included profile example uses synthetic IDs only.
+- Host-neutral C# rotation resolver pipeline and explainable decision traces, with a read-only snapshot-source boundary that validates snapshot shape and freshness.
+- Strict, versioned JSON profile documents with regression-gated registration; the included profile example uses synthetic IDs only.
 - Independent Xaiver ACR foundation: canonical 21-job catalog, duplicate-safe resolver registry, validated combat snapshots (HP, range, resources and job gauge), deterministic synthetic fixtures, priority rules for combat/status/toggle/action/GCD/resource predicates, per-rule explainable evaluation traces, a deterministic scenario runner for profile regression suites, and profile registration gated by passing scenarios (Prototype status only). Job rotations remain explicitly unimplemented until independently specified and tested.
 - Deterministic simulation clock, event queue, sequential action-charge recovery, GCD readiness and refresh-safe status expiry.
 - Validated timeline JSON loading, deterministic start/end occurrence orchestration, ordered multiple action/status/GCD simulation bindings per timeline event, per-boundary state-diff traces, and JSON/CSV exports for both scenario timelines and full simulation-state reports.
