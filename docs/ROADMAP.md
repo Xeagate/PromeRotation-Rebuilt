@@ -51,7 +51,7 @@
 ## P5 — Extension ecosystem
 - [x] Independent extension manifest schema and metadata validator.
 - [x] Semantic version, safe relative assembly path, HTTPS source, SHA-256 and permission allow-list checks.
-- [ ] Signed provenance and license compatibility workflow.
+- [x] Local artifact SHA-256 verification with path traversal/reparse-point rejection.\n- [x] Caller-supplied license compatibility allow-list; verification never loads or executes the artifact.\n- [ ] Cryptographic publisher signatures and trusted-key distribution.
 - [ ] Optional local extension loading only after a separate threat-model review; no loader is currently implemented.
 
 ## Product policy
