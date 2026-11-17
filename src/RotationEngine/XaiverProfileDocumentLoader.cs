@@ -286,7 +286,7 @@ public static class XaiverProfileDocumentLoader
             AllowTrailingCommas = false,
             ReadCommentHandling = JsonCommentHandling.Disallow
         };
-        options.Converters.Add(new JsonStringEnumConverter());
+        options.Converters.Add(new JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));
         return options;
     }
 }
