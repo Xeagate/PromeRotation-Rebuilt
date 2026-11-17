@@ -46,7 +46,7 @@ Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
 - `src/RotationEngine`: immutable snapshots, resolver pipeline and trace.
 - `src/Simulation`: deterministic event queue, virtual clock and combat-state primitives.
 - `src/Spatial`: geometry, safe-zone scoring and offline path preview.
-- `src/Extensions`: strict extension-manifest metadata validation; no assembly loading.
+- `src/Extensions`: strict extension-manifest metadata validation plus local artifact SHA-256 and caller-defined license-allow-list verification; no assembly loading.
 - `web`: local timeline editor.
 - `schemas`: versioned JSON contracts.
 - `docs`: architecture, roadmap, authentication and provenance policy.
