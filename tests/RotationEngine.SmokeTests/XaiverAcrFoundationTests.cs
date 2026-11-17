@@ -71,6 +71,15 @@ internal static class XaiverAcrFoundationTests
             toggleRotation.Evaluate(new RotationContext(snapshot, new Dictionary<string, bool> { ["burst"] = true }))?.ActionId != 7)
             throw new Exception("Xaiver priority rotation did not enforce its toggle predicate.");
 
+
+        var invalidRegistry = new XaiverAcrRegistry();
+        invalidRegistry.Register("WAR", _ => new RotationDecision(999, "Xaiver.Invalid", "Must be rejected."));
+        var invalidResult = invalidRegistry.Resolve(new RotationContext(
+            snapshot with { Job = "WAR" }, new Dictionary<string, bool>()));
+        if (!invalidResult.HasImplementation || invalidResult.Decision is not null ||
+            !invalidResult.Message.Contains("Rejected", StringComparison.Ordinal))
+            throw new Exception("Xaiver registry did not reject an unavailable action returned by a resolver.");
+
         try
         {
             registry.Register("PLD", _ => null);
