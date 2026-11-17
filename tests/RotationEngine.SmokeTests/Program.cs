@@ -93,4 +93,49 @@ var unsafeResult = ExtensionManifestValidator.Validate(unsafeManifest);
 if (unsafeResult.IsValid || unsafeResult.Errors.Count < 2)
     throw new Exception("Unsafe extension path or permission was accepted.");
 
-Console.WriteLine("PASS: resolver trace, deterministic simulation, spatial geometry/path preview, and extension manifest validation.");
+
+var timelineJson = """
+{
+  "schemaVersion": 1,
+  "title": "Deterministic test",
+  "durationSeconds": 10,
+  "events": [
+    { "id": "boss-cast", "name": "Boss cast", "startSeconds": 1, "durationSeconds": 2, "category": "boss" },
+    { "id": "mitigation", "name": "Use mitigation", "startSeconds": 3, "durationSeconds": 1, "category": "mitigation" }
+  ]
+}
+""";
+var timeline = TimelineScenarioLoader.Parse(timelineJson);
+var timelineStart = DateTimeOffset.UnixEpoch;
+var timelineReport = TimelineScenarioRunner.Run(timeline, timelineStart);
+if (timelineReport.Count != 4)
+    throw new Exception("Timeline orchestration did not emit start and end boundaries.");
+if (timelineReport[0].EventId != "boss-cast" || !timelineReport[0].IsStart ||
+    timelineReport[1].EventId != "mitigation" || !timelineReport[1].IsStart ||
+    timelineReport[2].EventId != "boss-cast" || timelineReport[2].IsStart)
+    throw new Exception("Timeline boundaries were not ordered deterministically (starts must precede ends at equal time).");
+if (timelineReport[2].At != timelineStart.AddSeconds(3) ||
+    timelineReport[3].At != timelineStart.AddSeconds(4))
+    throw new Exception("Timeline occurrence timestamps are incorrect.");
+
+var duplicateTimelineJson = timelineJson.Replace(
+    "\"id\": \"mitigation\"", "\"id\": \"boss-cast\"");
+try
+{
+    TimelineScenarioLoader.Parse(duplicateTimelineJson);
+    throw new Exception("Timeline parser accepted duplicate event ids.");
+}
+catch (FormatException) { }
+
+var outOfBoundsTimelineJson = timelineJson.Replace(
+    "\"durationSeconds\": 10", "\"durationSeconds\": 2");
+try
+{
+    TimelineScenarioLoader.Parse(outOfBoundsTimelineJson);
+    throw new Exception("Timeline parser accepted an event beyond the timeline duration.");
+}
+catch (FormatException) { }
+
+Console.WriteLine("PASS: timeline JSON validation and deterministic start/end orchestration.");
+
+Console.WriteLine("PASS: resolver trace, deterministic simulation, timeline orchestration, spatial geometry/path preview, and extension manifest validation.");
