@@ -10,7 +10,7 @@ This repository is an independently implemented offline prototype with:
 - Host-neutral C# rotation resolver pipeline and explainable decision traces.
 - Deterministic simulation clock, event queue, sequential action-charge recovery, GCD readiness and refresh-safe status expiry.
 - Validated timeline JSON loading, deterministic start/end occurrence orchestration, and JSON/CSV scenario report exports.
-- Independent 2D geometry contracts (circle, rectangle, donut, cone and polygon), safe-zone scoring and A* grid path preview.
+- Independent 2D geometry contracts (circle, rectangle, donut, cone and polygon), static safe-zone scoring, constant-velocity moving-circle prediction and future safe-zone preview, plus A* grid path preview.
 - Browser timeline editor with lanes, zoom, pan, drag/resize, keyboard controls, undo/redo and strict JSON import/export validation.
 - Versioned JSON schemas, CI smoke tests and upstream license/provenance review.
 
