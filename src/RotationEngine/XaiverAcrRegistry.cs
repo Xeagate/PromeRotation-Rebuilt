@@ -76,6 +76,15 @@ public sealed class XaiverAcrRegistry
             return new AcrResolution(job, null, false, $"No Xaiver rotation is implemented for {job} yet.");
 
         var decision = resolver(context);
+        if (decision is { Kind: DecisionKind.UseAction } &&
+            (!context.Snapshot.Actions.TryGetValue(decision.ActionId, out var action) ||
+             !action.IsUnlocked || !action.IsUsable || action.CooldownRemainingSeconds > 0 ||
+             (action.IsGlobalCooldown && context.Snapshot.GlobalCooldownRemainingSeconds > 0)))
+        {
+            return new AcrResolution(job, null, true,
+                "Rejected an unavailable or invalid action returned by the registered resolver.");
+        }
+
         return new AcrResolution(job, decision, true,
             decision is null ? "The registered rotation has no action for this snapshot." : "Resolved by Xaiver.");
     }
