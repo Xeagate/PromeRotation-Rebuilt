@@ -10,7 +10,7 @@ Build a first-party, host-neutral rotation system from independently authored co
 - Job definitions expose a stable abbreviation, display name, role and explicit implementation state.
 - Resolver registration is keyed by job abbreviation, rejects unknown jobs and duplicate registrations, and accepts only host-neutral `RotationContext` input. Registry output is checked against snapshot unlock, usability, cooldown and GCD state before a use-action decision is returned.
 - `XaiverPriorityRotation` evaluates deterministic priority rules against snapshot action availability (including remaining charges), cooldown/GCD readiness, player/target status requirements, forbidden statuses, in-combat/out-of-combat modes, HP/range/resource/gauge thresholds and user toggles. `EvaluateDetailed` returns the decision and ordered rejection/selection explanations for every visited rule.
-- `XaiverSnapshotValidator` rejects malformed timestamps, invalid cooldown/GCD values, mismatched action IDs, impossible charge counts, invalid status collections, out-of-range HP percentages, invalid target distance and non-finite resource/gauge values before resolver evaluation.
+- `XaiverSnapshotValidator` rejects malformed timestamps, invalid cooldown/GCD values, mismatched action IDs, impossible charge counts, invalid status collections, out-of-range HP percentages, invalid target distance and non-finite resource/gauge values before resolver evaluation.\n- `XaiverProfileDocumentLoader` accepts strict schema-versioned JSON data only, rejects unknown fields and invalid job/rule/scenario/action data, and converts valid documents into host-neutral profiles. See [profile format](XAIVER_PROFILE_FORMAT.md).
 - `ICombatSnapshotSource` is a read-only host-neutral boundary. `XaiverSnapshotSourceGuard` rejects unavailable, malformed, future-dated and stale snapshots before resolver evaluation; it does not retain host-owned objects or expose action/movement methods.
 - Generic snapshots can carry player/target HP percentages, target distance, named resource values and named job-gauge values; rules can apply thresholds without assuming real game IDs or undocumented data.
 - `XaiverSyntheticSnapshots` provides invented, deterministic test-only action/status IDs for repeatable scenarios.
@@ -25,7 +25,7 @@ The registry is not an ACR host entry point. It does not discover or call PromeR
 ## Implementation sequence
 
 1. **Core contract** — job catalog, registration lifecycle, result states and deterministic tests. (In progress)
-2. **Synthetic host fixtures** — authored snapshots for each supported capability; no game client required.
+2. **Synthetic host fixtures** — the versioned JSON profile format and loader are implemented with synthetic regression cases; expand capability-specific fixtures without inventing live action data.
 3. **Rotation primitives** — target selection policy, resource thresholds, cooldown planning, GCD/oGCD windows, combo and status predicates, all operating on immutable snapshots.
 4. **Job profiles** — implement one job at a time from independently written specifications and synthetic scenarios; each profile remains unavailable until its tests pass.
 5. **Adapter boundary** — the host-neutral read-only `ICombatSnapshotSource` contract is implemented. A host-specific adapter remains blocked until the public API15 contract, target client distribution and permission model are verified. See [API15 compatibility audit](PROMEROTATION_API15_COMPATIBILITY.md).
