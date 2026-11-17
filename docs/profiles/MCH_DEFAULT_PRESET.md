@@ -118,3 +118,11 @@ This document is a design preset only. It must not be shown as a working rotatio
 The official North American FFXIV job guide is used here only to verify action names, unlock levels and stated mechanics; it does not expose the game Action IDs needed by Xaiver's runtime catalog. It confirms Hypercharge costs 50 Heat, Overheat grants five stacks, Heat Blast is the single-target Overheat weaponskill, Auto Crossbow is the AoE Overheat weaponskill, and Automaton Queen costs 50 Battery. It also states that Full Metal Field is not affected by Reassemble, and that Chain Saw grants Excavator Ready with Chain Saw changing to Excavator while that status is active.
 
 Source: https://na.finalfantasyxiv.com/jobguide/machinist/ (official job guide; page directs readers to Patch 7.5 notes). This source is Global/NA distribution documentation and is not proof of Taiwan-client data parity. No action IDs have been inferred from it.
+
+
+### Additional semantic rules
+
+- During Overheat, select the single-target Heat Blast/Blazing Shot lane or the AoE Auto Crossbow lane according to target mode; do not try to activate Hypercharge again while already overheated.
+- Prefer the Excavator follow-up when its ready state is present because the official guide describes Chain Saw changing into Excavator during that proc.
+- Reassemble selection excludes Full Metal Field because the official guide explicitly says that action is not affected by Reassemble.
+- Gauss Round and Ricochet are held by default unless the normalized state reports their charge cap is reached; the optional free-spend setting disables that reserve policy.
