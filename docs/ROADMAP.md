@@ -9,9 +9,11 @@
 - [ ] Run .NET build with .NET 10 SDK.
 
 ## P1 — Timeline editor
-- [ ] Multiple lanes/categories, zoom, pan, snap-to-grid.
-- [ ] Drag/resize, event inspector, undo/redo.
-- [ ] Import/export validation and accessibility.
+- [x] Multiple category lanes and zoom.
+- [x] Drag to move and resize handles.
+- [x] Event inspector, delete, undo/redo.
+- [x] JSON import validation and export.
+- [ ] Keyboard accessibility, pan controls and automated browser tests.
 
 ## P2 — Offline simulator
 - [ ] Event queue and state transitions.
@@ -31,3 +33,8 @@
 ## P5 — Extension ecosystem
 - [ ] Independent extension manifest and registry schema.
 - [ ] Provenance, checksum and license validation workflow.
+
+## Product policy
+- [x] No product-owned plugin activation code, license key, OTP, or account login.
+- [x] Core features designed for local-first/offline use.
+- [ ] Optional network features, if ever added, must be opt-in and non-blocking.
