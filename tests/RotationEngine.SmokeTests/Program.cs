@@ -326,6 +326,14 @@ if (futureSafePoint is null || movingLater.Contains(futureSafePoint.Position))
     throw new Exception("Moving hazard planner selected a point inside a predicted future hazard.");
 var temporalPlanner = new TimeExpandedPathPlanner();
 var temporalBounds = new ArenaBounds(0, 0, 10, 4);
+var initiallyOccupiedPath = temporalPlanner.FindPath(
+    new Vec2(1, 2), new Vec2(9, 2), temporalBounds,
+    Array.Empty<IShape2D>(),
+    new[] { new MovingCircleHazard(new Vec2(1, 2), new Vec2(0, 0), 0.75, DateTimeOffset.UnixEpoch) },
+    DateTimeOffset.UnixEpoch, 1, TimeSpan.FromSeconds(1), 12);
+if (initiallyOccupiedPath is not null)
+    throw new Exception("Time-expanded planner accepted a start point already inside a moving hazard.");
+
 var piecewiseTemporalPath = temporalPlanner.FindPath(
     new Vec2(1, 2), new Vec2(9, 2), temporalBounds,
     Array.Empty<IShape2D>(), new IMovingCircleHazard[] { piecewiseHazard },
