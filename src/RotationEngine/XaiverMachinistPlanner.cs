@@ -33,6 +33,7 @@ public sealed record XaiverMachinistState(
     bool OverheatActive,
     bool HeatBlastReady,
     bool WildfireReady,
+    bool BurstWindowActive,
     bool HyperchargeReady,
     bool AutomatonQueenReady,
     bool ReassembleReady,
@@ -65,7 +66,8 @@ public sealed record XaiverMachinistPlan(
     XaiverMachinistIntent OgcdIntent,
     string GcdReason,
     string OgcdReason,
-    bool UseAoEMode);
+    bool UseAoEMode,
+    XaiverMachinistIntent PreparedToolIntent = XaiverMachinistIntent.None);
 
 /// <summary>
 /// Deterministic, host-neutral first-pass MCH policy. It consumes already
@@ -88,6 +90,7 @@ public sealed class XaiverMachinistPlanner
                 "Combat target is unavailable.", "Combat target is unavailable.", aoe);
 
         var gcd = XaiverMachinistIntent.None;
+        var preparedToolIntent = XaiverMachinistIntent.None;
         var gcdReason = "No verified semantic GCD candidate is ready.";
         if (state.GcdReady)
         {
@@ -102,6 +105,7 @@ public sealed class XaiverMachinistPlanner
                 if (prepared != XaiverMachinistIntent.None)
                 {
                     gcd = XaiverMachinistIntent.UsePreparedTool;
+                    preparedToolIntent = prepared;
                     gcdReason = $"Spend Reassemble on {prepared}.";
                 }
             }
@@ -125,21 +129,19 @@ public sealed class XaiverMachinistPlanner
 
         var ogcd = XaiverMachinistIntent.None;
         var ogcdReason = "No eligible off-global-cooldown action is ready.";
-        if (options.Wildfire && state.WildfireReady && (!options.BurstAlignment || state.InCombat))
+        if (options.Wildfire && state.WildfireReady && (!options.BurstAlignment || state.BurstWindowActive))
         {
             ogcd = XaiverMachinistIntent.UseWildfire;
             ogcdReason = "Wildfire is enabled and the target is valid.";
         }
         else if (options.Overheat && state.HyperchargeReady &&
-                 state.Heat >= options.HyperchargeHeatThreshold &&
-                 state.Heat < options.HeatOvercapGuard)
+                 state.Heat >= options.HyperchargeHeatThreshold)
         {
             ogcd = XaiverMachinistIntent.ActivateHypercharge;
             ogcdReason = "Heat meets the configured Overheat threshold without approaching the overcap guard.";
         }
         else if (options.AutomatonQueen && state.AutomatonQueenReady &&
-                 state.Battery >= options.QueenBatteryThreshold &&
-                 state.Battery < options.BatteryOvercapGuard)
+                 state.Battery >= options.QueenBatteryThreshold)
         {
             ogcd = XaiverMachinistIntent.DeployAutomatonQueen;
             ogcdReason = "Battery meets the configured Queen deployment threshold.";
@@ -168,7 +170,7 @@ public sealed class XaiverMachinistPlanner
             ogcdReason += " Charge-reserve policy remains conservative pending verified charge-cap data.";
         }
 
-        return new(gcd, ogcd, gcdReason, ogcdReason, aoe);
+        return new(gcd, ogcd, gcdReason, ogcdReason, aoe, preparedToolIntent);
     }
 
     private static XaiverMachinistIntent SelectBestTool(XaiverMachinistState state, bool aoe)
