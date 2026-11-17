@@ -374,3 +374,4 @@ Console.WriteLine("PASS: resolver trace, deterministic simulation, timeline orch
 
 XaiverAcrFoundationTests.Run();
 XaiverSnapshotSourceContractTests.Run();
+XaiverProfileDocumentTests.Run();
