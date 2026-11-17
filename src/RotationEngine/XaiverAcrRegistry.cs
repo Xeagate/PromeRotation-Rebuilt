@@ -87,7 +87,8 @@ public sealed class XaiverAcrRegistry
         var decision = resolver(context);
         if (decision is { Kind: DecisionKind.UseAction } &&
             (!context.Snapshot.Actions.TryGetValue(decision.ActionId, out var action) ||
-             !action.IsUnlocked || !action.IsUsable || action.CooldownRemainingSeconds > 0 ||
+             !action.IsUnlocked || !action.IsUsable ||
+             (action.MaximumCharges > 0 && action.Charges == 0) || action.CooldownRemainingSeconds > 0 ||
              (action.IsGlobalCooldown && context.Snapshot.GlobalCooldownRemainingSeconds > 0)))
         {
             return new AcrResolution(job, null, true,
