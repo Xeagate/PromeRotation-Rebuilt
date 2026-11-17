@@ -111,6 +111,35 @@ internal static class XaiverAcrFoundationTests
         if (unknownJobResult.HasImplementation || !unknownJobResult.Message.Contains("Unknown", StringComparison.Ordinal))
             throw new Exception("Xaiver registry did not return an explicit unknown-job result.");
 
+
+        var scenarioRotation = new XaiverPriorityRotation(new[]
+        {
+            new XaiverActionRule("synthetic-burst", 100, XaiverSyntheticSnapshots.TestBurstAction,
+                "Synthetic burst test.", RequiredPlayerStatuses: new HashSet<uint> { XaiverSyntheticSnapshots.TestDamageBuff },
+                MinimumResources: new Dictionary<string, double> { ["primary"] = 50 }),
+            new XaiverActionRule("synthetic-basic", 10, XaiverSyntheticSnapshots.TestBasicAction,
+                "Synthetic fallback.")
+        });
+        var scenarios = new[]
+        {
+            new XaiverRotationScenario("fallback-when-no-buff",
+                XaiverSyntheticSnapshots.Create(), new Dictionary<string, bool>(),
+                XaiverSyntheticSnapshots.TestBasicAction),
+            new XaiverRotationScenario("burst-when-buff-and-resource",
+                XaiverSyntheticSnapshots.Create(
+                    playerStatuses: new[] { XaiverSyntheticSnapshots.TestDamageBuff }) with
+                {
+                    Resources = new Dictionary<string, double> { ["primary"] = 70 }
+                },
+                new Dictionary<string, bool>(), XaiverSyntheticSnapshots.TestBurstAction),
+            new XaiverRotationScenario("no-action-when-no-action-is-usable",
+                XaiverSyntheticSnapshots.Create(basicActionReady: false, burstActionReady: false),
+                new Dictionary<string, bool>(), null)
+        };
+        var scenarioResults = XaiverRotationScenarioRunner.RunAll(scenarioRotation, scenarios);
+        if (scenarioResults.Count != 3 || scenarioResults.Any(result => !result.Passed))
+            throw new Exception("Xaiver scenario runner did not pass the synthetic regression suite.");
+
         var fixture = XaiverSyntheticSnapshots.Create(
             job: "PLD",
             playerStatuses: new[] { XaiverSyntheticSnapshots.TestDamageBuff },
