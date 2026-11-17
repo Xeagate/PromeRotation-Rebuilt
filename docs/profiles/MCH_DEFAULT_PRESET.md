@@ -111,3 +111,10 @@ This document is a design preset only. It must not be shown as a working rotatio
 - Wildfire respects the default burst-alignment gate and waits unless the normalized snapshot reports an active burst window.
 - The planner returns the semantic tool intent selected for Reassemble, rather than an ambiguous prepared-tool marker alone.
 - Hypercharge and Queen deployment remain eligible at high gauge values so the overcap guard does not accidentally block spending the resource.
+
+
+## Verified official action semantics (Global job guide, Patch 7.5)
+
+The official North American FFXIV job guide is used here only to verify action names, unlock levels and stated mechanics; it does not expose the game Action IDs needed by Xaiver's runtime catalog. It confirms Hypercharge costs 50 Heat, Overheat grants five stacks, Heat Blast is the single-target Overheat weaponskill, Auto Crossbow is the AoE Overheat weaponskill, and Automaton Queen costs 50 Battery. It also states that Full Metal Field is not affected by Reassemble, and that Chain Saw grants Excavator Ready with Chain Saw changing to Excavator while that status is active.
+
+Source: https://na.finalfantasyxiv.com/jobguide/machinist/ (official job guide; page directs readers to Patch 7.5 notes). This source is Global/NA distribution documentation and is not proof of Taiwan-client data parity. No action IDs have been inferred from it.
