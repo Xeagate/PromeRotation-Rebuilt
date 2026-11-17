@@ -9,7 +9,7 @@ Build a first-party, host-neutral rotation system from independently authored co
 - `XaiverAcrRegistry` owns a canonical 21-job catalog.
 - Job definitions expose a stable abbreviation, display name, role and explicit implementation state.
 - Resolver registration is keyed by job abbreviation, rejects unknown jobs and duplicate registrations, and accepts only host-neutral `RotationContext` input. Registry output is checked against snapshot unlock, usability, cooldown and GCD state before a use-action decision is returned.
-- `XaiverPriorityRotation` evaluates deterministic priority rules against snapshot action availability, GCD readiness, player/target status requirements, forbidden statuses, in-combat/out-of-combat modes and user toggles.
+- `XaiverPriorityRotation` evaluates deterministic priority rules against snapshot action availability, GCD readiness, player/target status requirements, forbidden statuses, in-combat/out-of-combat modes and user toggles. `EvaluateDetailed` returns the decision and ordered rejection/selection explanations for every visited rule.
 - `XaiverSnapshotValidator` rejects malformed timestamps, invalid cooldown/GCD values, mismatched action IDs, impossible charge counts and invalid status collections before resolver evaluation.
 - `XaiverSyntheticSnapshots` provides invented, deterministic test-only action/status IDs for repeatable scenarios.
 - Resolution returns a structured result that distinguishes an implemented resolver with no decision from a job that has no implementation.
