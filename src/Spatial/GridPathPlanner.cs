@@ -15,6 +15,7 @@ public sealed class GridPathPlanner
         ArgumentNullException.ThrowIfNull(obstacles);
         if (!start.IsFinite || !goal.IsFinite || !double.IsFinite(cellSize) || cellSize <= 0)
             throw new ArgumentOutOfRangeException(nameof(cellSize));
+        if (!bounds.Contains(start) || !bounds.Contains(goal)) return null;
         var blocked = obstacles.ToArray();
         var maxX = (int)Math.Floor((bounds.MaxX - bounds.MinX) / cellSize);
         var maxY = (int)Math.Floor((bounds.MaxY - bounds.MinY) / cellSize);
