@@ -1,11 +1,12 @@
 namespace PromeRotation.Rebuilt.Engine;
 
+/// <summary>How a rule is allowed to interact with combat state.</summary>
+public enum XaiverCombatRequirement { Any, InCombat, OutOfCombat }
+
 /// <summary>
 /// A clean-room, host-neutral priority rule. Status and toggle requirements are
 /// evaluated against an immutable snapshot; this type never queries the game client.
 /// </summary>
-public enum XaiverCombatRequirement { Any, InCombat, OutOfCombat }
-
 public sealed record XaiverActionRule(
     string Name,
     int Priority,
@@ -17,6 +18,16 @@ public sealed record XaiverActionRule(
     IReadOnlySet<uint>? ForbiddenTargetStatuses = null,
     IReadOnlyDictionary<string, bool>? RequiredToggles = null,
     XaiverCombatRequirement CombatRequirement = XaiverCombatRequirement.InCombat);
+
+public sealed record XaiverRuleTrace(
+    string Rule,
+    int Priority,
+    bool Eligible,
+    string Explanation);
+
+public sealed record XaiverRotationEvaluation(
+    RotationDecision? Decision,
+    IReadOnlyList<XaiverRuleTrace> Trace);
 
 /// <summary>Deterministic, explainable priority evaluator for synthetic or approved snapshots.</summary>
 public sealed class XaiverPriorityRotation
@@ -39,44 +50,111 @@ public sealed class XaiverPriorityRotation
 
     public IReadOnlyList<XaiverActionRule> Rules => Array.AsReadOnly(rules);
 
-    public RotationDecision? Evaluate(RotationContext context)
+    public RotationDecision? Evaluate(RotationContext context) => EvaluateDetailed(context).Decision;
+
+    public XaiverRotationEvaluation EvaluateDetailed(RotationContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        if (XaiverSnapshotValidator.Validate(context.Snapshot).Count > 0)
-            return null;
+        var snapshotErrors = XaiverSnapshotValidator.Validate(context.Snapshot);
+        if (snapshotErrors.Count > 0)
+        {
+            return new XaiverRotationEvaluation(null, Array.AsReadOnly(new[]
+            {
+                new XaiverRuleTrace("snapshot-validation", int.MaxValue, false,
+                    "Invalid snapshot: " + string.Join(" ", snapshotErrors))
+            }));
+        }
 
+        var trace = new List<XaiverRuleTrace>(rules.Length);
         foreach (var rule in rules)
         {
-            if (!MatchesContext(rule, context))
+            var rejection = GetContextRejection(rule, context);
+            if (rejection is not null)
+            {
+                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, rejection));
                 continue;
+            }
 
-            if (!context.Snapshot.Actions.TryGetValue(rule.ActionId, out var action) ||
-                !action.IsUnlocked || !action.IsUsable || action.CooldownRemainingSeconds > 0)
+            if (!snapshotActionsContain(context.Snapshot, rule.ActionId, out var action))
+            {
+                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is absent from the snapshot."));
                 continue;
+            }
+
+            if (!action.IsUnlocked)
+            {
+                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is not unlocked."));
+                continue;
+            }
+
+            if (!action.IsUsable)
+            {
+                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is not usable."));
+                continue;
+            }
+
+            if (action.CooldownRemainingSeconds > 0)
+            {
+                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is on cooldown."));
+                continue;
+            }
 
             if (action.IsGlobalCooldown && context.Snapshot.GlobalCooldownRemainingSeconds > 0)
+            {
+                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Global cooldown is not ready."));
                 continue;
+            }
 
-            return new RotationDecision(rule.ActionId, rule.Name, rule.Reason);
+            trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, true, "Selected as the highest-priority eligible action."));
+            return new XaiverRotationEvaluation(
+                new RotationDecision(rule.ActionId, rule.Name, rule.Reason),
+                trace.AsReadOnly());
+        }
+
+        return new XaiverRotationEvaluation(null, trace.AsReadOnly());
+    }
+
+    private static bool snapshotActionsContain(
+        CombatSnapshot snapshot,
+        uint actionId,
+        out ActionSnapshot action)
+    {
+        if (snapshot.Actions.TryGetValue(actionId, out var found))
+        {
+            action = found;
+            return true;
+        }
+
+        action = null!;
+        return false;
+    }
+
+    private static string? GetContextRejection(XaiverActionRule rule, RotationContext context)
+    {
+        var snapshot = context.Snapshot;
+        if (rule.CombatRequirement == XaiverCombatRequirement.InCombat && !snapshot.InCombat)
+            return "Rule requires combat.";
+        if (rule.CombatRequirement == XaiverCombatRequirement.OutOfCombat && snapshot.InCombat)
+            return "Rule requires the player to be out of combat.";
+
+        if (rule.RequiredPlayerStatuses?.Any(status => !snapshot.PlayerStatuses.Contains(status)) == true)
+            return "A required player status is missing.";
+        if (rule.ForbiddenPlayerStatuses?.Any(snapshot.PlayerStatuses.Contains) == true)
+            return "A forbidden player status is present.";
+        if (rule.RequiredTargetStatuses?.Any(status => !snapshot.TargetStatuses.Contains(status)) == true)
+            return "A required target status is missing.";
+        if (rule.ForbiddenTargetStatuses?.Any(snapshot.TargetStatuses.Contains) == true)
+            return "A forbidden target status is present.";
+
+        if (rule.RequiredToggles is not null)
+        {
+            foreach (var (key, expected) in rule.RequiredToggles)
+            {
+                if (!context.Toggles.TryGetValue(key, out var actual) || actual != expected)
+                    return $"Toggle '{key}' does not match the required value.";
+            }
         }
 
         return null;
-    }
-
-    private static bool MatchesContext(XaiverActionRule rule, RotationContext context)
-    {
-        var snapshot = context.Snapshot;
-        if (rule.CombatRequirement == XaiverCombatRequirement.InCombat && !snapshot.InCombat ||
-            rule.CombatRequirement == XaiverCombatRequirement.OutOfCombat && snapshot.InCombat)
-            return false;
-
-        if (rule.RequiredPlayerStatuses?.Any(status => !snapshot.PlayerStatuses.Contains(status)) == true ||
-            rule.ForbiddenPlayerStatuses?.Any(snapshot.PlayerStatuses.Contains) == true ||
-            rule.RequiredTargetStatuses?.Any(status => !snapshot.TargetStatuses.Contains(status)) == true ||
-            rule.ForbiddenTargetStatuses?.Any(snapshot.TargetStatuses.Contains) == true)
-            return false;
-
-        return rule.RequiredToggles?.All(pair =>
-            context.Toggles.TryGetValue(pair.Key, out var enabled) && enabled == pair.Value) ?? true;
     }
 }
