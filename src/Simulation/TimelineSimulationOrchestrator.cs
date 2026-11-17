@@ -64,8 +64,13 @@ public static class TimelineSimulationOrchestrator
             ArgumentNullException.ThrowIfNull(binding);
             if (string.IsNullOrWhiteSpace(binding.EventId) || !eventsById.ContainsKey(binding.EventId))
                 throw new ArgumentException($"Binding references an unknown timeline event: '{binding.EventId}'.", nameof(bindings));
+            if (!Enum.IsDefined(binding.Effect))
+                throw new ArgumentOutOfRangeException(nameof(bindings), $"Unsupported effect: {binding.Effect}.");
             if (!bindingsById.TryAdd(binding.EventId, binding))
                 throw new ArgumentException($"Multiple effect bindings target timeline event '{binding.EventId}'.", nameof(bindings));
+            if ((binding.Effect == TimelineEffectKind.UseAction ||
+                 binding.Effect == TimelineEffectKind.ApplyStatus) && binding.TargetId == 0)
+                throw new ArgumentOutOfRangeException(nameof(bindings), "Action and status target ids must be non-zero.");
             if (binding.Effect == TimelineEffectKind.ApplyStatus && binding.Stacks < 1)
                 throw new ArgumentOutOfRangeException(nameof(bindings), "Status stacks must be positive.");
         }
