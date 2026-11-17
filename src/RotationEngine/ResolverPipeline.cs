@@ -42,11 +42,15 @@ public sealed class ResolverPipeline
                 continue;
             }
 
-            var valid = proposed.Kind != DecisionKind.UseAction ||
-                XaiverActionReadiness.TryGetRejection(context.Snapshot, proposed.ActionId, out var rejection);
-            var reason = proposed.Kind == DecisionKind.UseAction && !valid
-                ? "Rejected: " + rejection
-                : proposed.Reason;
+            var valid = true;
+            var reason = proposed.Reason;
+            if (proposed.Kind == DecisionKind.UseAction &&
+                !XaiverActionReadiness.TryGetRejection(context.Snapshot, proposed.ActionId, out var rejection))
+            {
+                valid = false;
+                reason = "Rejected: " + rejection;
+            }
+
             trace.Add(new ResolverTraceEntry(resolver.Name, resolver.Priority, true, valid,
                 proposed.ActionId, reason));
             if (!valid) continue;
