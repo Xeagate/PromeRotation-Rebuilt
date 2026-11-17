@@ -28,6 +28,7 @@
 - [x] Deterministic scenario summary with category counts and JSON/CSV occurrence exports.
 - [x] Explicit timeline bindings for synthetic action use, status application and GCD windows.
 - [x] Per-boundary before/after state snapshots and applied/rejected effect counts.
+- [x] Full simulation trace export in JSON and CSV, including action charges, status stacks and GCD readiness before/after each boundary.
 - [ ] Richer state-diff reports and configurable effect sequences.
 
 ## P3 — Spatial analysis
