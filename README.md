@@ -12,13 +12,14 @@ This repository is an independently implemented offline prototype with:
 - Validated timeline JSON loading, deterministic start/end occurrence orchestration, ordered multiple action/status/GCD simulation bindings per timeline event, per-boundary state-diff traces, and JSON/CSV exports for both scenario timelines and full simulation-state reports.
 - Independent 2D geometry contracts (circle, rectangle, donut, cone and polygon), static safe-zone scoring, constant-velocity moving-circle prediction, future safe-zone preview, static A* grid routing, and discrete time-expanded A* routing with continuous relative-motion collision checks, constant-velocity hazards and piecewise-linear waypoint trajectories.
 - Browser timeline editor with lanes, zoom, pan, drag/resize, keyboard controls, undo/redo and strict JSON import/export validation.
+- A read-only Dalamud API 15 plugin shell with a slash command, status window, SDK-based manifest metadata and a dedicated Windows build job. This shell links the host-neutral engine but does not register an ACR or submit actions.
 - Versioned JSON schemas, CI smoke tests and upstream license/provenance review.
 
-It is **not** an ACR-compatible or game-loadable plugin. There is no live game adapter, job rotation pack, game data integration, or live action submission. Those require separate SDK/license/host-rule review and compatibility testing.
+It now includes a **loadable, read-only Dalamud API 15 shell**, but it is **not yet an ACR-compatible rotation plugin**. The shell exposes a status window and `/prrebuilt` command only. There is no live combat snapshot adapter, ACR registration, job rotation pack, game data integration, or live action submission. Those require separate host-contract, SDK/license/host-rule review and compatibility testing.
 
 ## Build and test
 
-Requires .NET 10 SDK and Node.js 20+.
+Requires .NET 10 SDK and Node.js 20+. Building the Dalamud shell additionally requires the Dalamud API 15 development files; see [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md).
 
 On Windows, run the verification script from the repository root:
 
@@ -47,6 +48,7 @@ Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
 - `src/Simulation`: deterministic event queue, virtual clock and combat-state primitives.
 - `src/Spatial`: geometry, safe-zone scoring and offline path preview.
 - `src/Extensions`: strict extension-manifest metadata validation plus local artifact SHA-256 and caller-defined license-allow-list verification; no assembly loading.
+- `src/DalamudPlugin`: read-only Dalamud API 15 plugin shell and status UI. See [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md).
 - `web`: local timeline editor.
 - `schemas`: versioned JSON contracts.
 - `docs`: architecture, roadmap, authentication and provenance policy.
