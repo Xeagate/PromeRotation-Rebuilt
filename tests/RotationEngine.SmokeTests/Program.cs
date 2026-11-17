@@ -2,6 +2,7 @@ using PromeRotation.Rebuilt.Engine;
 using PromeRotation.Rebuilt.Engine.Resolvers;
 using PromeRotation.Rebuilt.Simulation;
 using PromeRotation.Rebuilt.Spatial;
+using PromeRotation.Rebuilt.Extensions;
 
 var snapshot = new CombatSnapshot(
     DateTimeOffset.UnixEpoch, "TEST", true, 0,
@@ -82,4 +83,14 @@ if (path is null || path.Count < 2 || path.Any(hazard.Contains))
 if (new GridPathPlanner().FindPath(new Vec2(-1, 5), new Vec2(9, 5), arena, Array.Empty<IShape2D>(), 1) is not null)
     throw new Exception("Path planner accepted a start point outside the arena.");
 
-Console.WriteLine("PASS: resolver trace, virtual clock, charge/GCD/status simulation, geometry, safe-zone scoring and offline path preview.");
+var manifest = new ExtensionManifest(1, "sample.rotation-helper", "Sample Helper", "1.2.3",
+    "plugins/Sample.Helper.dll", "MIT", new string('A', 64),
+    new[] { "read-combat-snapshot", "read-timeline" }, "https://example.org/source");
+if (!ExtensionManifestValidator.Validate(manifest).IsValid)
+    throw new Exception("Valid extension manifest was rejected.");
+var unsafeManifest = manifest with { EntryAssembly = "../outside.dll", Permissions = new[] { "live-game-control" } };
+var unsafeResult = ExtensionManifestValidator.Validate(unsafeManifest);
+if (unsafeResult.IsValid || unsafeResult.Errors.Count < 2)
+    throw new Exception("Unsafe extension path or permission was accepted.");
+
+Console.WriteLine("PASS: resolver trace, deterministic simulation, spatial geometry/path preview, and extension manifest validation.");
