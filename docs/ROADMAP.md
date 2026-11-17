@@ -38,7 +38,9 @@
 - [x] Offline A* grid path preview.
 - [x] Synthetic geometry/path smoke tests.
 - [x] Constant-velocity moving-circle prediction and time-specific safe-zone scoring.
-- [x] Discrete time-expanded A* route planning with waiting steps and continuous collision checks against constant-velocity moving circles.\n- [x] Piecewise-linear moving-circle trajectories with timestamp validation, interpolation and endpoint clamping.\n- [ ] Curved/nonlinear hazard models and arena-specific fixtures.
+- [x] Discrete time-expanded A* route planning with waiting steps and continuous collision checks against constant-velocity moving circles.
+- [x] Piecewise-linear moving-circle trajectories with timestamp validation, interpolation and endpoint clamping.
+- [ ] Curved/nonlinear hazard models and arena-specific fixtures.
 
 ## P4 — Host adapter feasibility
 - [x] Review API15 SDK package target and compile-time-only scope.
@@ -51,7 +53,9 @@
 ## P5 — Extension ecosystem
 - [x] Independent extension manifest schema and metadata validator.
 - [x] Semantic version, safe relative assembly path, HTTPS source, SHA-256 and permission allow-list checks.
-- [x] Local artifact SHA-256 verification with path traversal/reparse-point rejection.\n- [x] Caller-supplied license compatibility allow-list; verification never loads or executes the artifact.\n- [ ] Cryptographic publisher signatures and trusted-key distribution.
+- [x] Local artifact SHA-256 verification with path traversal/reparse-point rejection.
+- [x] Caller-supplied license compatibility allow-list; verification never loads or executes the artifact.
+- [ ] Cryptographic publisher signatures and trusted-key distribution.
 - [ ] Optional local extension loading only after a separate threat-model review; no loader is currently implemented.
 
 ## Product policy
