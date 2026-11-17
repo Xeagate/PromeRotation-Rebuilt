@@ -1,4 +1,5 @@
 using PromeRotation.Rebuilt.Engine;
+using PromeRotation.Rebuilt.SmokeTests;
 using PromeRotation.Rebuilt.Engine.Resolvers;
 using PromeRotation.Rebuilt.Simulation;
 using PromeRotation.Rebuilt.Spatial;
