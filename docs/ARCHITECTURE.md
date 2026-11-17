@@ -40,12 +40,13 @@ Spatial Geometry -> safe-zone scoring -> offline A* path preview
 ## Spatial
 - Independent 2D primitives: circle, axis-aligned rectangle, donut, cone and simple polygon.
 - Signed clearance convention: positive inside, zero on boundary, negative outside.
-- Synthetic arena safe-zone scoring, constant-velocity moving-circle prediction at a requested time, and bounded-grid A* path preview.
+- Synthetic arena safe-zone scoring, constant-velocity and piecewise-linear moving-circle prediction, future safe-zone preview, static A* and time-expanded A* with wait steps and continuous relative-motion collision checks. The time-expanded planner rejects starts already inside a predicted hazard.
 - Spatial output is informational only; it never controls a live character.
 
 ## Extensions
 - Strict manifest metadata validation: semantic version, relative assembly path, SHA-256, HTTPS source and a minimal permission allow-list.
-- Manifest validation does not load or execute assemblies. A plugin loader and signing/trust model are not implemented.
+- Local artifact verification checks the declared SHA-256, caller-supplied license compatibility and path containment/reparse points. It never loads or executes assemblies.
+- A plugin loader and cryptographic publisher-signature trust model are not implemented.
 
 ## Host Adapter
 - Not implemented.
