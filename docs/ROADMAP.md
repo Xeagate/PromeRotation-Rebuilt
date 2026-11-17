@@ -47,6 +47,8 @@
 ## P4 — Host adapter feasibility
 - [x] Review API15 SDK package target and compile-time-only scope.
 - [x] Review public documentation coverage and record missing host contracts.
+- [x] Add an independently authored, read-only Dalamud API 15 plugin shell using the public SamplePlugin lifecycle/service-injection pattern.
+- [x] Add a dedicated Windows CI build against provisioned Dalamud development files.
 - [ ] Obtain verified plugin lifecycle/ACR entry-point contracts and permission model.
 - [ ] Build an optional read-only adapter only after the blockers in [ADAPTER_BLOCKERS.md](ADAPTER_BLOCKERS.md) are resolved.
 - [ ] Compatibility tests in an approved Windows/API15 host environment.
