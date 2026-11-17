@@ -26,6 +26,15 @@ if (evaluation.Trace.Count != 2 || evaluation.Trace[0].Matched || evaluation.Tra
 if (decision.ActionId != 100 || decision.Resolver != "primary")
     throw new Exception($"Unexpected decision: {decision}");
 
+var invalidSnapshotEvaluation = pipeline.EvaluateDetailed(new RotationContext(
+    snapshot with { GlobalCooldownRemainingSeconds = double.NaN },
+    new Dictionary<string, bool>()));
+if (invalidSnapshotEvaluation.Decision.Kind != DecisionKind.NoAction ||
+    invalidSnapshotEvaluation.Trace.Count != 1 ||
+    invalidSnapshotEvaluation.Trace[0].Resolver != "snapshot-validation")
+    throw new Exception("Resolver pipeline did not reject an invalid snapshot before invoking resolvers.");
+
+
 var gcdBlockedSnapshot = snapshot with
 {
     GlobalCooldownRemainingSeconds = 1.5,
