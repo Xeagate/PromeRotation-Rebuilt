@@ -1,0 +1,106 @@
+# Xaiver Machinist Default Preset — Independent Specification
+
+Status: **design preset / not yet an executable job rotation**  
+Job: Machinist (MCH)  
+Preset key: `mch.default`  
+Preset version: `0.1.0-design`
+
+## Scope and provenance
+
+This is an independently authored behavior specification for Xaiver's first default job preset. It uses the broad feature categories visible in the public MirukuACR Machinist implementation as a requirements reference: separate GCD/oGCD decision lanes, opener selection, heat/battery planning, Overheat and Wildfire windows, tool cooldowns, Queen deployment, AoE mode and user toggles.
+
+No upstream source code, binaries, action tables, comments, or opener scripts are copied. The upstream repository currently has no declared license, so this document does not grant permission to reuse its implementation.
+
+This preset intentionally contains **no real action IDs, status IDs, or invented timings**. It cannot yet be registered as an executable profile. Those values must be filled from independently verified, patch-specific public game data for the intended client distribution.
+
+## Default behavior
+
+### 1. Decision lanes
+
+1. Validate the combat snapshot and reject stale, malformed, or contradictory data.
+2. Evaluate emergency/mandatory state transitions.
+3. Evaluate burst-window oGCD candidates subject to animation-lock/weave budget supplied by an approved host adapter.
+4. Evaluate the highest-priority eligible GCD.
+5. Evaluate ordinary oGCD maintenance only when it does not clip the next GCD.
+6. Fall back to the basic combo or a safe no-action result.
+
+The current Xaiver host-neutral snapshot does not yet expose every timing field required for safe weaving. Until that contract exists, the preset must not claim real-time weave safety.
+
+### 2. GCD priority model
+
+The following are semantic priorities, not action IDs or a rigid universal opener:
+
+| Priority | Intent | Eligibility concept |
+|---|---|---|
+| Critical | Continue an active Overheat sequence | Overheat state active; use the appropriate heat spender while the window remains |
+| High | Spend a ready high-potency tool | Tool available, unlocked, and appropriate for the target mode |
+| High | Use a prepared/empowered tool | Reassemble or equivalent empowerment is active and the selected tool is valid |
+| High | Spend a prepared follow-up tool | Follow-up state is active and the follow-up action is available |
+| Burst | Align major GCD damage with Wildfire/burst window | Burst toggle enabled and the action can land within the intended window |
+| Normal | Maintain the single-target combo | Valid target and combo state |
+| Normal | Use the AoE combo/area tool set | AoE toggle enabled and target-count policy is met |
+| Fallback | Return no action | No verified action is ready |
+
+The exact ordering among Drill, Air Anchor, Chainsaw, Excavator, Full Metal Field and their current-patch successors must be validated against the chosen patch and level-sync rules before implementation.
+
+### 3. oGCD priority model
+
+- Wildfire: align with the configured burst policy and a valid target; do not start a window when required follow-up capacity is unavailable.
+- Barrel Stabilizer / heat generation: avoid overcapping heat and coordinate with the configured Overheat plan.
+- Reassemble: reserve for the configured high-value tool unless the user enables free-spend behavior.
+- Rook/Automaton Queen: deploy according to battery threshold and burst-alignment policy; prevent battery overcap.
+- Gauss Round / Ricochet and charge-based attacks: avoid charge overcap while preserving weave capacity for higher-priority burst actions.
+- Role actions and defensive utility: separate opt-in policy; never silently consume offensive weave budget.
+
+### 4. Resource policy
+
+- Heat: maintain a configurable target band; avoid overcap and avoid entering Overheat when the remaining window cannot be used effectively.
+- Battery: deploy the Queen at a configurable threshold or during the selected burst alignment window; avoid overcap.
+- Charges: prefer charge-overcap prevention, but allow configurable reserve thresholds for burst.
+- Wildfire: track the window as a distinct planning state; do not assume hit count or timing without verified event/snapshot data.
+
+### 5. Default toggles
+
+| Toggle | Default | Meaning |
+|---|---:|---|
+| Auto single-target/AoE | On | Select target mode using a configurable target-count threshold |
+| Burst alignment | On | Align major cooldowns and resource spend |
+| Wildfire | On | Permit Wildfire under the burst policy |
+| Overheat | On | Permit Overheat when the resource/window checks pass |
+| Automaton Queen | On | Permit Queen deployment under battery policy |
+| Reassemble | On | Reserve empowerment for configured high-value tools |
+| Spend charges freely | Off | Keep charge reserve for planned burst |
+| Fast burst | Off | Allow a less conservative burst schedule |
+| Auto opener | Off | Do not run a scripted opener until a patch/client-specific opener is verified |
+| Potion | Off | Never use consumables automatically by default |
+
+### 6. Opener policy
+
+The default preset does not ship a fixed scripted opener yet. An opener is patch-, level-, encounter-, latency- and party-buff-sensitive. The initial default is a conservative priority-based ramp-up. Scripted openers can be added as separately versioned presets after their action sequence and regression scenarios are independently validated.
+
+## Required runtime data before activation
+
+- Verified action IDs, unlock levels, GCD classification, charges and cooldown semantics.
+- Verified MCH job gauge mapping for Heat and Battery.
+- Verified player status mapping for Overheat, Wildfire, Reassemble and tool follow-ups.
+- Target count / AoE selection contract.
+- GCD remaining time, animation lock and weave budget from an approved read-only snapshot adapter.
+- Client distribution and game patch explicitly pinned in the action-data provenance catalog.
+- Level-sync and action replacement/adjusted-ID regression fixtures.
+- Named scenarios for single-target, AoE, low level, level sync, burst, resource overcap, cooldown drift, missing target, death/revive and delayed/missing events.
+
+## Activation gate
+
+This document is a design preset only. It must not be shown as a working rotation or registered as `Prototype` until the real action data is verified and executable profile scenarios pass. It must not be marked `Available` until the intended client host integration and compatibility checks are complete.
+
+## Clean-room implementation checklist
+
+- [x] Independent MCH behavior specification authored.
+- [x] Default user-facing toggle policy defined.
+- [ ] Verify patch-specific public MCH action and status data with terms/provenance.
+- [ ] Add MCH gauge and timing fields to the host-neutral snapshot contract.
+- [ ] Implement the MCH semantic rule set using Xaiver's evaluator.
+- [ ] Add synthetic regression scenarios for every priority branch.
+- [ ] Add real-data regression fixtures for supported patch/client combinations.
+- [ ] Integrate the preset selector into the Xaiver settings UI.
+- [ ] Verify approved host lifecycle and compatibility before any live integration.
