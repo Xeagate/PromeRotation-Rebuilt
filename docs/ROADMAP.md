@@ -9,6 +9,7 @@
 - [x] Add a clean-room priority evaluator with combat, status, toggle, action-readiness and GCD predicates.
 - [x] Add strict combat snapshot validation and synthetic test fixtures.
 - [x] Add tests for target/player statuses, in-combat/out-of-combat rules and malformed snapshots.
+- [x] Add ordered per-rule explainability traces for priority evaluation.
 - [x] Add deterministic smoke test and virtual clock.
 - [x] Add browser timeline editor and JSON schemas.
 - [x] Run .NET 10 and Node.js CI smoke tests.
