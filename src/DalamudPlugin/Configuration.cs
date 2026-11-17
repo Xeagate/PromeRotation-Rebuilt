@@ -3,12 +3,21 @@ using Dalamud.Configuration;
 
 namespace Xaiver.Dalamud;
 
+public enum RotationProvider
+{
+    XaiverBuiltIn = 0
+}
+
 [Serializable]
 public sealed class Configuration : IPluginConfiguration
 {
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = 2;
 
     public bool ShowAdvancedDiagnostics { get; set; } = true;
+
+    // New and existing installations use Xaiver's independently implemented provider by default.
+    // A provider selection is not a claim that a job profile or live host adapter is available.
+    public RotationProvider DefaultRotationProvider { get; set; } = RotationProvider.XaiverBuiltIn;
 
     public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
 }
