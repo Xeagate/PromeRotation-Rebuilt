@@ -50,7 +50,7 @@ Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
 - `src/Simulation`: deterministic event queue, virtual clock and combat-state primitives.
 - `src/Spatial`: geometry, safe-zone scoring and offline path preview.
 - `src/Extensions`: strict extension-manifest metadata validation plus local artifact SHA-256 and caller-defined license-allow-list verification; no assembly loading.
-- `src/DalamudPlugin`: read-only Xaiver Dalamud API 15 plugin shell and status UI. See [profile format](docs/XAIVER_PROFILE_FORMAT.md), [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md) and the [PromeRotation API15 compatibility audit](docs/PROMEROTATION_API15_COMPATIBILITY.md).
+- `src/DalamudPlugin`: read-only Xaiver Dalamud API 15 plugin shell and status UI. See [profile format](docs/XAIVER_PROFILE_FORMAT.md) and its [JSON Schema](schemas/xaiver-profile-v1.schema.json), [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md) and the [PromeRotation API15 compatibility audit](docs/PROMEROTATION_API15_COMPATIBILITY.md).
 - `web`: local timeline editor.
 - `schemas`: versioned JSON contracts.
 - `docs`: architecture, roadmap, authentication, provenance policy and [MirukuACR research/integration decision](docs/MIRUKU_ACR_REVIEW.md).
