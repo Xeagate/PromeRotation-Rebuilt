@@ -83,6 +83,35 @@ internal static class XaiverAcrFoundationTests
             !invalidResult.Message.Contains("Rejected", StringComparison.Ordinal))
             throw new Exception("Xaiver registry did not reject an unavailable action returned by a resolver.");
 
+        var gcdBlockedRegistry = new XaiverAcrRegistry();
+        gcdBlockedRegistry.Register("PLD", _ => new RotationDecision(7, "Xaiver.GcdTest", "GCD action."));
+        var gcdBlockedRegistryResult = gcdBlockedRegistry.Resolve(new RotationContext(
+            snapshot with
+            {
+                GlobalCooldownRemainingSeconds = 1,
+                Actions = new Dictionary<uint, ActionSnapshot>
+                {
+                    [7] = new(7, true, true, 0, 1, 1, true)
+                }
+            }, new Dictionary<string, bool>()));
+        if (gcdBlockedRegistryResult.Decision is not null ||
+            !gcdBlockedRegistryResult.Message.Contains("Global cooldown", StringComparison.Ordinal))
+            throw new Exception("Xaiver registry did not reject a GCD action while the global cooldown is active.");
+
+        var chargeBlockedRegistry = new XaiverAcrRegistry();
+        chargeBlockedRegistry.Register("PLD", _ => new RotationDecision(7, "Xaiver.ChargeTest", "Depleted action."));
+        var chargeBlockedRegistryResult = chargeBlockedRegistry.Resolve(new RotationContext(
+            snapshot with
+            {
+                Actions = new Dictionary<uint, ActionSnapshot>
+                {
+                    [7] = new(7, true, true, 0, 0, 1, false)
+                }
+            }, new Dictionary<string, bool>()));
+        if (chargeBlockedRegistryResult.Decision is not null ||
+            !chargeBlockedRegistryResult.Message.Contains("remaining charges", StringComparison.Ordinal))
+            throw new Exception("Xaiver registry did not reject an action with no remaining charges.");
+
 
 
         var conditionRotation = new XaiverPriorityRotation(new[]
