@@ -85,6 +85,8 @@
 - [ ] Verify a versioned PromeRotation ACR registration contract and SDK terms for the intended client distribution.
 - [ ] Implement independent synthetic host fixtures and rotation primitives (no live game integration).
 - [ ] Implement and test job rotations only after independent specifications and regression scenarios are authored.
+- [x] Set `XaiverBuiltIn` as the persisted default provider selection and surface it in the read-only status/settings UI; this does not claim that job rotations or host registration are available.
+- [ ] Add a versioned, source-attributed job action-data catalog with patch/client provenance and validation before any real job profile is authored.
 - [x] Document the independent JSON profile format and synthetic-only example.
 - [ ] Verify the public API15 ACR entry point and registration lifecycle before host integration.
 
