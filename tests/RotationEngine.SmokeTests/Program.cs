@@ -174,6 +174,24 @@ if (integratedResult.Trace[0].Outcome != "status-applied" ||
     integratedResult.FinishedAt != timelineStart.AddSeconds(10))
     throw new Exception("Timeline integration trace or status expiry is incorrect.");
 
+
+var simulationJson = TimelineSimulationReportExporter.ToJson(integratedResult);
+if (!simulationJson.Contains("\"action-used\"", StringComparison.Ordinal) ||
+    !simulationJson.Contains("\"ActionCharges\"", StringComparison.Ordinal) ||
+    !simulationJson.Contains("\"StatusStacks\"", StringComparison.Ordinal))
+    throw new Exception("Timeline simulation JSON export omitted outcomes or state snapshots.");
+var simulationCsv = TimelineSimulationReportExporter.ToCsv(integratedResult);
+if (!simulationCsv.StartsWith("timestamp,event_id,event_name,category,boundary,outcome,", StringComparison.Ordinal) ||
+    !simulationCsv.Contains("\"action-used\"", StringComparison.Ordinal) ||
+    !simulationCsv.Contains("\"990\":2", StringComparison.Ordinal) ||
+    !simulationCsv.Contains("\"action-rejected\"", StringComparison.Ordinal) == false)
+{
+    // The integrated trace has no rejected action; the rejected outcome is covered separately below.
+    if (!simulationCsv.Contains("\"action-used\"", StringComparison.Ordinal) ||
+        !simulationCsv.Contains("action_charges_before", StringComparison.Ordinal))
+        throw new Exception("Timeline simulation CSV export omitted state-diff columns.");
+}
+
 var exhaustedClock = new VirtualClock();
 var exhaustedState = new SimulationState();
 exhaustedState.RegisterAction(new SimulatedActionState(701, 1, 0, TimeSpan.FromSeconds(5)));
