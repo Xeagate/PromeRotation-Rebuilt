@@ -5,6 +5,7 @@ public sealed class SimulationEngine
 {
     private readonly SimulationEventQueue _events = new();
     private readonly Dictionary<uint, long> _statusGenerations = new();
+    private readonly HashSet<uint> _rechargeScheduled = new();
 
     public SimulationEngine(VirtualClock clock, SimulationState state)
     {
@@ -16,13 +17,23 @@ public sealed class SimulationEngine
     public SimulationState State { get; }
     public int PendingEvents => _events.Count;
 
+    public bool TryUseAction(uint actionId)
+    {
+        if (!State.Actions.TryGetValue(actionId, out var action) || !State.ConsumeCharge(actionId))
+            return false;
+        if (_rechargeScheduled.Add(actionId))
+            _events.Enqueue(Clock.Now + action.RechargeDuration, SimulationEventKind.ActionChargeRestored, actionId);
+        return true;
+    }
+
     public void BeginActionRecharge(uint actionId, DateTimeOffset firstRecoveryAt)
     {
         if (!State.Actions.ContainsKey(actionId))
             throw new ArgumentException("Action must be registered before scheduling recovery.", nameof(actionId));
         if (firstRecoveryAt < Clock.Now)
             throw new ArgumentOutOfRangeException(nameof(firstRecoveryAt));
-        _events.Enqueue(firstRecoveryAt, SimulationEventKind.ActionChargeRestored, actionId);
+        if (_rechargeScheduled.Add(actionId))
+            _events.Enqueue(firstRecoveryAt, SimulationEventKind.ActionChargeRestored, actionId);
     }
 
     public void ApplyStatus(uint statusId, int stacks, DateTimeOffset expiresAt)
@@ -53,8 +64,10 @@ public sealed class SimulationEngine
             switch (next.Kind)
             {
                 case SimulationEventKind.ActionChargeRestored:
+                    _rechargeScheduled.Remove(next.SubjectId);
                     if (State.RestoreCharge(next.SubjectId) &&
-                        State.Actions.TryGetValue(next.SubjectId, out var action))
+                        State.Actions.TryGetValue(next.SubjectId, out var action) &&
+                        _rechargeScheduled.Add(next.SubjectId))
                         _events.Enqueue(Clock.Now + action.RechargeDuration,
                             SimulationEventKind.ActionChargeRestored, next.SubjectId);
                     break;
