@@ -4,6 +4,8 @@ namespace PromeRotation.Rebuilt.Engine;
 /// A clean-room, host-neutral priority rule. Status and toggle requirements are
 /// evaluated against an immutable snapshot; this type never queries the game client.
 /// </summary>
+public enum XaiverCombatRequirement { Any, InCombat, OutOfCombat }
+
 public sealed record XaiverActionRule(
     string Name,
     int Priority,
@@ -14,7 +16,7 @@ public sealed record XaiverActionRule(
     IReadOnlySet<uint>? RequiredTargetStatuses = null,
     IReadOnlySet<uint>? ForbiddenTargetStatuses = null,
     IReadOnlyDictionary<string, bool>? RequiredToggles = null,
-    bool RequireCombat = true);
+    XaiverCombatRequirement CombatRequirement = XaiverCombatRequirement.InCombat);
 
 /// <summary>Deterministic, explainable priority evaluator for synthetic or approved snapshots.</summary>
 public sealed class XaiverPriorityRotation
@@ -64,7 +66,8 @@ public sealed class XaiverPriorityRotation
     private static bool MatchesContext(XaiverActionRule rule, RotationContext context)
     {
         var snapshot = context.Snapshot;
-        if (rule.RequireCombat && !snapshot.InCombat)
+        if (rule.CombatRequirement == XaiverCombatRequirement.InCombat && !snapshot.InCombat ||
+            rule.CombatRequirement == XaiverCombatRequirement.OutOfCombat && snapshot.InCombat)
             return false;
 
         if (rule.RequiredPlayerStatuses?.Any(status => !snapshot.PlayerStatuses.Contains(status)) == true ||
