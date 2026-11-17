@@ -94,7 +94,7 @@ public sealed class XaiverAcrRegistry
         var job = NormalizeJob(profile.Job);
         if (profile.RegressionScenarios.Count == 0)
             throw new ArgumentException("A profile must include at least one regression scenario.", nameof(profile));
-        if (profile.RegressionScenarios.Any(scenario =>
+        if (profile.RegressionScenarios.Any(scenario => scenario is null || scenario.Snapshot is null ||
             !string.Equals(scenario.Snapshot.Job, job, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException("Every profile scenario must target the profile's job.", nameof(profile));
         if (profiles.ContainsKey(job) || resolvers.ContainsKey(job))
@@ -108,7 +108,7 @@ public sealed class XaiverAcrRegistry
                 string.Join(", ", failures.Select(result => result.Name)));
 
         Register(job, profile.Rotation.Evaluate);
-        profiles.Add(job, profile);
+        profiles.Add(job, profile with { Job = job });
         return results;
     }
 
