@@ -38,14 +38,22 @@ jobs:
       - name: Verify plugin assembly
         shell: pwsh
         run: |
-          $assembly = Get-ChildItem "src/DalamudPlugin/bin/x64/Release" -Filter "PromeRotation.Rebuilt.Dalamud.dll" -Recurse | Select-Object -First 1
-          if (-not $assembly) { throw "Dalamud API 15 plugin assembly was not produced." }
-          Write-Host "Built $($assembly.FullName)"
+          $output = "src/DalamudPlugin/bin/Release"
+          $assembly = Join-Path $output "PromeRotation.Rebuilt.Dalamud.dll"
+          $manifest = Join-Path $output "PromeRotation.Rebuilt.Dalamud.json"
+          $packageDir = Join-Path $output "PromeRotation.Rebuilt.Dalamud"
+          $archive = Join-Path $packageDir "latest.zip"
+          if (-not (Test-Path $assembly)) { throw "Dalamud API 15 plugin assembly was not produced at $assembly." }
+          if (-not (Test-Path $manifest)) { throw "DalamudPackager manifest was not produced at $manifest." }
+          if (-not (Test-Path $archive)) { throw "DalamudPackager latest.zip was not produced at $archive." }
+          Write-Host "Built assembly: $assembly"
+          Write-Host "Generated manifest: $manifest"
+          Write-Host "Generated distribution archive: $archive"
       - name: Upload plugin build output
         uses: actions/upload-artifact@v4
         with:
           name: PromeRotation-Rebuilt-Dalamud-API15
-          path: src/DalamudPlugin/bin/x64/Release/**
+          path: src/DalamudPlugin/bin/Release/**
           if-no-files-found: error
           retention-days: 3
   windows-smoke:
