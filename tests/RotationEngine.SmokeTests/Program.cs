@@ -79,5 +79,7 @@ if (safePoint is null || hazard.Contains(safePoint.Position) || !arena.Contains(
 var path = new GridPathPlanner().FindPath(new Vec2(1, 5), new Vec2(9, 5), arena, new[] { hazard }, 1);
 if (path is null || path.Count < 2 || path.Any(hazard.Contains))
     throw new Exception("Grid path preview failed to route around a synthetic hazard.");
+if (new GridPathPlanner().FindPath(new Vec2(-1, 5), new Vec2(9, 5), arena, Array.Empty<IShape2D>(), 1) is not null)
+    throw new Exception("Path planner accepted a start point outside the arena.");
 
 Console.WriteLine("PASS: resolver trace, virtual clock, charge/GCD/status simulation, geometry, safe-zone scoring and offline path preview.");
