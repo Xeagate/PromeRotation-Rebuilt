@@ -33,7 +33,7 @@ The build follows the public SamplePlugin API 15 workflow:
 dotnet build src/DalamudPlugin/PromeRotation.Rebuilt.Dalamud.csproj --configuration Release
 ```
 
-The API 15 SDK uses the Dalamud MSBuild SDK and its packaging targets. Release output is expected under the project's `bin/x64/Release` directory, including generated plugin metadata and packaging output when enabled by the SDK targets.
+The API 15 SDK uses the Dalamud MSBuild SDK and its packaging targets. In the current CI build, release output is verified under `bin/Release`, including `Xaiver.Dalamud.dll`, the generated `Xaiver.Dalamud.json` manifest and `Xaiver.Dalamud/latest.zip`.
 
 ## Upstream references and licensing
 
