@@ -17,7 +17,12 @@ public sealed record XaiverActionRule(
     IReadOnlySet<uint>? RequiredTargetStatuses = null,
     IReadOnlySet<uint>? ForbiddenTargetStatuses = null,
     IReadOnlyDictionary<string, bool>? RequiredToggles = null,
-    XaiverCombatRequirement CombatRequirement = XaiverCombatRequirement.InCombat);
+    XaiverCombatRequirement CombatRequirement = XaiverCombatRequirement.InCombat,
+    double? PlayerHpAtOrBelowPercent = null,
+    double? TargetHpAtOrBelowPercent = null,
+    double? MaximumTargetDistance = null,
+    IReadOnlyDictionary<string, double>? MinimumResources = null,
+    IReadOnlyDictionary<string, double>? MinimumGauge = null);
 
 public sealed record XaiverRuleTrace(
     string Rule,
@@ -129,6 +134,19 @@ public sealed class XaiverPriorityRotation
         return false;
     }
 
+    private static bool MeetsMinimums(
+        IReadOnlyDictionary<string, double>? actual,
+        IReadOnlyDictionary<string, double>? minimums)
+    {
+        if (minimums is null)
+            return true;
+        if (actual is null)
+            return false;
+
+        return minimums.All(pair =>
+            actual.TryGetValue(pair.Key, out var value) && value >= pair.Value);
+    }
+
     private static string? GetContextRejection(XaiverActionRule rule, RotationContext context)
     {
         var snapshot = context.Snapshot;
@@ -145,6 +163,21 @@ public sealed class XaiverPriorityRotation
             return "A required target status is missing.";
         if (rule.ForbiddenTargetStatuses?.Any(snapshot.TargetStatuses.Contains) == true)
             return "A forbidden target status is present.";
+
+        if (rule.PlayerHpAtOrBelowPercent is { } playerHpLimit &&
+            (snapshot.PlayerHpPercent is not { } playerHp || playerHp > playerHpLimit))
+            return "Player HP threshold is not met.";
+        if (rule.TargetHpAtOrBelowPercent is { } targetHpLimit &&
+            (snapshot.TargetHpPercent is not { } targetHp || targetHp > targetHpLimit))
+            return "Target HP threshold is not met.";
+        if (rule.MaximumTargetDistance is { } maxDistance &&
+            (snapshot.TargetDistance is not { } distance || distance > maxDistance))
+            return "Target is outside the required range.";
+
+        if (!MeetsMinimums(snapshot.Resources, rule.MinimumResources))
+            return "A required resource threshold is not met.";
+        if (!MeetsMinimums(snapshot.Gauge, rule.MinimumGauge))
+            return "A required gauge threshold is not met.";
 
         if (rule.RequiredToggles is not null)
         {
