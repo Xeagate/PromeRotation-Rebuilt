@@ -112,6 +112,42 @@ internal static class XaiverAcrFoundationTests
             throw new Exception("Xaiver registry did not return an explicit unknown-job result.");
 
 
+
+        var profileRegistry = new XaiverAcrRegistry();
+        var profileRotation = new XaiverPriorityRotation(new[]
+        {
+            new XaiverActionRule("profile-basic", 1, XaiverSyntheticSnapshots.TestBasicAction, "Profile basic.")
+        });
+        var profileScenarios = new[]
+        {
+            new XaiverRotationScenario("profile-basic-ready",
+                XaiverSyntheticSnapshots.Create(job: "PLD"), new Dictionary<string, bool>(),
+                XaiverSyntheticSnapshots.TestBasicAction)
+        };
+        var profileResults = profileRegistry.RegisterProfile(new XaiverRotationProfile(
+            "pld", "Xaiver Paladin Prototype", "0.1.0", profileRotation, profileScenarios));
+        if (profileResults.Count != 1 || !profileResults[0].Passed ||
+            profileRegistry.Jobs.Single(job => job.Id == "PLD").Status != XaiverImplementationStatus.Prototype ||
+            profileRegistry.RegisteredRotationCount != 1)
+            throw new Exception("Xaiver did not register a regression-verified profile as Prototype.");
+
+        var failedProfileRegistry = new XaiverAcrRegistry();
+        try
+        {
+            failedProfileRegistry.RegisterProfile(new XaiverRotationProfile(
+                "WAR", "Invalid Warrior Prototype", "0.1.0", profileRotation,
+                new[]
+                {
+                    new XaiverRotationScenario("expected-mismatch",
+                        XaiverSyntheticSnapshots.Create(job: "WAR"), new Dictionary<string, bool>(), 123456)
+                }));
+            throw new Exception("Xaiver registered a profile with a failing regression scenario.");
+        }
+        catch (InvalidOperationException) { }
+        if (failedProfileRegistry.RegisteredRotationCount != 0 ||
+            failedProfileRegistry.Jobs.Single(job => job.Id == "WAR").Status != XaiverImplementationStatus.Planned)
+            throw new Exception("Xaiver retained a profile after failed regression validation.");
+
         var scenarioRotation = new XaiverPriorityRotation(new[]
         {
             new XaiverActionRule("synthetic-burst", 100, XaiverSyntheticSnapshots.TestBurstAction,
