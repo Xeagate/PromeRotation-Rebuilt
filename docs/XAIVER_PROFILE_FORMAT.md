@@ -73,3 +73,10 @@ A document passing synthetic tests is not proof of correct gameplay behavior. A 
 ## Explicit non-goals
 
 The format has no executable expressions, scripts, plugins, network references, memory addresses, action submission, target switching, movement commands or host-specific API bindings. Profile JSON is data only.
+
+
+## Real action-data provenance gate
+
+Real job action IDs must not be guessed or copied from an unlicensed rotation implementation. Before a real profile is authored, each action entry must be paired with a source record containing an HTTPS source URI, retrieval timestamp in UTC, explicit game patch, client distribution, terms/license metadata and a SHA-256 digest. XaiverActionDataCatalog.Validate checks those fields, job/action uniqueness, required level bounds and source references. The catalog validator is a metadata-integrity gate; it does not itself establish that a source is authoritative or that a game action behaves as described. Human review and patch-specific regression fixtures remain required.
+
+Synthetic IDs in tests and examples are explicitly test-only and must never be presented as real game action data.
