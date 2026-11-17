@@ -43,6 +43,11 @@ internal static class XaiverProfileDocumentTests
             registry.Jobs.Single(job => job.Id == "PLD").Status != XaiverImplementationStatus.Prototype)
             throw new Exception("A loaded profile did not pass its regression gate and register as Prototype.");
 
+        var jsonLoaded = XaiverProfileDocumentLoader.LoadJson(JsonSerializer.Serialize(document));
+        if (!jsonLoaded.IsValid || jsonLoaded.Profile is null ||
+            jsonLoaded.Profile.RegressionScenarios.Count != 1)
+            throw new Exception("A valid serialized JSON profile did not load successfully.");
+
         var wrongSchema = XaiverProfileDocumentLoader.Load(document with { SchemaVersion = 999 });
         if (wrongSchema.IsValid || wrongSchema.Profile is not null ||
             !wrongSchema.Errors.Any(error => error.Contains("schema", StringComparison.OrdinalIgnoreCase)))
