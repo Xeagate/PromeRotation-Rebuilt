@@ -59,6 +59,17 @@ public static class ExtensionArtifactVerifier
 
         try
         {
+            if (!Directory.Exists(root))
+            {
+                errors.Add("Extension root directory does not exist.");
+                return new(false, errors.AsReadOnly(), null);
+            }
+            if ((File.GetAttributes(root) & FileAttributes.ReparsePoint) != 0)
+            {
+                errors.Add("Symbolic links and reparse points are not accepted for the extension root.");
+                return new(false, errors.AsReadOnly(), null);
+            }
+
             var current = root;
             foreach (var segment in Path.GetRelativePath(root, artifact)
                          .Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries))
