@@ -262,7 +262,7 @@ public static class XaiverProfileDocumentLoader
     {
         if (values is null)
             return;
-        if (values.Contains(0))
+        if (values.Contains(0u))
             errors.Add($"{label} cannot contain status ID zero.");
         if (values.Distinct().Count() != values.Length)
             errors.Add($"{label} cannot contain duplicate status IDs.");
