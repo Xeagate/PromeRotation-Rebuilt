@@ -9,6 +9,8 @@ This repository now contains an independently authored, read-only Xaiver Dalamud
 - Uses Dalamud service injection for the plugin interface, command manager and plugin log.
 - Registers and removes the `/xaiver` command.
 - Registers and removes the main UI draw callback.
+- Exposes a settings window through Dalamud's configuration UI entry point.
+- Persists the user's advanced-diagnostics display preference using the plugin configuration store.
 - Links the host-neutral `RotationEngine` project.
 - Declares plugin metadata in the project file so the SDK/packaging targets can produce release metadata and distribution output.
 
@@ -19,7 +21,7 @@ This repository now contains an independently authored, read-only Xaiver Dalamud
 - It does not submit actions, move the player, inspect process memory, intercept packets, inject code, or bypass anti-cheat.
 - It does not add an activation code, license key, OTP, account login, entitlement check, or telemetry.
 
-The UI explicitly reports that the host snapshot and ACR registration are not connected. This is a loadable integration shell, not a completed rotation plugin.
+The UI explicitly reports that the host snapshot and ACR registration are not connected. The settings window can show or hide advanced diagnostics; this preference is persisted locally. This is a loadable integration shell, not a completed rotation plugin.
 
 ## Build
 
