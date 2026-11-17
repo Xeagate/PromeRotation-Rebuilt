@@ -1,6 +1,6 @@
 # Xaiver Machinist Default Preset — Independent Specification
 
-Status: **design preset / not yet an executable job rotation**  
+Status: **semantic intent planner implemented; game-action mapping and host integration remain blocked on verified patch-specific data**  
 Job: Machinist (MCH)  
 Preset key: `mch.default`  
 Preset version: `0.1.0-design`
@@ -78,7 +78,7 @@ The exact ordering among Drill, Air Anchor, Chainsaw, Excavator, Full Metal Fiel
 
 The default preset does not ship a fixed scripted opener yet. An opener is patch-, level-, encounter-, latency- and party-buff-sensitive. The initial default is a conservative priority-based ramp-up. Scripted openers can be added as separately versioned presets after their action sequence and regression scenarios are independently validated.
 
-## Required runtime data before activation
+## Current Xaiver implementation\n\n`src/RotationEngine/XaiverMachinistPlanner.cs` now implements a host-neutral semantic planner and `XaiverMachinistPlannerTests` covers single-target/AoE selection, Overheat continuation, Reassemble intent, Wildfire, Hypercharge, Queen deployment, no-target safety, GCD readiness and invalid inputs. These tests use semantic flags only; they do not validate real game action IDs, potency, cooldowns, unlock levels, timing windows or client behavior. The planner is not registered as a live MCH rotation and cannot submit actions.\n\n## Required runtime data before activation
 
 - Verified action IDs, unlock levels, GCD classification, charges and cooldown semantics.
 - Verified MCH job gauge mapping for Heat and Battery.
