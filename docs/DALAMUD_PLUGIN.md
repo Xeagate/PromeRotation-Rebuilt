@@ -37,6 +37,24 @@ dotnet build src/DalamudPlugin/PromeRotation.Rebuilt.Dalamud.csproj --configurat
 
 The API 15 SDK uses the Dalamud MSBuild SDK and its packaging targets. In the current CI build, release output is verified under `bin/Release`, including `Xaiver.Dalamud.dll`, the generated `Xaiver.Dalamud.json` manifest and `Xaiver.Dalamud/latest.zip`.
 
+## Local development install
+
+The API 15 CI workflow proves the shell compiles and packages; it does not prove it has been loaded inside a running game client. For a local development load, follow the public SamplePlugin procedure:
+
+1. Build the project in Release mode and locate the generated plugin DLL and its adjacent manifest in the SDK output directory.
+2. Start the intended XIVLauncher/Dalamud client once so its development settings are initialized.
+3. Open Dalamud settings with `/xlsettings`, then add the full plugin DLL path under **Experimental → Dev Plugin Locations**.
+4. Open the plugin installer with `/xlplugins`, then use **Dev Tools → Installed Dev Plugins** to enable Xaiver.
+5. Use `/xaiver` to open the read-only status panel. Open the Dalamud configuration UI to change the advanced-diagnostics preference.
+
+The Dev Plugin Locations entry is retained by Dalamud; it does not require copying the plugin into the official plugin repository. Menu labels may vary by client build.
+
+**Important:** CI packaging is not an in-game compatibility test. Xaiver has not yet been verified against the user's intended Taiwan client or registered with PromeRotation as an ACR.
+
+## AI-assisted development and publishing
+
+The Dalamud developer documentation requires plugin authors to review its AI Usage Policy. That policy rejects entirely AI-generated submissions and requires disclosure of AI use. This repository has been developed with AI assistance; do not submit it to the official Dalamud repository as-is. A human maintainer must review, materially author or revise the implementation, verify licensing and disclose AI assistance according to the current policy before any submission is considered.
+
 ## Upstream references and licensing
 
 - [DalamudPackager](https://github.com/goatcorp/DalamudPackager) documents manifest generation and ZIP packaging.
