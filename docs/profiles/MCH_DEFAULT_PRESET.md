@@ -126,3 +126,5 @@ Source: https://na.finalfantasyxiv.com/jobguide/machinist/ (official job guide; 
 - Prefer the Excavator follow-up when its ready state is present because the official guide describes Chain Saw changing into Excavator during that proc.
 - Reassemble selection excludes Full Metal Field because the official guide explicitly says that action is not affected by Reassemble.
 - Gauss Round and Ricochet are held by default unless the normalized state reports their charge cap is reached; the optional free-spend setting disables that reserve policy.
+
+- Barrel Stabilizer is modeled as granting the official `Hypercharged` status (and its Full Metal Machinist follow-up), not as directly generating Heat. The planner only requests it when the normalized snapshot says the status is absent.
