@@ -25,7 +25,8 @@
 - [x] Deterministic smoke coverage for core transitions.
 - [x] Strict timeline JSON loader with schema/version, category, duplicate-id and duration-boundary validation.
 - [x] Deterministic timeline start/end occurrence orchestration with stable same-time ordering.
-- [ ] Combat-state bindings and richer exported scenario reports.
+- [x] Deterministic scenario summary with category counts and JSON/CSV occurrence exports.
+- [ ] Combat-state bindings and richer state-diff reports.
 
 ## P3 — Spatial analysis
 - [x] Circle, rectangle, donut, cone and polygon geometry contracts.
