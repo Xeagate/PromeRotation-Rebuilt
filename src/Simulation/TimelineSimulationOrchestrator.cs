@@ -9,6 +9,7 @@ public enum TimelineEffectKind
 
 /// <summary>
 /// Explicitly maps a timeline event to a synthetic simulation effect.
+/// Multiple bindings may target one event; their input order is the execution order.
 /// Timeline categories never imply effects on their own.
 /// </summary>
 public sealed record TimelineEffectBinding(
@@ -40,7 +41,8 @@ public sealed record TimelineSimulationResult(
     IReadOnlyList<TimelineSimulationTrace> Trace);
 
 /// <summary>
-/// Runs an explicitly bound timeline against a deterministic offline simulation engine.
+/// Runs explicitly bound effects against a deterministic offline simulator.
+/// Effects execute in binding declaration order at the event's start boundary.
 /// It does not infer effects from labels/categories or connect to a game host.
 /// </summary>
 public static class TimelineSimulationOrchestrator
@@ -58,7 +60,7 @@ public static class TimelineSimulationOrchestrator
             throw new ArgumentException("Simulation clock must equal the scenario start time.", nameof(startAt));
 
         var eventsById = document.Events.ToDictionary(item => item.Id, StringComparer.Ordinal);
-        var bindingsById = new Dictionary<string, TimelineEffectBinding>(StringComparer.Ordinal);
+        var bindingsById = new Dictionary<string, List<TimelineEffectBinding>>(StringComparer.Ordinal);
         foreach (var binding in bindings)
         {
             ArgumentNullException.ThrowIfNull(binding);
@@ -66,13 +68,18 @@ public static class TimelineSimulationOrchestrator
                 throw new ArgumentException($"Binding references an unknown timeline event: '{binding.EventId}'.", nameof(bindings));
             if (!Enum.IsDefined(binding.Effect))
                 throw new ArgumentOutOfRangeException(nameof(bindings), $"Unsupported effect: {binding.Effect}.");
-            if (!bindingsById.TryAdd(binding.EventId, binding))
-                throw new ArgumentException($"Multiple effect bindings target timeline event '{binding.EventId}'.", nameof(bindings));
             if ((binding.Effect == TimelineEffectKind.UseAction ||
                  binding.Effect == TimelineEffectKind.ApplyStatus) && binding.TargetId == 0)
                 throw new ArgumentOutOfRangeException(nameof(bindings), "Action and status target ids must be non-zero.");
             if (binding.Effect == TimelineEffectKind.ApplyStatus && binding.Stacks < 1)
                 throw new ArgumentOutOfRangeException(nameof(bindings), "Status stacks must be positive.");
+
+            if (!bindingsById.TryGetValue(binding.EventId, out var eventBindings))
+            {
+                eventBindings = new List<TimelineEffectBinding>();
+                bindingsById.Add(binding.EventId, eventBindings);
+            }
+            eventBindings.Add(binding);
         }
 
         var trace = new List<TimelineSimulationTrace>();
@@ -83,37 +90,26 @@ public static class TimelineSimulationOrchestrator
         {
             engine.AdvanceTo(occurrence.At);
             var before = Capture(engine);
-            var outcome = occurrence.IsStart ? "started" : "ended";
+            var outcomes = new List<string> { occurrence.IsStart ? "started" : "ended" };
 
-            if (occurrence.IsStart && bindingsById.TryGetValue(occurrence.EventId, out var binding))
+            if (occurrence.IsStart && bindingsById.TryGetValue(occurrence.EventId, out var eventBindings))
             {
+                outcomes.Clear();
                 var timelineEvent = eventsById[occurrence.EventId];
-                switch (binding.Effect)
+                foreach (var binding in eventBindings)
                 {
-                    case TimelineEffectKind.UseAction:
-                        outcome = engine.TryUseAction(binding.TargetId) ? "action-used" : "action-rejected";
-                        break;
-                    case TimelineEffectKind.ApplyStatus:
-                        engine.ApplyStatus(
-                            binding.TargetId,
-                            binding.Stacks,
-                            startAt.AddSeconds(timelineEvent.StartSeconds + timelineEvent.DurationSeconds));
-                        outcome = "status-applied";
-                        break;
-                    case TimelineEffectKind.SetGlobalCooldown:
-                        engine.SetGlobalCooldown(
-                            startAt.AddSeconds(timelineEvent.StartSeconds + timelineEvent.DurationSeconds));
-                        outcome = "global-cooldown-set";
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException(nameof(bindings), $"Unsupported effect: {binding.Effect}.");
+                    var outcome = Apply(binding, timelineEvent, startAt, engine);
+                    outcomes.Add(outcome);
+                    if (outcome == "action-rejected") rejected++;
+                    else applied++;
                 }
-
-                if (outcome == "action-rejected") rejected++;
-                else applied++;
             }
 
-            trace.Add(new TimelineSimulationTrace(occurrence, outcome, before, Capture(engine)));
+            trace.Add(new TimelineSimulationTrace(
+                occurrence,
+                string.Join(";", outcomes),
+                before,
+                Capture(engine)));
         }
 
         var finishedAt = startAt.AddSeconds(document.DurationSeconds);
@@ -126,6 +122,31 @@ public static class TimelineSimulationOrchestrator
             rejected,
             Capture(engine),
             trace);
+    }
+
+    private static string Apply(
+        TimelineEffectBinding binding,
+        TimelineScenarioEvent timelineEvent,
+        DateTimeOffset startAt,
+        SimulationEngine engine)
+    {
+        switch (binding.Effect)
+        {
+            case TimelineEffectKind.UseAction:
+                return engine.TryUseAction(binding.TargetId) ? "action-used" : "action-rejected";
+            case TimelineEffectKind.ApplyStatus:
+                engine.ApplyStatus(
+                    binding.TargetId,
+                    binding.Stacks,
+                    startAt.AddSeconds(timelineEvent.StartSeconds + timelineEvent.DurationSeconds));
+                return "status-applied";
+            case TimelineEffectKind.SetGlobalCooldown:
+                engine.SetGlobalCooldown(
+                    startAt.AddSeconds(timelineEvent.StartSeconds + timelineEvent.DurationSeconds));
+                return "global-cooldown-set";
+            default:
+                throw new ArgumentOutOfRangeException(nameof(binding), $"Unsupported effect: {binding.Effect}.");
+        }
     }
 
     private static SimulationStateView Capture(SimulationEngine engine)
