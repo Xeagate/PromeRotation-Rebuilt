@@ -10,6 +10,7 @@ Reviewed 2026-11-17. This is an engineering review, not legal advice.
 | PromeRotation/RotationTemplate | C# ACR starter template; README attributes extraction to LccMch | No license declared | Do not copy template source |
 | PromeRotation/PromeRotation-SDK | API15 compile-time reference package and NuGet packaging | Special restrictions; not a source license | Evaluate only within its stated compile-time ACR/extension purpose and dependency terms |
 | PromeRotation/PromeRotation-CommunityRegistry | Community ACR/plugin registry | No license declared | Create an independent registry format |
+| MilkVio/MirukuACR | API15 high-end ACR bundle, including tank, healer and DPS job folders | No GitHub license metadata or root LICENSE found in reviewed tree | Do not copy or redistribute source/binaries; see [MirukuACR review](MIRUKU_ACR_REVIEW.md) |
 
 ## Key findings
 
