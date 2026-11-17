@@ -11,6 +11,10 @@ Reviewed 2026-11-17 against the public API15 SDK branch and public documentation
 - The SDK license says its PromeRotation binary references are for compiling PromeRotation ACRs/extensions. It does not license PromeRotation source code; PromeRotation assemblies remain proprietary.
 - Third-party reference assemblies carry their own terms, including AGPL-3.0 for Dalamud-derived references. Do not redistribute these binaries as part of this project.
 
+## MirukuACR default ACR integration
+
+The public `MilkVio/MirukuACR` repository was reviewed separately. GitHub reports no license and the inspected default-branch tree contains no root `LICENSE`. Its README, release manifest and source-tree job folders disagree on job coverage. The README credits RyougiS for SCH/AST/SGE and MilkVio for the other listed jobs. No source, binary, assets or implementation has been copied. A real port requires written rights-holder permission or an independent feature specification, plus a verified PromeRotation ACR entry-point contract. Details: [MIRUKU_ACR_REVIEW.md](MIRUKU_ACR_REVIEW.md).
+
 ## Public documentation coverage
 
 The public documentation tree contains some usable references for game state, party/target helpers, drawing, and event subscriptions. However, the following relevant sections are placeholders or do not currently expose a complete, verifiable contract in the reviewed tree:
