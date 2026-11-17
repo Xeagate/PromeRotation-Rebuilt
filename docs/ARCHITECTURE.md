@@ -35,7 +35,7 @@ Spatial Geometry -> safe-zone scoring -> offline A* path preview
 - Equal-time starts are ordered before ends; events with the same boundary type retain source order.
 - Occurrences are descriptive by default. Explicit event-id bindings may apply synthetic action use, status application or GCD windows; event categories never imply behavior.
 - Each boundary captures before/after action-charge, status-stack and GCD state, and records applied/rejected outcomes.
-- Deterministic scenario summaries export JSON or RFC 4180-style CSV.
+- Deterministic scenario summaries export JSON or RFC 4180-style CSV; full simulation traces also export per-boundary before/after state in JSON/CSV.
 
 ## Spatial
 - Independent 2D primitives: circle, axis-aligned rectangle, donut, cone and simple polygon.
