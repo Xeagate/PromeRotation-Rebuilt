@@ -262,6 +262,34 @@ var movingLater = movingHazard.At(DateTimeOffset.UnixEpoch.AddSeconds(3));
 if (!movingNow.Contains(new Vec2(2, 5)) || !movingLater.Contains(new Vec2(5, 5)) ||
     movingLater.Contains(new Vec2(2, 5)))
     throw new Exception("Moving hazard prediction did not translate the circle at the requested time.");
+var piecewiseHazard = new PiecewiseLinearCircleHazard(
+    new[]
+    {
+        new HazardWaypoint(DateTimeOffset.UnixEpoch, new Vec2(0, 0)),
+        new HazardWaypoint(DateTimeOffset.UnixEpoch.AddSeconds(2), new Vec2(4, 0)),
+        new HazardWaypoint(DateTimeOffset.UnixEpoch.AddSeconds(4), new Vec2(4, 4))
+    }, 0.5);
+if (piecewiseHazard.At(DateTimeOffset.UnixEpoch.AddSeconds(1)).Center != new Vec2(2, 0) ||
+    piecewiseHazard.At(DateTimeOffset.UnixEpoch.AddSeconds(3)).Center != new Vec2(4, 2) ||
+    piecewiseHazard.At(DateTimeOffset.UnixEpoch.AddSeconds(8)).Center != new Vec2(4, 4))
+    throw new Exception("Piecewise-linear hazard interpolation or endpoint behavior is incorrect.");
+var piecewiseSafe = new MovingHazardPlanner().FindBestPoint(
+    new ArenaBounds(-2, -2, 6, 6), new IMovingCircleHazard[] { piecewiseHazard },
+    DateTimeOffset.UnixEpoch.AddSeconds(3), 1);
+if (piecewiseSafe is null || piecewiseHazard.At(DateTimeOffset.UnixEpoch.AddSeconds(3)).Contains(piecewiseSafe.Position))
+    throw new Exception("Safe-zone planner did not evaluate the piecewise hazard at the requested time.");
+try
+{
+    _ = new PiecewiseLinearCircleHazard(
+        new[]
+        {
+            new HazardWaypoint(DateTimeOffset.UnixEpoch, new Vec2(0, 0)),
+            new HazardWaypoint(DateTimeOffset.UnixEpoch, new Vec2(1, 0))
+        }, 1);
+    throw new Exception("Piecewise hazard accepted duplicate waypoint timestamps.");
+}
+catch (ArgumentException) { }
+
 var futureSafePoint = new MovingHazardPlanner().FindBestPoint(
     new ArenaBounds(0, 0, 10, 10), new[] { movingHazard },
     DateTimeOffset.UnixEpoch.AddSeconds(3), 1);
