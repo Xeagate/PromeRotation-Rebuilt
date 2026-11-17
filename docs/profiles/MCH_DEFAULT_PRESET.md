@@ -104,3 +104,10 @@ This document is a design preset only. It must not be shown as a working rotatio
 - [ ] Add real-data regression fixtures for supported patch/client combinations.
 - [ ] Integrate the preset selector into the Xaiver settings UI.
 - [ ] Verify approved host lifecycle and compatibility before any live integration.
+
+
+### Semantic planner policy refinements
+
+- Wildfire respects the default burst-alignment gate and waits unless the normalized snapshot reports an active burst window.
+- The planner returns the semantic tool intent selected for Reassemble, rather than an ambiguous prepared-tool marker alone.
+- Hypercharge and Queen deployment remain eligible at high gauge values so the overcap guard does not accidentally block spending the resource.
