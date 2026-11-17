@@ -28,7 +28,7 @@ const server = createServer(async (req, res) => {
 
   try {
     const pathname = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname)
-    const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\\/+/, '')
+    const relative = pathname === '/' ? 'index.html' : pathname.slice(1)
     const file = path.resolve(root, relative)
     if (!file.startsWith(root + path.sep)) throw new Error('Forbidden')
     const body = await readFile(file)
