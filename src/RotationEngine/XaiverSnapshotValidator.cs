@@ -46,6 +46,35 @@ public static class XaiverSnapshotValidator
         if (snapshot.TargetStatuses is null || snapshot.TargetStatuses.Contains(0))
             errors.Add("Target statuses must be present and cannot contain status ID zero.");
 
+        ValidatePercent(snapshot.PlayerHpPercent, "Player HP", errors);
+        ValidatePercent(snapshot.TargetHpPercent, "Target HP", errors);
+        if (snapshot.TargetDistance is { } distance && (!double.IsFinite(distance) || distance < 0))
+            errors.Add("Target distance must be finite and non-negative.");
+
+        ValidateNumericMap(snapshot.Resources, "Resource", errors);
+        ValidateNumericMap(snapshot.Gauge, "Gauge", errors);
+
         return errors.AsReadOnly();
+    }
+
+    private static void ValidatePercent(double? value, string label, ICollection<string> errors)
+    {
+        if (value is { } percent && (!double.IsFinite(percent) || percent < 0 || percent > 100))
+            errors.Add($"{label} percentage must be finite and between 0 and 100.");
+    }
+
+    private static void ValidateNumericMap(
+        IReadOnlyDictionary<string, double>? values,
+        string label,
+        ICollection<string> errors)
+    {
+        if (values is null)
+            return;
+
+        foreach (var (key, value) in values)
+        {
+            if (string.IsNullOrWhiteSpace(key) || !double.IsFinite(value) || value < 0)
+                errors.Add($"{label} '{key}' must have a name and a finite non-negative value.");
+        }
     }
 }
