@@ -23,7 +23,9 @@
 - [x] Refresh-safe status expiry.
 - [x] Explainable resolver trace.
 - [x] Deterministic smoke coverage for core transitions.
-- [ ] Full timeline-to-combat event orchestration and richer reports.
+- [x] Strict timeline JSON loader with schema/version, category, duplicate-id and duration-boundary validation.
+- [x] Deterministic timeline start/end occurrence orchestration with stable same-time ordering.
+- [ ] Combat-state bindings and richer exported scenario reports.
 
 ## P3 — Spatial analysis
 - [x] Circle, rectangle, donut, cone and polygon geometry contracts.
