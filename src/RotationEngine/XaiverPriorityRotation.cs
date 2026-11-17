@@ -96,9 +96,9 @@ public sealed class XaiverPriorityRotation
                 continue;
             }
 
-            if (!action.IsUsable)
+            if (!action.IsUsable || (action.MaximumCharges > 0 && action.Charges == 0))
             {
-                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is not usable."));
+                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is not usable or has no remaining charges."));
                 continue;
             }
 
