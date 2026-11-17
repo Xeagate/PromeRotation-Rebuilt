@@ -80,6 +80,45 @@ internal static class XaiverAcrFoundationTests
             !invalidResult.Message.Contains("Rejected", StringComparison.Ordinal))
             throw new Exception("Xaiver registry did not reject an unavailable action returned by a resolver.");
 
+
+        var fixture = XaiverSyntheticSnapshots.Create(
+            job: "PLD",
+            playerStatuses: new[] { XaiverSyntheticSnapshots.TestDamageBuff },
+            targetStatuses: new[] { XaiverSyntheticSnapshots.TestTargetDebuff });
+        if (XaiverSnapshotValidator.Validate(fixture).Count != 0 ||
+            !fixture.PlayerStatuses.Contains(XaiverSyntheticSnapshots.TestDamageBuff) ||
+            !fixture.TargetStatuses.Contains(XaiverSyntheticSnapshots.TestTargetDebuff))
+            throw new Exception("Xaiver synthetic snapshot fixture did not produce a valid deterministic snapshot.");
+
+        var invalidCooldown = fixture with { GlobalCooldownRemainingSeconds = double.NaN };
+        if (XaiverSnapshotValidator.Validate(invalidCooldown).Count == 0)
+            throw new Exception("Xaiver snapshot validator accepted a NaN global cooldown.");
+        var invalidCharges = fixture with
+        {
+            Actions = new Dictionary<uint, ActionSnapshot>
+            {
+                [XaiverSyntheticSnapshots.TestBasicAction] =
+                    new(XaiverSyntheticSnapshots.TestBasicAction, true, true, 0, 2, 1, true)
+            }
+        };
+        if (XaiverSnapshotValidator.Validate(invalidCharges).Count == 0)
+            throw new Exception("Xaiver snapshot validator accepted charges above the maximum.");
+
+        var invalidSnapshotRegistry = new XaiverAcrRegistry();
+        var invalidSnapshotResult = invalidSnapshotRegistry.Resolve(new RotationContext(
+            invalidCooldown, new Dictionary<string, bool>()));
+        if (invalidSnapshotResult.HasImplementation || invalidSnapshotResult.Decision is not null ||
+            !invalidSnapshotResult.Message.Contains("invalid combat snapshot", StringComparison.Ordinal))
+            throw new Exception("Xaiver registry did not reject an invalid snapshot before resolver dispatch.");
+
+        var invalidPriority = new XaiverPriorityRotation(new[]
+        {
+            new XaiverActionRule("synthetic-basic", 1, XaiverSyntheticSnapshots.TestBasicAction, "Test only.")
+        });
+        if (invalidPriority.Evaluate(new RotationContext(
+            invalidCooldown, new Dictionary<string, bool>())) is not null)
+            throw new Exception("Xaiver priority evaluator accepted an invalid snapshot.");
+
         try
         {
             registry.Register("PLD", _ => null);
