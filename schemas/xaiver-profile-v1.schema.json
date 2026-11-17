@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://xeagate.github.io/PromeRotation-Rebuilt/schemas/xaiver-profile-v1.schema.json",
+  "$id": "urn:xaiver:schema:job-profile:1",
   "title": "Xaiver Job Profile",
   "description": "Declarative, host-neutral Xaiver profile data. This schema does not authorize live game control.",
   "type": "object",
