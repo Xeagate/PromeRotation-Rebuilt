@@ -307,13 +307,6 @@ var piecewiseSafe = new MovingHazardPlanner().FindBestPoint(
     DateTimeOffset.UnixEpoch.AddSeconds(3), 1);
 if (piecewiseSafe is null || piecewiseHazard.At(DateTimeOffset.UnixEpoch.AddSeconds(3)).Contains(piecewiseSafe.Position))
     throw new Exception("Safe-zone planner did not evaluate the piecewise hazard at the requested time.");
-var piecewiseTemporalPath = temporalPlanner.FindPath(
-    new Vec2(1, 2), new Vec2(9, 2), temporalBounds,
-    Array.Empty<IShape2D>(), new IMovingCircleHazard[] { piecewiseHazard },
-    DateTimeOffset.UnixEpoch, 1, TimeSpan.FromSeconds(1), 12);
-if (piecewiseTemporalPath is null || piecewiseTemporalPath[^1] != new Vec2(9, 2))
-    throw new Exception("Time-expanded route planner did not accept a piecewise-linear hazard trajectory.");
-
 try
 {
     _ = new PiecewiseLinearCircleHazard(
@@ -333,6 +326,12 @@ if (futureSafePoint is null || movingLater.Contains(futureSafePoint.Position))
     throw new Exception("Moving hazard planner selected a point inside a predicted future hazard.");
 var temporalPlanner = new TimeExpandedPathPlanner();
 var temporalBounds = new ArenaBounds(0, 0, 10, 4);
+var piecewiseTemporalPath = temporalPlanner.FindPath(
+    new Vec2(1, 2), new Vec2(9, 2), temporalBounds,
+    Array.Empty<IShape2D>(), new IMovingCircleHazard[] { piecewiseHazard },
+    DateTimeOffset.UnixEpoch, 1, TimeSpan.FromSeconds(1), 12);
+if (piecewiseTemporalPath is null || piecewiseTemporalPath[^1] != new Vec2(9, 2))
+    throw new Exception("Time-expanded route planner did not accept a piecewise-linear hazard trajectory.");
 var crossingHazard = new MovingCircleHazard(
     new Vec2(5, 0), new Vec2(0, 1), 0.65, DateTimeOffset.UnixEpoch);
 var temporalPath = temporalPlanner.FindPath(
