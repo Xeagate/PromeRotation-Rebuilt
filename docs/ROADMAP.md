@@ -34,7 +34,8 @@
 - [x] Synthetic arena safe-zone scoring.
 - [x] Offline A* grid path preview.
 - [x] Synthetic geometry/path smoke tests.
-- [ ] More sophisticated moving hazards and arena-specific fixtures.
+- [x] Constant-velocity moving-circle prediction and time-specific safe-zone scoring.
+- [ ] More sophisticated moving hazards (nonlinear paths, time-expanded route planning) and arena-specific fixtures.
 
 ## P4 — Host adapter feasibility
 - [x] Review API15 SDK package target and compile-time-only scope.
