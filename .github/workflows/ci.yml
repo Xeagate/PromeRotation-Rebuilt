@@ -19,6 +19,35 @@ jobs:
         with:
           node-version: 22
       - run: node --test web/tests/*.test.mjs
+  dalamud-api15:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Provision Dalamud development files
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile latest.zip
+          $devPath = Join-Path $env:AppData "XIVLauncher\\addon\\Hooks\\dev"
+          New-Item -ItemType Directory -Force -Path $devPath | Out-Null
+          Expand-Archive -Force latest.zip $devPath
+      - name: Build API 15 plugin shell
+        run: dotnet build src/DalamudPlugin/PromeRotation.Rebuilt.Dalamud.csproj --configuration Release
+      - name: Verify plugin assembly
+        shell: pwsh
+        run: |
+          $assembly = Get-ChildItem "src/DalamudPlugin/bin/x64/Release" -Filter "PromeRotation.Rebuilt.Dalamud.dll" -Recurse | Select-Object -First 1
+          if (-not $assembly) { throw "Dalamud API 15 plugin assembly was not produced." }
+          Write-Host "Built $($assembly.FullName)"
+      - name: Upload plugin build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: PromeRotation-Rebuilt-Dalamud-API15
+          path: src/DalamudPlugin/bin/x64/Release/**
+          if-no-files-found: error
+          retention-days: 3
   windows-smoke:
     runs-on: windows-latest
     steps:
