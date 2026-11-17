@@ -10,7 +10,7 @@ Build a first-party, host-neutral rotation system from independently authored co
 - Job definitions expose a stable abbreviation, display name, role and explicit implementation state.
 - Resolver registration is keyed by job abbreviation, rejects unknown jobs and duplicate registrations, and accepts only host-neutral `RotationContext` input. Registry output is checked against snapshot unlock, usability, cooldown and GCD state before a use-action decision is returned.
 - `XaiverPriorityRotation` evaluates deterministic priority rules against snapshot action availability (including remaining charges), cooldown/GCD readiness, player/target status requirements, forbidden statuses, in-combat/out-of-combat modes, HP/range/resource/gauge thresholds and user toggles. `EvaluateDetailed` returns the decision and ordered rejection/selection explanations for every visited rule.
-- `XaiverSnapshotValidator` rejects malformed timestamps, invalid cooldown/GCD values, mismatched action IDs, impossible charge counts, invalid status collections, out-of-range HP percentages, invalid target distance and non-finite resource/gauge values before resolver evaluation.
+- `XaiverSnapshotValidator` rejects malformed timestamps, invalid cooldown/GCD values, mismatched action IDs, impossible charge counts, invalid status collections, out-of-range HP percentages, invalid target distance and non-finite resource/gauge values before resolver evaluation.\n- `ICombatSnapshotSource` is a read-only host-neutral boundary. `XaiverSnapshotSourceGuard` rejects unavailable, malformed, future-dated and stale snapshots before resolver evaluation; it does not retain host-owned objects or expose action/movement methods.
 - Generic snapshots can carry player/target HP percentages, target distance, named resource values and named job-gauge values; rules can apply thresholds without assuming real game IDs or undocumented data.
 - `XaiverSyntheticSnapshots` provides invented, deterministic test-only action/status IDs for repeatable scenarios.
 - Resolution returns a structured result that distinguishes an implemented resolver with no decision from a job that has no implementation.
@@ -27,7 +27,7 @@ The registry is not an ACR host entry point. It does not discover or call PromeR
 2. **Synthetic host fixtures** — authored snapshots for each supported capability; no game client required.
 3. **Rotation primitives** — target selection policy, resource thresholds, cooldown planning, GCD/oGCD windows, combo and status predicates, all operating on immutable snapshots.
 4. **Job profiles** — implement one job at a time from independently written specifications and synthetic scenarios; each profile remains unavailable until its tests pass.
-5. **Adapter boundary** — define a narrow read-only host adapter only after the API15 host contract and permission model are verified.
+5. **Adapter boundary** — the host-neutral read-only `ICombatSnapshotSource` contract is implemented. A host-specific adapter remains blocked until the public API15 contract, target client distribution and permission model are verified. See [API15 compatibility audit](PROMEROTATION_API15_COMPATIBILITY.md).
 6. **ACR registration** — implement a real host entry point only when the supported public contract is known and compatible.
 7. **Release qualification** — Windows build, deterministic regression suite, host compatibility tests in an approved environment, artifact and manifest verification.
 
@@ -42,4 +42,4 @@ A job is not marked available merely because a folder or profile class exists. I
 
 ## Default ACR status
 
-**Not integrated yet.** The current project has a loadable read-only Dalamud shell and a host-neutral resolver registry. It does not yet register with PromeRotation. ACR registration and live game integration remain blocked until the host's public entry-point contract, SDK terms and permitted read surface are verified.
+**Not integrated yet.** The current project has a loadable read-only Dalamud shell, a host-neutral resolver registry and a validated read-only snapshot-source boundary. Public PromeRotation API documentation currently describes the ACR section as a skeleton rather than a finalized contract. The reviewed API15 SDK README targets the China client, while the Taiwan/Traditional Chinese SDK listing reviewed is API13. See [API15 compatibility audit](PROMEROTATION_API15_COMPATIBILITY.md). The project does not yet register with PromeRotation. ACR registration and live game integration remain blocked until the host's public entry-point contract, SDK terms and permitted read surface are verified.
