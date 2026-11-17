@@ -21,8 +21,7 @@ public static class XaiverActionReadiness
             return Reject("Action is not unlocked.", out reason);
         if (!action.IsUsable)
             return Reject("Action is not usable.", out reason);
-        if (action.MaximumCharges < 0 || action.Charges < 0 ||
-            (action.MaximumCharges > 0 && action.Charges > action.MaximumCharges))
+        if (action.MaximumCharges < 0 || action.Charges < 0 || action.Charges > action.MaximumCharges)
             return Reject("Action charge state is invalid.", out reason);
         if (action.MaximumCharges > 0 && action.Charges == 0)
             return Reject("Action has no remaining charges.", out reason);
