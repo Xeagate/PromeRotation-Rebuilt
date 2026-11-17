@@ -43,7 +43,7 @@ internal static class XaiverProfileDocumentTests
             registry.Jobs.Single(job => job.Id == "PLD").Status != XaiverImplementationStatus.Prototype)
             throw new Exception("A loaded profile did not pass its regression gate and register as Prototype.");
 
-        var jsonLoaded = XaiverProfileDocumentLoader.LoadJson(JsonSerializer.Serialize(document));
+        var jsonOptions = new JsonSerializerOptions();\n        jsonOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter(namingPolicy: null, allowIntegerValues: false));\n        var jsonLoaded = XaiverProfileDocumentLoader.LoadJson(JsonSerializer.Serialize(document, jsonOptions));
         if (!jsonLoaded.IsValid || jsonLoaded.Profile is null ||
             jsonLoaded.Profile.RegressionScenarios.Count != 1)
             throw new Exception("A valid serialized JSON profile did not load successfully.");
@@ -102,7 +102,7 @@ internal static class XaiverProfileDocumentTests
         if (malformedJson.IsValid || malformedJson.Errors.Count == 0)
             throw new Exception("Malformed profile JSON did not return a structured validation error.");
 
-        var unknownPropertyJson = JsonSerializer.Serialize(document)
+        var unknownPropertyJson = JsonSerializer.Serialize(document, jsonOptions)
             .Replace("\"SchemaVersion\"", "\"UnexpectedProperty\": 1, \"SchemaVersion\"", StringComparison.Ordinal);
         var unknownProperty = XaiverProfileDocumentLoader.LoadJson(unknownPropertyJson);
         if (unknownProperty.IsValid)
