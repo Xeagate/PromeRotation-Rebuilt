@@ -149,6 +149,25 @@ internal static class XaiverAcrFoundationTests
             !fixture.TargetStatuses.Contains(XaiverSyntheticSnapshots.TestTargetDebuff))
             throw new Exception("Xaiver synthetic snapshot fixture did not produce a valid deterministic snapshot.");
 
+
+        var emptyChargeSnapshot = XaiverSyntheticSnapshots.Create() with
+        {
+            Actions = new Dictionary<uint, ActionSnapshot>
+            {
+                [XaiverSyntheticSnapshots.TestBasicAction] =
+                    new(XaiverSyntheticSnapshots.TestBasicAction, true, true, 0, 0, 1, true),
+                [XaiverSyntheticSnapshots.TestBurstAction] =
+                    new(XaiverSyntheticSnapshots.TestBurstAction, true, false, 0, 0, 1, false)
+            }
+        };
+        var emptyChargeEvaluation = new XaiverPriorityRotation(new[]
+        {
+            new XaiverActionRule("empty-charge", 1, XaiverSyntheticSnapshots.TestBasicAction, "Must not resolve.")
+        }).EvaluateDetailed(new RotationContext(emptyChargeSnapshot, new Dictionary<string, bool>()));
+        if (emptyChargeEvaluation.Decision is not null ||
+            !emptyChargeEvaluation.Trace[0].Explanation.Contains("charges", StringComparison.OrdinalIgnoreCase))
+            throw new Exception("Xaiver priority evaluator accepted an action with zero remaining charges.");
+
         var enrichedSnapshot = fixture with
         {
             PlayerHpPercent = 35,
