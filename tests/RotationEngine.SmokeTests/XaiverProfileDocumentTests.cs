@@ -50,6 +50,12 @@ internal static class XaiverProfileDocumentTests
             jsonLoaded.Profile.RegressionScenarios.Count != 1)
             throw new Exception("A valid serialized JSON profile did not load successfully.");
 
+        var numericEnumJson = JsonSerializer.Serialize(document, jsonOptions)
+            .Replace("\"InCombat\"", "1", StringComparison.Ordinal);
+        var numericEnum = XaiverProfileDocumentLoader.LoadJson(numericEnumJson);
+        if (numericEnum.IsValid)
+            throw new Exception("Profile JSON accepted a numeric enum instead of its documented string value.");
+
         var wrongSchema = XaiverProfileDocumentLoader.Load(document with { SchemaVersion = 999 });
         if (wrongSchema.IsValid || wrongSchema.Profile is not null ||
             !wrongSchema.Errors.Any(error => error.Contains("schema", StringComparison.OrdinalIgnoreCase)))
