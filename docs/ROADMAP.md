@@ -54,12 +54,12 @@
 - [ ] Curved/nonlinear hazard models and arena-specific fixtures.
 
 ## P4 — Host adapter feasibility
-- [x] Review API15 SDK package target and compile-time-only scope.
+- [x] Review API15 SDK package target and compile-time-only scope.\n- [x] Audit official public ACR documentation, SDK branch/package version drift and regional client compatibility; document blockers.
 - [x] Review public documentation coverage and record missing host contracts.
 - [x] Add an independently authored, read-only Dalamud API 15 plugin shell using the public SamplePlugin lifecycle/service-injection pattern.
 - [x] Add a dedicated Windows CI build against provisioned Dalamud development files.
 - [ ] Obtain verified plugin lifecycle/ACR entry-point contracts and permission model.
-- [ ] Build an optional read-only adapter only after the blockers in [ADAPTER_BLOCKERS.md](ADAPTER_BLOCKERS.md) are resolved.
+- [x] Define a host-neutral read-only snapshot source contract with freshness and validation guard.\n- [ ] Build a host-specific read-only adapter only after the blockers in [ADAPTER_BLOCKERS.md](ADAPTER_BLOCKERS.md) and [PROMEROTATION_API15_COMPATIBILITY.md](PROMEROTATION_API15_COMPATIBILITY.md) are resolved.
 - [ ] Compatibility tests in an approved Windows/API15 host environment.
 - [ ] Do not add live action submission without explicit legal/technical approval.
 
@@ -77,7 +77,7 @@
 - [x] Record missing upstream license and prohibit source/binary copying pending permission.
 - [x] Rename the read-only Dalamud preview identity and command to Xaiver.
 - [ ] Obtain written redistribution permission or an independent feature specification.
-- [ ] Verify the PromeRotation API15 ACR registration contract and SDK terms.
+- [x] Audit the public PromeRotation API15 ACR documentation and record that the ACR category remains a skeleton without finalized signatures.\n- [ ] Verify a versioned PromeRotation ACR registration contract and SDK terms for the intended client distribution.
 - [ ] Implement independent synthetic host fixtures and rotation primitives (no live game integration).
 - [ ] Implement and test job rotations only after independent specifications and regression scenarios are authored.
 - [ ] Verify the public API15 ACR entry point and registration lifecycle before host integration.
