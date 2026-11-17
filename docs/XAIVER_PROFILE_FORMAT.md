@@ -62,7 +62,7 @@ The action ID below is deliberately synthetic and is **not** a real FFXIV skill 
 
 ## JSON Schema
 
-The editor-facing schema is published at [`schemas/xaiver-profile-v1.schema.json`](../schemas/xaiver-profile-v1.schema.json). The runtime loader remains authoritative and performs additional semantic checks, including duplicate rule/action IDs, matching job abbreviations, valid snapshots and expected-action presence.
+The editor-facing schema is published at [`schemas/xaiver-profile-v1.schema.json`](../schemas/xaiver-profile-v1.schema.json). The runtime loader remains authoritative and performs additional semantic checks, including duplicate rule names and duplicate action entries, matching job abbreviations, valid snapshots and expected-action presence.
 
 ## Loading and registration
 
