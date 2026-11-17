@@ -38,10 +38,18 @@ internal static class XaiverAcrFoundationTests
         if (priorityDecision?.ActionId != 7)
             throw new Exception("Xaiver priority rotation did not fall through a failed status predicate.");
 
-        var burstSnapshot = snapshot with { PlayerStatuses = new HashSet<uint> { 99 } };
+        var burstSnapshot = snapshot with
+        {
+            PlayerStatuses = new HashSet<uint> { 99 },
+            Actions = new Dictionary<uint, ActionSnapshot>
+            {
+                [7] = new(7, true, true, 0, 1, 1, false),
+                [9] = new(9, true, true, 0, 1, 1, false)
+            }
+        };
         var burstContext = new RotationContext(burstSnapshot, new Dictionary<string, bool>());
-        if (priorityRotation.Evaluate(burstContext)?.ActionId != 7)
-            throw new Exception("Xaiver priority rotation accepted an action absent from the snapshot.");
+        if (priorityRotation.Evaluate(burstContext)?.ActionId != 9)
+            throw new Exception("Xaiver priority rotation did not select the highest-priority eligible action.");
 
         var gcdSnapshot = snapshot with
         {
