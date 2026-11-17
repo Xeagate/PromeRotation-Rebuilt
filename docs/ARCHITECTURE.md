@@ -33,8 +33,9 @@ Spatial Geometry -> safe-zone scoring -> offline A* path preview
 - Local editor supports event editing, history, keyboard adjustments and validated import/export.
 - Timeline JSON is validated independently of the browser editor and expanded into deterministic start/end occurrences.
 - Equal-time starts are ordered before ends; events with the same boundary type retain source order.
-- Occurrences are descriptive only; a deterministic report summarizes categories and exports JSON or RFC 4180-style CSV.
-- Combat-state bindings and state-diff reports remain future work.
+- Occurrences are descriptive by default. Explicit event-id bindings may apply synthetic action use, status application or GCD windows; event categories never imply behavior.
+- Each boundary captures before/after action-charge, status-stack and GCD state, and records applied/rejected outcomes.
+- Deterministic scenario summaries export JSON or RFC 4180-style CSV.
 
 ## Spatial
 - Independent 2D primitives: circle, axis-aligned rectangle, donut, cone and simple polygon.
