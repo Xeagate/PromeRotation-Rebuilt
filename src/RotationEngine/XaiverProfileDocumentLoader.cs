@@ -215,6 +215,19 @@ public static class XaiverProfileDocumentLoader
 
                 try
                 {
+                    if (scenario.Snapshot.Actions is null)
+                    {
+                        errors.Add($"Scenario '{scenario.Name}' has no action collection.");
+                        continue;
+                    }
+
+                    var actionIds = new HashSet<uint>();
+                    foreach (var action in scenario.Snapshot.Actions)
+                    {
+                        if (action is null || action.ActionId == 0 || !actionIds.Add(action.ActionId))
+                            errors.Add($"Scenario '{scenario.Name}' contains a null, zero-ID or duplicate action entry.");
+                    }
+
                     var snapshot = ToSnapshot(scenario.Snapshot);
                     var snapshotErrors = XaiverSnapshotValidator.Validate(snapshot);
                     foreach (var error in snapshotErrors)
