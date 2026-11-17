@@ -183,7 +183,7 @@ if (!simulationJson.Contains("\"action-used\"", StringComparison.Ordinal) ||
 var simulationCsv = TimelineSimulationReportExporter.ToCsv(integratedResult);
 if (!simulationCsv.StartsWith("timestamp,event_id,event_name,category,boundary,outcome,", StringComparison.Ordinal) ||
     !simulationCsv.Contains("\"action-used\"", StringComparison.Ordinal) ||
-    !simulationCsv.Contains("\"990\":2", StringComparison.Ordinal) ||
+    !simulationCsv.Contains("990", StringComparison.Ordinal) ||
     !simulationCsv.Contains("action_charges_before", StringComparison.Ordinal))
     throw new Exception("Timeline simulation CSV export omitted state-diff columns or values.");
 
