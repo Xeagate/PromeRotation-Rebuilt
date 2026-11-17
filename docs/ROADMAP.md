@@ -26,7 +26,9 @@
 - [x] Strict timeline JSON loader with schema/version, category, duplicate-id and duration-boundary validation.
 - [x] Deterministic timeline start/end occurrence orchestration with stable same-time ordering.
 - [x] Deterministic scenario summary with category counts and JSON/CSV occurrence exports.
-- [ ] Combat-state bindings and richer state-diff reports.
+- [x] Explicit timeline bindings for synthetic action use, status application and GCD windows.
+- [x] Per-boundary before/after state snapshots and applied/rejected effect counts.
+- [ ] Richer state-diff reports and configurable effect sequences.
 
 ## P3 — Spatial analysis
 - [x] Circle, rectangle, donut, cone and polygon geometry contracts.
