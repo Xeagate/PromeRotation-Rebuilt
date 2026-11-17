@@ -106,6 +106,22 @@ internal static class XaiverProfileDocumentTests
         if (duplicateActions.IsValid)
             throw new Exception("A profile scenario with duplicate action IDs was accepted.");
 
+        var missingStatuses = XaiverProfileDocumentLoader.Load(document with
+        {
+            RegressionScenarios = new[]
+            {
+                document.RegressionScenarios[0] with
+                {
+                    Snapshot = document.RegressionScenarios[0].Snapshot with
+                    {
+                        PlayerStatuses = null!
+                    }
+                }
+            }
+        });
+        if (missingStatuses.IsValid)
+            throw new Exception("A profile scenario without status collections was accepted.");
+
         var malformedJson = XaiverProfileDocumentLoader.LoadJson("{ \"SchemaVersion\": 1, ");
         if (malformedJson.IsValid || malformedJson.Errors.Count == 0)
             throw new Exception("Malformed profile JSON did not return a structured validation error.");
