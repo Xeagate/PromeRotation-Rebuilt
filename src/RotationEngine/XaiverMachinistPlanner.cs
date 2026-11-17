@@ -47,7 +47,9 @@ public sealed record XaiverMachinistState(
     bool ComboAvailable,
     bool GaussRoundReady,
     bool RicochetReady,
-    bool BarrelStabilizerReady);
+    bool BarrelStabilizerReady,
+    bool GaussRoundAtChargeCap = false,
+    bool RicochetAtChargeCap = false);
 
 public sealed record XaiverMachinistOptions(
     bool AutoAoE = true,
@@ -60,8 +62,7 @@ public sealed record XaiverMachinistOptions(
     bool SpendChargesFreely = false,
     double HyperchargeHeatThreshold = 50,
     double QueenBatteryThreshold = 50,
-    double HeatOvercapGuard = 90,
-    double BatteryOvercapGuard = 90);
+    double HeatOvercapGuard = 90);
 
 public sealed record XaiverMachinistPlan(
     XaiverMachinistIntent GcdIntent,
@@ -139,7 +140,7 @@ public sealed class XaiverMachinistPlanner
             ogcd = XaiverMachinistIntent.UseWildfire;
             ogcdReason = "Wildfire is enabled and the target is valid.";
         }
-        else if (options.Overheat && state.HyperchargeReady &&
+        else if (options.Overheat && !state.OverheatActive && state.HyperchargeReady &&
                  state.Heat >= options.HyperchargeHeatThreshold)
         {
             ogcd = XaiverMachinistIntent.ActivateHypercharge;
@@ -156,23 +157,15 @@ public sealed class XaiverMachinistPlanner
             ogcd = XaiverMachinistIntent.UseBarrelStabilizer;
             ogcdReason = "Generate heat while preserving the configured overcap margin.";
         }
-        else if (state.GaussRoundReady)
+        else if (state.GaussRoundReady && (options.SpendChargesFreely || state.GaussRoundAtChargeCap))
         {
             ogcd = XaiverMachinistIntent.UseGaussRound;
             ogcdReason = "Use a ready charge while no higher-priority burst action is selected.";
         }
-        else if (state.RicochetReady)
+        else if (state.RicochetReady && (options.SpendChargesFreely || state.RicochetAtChargeCap))
         {
             ogcd = XaiverMachinistIntent.UseRicochet;
             ogcdReason = "Use a ready charge while no higher-priority burst action is selected.";
-        }
-
-        // Charge spending is deliberately conservative by default. This semantic
-        // planner cannot know the true charge cap until the adapter supplies it.
-        if (!options.SpendChargesFreely &&
-            ogcd is XaiverMachinistIntent.UseGaussRound or XaiverMachinistIntent.UseRicochet)
-        {
-            ogcdReason += " Charge-reserve policy remains conservative pending verified charge-cap data.";
         }
 
         return new(gcd, ogcd, gcdReason, ogcdReason, aoe, preparedToolIntent);
@@ -182,12 +175,21 @@ public sealed class XaiverMachinistPlanner
     {
         // Semantic preference only. Patch-specific potency, unlock and action
         // replacement validation must be supplied by the verified action catalog.
-        if (state.DrillReady) return XaiverMachinistIntent.UseDrill;
-        if (state.AirAnchorReady) return XaiverMachinistIntent.UseAirAnchor;
-        if (state.ExcavatorReady) return XaiverMachinistIntent.UseExcavator;
-        if (state.ChainsawReady) return XaiverMachinistIntent.UseChainsaw;
         if (state.FullMetalFieldReady) return XaiverMachinistIntent.UseFullMetalField;
-        if (!aoe && state.ExcavatorReady) return XaiverMachinistIntent.UseExcavator;
+        if (aoe)
+        {
+            if (state.ExcavatorReady) return XaiverMachinistIntent.UseExcavator;
+            if (state.ChainsawReady) return XaiverMachinistIntent.UseChainsaw;
+            if (state.DrillReady) return XaiverMachinistIntent.UseDrill;
+            if (state.AirAnchorReady) return XaiverMachinistIntent.UseAirAnchor;
+        }
+        else
+        {
+            if (state.DrillReady) return XaiverMachinistIntent.UseDrill;
+            if (state.AirAnchorReady) return XaiverMachinistIntent.UseAirAnchor;
+            if (state.ChainsawReady) return XaiverMachinistIntent.UseChainsaw;
+            if (state.ExcavatorReady) return XaiverMachinistIntent.UseExcavator;
+        }
         return XaiverMachinistIntent.None;
     }
 
@@ -212,10 +214,8 @@ public sealed class XaiverMachinistPlanner
         ValidateGauge(options.HyperchargeHeatThreshold, nameof(options.HyperchargeHeatThreshold));
         ValidateGauge(options.QueenBatteryThreshold, nameof(options.QueenBatteryThreshold));
         ValidateGauge(options.HeatOvercapGuard, nameof(options.HeatOvercapGuard));
-        ValidateGauge(options.BatteryOvercapGuard, nameof(options.BatteryOvercapGuard));
-        if (options.HeatOvercapGuard < options.HyperchargeHeatThreshold ||
-            options.BatteryOvercapGuard < options.QueenBatteryThreshold)
-            throw new ArgumentException("Overcap guards must not be below their corresponding spend thresholds.", nameof(options));
+        if (options.HeatOvercapGuard < options.HyperchargeHeatThreshold)
+            throw new ArgumentException("Heat overcap guard must not be below the Hypercharge spend threshold.", nameof(options));
     }
 
     private static void ValidateGauge(double value, string name)
