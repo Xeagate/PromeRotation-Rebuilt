@@ -26,6 +26,49 @@ if (evaluation.Trace.Count != 2 || evaluation.Trace[0].Matched || evaluation.Tra
 if (decision.ActionId != 100 || decision.Resolver != "primary")
     throw new Exception($"Unexpected decision: {decision}");
 
+var gcdBlockedSnapshot = snapshot with
+{
+    GlobalCooldownRemainingSeconds = 1.5,
+    Actions = new Dictionary<uint, ActionSnapshot>
+    {
+        [300] = new(300, true, true, 0, 1, 1, true),
+        [301] = new(301, true, true, 0, 1, 1, false)
+    }
+};
+var gcdBlockedPipeline = new ResolverPipeline(new IResolver[]
+{
+    new UsableActionResolver("gcd-action", 100, 300, "GCD action"),
+    new UsableActionResolver("off-gcd-action", 50, 301, "oGCD action")
+});
+var gcdBlockedEvaluation = gcdBlockedPipeline.EvaluateDetailed(
+    new RotationContext(gcdBlockedSnapshot, new Dictionary<string, bool>()));
+if (gcdBlockedEvaluation.Decision.ActionId != 301 ||
+    gcdBlockedEvaluation.Trace.Count != 2 ||
+    gcdBlockedEvaluation.Trace[0].Accepted ||
+    !gcdBlockedEvaluation.Trace[0].Reason.Contains("Global cooldown", StringComparison.Ordinal))
+    throw new Exception("Resolver pipeline did not reject a blocked GCD action and fall through to an available oGCD action.");
+
+var noChargesSnapshot = snapshot with
+{
+    Actions = new Dictionary<uint, ActionSnapshot>
+    {
+        [400] = new(400, true, true, 0, 0, 2, false),
+        [401] = new(401, true, true, 0, 1, 1, false)
+    }
+};
+var noChargesPipeline = new ResolverPipeline(new IResolver[]
+{
+    new UsableActionResolver("empty-charge-action", 100, 400, "empty charges"),
+    new UsableActionResolver("fallback-action", 50, 401, "fallback")
+});
+var noChargesEvaluation = noChargesPipeline.EvaluateDetailed(
+    new RotationContext(noChargesSnapshot, new Dictionary<string, bool>()));
+if (noChargesEvaluation.Decision.ActionId != 401 ||
+    noChargesEvaluation.Trace[0].Accepted ||
+    !noChargesEvaluation.Trace[0].Reason.Contains("remaining charges", StringComparison.Ordinal))
+    throw new Exception("Resolver pipeline did not reject an action with zero remaining charges.");
+
+
 var clock = new VirtualClock();
 clock.Advance(TimeSpan.FromSeconds(2));
 if (clock.Now != DateTimeOffset.UnixEpoch.AddSeconds(2))
