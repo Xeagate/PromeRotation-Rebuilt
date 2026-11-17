@@ -31,6 +31,10 @@ node --test web/tests/*.test.mjs
 - `schemas`: versioned JSON contracts.
 - `docs`: architecture, roadmap and provenance review.
 
+## Authentication and privacy
+
+PromeRotation-Rebuilt does not require its own activation code, license key, OTP, or account login. Core features are local-first; host/platform permissions remain respected. See [Authentication Policy](docs/AUTHENTICATION_POLICY.md).
+
 ## Principles
 
 1. Clean-room implementation; no unlicensed source or assets copied.
