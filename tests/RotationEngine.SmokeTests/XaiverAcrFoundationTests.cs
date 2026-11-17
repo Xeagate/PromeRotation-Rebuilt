@@ -27,6 +27,42 @@ internal static class XaiverAcrFoundationTests
         var resolved = registry.Resolve(context);
         if (!resolved.HasImplementation || resolved.Decision?.ActionId != 7)
             throw new Exception("Xaiver registry did not resolve the synthetic test profile.");
+
+        var priorityRotation = new XaiverPriorityRotation(new[]
+        {
+            new XaiverActionRule("burst", 100, 9, "Burst window.", RequiredPlayerStatuses: new HashSet<uint> { 99 }),
+            new XaiverActionRule("basic", 10, 7, "Safe fallback.")
+        });
+        var priorityContext = new RotationContext(snapshot, new Dictionary<string, bool>());
+        var priorityDecision = priorityRotation.Evaluate(priorityContext);
+        if (priorityDecision?.ActionId != 7)
+            throw new Exception("Xaiver priority rotation did not fall through a failed status predicate.");
+
+        var burstSnapshot = snapshot with { PlayerStatuses = new HashSet<uint> { 99 } };
+        var burstContext = new RotationContext(burstSnapshot, new Dictionary<string, bool>());
+        if (priorityRotation.Evaluate(burstContext)?.ActionId != 7)
+            throw new Exception("Xaiver priority rotation accepted an action absent from the snapshot.");
+
+        var gcdSnapshot = snapshot with
+        {
+            GlobalCooldownRemainingSeconds = 1,
+            Actions = new Dictionary<uint, ActionSnapshot>
+            {
+                [7] = new(7, true, true, 0, 1, 1, true)
+            }
+        };
+        if (priorityRotation.Evaluate(new RotationContext(gcdSnapshot, new Dictionary<string, bool>())) is not null)
+            throw new Exception("Xaiver priority rotation ignored an active GCD for a GCD action.");
+
+        var toggleRotation = new XaiverPriorityRotation(new[]
+        {
+            new XaiverActionRule("toggle", 1, 7, "Toggle-gated action.",
+                RequiredToggles: new Dictionary<string, bool> { ["burst"] = true })
+        });
+        if (toggleRotation.Evaluate(priorityContext) is not null ||
+            toggleRotation.Evaluate(new RotationContext(snapshot, new Dictionary<string, bool> { ["burst"] = true }))?.ActionId != 7)
+            throw new Exception("Xaiver priority rotation did not enforce its toggle predicate.");
+
         try
         {
             registry.Register("PLD", _ => null);
