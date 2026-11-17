@@ -92,6 +92,35 @@ var unsafeManifest = manifest with { EntryAssembly = "../outside.dll", Permissio
 var unsafeResult = ExtensionManifestValidator.Validate(unsafeManifest);
 if (unsafeResult.IsValid || unsafeResult.Errors.Count < 2)
     throw new Exception("Unsafe extension path or permission was accepted.");
+var extensionRoot = Path.Combine(Path.GetTempPath(), "prome-extension-test-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(Path.Combine(extensionRoot, "plugins"));
+try
+{
+    var artifactBytes = System.Text.Encoding.UTF8.GetBytes("synthetic extension artifact");
+    var artifactPath = Path.Combine(extensionRoot, "plugins", "Sample.Helper.dll");
+    File.WriteAllBytes(artifactPath, artifactBytes);
+    var artifactHash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(artifactBytes));
+    var artifactManifest = manifest with { Sha256 = artifactHash };
+    var artifactCheck = ExtensionArtifactVerifier.Verify(
+        extensionRoot, artifactManifest, new HashSet<string>(StringComparer.Ordinal) { "MIT", "BSD-3-Clause" });
+    if (!artifactCheck.IsValid || artifactCheck.ActualSha256 != artifactHash)
+        throw new Exception("Valid local extension artifact failed hash/license verification.");
+    var tamperedCheck = ExtensionArtifactVerifier.Verify(
+        extensionRoot, artifactManifest with { Sha256 = new string('0', 64) },
+        new HashSet<string>(StringComparer.Ordinal) { "MIT" });
+    if (tamperedCheck.IsValid || !tamperedCheck.Errors.Any(error => error.Contains("SHA-256", StringComparison.Ordinal)))
+        throw new Exception("Extension artifact hash mismatch was not rejected.");
+    var incompatibleLicense = ExtensionArtifactVerifier.Verify(
+        extensionRoot, artifactManifest,
+        new HashSet<string>(StringComparer.Ordinal) { "Apache-2.0" });
+    if (incompatibleLicense.IsValid)
+        throw new Exception("Extension license outside the caller's compatibility policy was accepted.");
+}
+finally
+{
+    Directory.Delete(extensionRoot, recursive: true);
+}
+
 
 
 var timelineJson = """
