@@ -1,0 +1,59 @@
+# Global MCH Action Data Intake Gate
+
+Status: **source discovery complete; numeric action/status mapping not yet imported**
+Target client: **Global (EN/JA/DE/FR distribution)**
+Target job: Machinist (MCH)
+Target baseline: **the exact Global game patch reported by the data source at import time** (do not infer a patch from a guide crawl date)
+
+## Why this gate exists
+
+The official Global job guide confirms current MCH action names, unlock levels, GCD/oGCD classification, gauge costs, and action-replacement behavior. It does not publish numeric Action IDs or Status IDs. Xaiver must not derive IDs from action names, third-party examples, or memory.
+
+The XIVAPI v2 documentation describes a sheet search endpoint that returns each matching row's `row_id` and selected fields. It also documents pinning game/schema versions for stable queries. A row ID may be recorded as an Action ID only after the returned row is confirmed to be from the Action sheet and the MCH class/job category and English/Japanese name fields match the intended action.
+
+## Approved discovery path
+
+1. Query XIVAPI v2 `/api/search` with `sheets=Action`, a required MCH category filter, and fields sufficient to identify the action (at minimum `Name`, `ClassJobLevel`, `ClassJobCategory.MCH`, and relevant action metadata).
+2. Record the response's game version and schema version. Pin both for all subsequent extraction and regression runs.
+3. Query the `Status` sheet separately for the MCH statuses needed by the adapter. Do not infer Status IDs from Action rows.
+4. Verify every imported action against the official Global job guide: name, unlock level, GCD/oGCD type, charge/recast semantics, and any replacement/proc behavior.
+5. Store the original source URI, retrieval timestamp (UTC), exact patch, client distribution, terms/licensing note, and SHA-256 of the exact downloaded source payload in the provenance manifest.
+6. Generate a reviewed, immutable fixture from that manifest. CI must validate unique IDs, source references, job/category ownership, levels, and expected action/status names.
+7. Re-run the extraction and diff the fixture after every game patch. Never silently overwrite a pinned dataset.
+
+## Initial MCH action coverage
+
+The first mapping batch must cover, where present in the pinned Global Action sheet:
+
+- Core combo and AoE: Split Shot, Slug Shot, Clean Shot, Heated Split Shot, Heated Slug Shot, Heated Clean Shot, Spread Shot, Scattergun.
+- Heat / Overheat: Hypercharge, Heat Blast, Blazing Shot, Auto Crossbow.
+- Tools and follow-ups: Drill, Bioblaster, Air Anchor, Chain Saw, Excavator, Full Metal Field.
+- Burst / resources: Wildfire, Detonator, Barrel Stabilizer, Automaton Queen, Queen Overdrive, Pile Bunker, Crowned Collider.
+- Charges: Reassemble, Gauss Round, Ricochet, Double Check, Checkmate.
+- Relevant statuses: Overheated, Wildfire, Reassemble, Hypercharged, Full Metal Machinist, and all tool-proc statuses used by the selected level range.
+
+This list is a coverage checklist, not a claim that all names are separate hotbar actions at every level. Some are action replacements or internal actions and must be represented as such.
+
+## Runtime safety requirements
+
+- Keep the semantic planner independent of raw IDs.
+- Resolve replacement actions using the live, approved host snapshot/action-adjustment contract; do not assume a base Action ID remains the executable ID during a proc.
+- Include level-sync fixtures (at least levels 30, 35, 52, 58, 66, 80, 90, 92, 94, 96, and 100).
+- Include charge-count, cooldown, status-duration, target-count, GCD remaining, animation-lock, and weave-budget fields before enabling live decisions.
+- No profile may be registered as executable until real-data fixtures and adapter tests pass. Synthetic planner tests alone are insufficient.
+- Do not fetch data from the game process, inspect process memory, intercept packets, or bypass anti-cheat. Prefer documented game-data sources and approved host APIs.
+
+## Current verified references
+
+- Official Global MCH job guide: https://na.finalfantasyxiv.com/jobguide/machinist/
+- XIVAPI v2 search documentation: https://v2.xivapi.com/docs/guides/search/
+- XIVAPI v2 version/schema stability documentation: https://v2.xivapi.com/docs/guides/versions/
+
+The official job guide currently documents the PvE MCH Heat Gauge, 50 Heat Hypercharge cost, five Overheated stacks, Heat Blast/Auto Crossbow branches, Battery Gauge/Automaton Queen, Wildfire, and the level-100 Full Metal Machinist follow-up. The guide is the semantic authority; XIVAPI is the numeric row-ID discovery source. Neither source alone is sufficient to mark the runtime adapter complete.
+
+## Explicit non-claims
+
+- No Action IDs or Status IDs have been imported by this document.
+- No action-data redistribution license is assumed.
+- No runtime adapter or in-game action submission is implemented by this document.
+- The existing MCH planner remains a host-neutral semantic prototype.
