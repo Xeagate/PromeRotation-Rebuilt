@@ -1,43 +1,26 @@
-const state = {events: [], selected: null}
-const tracks = document.querySelector('#tracks')
-const status = document.querySelector('#status')
-const scale = 100 / 120
-function render() {
-  tracks.replaceChildren()
-  for (const event of state.events) {
-    const lane = document.createElement('div'); lane.className = 'track'
-    const block = document.createElement('button')
-    block.className = `event${state.selected === event.id ? ' selected' : ''}`
-    block.style.left = `${Math.max(0, event.startSeconds) * scale}%`
-    block.style.width = `${Math.max(.5, event.durationSeconds * scale)}%`
-    block.textContent = `${event.name} · ${event.startSeconds.toFixed(1)}s`
-    block.title = '點擊選取並刪除'
-    block.addEventListener('click', () => {
-      state.selected = event.id; state.events = state.events.filter(item => item.id !== event.id)
-      render(); status.textContent = `已刪除事件：${event.name}`
-    })
-    lane.append(block); tracks.append(lane)
-  }
-}
-document.querySelector('#add').addEventListener('click', () => {
-  const name = document.querySelector('#eventName').value.trim() || '未命名事件'
-  const startSeconds = Math.max(0, Number(document.querySelector('#eventTime').value) || 0)
-  const durationSeconds = Math.max(.1, Number(document.querySelector('#eventDuration').value) || .1)
-  state.events.push({id: crypto.randomUUID(), name, startSeconds, durationSeconds, category: 'manual'})
-  state.events.sort((a,b) => a.startSeconds - b.startSeconds); render()
-  status.textContent = `已新增：${name}`
-})
-document.querySelector('#export').addEventListener('click', () => {
-  const payload = {schemaVersion: 1, title: 'Untitled Timeline', durationSeconds: 120, events: state.events}
-  const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], {type: 'application/json'}))
-  const a = document.createElement('a'); a.href = url; a.download = 'timeline-draft.json'; a.click(); URL.revokeObjectURL(url)
-})
-document.querySelector('#importFile').addEventListener('change', async e => {
-  const file = e.target.files?.[0]; if (!file) return
-  try {
-    const data = JSON.parse(await file.text())
-    if (data.schemaVersion !== 1 || !Array.isArray(data.events)) throw new Error('不支援的時間軸格式')
-    state.events = data.events; render(); status.textContent = '已匯入 JSON 草稿'
-  } catch (err) { status.textContent = `匯入失敗：${err.message}` }
-})
-render()
+const state={events:[],selected:null,zoom:100,snap:true},history=[],future=[];
+const tracks=document.querySelector('#tracks'),ruler=document.querySelector('#ruler'),status=document.querySelector('#status'),inspector=document.querySelector('#eventInspector'),emptyInspector=document.querySelector('#emptyInspector');
+const categories=['boss','player','mitigation','manual','simulated'],labels={boss:'Boss 機制',player:'玩家事件',mitigation:'減傷',manual:'手動標記',simulated:'模擬事件'},duration=120;
+const px=()=>7*state.zoom/100,snap=v=>state.snap?Math.max(0,Math.round(v*2)/2):Math.max(0,v);
+function snapshot(){return JSON.stringify({events:state.events,selected:state.selected})}
+function saveHistory(){history.push(snapshot());if(history.length>100)history.shift();future.length=0;buttons()}
+function buttons(){document.querySelector('#undo').disabled=!history.length;document.querySelector('#redo').disabled=!future.length}
+function updateInspector(){const e=state.events.find(x=>x.id===state.selected);inspector.hidden=!e;emptyInspector.hidden=!!e;if(!e)return;for(const [id,key] of [['editName','name'],['editCategory','category'],['editStart','startSeconds'],['editDuration','durationSeconds']])document.querySelector('#'+id).value=e[key]}
+function render(){const width=duration*px();tracks.replaceChildren();ruler.replaceChildren();ruler.style.width=width+'px';
+ for(let t=0;t<=duration;t+=10){const tick=document.createElement('span');tick.className='tick';tick.style.left=t*px()+'px';tick.textContent=t+'s';ruler.append(tick)}
+ for(const cat of categories){const lane=document.createElement('div');lane.className='track';lane.style.width=width+'px';const label=document.createElement('span');label.className='lane-label';label.textContent=labels[cat];lane.append(label);
+  for(const e of state.events.filter(x=>x.category===cat)){const block=document.createElement('button');block.className='event'+(state.selected===e.id?' selected':'');block.style.left=e.startSeconds*px()+'px';block.style.width=Math.max(14,e.durationSeconds*px())+'px';block.textContent=e.name;block.title='拖曳移動；拖曳右側把手調整長度';block.addEventListener('click',()=>{state.selected=e.id;updateInspector();render()});
+   const handle=document.createElement('span');handle.className='resize';handle.setAttribute('aria-label','調整事件長度');block.append(handle);
+   block.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;ev.preventDefault();ev.stopPropagation();saveHistory();state.selected=e.id;const resizing=ev.target===handle,x=ev.clientX,start=e.startSeconds,len=e.durationSeconds;block.setPointerCapture(ev.pointerId);
+    const move=mv=>{const d=(mv.clientX-x)/px();if(resizing)e.durationSeconds=Math.max(.1,Math.round((len+d)*10)/10);else e.startSeconds=snap(start+d);block.style.left=e.startSeconds*px()+'px';block.style.width=Math.max(14,e.durationSeconds*px())+'px'};
+    const up=()=>{block.removeEventListener('pointermove',move);updateInspector();status.textContent='事件位置／長度已更新'};block.addEventListener('pointermove',move);block.addEventListener('pointerup',up,{once:true})});lane.append(block)}tracks.append(lane)}
+ updateInspector();buttons()}
+document.querySelector('#add').addEventListener('click',()=>{const name=document.querySelector('#eventName').value.trim()||'未命名事件',startSeconds=snap(Number(document.querySelector('#eventTime').value)||0),durationSeconds=Math.max(.1,Number(document.querySelector('#eventDuration').value)||.1),category=document.querySelector('#eventCategory').value;saveHistory();const e={id:crypto.randomUUID(),name,startSeconds,durationSeconds,category};state.events.push(e);state.selected=e.id;state.events.sort((a,b)=>a.startSeconds-b.startSeconds);render();status.textContent='已新增：'+name});
+document.querySelector('#applyEdit').addEventListener('click',()=>{const e=state.events.find(x=>x.id===state.selected);if(!e)return;saveHistory();e.name=document.querySelector('#editName').value.trim()||'未命名事件';e.category=document.querySelector('#editCategory').value;e.startSeconds=snap(Number(document.querySelector('#editStart').value)||0);e.durationSeconds=Math.max(.1,Number(document.querySelector('#editDuration').value)||.1);render();status.textContent='事件資料已更新'});
+document.querySelector('#deleteEvent').addEventListener('click',()=>{if(!state.selected)return;saveHistory();state.events=state.events.filter(x=>x.id!==state.selected);state.selected=null;render();status.textContent='事件已刪除'});
+document.querySelector('#zoom').addEventListener('input',e=>{state.zoom=Number(e.target.value);document.querySelector('#zoomValue').value=state.zoom+'%';render()});document.querySelector('#snap').addEventListener('change',e=>state.snap=e.target.checked);
+document.querySelector('#undo').addEventListener('click',()=>{if(!history.length)return;future.push(snapshot());const d=JSON.parse(history.pop());state.events=d.events;state.selected=d.selected;render();status.textContent='已復原'});
+document.querySelector('#redo').addEventListener('click',()=>{if(!future.length)return;history.push(snapshot());const d=JSON.parse(future.pop());state.events=d.events;state.selected=d.selected;render();status.textContent='已重做'});
+document.querySelector('#export').addEventListener('click',()=>{const data={schemaVersion:1,title:'Untitled Timeline',durationSeconds:duration,events:state.events},url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='timeline-draft.json';a.click();URL.revokeObjectURL(url)});
+document.querySelector('#importFile').addEventListener('change',async ev=>{const file=ev.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());if(data.schemaVersion!==1||!Array.isArray(data.events))throw Error('不支援的時間軸格式');for(const e of data.events)if(!e.id||typeof e.name!=='string'||!categories.includes(e.category)||!Number.isFinite(e.startSeconds)||e.startSeconds<0||!Number.isFinite(e.durationSeconds)||e.durationSeconds<=0)throw Error('事件欄位或數值不正確');saveHistory();state.events=data.events;state.selected=null;render();status.textContent='已匯入並驗證 JSON 草稿'}catch(err){status.textContent='匯入失敗：'+err.message}ev.target.value=''});
+render();
