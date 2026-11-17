@@ -16,8 +16,8 @@
 - [ ] Keyboard accessibility, pan controls and automated browser tests.
 
 ## P2 — Offline simulator
-- [ ] Event queue and state transitions.
-- [ ] Cooldown, charge, GCD and status-effect model.
+- [x] Stable event queue and deterministic state transitions.
+- [x] Charge recovery, GCD readiness and refresh-safe status expiry model.
 - [ ] Resolver trace and deterministic reports.
 
 ## P3 — Spatial analysis
