@@ -5,36 +5,47 @@
 - [x] Record license/provenance constraints.
 - [x] Implement host-neutral resolver pipeline.
 - [x] Add deterministic smoke test and virtual clock.
-- [x] Add browser timeline editor prototype and JSON schema.
-- [ ] Run .NET build with .NET 10 SDK.
+- [x] Add browser timeline editor and JSON schemas.
+- [x] Run .NET 10 and Node.js CI smoke tests.
 
-## P1 — Timeline editor
-- [x] Multiple category lanes and zoom.
-- [x] Drag to move and resize handles.
+## P1 — Timeline Lab
+- [x] Multiple category lanes, zoom and horizontal pan.
+- [x] Drag to move and resize event blocks.
 - [x] Event inspector, delete, undo/redo.
-- [x] JSON import validation and export.
-- [ ] Keyboard accessibility, pan controls and automated browser tests.
+- [x] Strict JSON import validation and export.
+- [x] Keyboard editing and accessible status/focus affordances.
+- [x] Automated Node.js test coverage.
 
 ## P2 — Offline simulator
 - [x] Stable event queue and deterministic state transitions.
-- [x] Charge recovery, GCD readiness and refresh-safe status expiry model.
-- [ ] Resolver trace and deterministic reports.
+- [x] Sequential action charge consumption/recovery.
+- [x] GCD readiness query.
+- [x] Refresh-safe status expiry.
+- [x] Explainable resolver trace.
+- [x] Deterministic smoke coverage for core transitions.
+- [ ] Full timeline-to-combat event orchestration and richer reports.
 
 ## P3 — Spatial analysis
-- [ ] Geometry contracts and collision queries.
-- [ ] Synthetic arena generator and safe-zone scoring.
-- [ ] Offline path preview only.
+- [x] Circle, rectangle, donut, cone and polygon geometry contracts.
+- [x] Point containment and signed clearance.
+- [x] Synthetic arena safe-zone scoring.
+- [x] Offline A* grid path preview.
+- [x] Synthetic geometry/path smoke tests.
+- [ ] More sophisticated moving hazards and arena-specific fixtures.
 
 ## P4 — Host adapter feasibility
 - [ ] Confirm SDK terms and host/game rules.
-- [ ] Implement read-only adapter behind a feature boundary.
+- [ ] Design optional read-only adapter behind a feature boundary.
 - [ ] Compatibility tests against supported public API.
+- [ ] Do not add live action submission without explicit legal/technical approval.
 
 ## P5 — Extension ecosystem
-- [ ] Independent extension manifest and registry schema.
+- [ ] Independent extension manifest validation.
 - [ ] Provenance, checksum and license validation workflow.
+- [ ] Optional local extension loading after threat-model review.
 
 ## Product policy
-- [x] No product-owned plugin activation code, license key, OTP, or account login.
+- [x] No product-owned activation code, license key, OTP, or account login.
 - [x] Core features designed for local-first/offline use.
+- [x] No required telemetry or online entitlement checks.
 - [ ] Optional network features, if ever added, must be opt-in and non-blocking.
