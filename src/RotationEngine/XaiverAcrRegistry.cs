@@ -130,13 +130,10 @@ public sealed class XaiverAcrRegistry
 
         var decision = resolver(context);
         if (decision is { Kind: DecisionKind.UseAction } &&
-            (!context.Snapshot.Actions.TryGetValue(decision.ActionId, out var action) ||
-             !action.IsUnlocked || !action.IsUsable ||
-             (action.MaximumCharges > 0 && action.Charges == 0) || action.CooldownRemainingSeconds > 0 ||
-             (action.IsGlobalCooldown && context.Snapshot.GlobalCooldownRemainingSeconds > 0)))
+            !XaiverActionReadiness.TryGetRejection(context.Snapshot, decision.ActionId, out var rejection))
         {
             return new AcrResolution(job, null, true,
-                "Rejected an unavailable or invalid action returned by the registered resolver.");
+                "Rejected an unavailable or invalid action returned by the registered resolver: " + rejection);
         }
 
         return new AcrResolution(job, decision, true,
