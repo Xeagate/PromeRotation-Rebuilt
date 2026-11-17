@@ -92,8 +92,11 @@ internal static class XaiverAcrFoundationTests
                 "Out of combat utility.", CombatRequirement: XaiverCombatRequirement.OutOfCombat)
         });
         if (conditionRotation.Evaluate(new RotationContext(
-            XaiverSyntheticSnapshots.Create(inCombat: true), new Dictionary<string, bool>()))?.Resolver != "out-of-combat")
+            XaiverSyntheticSnapshots.Create(inCombat: true), new Dictionary<string, bool>())) is not null)
             throw new Exception("Xaiver target-status predicate incorrectly matched a missing target status.");
+        if (conditionRotation.Evaluate(new RotationContext(
+            XaiverSyntheticSnapshots.Create(inCombat: false), new Dictionary<string, bool>()))?.Resolver != "out-of-combat")
+            throw new Exception("Xaiver out-of-combat rule did not match outside combat.");
         if (conditionRotation.Evaluate(new RotationContext(
             XaiverSyntheticSnapshots.Create(inCombat: true,
                 targetStatuses: new[] { XaiverSyntheticSnapshots.TestTargetDebuff }),
