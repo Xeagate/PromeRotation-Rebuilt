@@ -149,7 +149,7 @@ public sealed class XaiverMachinistPlanner
                  state.Heat >= options.HyperchargeHeatThreshold)
         {
             ogcd = XaiverMachinistIntent.ActivateHypercharge;
-            ogcdReason = "Heat meets the configured Overheat threshold without approaching the overcap guard.";
+            ogcdReason = "Heat meets the configured Hypercharge threshold.";
         }
         else if (options.AutomatonQueen && state.AutomatonQueenReady &&
                  state.Battery >= options.QueenBatteryThreshold)
