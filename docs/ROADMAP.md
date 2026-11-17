@@ -29,7 +29,7 @@
 - [x] Explicit timeline bindings for synthetic action use, status application and GCD windows.
 - [x] Per-boundary before/after state snapshots and applied/rejected effect counts.
 - [x] Full simulation trace export in JSON and CSV, including action charges, status stacks and GCD readiness before/after each boundary.
-- [ ] Richer state-diff reports and configurable effect sequences.
+- [x] Full before/after state-diff reports with ordered multi-effect sequences per timeline event.
 
 ## P3 — Spatial analysis
 - [x] Circle, rectangle, donut, cone and polygon geometry contracts.
