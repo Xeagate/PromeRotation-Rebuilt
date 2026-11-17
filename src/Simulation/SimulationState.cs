@@ -39,6 +39,14 @@ public sealed class SimulationState
 
     public void SetGlobalCooldownReadyAt(DateTimeOffset readyAt) => GlobalCooldownReadyAt = readyAt;
 
+    internal bool ConsumeCharge(uint actionId)
+    {
+        if (!_actions.TryGetValue(actionId, out var action) || action.CurrentCharges <= 0)
+            return false;
+        action.CurrentCharges--;
+        return true;
+    }
+
     internal bool RestoreCharge(uint actionId)
     {
         if (!_actions.TryGetValue(actionId, out var action) || action.CurrentCharges >= action.MaximumCharges)
