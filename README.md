@@ -33,7 +33,7 @@ dotnet run --project tests/RotationEngine.SmokeTests
 node --test web/tests/*.test.mjs
 ```
 
-Start the local timeline editor on Windows:
+Start the local timeline editor on Windows by double-clicking `scripts/start-timeline.cmd` (opens the browser automatically), or run the PowerShell launcher:
 
 ```powershell
 .\scripts\start-timeline.ps1
