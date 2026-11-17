@@ -9,7 +9,7 @@ internal static class XaiverMachinistPlannerTests
         var planner = new XaiverMachinistPlanner();
         var baseline = new XaiverMachinistState(
             true, true, 1, true, 40, 20,
-            false, false, false, false, false, false,
+            false, false, false, false, false, false, false,
             true, true, true, true, true, true,
             true, true, true);
 
@@ -26,12 +26,17 @@ internal static class XaiverMachinistPlannerTests
             throw new Exception("MCH planner did not prioritize an active Overheat sequence.");
 
         var reassemble = planner.Evaluate(baseline with { ReassembleReady = true });
-        if (reassemble.GcdIntent != XaiverMachinistIntent.UsePreparedTool)
+        if (reassemble.GcdIntent != XaiverMachinistIntent.UsePreparedTool ||
+            reassemble.PreparedToolIntent != XaiverMachinistIntent.UseDrill)
             throw new Exception("MCH planner did not reserve a ready Reassemble for a ready tool.");
 
-        var wildfire = planner.Evaluate(baseline with { WildfireReady = true });
+        var wildfire = planner.Evaluate(baseline with { WildfireReady = true, BurstWindowActive = true });
         if (wildfire.OgcdIntent != XaiverMachinistIntent.UseWildfire)
-            throw new Exception("MCH planner did not prioritize enabled Wildfire.");
+            throw new Exception("MCH planner did not prioritize enabled Wildfire inside the configured burst window.");
+
+        var delayedWildfire = planner.Evaluate(baseline with { WildfireReady = true, BurstWindowActive = false });
+        if (delayedWildfire.OgcdIntent == XaiverMachinistIntent.UseWildfire)
+            throw new Exception("MCH planner ignored the default burst-alignment policy.");
 
         var hypercharge = planner.Evaluate(baseline with
         {
@@ -41,6 +46,10 @@ internal static class XaiverMachinistPlannerTests
         if (hypercharge.OgcdIntent != XaiverMachinistIntent.ActivateHypercharge)
             throw new Exception("MCH planner did not activate Hypercharge above its configured heat threshold.");
 
+        var highHeat = planner.Evaluate(baseline with { Heat = 95, HyperchargeReady = true }, new XaiverMachinistOptions(Wildfire: false));
+        if (highHeat.OgcdIntent != XaiverMachinistIntent.ActivateHypercharge)
+            throw new Exception("MCH planner failed to spend Hypercharge to avoid a high-heat overcap.");
+
         var queen = planner.Evaluate(baseline with
         {
             Battery = 60,
@@ -48,6 +57,10 @@ internal static class XaiverMachinistPlannerTests
         }, new XaiverMachinistOptions(Wildfire: false, Overheat: false));
         if (queen.OgcdIntent != XaiverMachinistIntent.DeployAutomatonQueen)
             throw new Exception("MCH planner did not deploy the Queen above its configured battery threshold.");
+
+        var highBattery = planner.Evaluate(baseline with { Battery = 95, AutomatonQueenReady = true }, new XaiverMachinistOptions(Wildfire: false, Overheat: false));
+        if (highBattery.OgcdIntent != XaiverMachinistIntent.DeployAutomatonQueen)
+            throw new Exception("MCH planner failed to deploy the Queen to avoid a high-battery overcap.");
 
         var noTarget = planner.Evaluate(baseline with { HasTarget = false, WildfireReady = true });
         if (noTarget.GcdIntent != XaiverMachinistIntent.None ||
