@@ -24,8 +24,8 @@ internal sealed class StatusWindow : Window
         var acrRegistry = new XaiverAcrRegistry();
         ImGui.BulletText($"Xaiver job catalog: {acrRegistry.Jobs.Count} jobs");
         ImGui.BulletText($"Registered resolvers: {acrRegistry.RegisteredRotationCount}");
-        ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Prototype)}");
-        ImGui.BulletText($"Production-ready profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Available)} / {acrRegistry.Jobs.Count}");
+        ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Where(job => job.Status == XaiverImplementationStatus.Prototype).Count()}");
+        ImGui.BulletText($"Production-ready profiles: {acrRegistry.Jobs.Where(job => job.Status == XaiverImplementationStatus.Available).Count()} / {acrRegistry.Jobs.Count}");
         ImGui.BulletText("ACR host registration: not enabled");
         ImGui.BulletText("Action submission: disabled");
         ImGui.BulletText("Movement commands: disabled");
