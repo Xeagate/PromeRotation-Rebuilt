@@ -1,39 +1,45 @@
 # Architecture
 
 ```text
-Host Adapter (future; optional and separately reviewed)
+Optional Host Adapter (not implemented; separately reviewed)
        | immutable snapshots
        v
-Rotation Engine -----> explainable decisions
+Rotation Engine -----> decision + resolver trace
+       |                         ^
+       v                         |
+Offline Simulation --------------+
+       ^
        |
-       v
-Offline Simulation
+Timeline JSON -> scenario input (future orchestration)
 
-Timeline Editor <----> Versioned Timeline JSON
-Spatial Geometry ----> Offline mechanic preview
-Registry ------------> Extension manifest validation
+Spatial Geometry -> safe-zone scoring -> offline A* path preview
 ```
 
 ## Rotation Engine
 - Immutable snapshot input.
 - Ordered resolvers with explicit priority.
-- Decision result includes resolver and human-readable reason.
-- Validate action unlock/usability before returning a decision.
+- Evaluation returns a decision and ordered trace entries for match/reject reasons.
+- Validate action unlock/usability/cooldown before returning a decision.
 - Job logic belongs in separately authored resolver packages.
 
+## Simulation
+- Monotonic virtual clock and stable event ordering.
+- Sequential action-charge consumption/recovery.
+- GCD readiness and generation-safe status expiry.
+- No game-client, process-memory or network integration.
+
+## Timeline
+- Versioned JSON contract for boss/player/mitigation/manual/simulated events.
+- Local editor supports event editing, history, keyboard adjustments and validated import/export.
+- Timeline-to-combat orchestration remains future work.
+
+## Spatial
+- Independent 2D primitives: circle, axis-aligned rectangle, donut, cone and simple polygon.
+- Signed clearance convention: positive inside, zero on boundary, negative outside.
+- Synthetic arena safe-zone scoring and bounded-grid A* path preview.
+- Spatial output is informational only; it never controls a live character.
+
 ## Host Adapter
-- Converts supported host API observations into immutable snapshots.
-- Owns subscriptions and unload/disposal lifecycle.
-- No memory scanning, injection, raw packet capture or anti-cheat workarounds.
-- Live action submission is out of scope until permissions and terms are reviewed.
-
-## Timeline and Simulation
-- Versioned JSON contract for boss/player/mitigation/manual events.
-- Virtual monotonic clock and deterministic event ordering.
-- Fixtures must be independently authored and anonymized.
-- Report expected/actual decisions, reasons and timestamps.
-
-## Spatial and Registry
-- Future geometry primitives: circle, rectangle, cone, donut and polygon.
-- Safe-zone preview tested with synthetic fixtures; no live movement submission.
-- Extension manifests record version, source, license and supported host API.
+- Not implemented.
+- Any future adapter must use permitted public APIs, respect SDK/license and host terms, own subscription/unload lifecycle and remain behind a feature boundary.
+- No memory scanning, injection, raw packet capture, anti-cheat workarounds or live movement/action submission.
