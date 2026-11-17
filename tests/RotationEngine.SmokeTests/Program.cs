@@ -19,8 +19,35 @@ var pipeline = new ResolverPipeline(new IResolver[]
 var decision = pipeline.Evaluate(new RotationContext(snapshot, new Dictionary<string, bool>()));
 if (decision.ActionId != 100 || decision.Resolver != "primary")
     throw new Exception($"Unexpected decision: {decision}");
+
 var clock = new VirtualClock();
 clock.Advance(TimeSpan.FromSeconds(2));
 if (clock.Now != DateTimeOffset.UnixEpoch.AddSeconds(2))
     throw new Exception("Virtual clock did not advance deterministically.");
-Console.WriteLine("PASS: resolver priority, invalid-action filtering, and virtual clock.");
+
+var simulationClock = new VirtualClock();
+var simulationState = new SimulationState();
+simulationState.RegisterAction(new SimulatedActionState(500, 2, 0, TimeSpan.FromSeconds(10)));
+var simulator = new SimulationEngine(simulationClock, simulationState);
+simulator.BeginActionRecharge(500, DateTimeOffset.UnixEpoch.AddSeconds(5));
+simulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(5));
+if (simulationState.Actions[500].CurrentCharges != 1)
+    throw new Exception("First action charge did not recover.");
+simulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(15));
+if (simulationState.Actions[500].CurrentCharges != 2)
+    throw new Exception("Second action charge did not recover.");
+
+var statusClock = new VirtualClock();
+var statusState = new SimulationState();
+var statusSimulator = new SimulationEngine(statusClock, statusState);
+statusSimulator.ApplyStatus(900, 1, DateTimeOffset.UnixEpoch.AddSeconds(5));
+statusSimulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(2));
+statusSimulator.ApplyStatus(900, 2, DateTimeOffset.UnixEpoch.AddSeconds(8));
+statusSimulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(5));
+if (!statusState.Statuses.TryGetValue(900, out var refreshed) || refreshed.Stacks != 2)
+    throw new Exception("A stale expiration event removed a refreshed status.");
+statusSimulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(8));
+if (statusState.Statuses.ContainsKey(900))
+    throw new Exception("Refreshed status did not expire at its latest expiry time.");
+
+Console.WriteLine("PASS: resolver pipeline, virtual clock, charge recovery, and status refresh/expiry.");
