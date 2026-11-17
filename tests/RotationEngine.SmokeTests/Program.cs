@@ -31,15 +31,16 @@ if (clock.Now != DateTimeOffset.UnixEpoch.AddSeconds(2))
 
 var simulationClock = new VirtualClock();
 var simulationState = new SimulationState();
-simulationState.RegisterAction(new SimulatedActionState(500, 2, 0, TimeSpan.FromSeconds(10)));
+simulationState.RegisterAction(new SimulatedActionState(500, 2, 2, TimeSpan.FromSeconds(10)));
 var simulator = new SimulationEngine(simulationClock, simulationState);
-simulator.BeginActionRecharge(500, DateTimeOffset.UnixEpoch.AddSeconds(5));
-simulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(5));
+if (!simulator.TryUseAction(500) || !simulator.TryUseAction(500) || simulator.TryUseAction(500))
+    throw new Exception("Action charge consumption did not enforce available charges.");
+simulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(10));
 if (simulationState.Actions[500].CurrentCharges != 1)
-    throw new Exception("First action charge did not recover.");
-simulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(15));
+    throw new Exception("First action charge did not recover sequentially.");
+simulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(20));
 if (simulationState.Actions[500].CurrentCharges != 2)
-    throw new Exception("Second action charge did not recover.");
+    throw new Exception("Second action charge did not recover sequentially.");
 
 var statusClock = new VirtualClock();
 var statusState = new SimulationState();
