@@ -8,6 +8,7 @@ Independent clean-room offline rotation engine, ACR research and timeline previe
 
 This repository is an independently implemented offline prototype with:
 - Host-neutral C# rotation resolver pipeline and explainable decision traces.
+- Independent Xaiver ACR foundation: canonical 21-job catalog, duplicate-safe resolver registry, and explicit not-implemented reporting. The catalog does not claim that any job rotation is complete.
 - Deterministic simulation clock, event queue, sequential action-charge recovery, GCD readiness and refresh-safe status expiry.
 - Validated timeline JSON loading, deterministic start/end occurrence orchestration, ordered multiple action/status/GCD simulation bindings per timeline event, per-boundary state-diff traces, and JSON/CSV exports for both scenario timelines and full simulation-state reports.
 - Independent 2D geometry contracts (circle, rectangle, donut, cone and polygon), static safe-zone scoring, constant-velocity moving-circle prediction, future safe-zone preview, static A* grid routing, and discrete time-expanded A* routing with continuous relative-motion collision checks, constant-velocity hazards and piecewise-linear waypoint trajectories.
