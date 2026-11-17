@@ -120,6 +120,32 @@ internal static class XaiverAcrFoundationTests
             !fixture.TargetStatuses.Contains(XaiverSyntheticSnapshots.TestTargetDebuff))
             throw new Exception("Xaiver synthetic snapshot fixture did not produce a valid deterministic snapshot.");
 
+        var enrichedSnapshot = fixture with
+        {
+            PlayerHpPercent = 35,
+            TargetHpPercent = 20,
+            TargetDistance = 2.5,
+            Resources = new Dictionary<string, double> { ["primary"] = 60 },
+            Gauge = new Dictionary<string, double> { ["combo"] = 2 }
+        };
+        var enrichedRule = new XaiverPriorityRotation(new[]
+        {
+            new XaiverActionRule("resource-finisher", 50, XaiverSyntheticSnapshots.TestBurstAction,
+                "Synthetic resource and range thresholds passed.",
+                PlayerHpAtOrBelowPercent: 40,
+                TargetHpAtOrBelowPercent: 25,
+                MaximumTargetDistance: 3,
+                MinimumResources: new Dictionary<string, double> { ["primary"] = 50 },
+                MinimumGauge: new Dictionary<string, double> { ["combo"] = 2 })
+        });
+        if (enrichedRule.Evaluate(new RotationContext(enrichedSnapshot, new Dictionary<string, bool>()))?.ActionId
+            != XaiverSyntheticSnapshots.TestBurstAction)
+            throw new Exception("Xaiver HP, range, resource and gauge predicates did not match a valid snapshot.");
+
+        var invalidHealth = fixture with { PlayerHpPercent = 101 };
+        if (XaiverSnapshotValidator.Validate(invalidHealth).Count == 0)
+            throw new Exception("Xaiver snapshot validator accepted an HP percentage above 100.");
+
         var invalidCooldown = fixture with { GlobalCooldownRemainingSeconds = double.NaN };
         if (XaiverSnapshotValidator.Validate(invalidCooldown).Count == 0)
             throw new Exception("Xaiver snapshot validator accepted a NaN global cooldown.");
@@ -150,6 +176,17 @@ internal static class XaiverAcrFoundationTests
         if (invalidPriorityEvaluation.Decision is not null || invalidPriorityEvaluation.Trace.Count != 1 ||
             !invalidPriorityEvaluation.Trace[0].Explanation.Contains("Invalid snapshot", StringComparison.Ordinal))
             throw new Exception("Xaiver priority evaluator accepted an invalid snapshot or omitted its validation trace.");
+
+        try
+        {
+            _ = new XaiverPriorityRotation(new[]
+            {
+                new XaiverActionRule("invalid-threshold", 1, 1, "Invalid.",
+                    PlayerHpAtOrBelowPercent: 101)
+            });
+            throw new Exception("Xaiver priority evaluator accepted an invalid rule threshold.");
+        }
+        catch (ArgumentOutOfRangeException) { }
 
         try
         {
