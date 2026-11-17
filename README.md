@@ -20,16 +20,26 @@ It is **not** an ACR-compatible or game-loadable plugin. There is no live game a
 
 Requires .NET 10 SDK and Node.js 20+.
 
+On Windows, run the verification script from the repository root:
+
+```powershell
+.\\scripts\\verify.ps1
+```
+
+Or run the checks directly:
+
 ```powershell
 dotnet run --project tests/RotationEngine.SmokeTests
 node --test web/tests/*.test.mjs
 ```
 
-Start the local timeline editor:
+Start the local timeline editor on Windows:
 
 ```powershell
-node web/server.mjs
+.\\scripts\\start-timeline.ps1
 ```
+
+Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
 
 Then open `http://127.0.0.1:4173`.
 
