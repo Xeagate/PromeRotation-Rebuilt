@@ -7,6 +7,8 @@
 - [x] Add clean-room 21-job Xaiver catalog and duplicate-safe resolver registry.
 - [x] Add deterministic tests for catalog integrity, empty implementation state, synthetic registration and resolution.
 - [x] Add a clean-room priority evaluator with combat, status, toggle, action-readiness and GCD predicates.
+- [x] Add strict combat snapshot validation and synthetic test fixtures.
+- [x] Add tests for target/player statuses, in-combat/out-of-combat rules and malformed snapshots.
 - [x] Add deterministic smoke test and virtual clock.
 - [x] Add browser timeline editor and JSON schemas.
 - [x] Run .NET 10 and Node.js CI smoke tests.
