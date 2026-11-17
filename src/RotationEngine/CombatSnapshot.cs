@@ -7,7 +7,12 @@ public sealed record CombatSnapshot(
     double GlobalCooldownRemainingSeconds,
     IReadOnlyDictionary<uint, ActionSnapshot> Actions,
     IReadOnlySet<uint> PlayerStatuses,
-    IReadOnlySet<uint> TargetStatuses);
+    IReadOnlySet<uint> TargetStatuses,
+    double? PlayerHpPercent = null,
+    double? TargetHpPercent = null,
+    double? TargetDistance = null,
+    IReadOnlyDictionary<string, double>? Resources = null,
+    IReadOnlyDictionary<string, double>? Gauge = null);
 
 public sealed record ActionSnapshot(
     uint ActionId,
