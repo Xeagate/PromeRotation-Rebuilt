@@ -40,9 +40,10 @@
 - [ ] Do not add live action submission without explicit legal/technical approval.
 
 ## P5 — Extension ecosystem
-- [ ] Independent extension manifest validation.
-- [ ] Provenance, checksum and license validation workflow.
-- [ ] Optional local extension loading after threat-model review.
+- [x] Independent extension manifest schema and metadata validator.
+- [x] Semantic version, safe relative assembly path, HTTPS source, SHA-256 and permission allow-list checks.
+- [ ] Signed provenance and license compatibility workflow.
+- [ ] Optional local extension loading only after a separate threat-model review; no loader is currently implemented.
 
 ## Product policy
 - [x] No product-owned activation code, license key, OTP, or account login.
