@@ -168,6 +168,10 @@ public static class XaiverProfileDocumentLoader
                     errors.Add($"Rule '{rule.Name}' has action ID zero.");
                 if (string.IsNullOrWhiteSpace(rule.Reason))
                     errors.Add($"Rule '{rule.Name}' requires an explanation.");
+                ValidateStatusArray(rule.RequiredPlayerStatuses, $"Rule '{rule.Name}' required player statuses", errors);
+                ValidateStatusArray(rule.ForbiddenPlayerStatuses, $"Rule '{rule.Name}' forbidden player statuses", errors);
+                ValidateStatusArray(rule.RequiredTargetStatuses, $"Rule '{rule.Name}' required target statuses", errors);
+                ValidateStatusArray(rule.ForbiddenTargetStatuses, $"Rule '{rule.Name}' forbidden target statuses", errors);
 
                 try
                 {
@@ -220,6 +224,10 @@ public static class XaiverProfileDocumentLoader
                         errors.Add($"Scenario '{scenario.Name}' has no action collection.");
                         continue;
                     }
+                    if (scenario.Snapshot.PlayerStatuses is null || scenario.Snapshot.TargetStatuses is null)
+                        errors.Add($"Scenario '{scenario.Name}' must include player and target status collections.");
+                    ValidateStatusArray(scenario.Snapshot.PlayerStatuses, $"Scenario '{scenario.Name}' player statuses", errors);
+                    ValidateStatusArray(scenario.Snapshot.TargetStatuses, $"Scenario '{scenario.Name}' target statuses", errors);
 
                     var actionIds = new HashSet<uint>();
                     foreach (var action in scenario.Snapshot.Actions)
@@ -249,6 +257,16 @@ public static class XaiverProfileDocumentLoader
 
     private static XaiverProfileLoadResult Invalid(string error) =>
         new(false, null, Array.AsReadOnly(new[] { error }));
+
+    private static void ValidateStatusArray(uint[]? values, string label, ICollection<string> errors)
+    {
+        if (values is null)
+            return;
+        if (values.Contains(0))
+            errors.Add($"{label} cannot contain status ID zero.");
+        if (values.Distinct().Count() != values.Length)
+            errors.Add($"{label} cannot contain duplicate status IDs.");
+    }
 
     private static IReadOnlySet<uint>? ToSet(uint[]? values) =>
         values is null ? null : new HashSet<uint>(values);
