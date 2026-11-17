@@ -233,16 +233,17 @@ public static class XaiverActionDataCatalog
                 continue;
             }
 
-            if (!new XaiverAcrRegistry().IsKnownJob(entry.Job))
-                errors.Add($"Action {entry.ActionId} references unknown job '{entry.Job}'.");
+            var normalizedJob = entry.Job?.Trim().ToUpperInvariant() ?? string.Empty;
+            if (!new XaiverAcrRegistry().IsKnownJob(normalizedJob))
+                errors.Add($"Action {entry.ActionId} references unknown job '{normalizedJob}'.");
             if (entry.ActionId == 0)
                 errors.Add("Action ID zero is invalid.");
             if (string.IsNullOrWhiteSpace(entry.Name))
                 errors.Add($"Action {entry.ActionId} requires a name.");
             if (entry.RequiredLevel is < 1 or > 100)
                 errors.Add($"Action {entry.ActionId} required level must be between 1 and 100.");
-            if (!seenActions.Add((entry.Job.Trim().ToUpperInvariant(), entry.ActionId)))
-                errors.Add($"Duplicate action {entry.ActionId} for job '{entry.Job}'.");
+            if (!seenActions.Add((normalizedJob, entry.ActionId)))
+                errors.Add($"Duplicate action {entry.ActionId} for job '{normalizedJob}'.");
             if (string.IsNullOrWhiteSpace(entry.SourceId) || !sourceById.ContainsKey(entry.SourceId))
                 errors.Add($"Action {entry.ActionId} has no matching provenance source.");
         }
