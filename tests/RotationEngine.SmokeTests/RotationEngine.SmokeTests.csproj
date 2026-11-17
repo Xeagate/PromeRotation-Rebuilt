@@ -6,5 +6,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/RotationEngine/RotationEngine.csproj" />
     <ProjectReference Include="../../src/Simulation/Simulation.csproj" />
+    <ProjectReference Include="../../src/Spatial/Spatial.csproj" />
   </ItemGroup>
 </Project>
