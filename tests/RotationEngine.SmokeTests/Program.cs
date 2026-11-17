@@ -151,6 +151,57 @@ if (!reportCsv.StartsWith("timestamp,event_id,event_name,category,boundary", Str
     !reportCsv.Contains("\"end\"", StringComparison.Ordinal))
     throw new Exception("Timeline CSV report is missing expected fields or boundaries.");
 
+
+var integratedClock = new VirtualClock();
+var integratedState = new SimulationState();
+integratedState.RegisterAction(new SimulatedActionState(700, 1, 1, TimeSpan.FromSeconds(20)));
+var integratedEngine = new SimulationEngine(integratedClock, integratedState);
+var integratedResult = TimelineSimulationOrchestrator.Run(
+    timeline,
+    new[]
+    {
+        new TimelineEffectBinding("boss-cast", TimelineEffectKind.ApplyStatus, 990, 2),
+        new TimelineEffectBinding("mitigation", TimelineEffectKind.UseAction, 700)
+    },
+    integratedEngine,
+    timelineStart);
+if (integratedResult.AppliedEffects != 2 || integratedResult.RejectedEffects != 0 ||
+    integratedResult.Trace.Count != 4 || integratedResult.FinalState.ActionCharges[700] != 0)
+    throw new Exception("Timeline effects were not applied to the offline simulation deterministically.");
+if (integratedResult.Trace[0].Outcome != "status-applied" ||
+    integratedResult.Trace[1].Outcome != "action-used" ||
+    integratedResult.Trace[2].After.StatusStacks.ContainsKey(990) ||
+    integratedResult.FinishedAt != timelineStart.AddSeconds(10))
+    throw new Exception("Timeline integration trace or status expiry is incorrect.");
+
+var exhaustedClock = new VirtualClock();
+var exhaustedState = new SimulationState();
+exhaustedState.RegisterAction(new SimulatedActionState(701, 1, 0, TimeSpan.FromSeconds(5)));
+var exhaustedEngine = new SimulationEngine(exhaustedClock, exhaustedState);
+var rejectedResult = TimelineSimulationOrchestrator.Run(
+    timeline,
+    new[] { new TimelineEffectBinding("mitigation", TimelineEffectKind.UseAction, 701) },
+    exhaustedEngine,
+    timelineStart);
+if (rejectedResult.RejectedEffects != 1 ||
+    !rejectedResult.Trace.Any(item => item.Outcome == "action-rejected"))
+    throw new Exception("Unavailable action use was not recorded as a rejected simulation effect.");
+
+try
+{
+    TimelineSimulationOrchestrator.Run(
+        timeline,
+        new[]
+        {
+            new TimelineEffectBinding("boss-cast", TimelineEffectKind.ApplyStatus, 990),
+            new TimelineEffectBinding("boss-cast", TimelineEffectKind.UseAction, 700)
+        },
+        new SimulationEngine(new VirtualClock(), new SimulationState()),
+        timelineStart);
+    throw new Exception("Timeline orchestrator accepted duplicate effect bindings.");
+}
+catch (ArgumentException) { }
+
 Console.WriteLine("PASS: timeline JSON validation and deterministic start/end orchestration.");
 
 
