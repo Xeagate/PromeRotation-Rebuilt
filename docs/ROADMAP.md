@@ -34,9 +34,11 @@
 - [ ] More sophisticated moving hazards and arena-specific fixtures.
 
 ## P4 — Host adapter feasibility
-- [ ] Confirm SDK terms and host/game rules.
-- [ ] Design optional read-only adapter behind a feature boundary.
-- [ ] Compatibility tests against supported public API.
+- [x] Review API15 SDK package target and compile-time-only scope.
+- [x] Review public documentation coverage and record missing host contracts.
+- [ ] Obtain verified plugin lifecycle/ACR entry-point contracts and permission model.
+- [ ] Build an optional read-only adapter only after the blockers in [ADAPTER_BLOCKERS.md](ADAPTER_BLOCKERS.md) are resolved.
+- [ ] Compatibility tests in an approved Windows/API15 host environment.
 - [ ] Do not add live action submission without explicit legal/technical approval.
 
 ## P5 — Extension ecosystem
