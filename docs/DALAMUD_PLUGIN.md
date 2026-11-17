@@ -1,13 +1,13 @@
-# Dalamud API 15 plugin shell
+# Xaiver Dalamud API 15 plugin shell
 
-This repository now contains an independently authored, read-only Dalamud plugin shell at `src/DalamudPlugin`.
+This repository now contains an independently authored, read-only Xaiver Dalamud plugin shell at `src/DalamudPlugin`.
 
 ## What it does
 
 - Targets the Dalamud API 15 SDK using `Dalamud.NET.Sdk/15.0.0`.
 - Implements the public `IDalamudPlugin` lifecycle.
 - Uses Dalamud service injection for the plugin interface, command manager and plugin log.
-- Registers and removes the `/prrebuilt` command.
+- Registers and removes the `/xaiver` command.
 - Registers and removes the main UI draw callback.
 - Links the host-neutral `RotationEngine` project.
 - Declares plugin metadata in the project file so the SDK/packaging targets can produce release metadata and distribution output.
