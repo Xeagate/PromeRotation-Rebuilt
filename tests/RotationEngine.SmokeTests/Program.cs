@@ -1,6 +1,7 @@
 using PromeRotation.Rebuilt.Engine;
 using PromeRotation.Rebuilt.Engine.Resolvers;
 using PromeRotation.Rebuilt.Simulation;
+using PromeRotation.Rebuilt.Spatial;
 
 var snapshot = new CombatSnapshot(
     DateTimeOffset.UnixEpoch, "TEST", true, 0,
@@ -58,4 +59,24 @@ statusSimulator.AdvanceTo(DateTimeOffset.UnixEpoch.AddSeconds(8));
 if (statusState.Statuses.ContainsKey(900))
     throw new Exception("Refreshed status did not expire at its latest expiry time.");
 
-Console.WriteLine("PASS: resolver pipeline, virtual clock, charge recovery, and status refresh/expiry.");
+var arena = new ArenaBounds(0, 0, 10, 10);
+var hazard = new CircleShape(new Vec2(5, 5), 2);
+if (!hazard.Contains(new Vec2(5, 5)) || hazard.Contains(new Vec2(1, 1)))
+    throw new Exception("Circle geometry containment is incorrect.");
+var donut = new DonutShape(new Vec2(5, 5), 1, 3);
+if (donut.Contains(new Vec2(5, 5)) || !donut.Contains(new Vec2(7, 5)))
+    throw new Exception("Donut geometry containment is incorrect.");
+var cone = new ConeShape(new Vec2(0, 0), 0, Math.PI / 4, 5);
+if (!cone.Contains(new Vec2(3, 0)) || cone.Contains(new Vec2(0, 3)))
+    throw new Exception("Cone geometry containment is incorrect.");
+var polygon = new PolygonShape(new[] { new Vec2(1, 1), new Vec2(4, 1), new Vec2(4, 4), new Vec2(1, 4) });
+if (!polygon.Contains(new Vec2(2, 2)) || polygon.Contains(new Vec2(5, 5)))
+    throw new Exception("Polygon geometry containment is incorrect.");
+var safePoint = new SafeZonePlanner().FindBestPoint(arena, new[] { hazard }, 1);
+if (safePoint is null || hazard.Contains(safePoint.Position) || !arena.Contains(safePoint.Position))
+    throw new Exception("Safe-zone planner did not find a valid point.");
+var path = new GridPathPlanner().FindPath(new Vec2(1, 5), new Vec2(9, 5), arena, new[] { hazard }, 1);
+if (path is null || path.Count < 2 || path.Any(hazard.Contains))
+    throw new Exception("Grid path preview failed to route around a synthetic hazard.");
+
+Console.WriteLine("PASS: resolver trace, virtual clock, charge/GCD/status simulation, geometry, safe-zone scoring and offline path preview.");
