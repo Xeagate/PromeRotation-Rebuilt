@@ -6,6 +6,23 @@ internal static class XaiverAcrFoundationTests
 {
     public static void Run()
     {
+        var provenanceSource = new XaiverActionDataSource(
+            "synthetic-fixture", "Xaiver synthetic test fixture", "https://example.org/xaiver-fixture",
+            "test-only", "synthetic", "MIT test fixture", new string('A', 64), DateTimeOffset.UnixEpoch);
+        var provenanceEntry = new XaiverActionDataEntry("PLD", 700001, "Synthetic action", 1, false, "synthetic-fixture");
+        if (!XaiverActionDataCatalog.Validate(new[] { provenanceSource }, new[] { provenanceEntry }).IsValid)
+            throw new Exception("A complete source-attributed synthetic action record was rejected.");
+        if (XaiverActionDataCatalog.Validate(Array.Empty<XaiverActionDataSource>(), new[] { provenanceEntry }).IsValid)
+            throw new Exception("An action record without source provenance was accepted.");
+        if (XaiverActionDataCatalog.Validate(
+            new[] { provenanceSource with { Uri = "http://example.org/insecure" } },
+            new[] { provenanceEntry }).IsValid)
+            throw new Exception("An insecure HTTP provenance source was accepted.");
+        if (XaiverActionDataCatalog.Validate(
+            new[] { provenanceSource },
+            new[] { provenanceEntry, provenanceEntry }).IsValid)
+            throw new Exception("Duplicate job action identifiers were accepted.");
+
         var registry = new XaiverAcrRegistry();
         if (registry.Jobs.Count != 21 || registry.Jobs.Select(job => job.Id).Distinct(StringComparer.Ordinal).Count() != 21)
             throw new Exception("Xaiver job catalog must contain 21 unique jobs.");
