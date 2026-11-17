@@ -370,3 +370,5 @@ catch (ArgumentOutOfRangeException) { }
 
 
 Console.WriteLine("PASS: resolver trace, deterministic simulation, timeline orchestration, spatial geometry/path preview/moving hazards, and extension manifest validation.");
+
+XaiverAcrFoundationTests.Run();
