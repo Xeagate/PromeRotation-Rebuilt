@@ -53,7 +53,7 @@ The Dev Plugin Locations entry is retained by Dalamud; it does not require copyi
 
 ## AI-assisted development and publishing
 
-The Dalamud developer documentation requires plugin authors to review its AI Usage Policy. That policy rejects entirely AI-generated submissions and requires disclosure of AI use. This repository has been developed with AI assistance; do not submit it to the official Dalamud repository as-is. A human maintainer must review, materially author or revise the implementation, verify licensing and disclose AI assistance according to the current policy before any submission is considered.
+The Dalamud developer documentation requires plugin authors to review its AI Usage Policy. This repository has been developed with substantial AI assistance. Before any official repository submission, a human maintainer must understand, review, personally test and be able to explain the implementation, verify licensing, and write the required AI-use disclosure and pull request description. The policy says Copilot- and Auto-level submissions are reviewed at the maintainers' discretion, and entirely AI-generated plugins with no meaningful human involvement are automatically rejected. Do not submit this repository until those requirements are genuinely met.
 
 ## Upstream references and licensing
 
