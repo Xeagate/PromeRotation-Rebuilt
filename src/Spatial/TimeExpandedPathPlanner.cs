@@ -56,6 +56,9 @@ public sealed class TimeExpandedPathPlanner
         var sourcePoint = ToPoint(sourceBase);
         var targetPoint = ToPoint(targetBase);
         if (!StaticWalkable(sourcePoint) || !StaticWalkable(targetPoint)) return null;
+        // The initial state is part of the route too; do not allow an already
+        // occupied hazard position to be treated as a valid starting node.
+        if (hazards.Any(hazard => hazard.At(startAt).Contains(sourcePoint))) return null;
 
         var source = sourceBase with { Step = 0 };
         bool TransitionSafe(Vec2 from, Vec2 to, int fromStep)
@@ -66,7 +69,10 @@ public sealed class TimeExpandedPathPlanner
             foreach (var hazard in hazards)
             {
                 var times = new List<DateTimeOffset> { intervalStart };
-                times.AddRange(hazard.BreakpointsBetween(intervalStart, intervalEnd));
+                times.AddRange(hazard.BreakpointsBetween(intervalStart, intervalEnd)
+                    .Where(time => time > intervalStart && time < intervalEnd)
+                    .Distinct()
+                    .OrderBy(time => time));
                 times.Add(intervalEnd);
                 for (var index = 0; index < times.Count - 1; index++)
                 {
