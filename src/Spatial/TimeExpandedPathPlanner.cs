@@ -65,10 +65,23 @@ public sealed class TimeExpandedPathPlanner
             var intervalEnd = intervalStart + timeStep;
             foreach (var hazard in hazards)
             {
-                var first = hazard.At(intervalStart).Center;
-                var second = hazard.At(intervalEnd).Center;
-                if (MovingCircleIntersectsSegment(from, to, first, second, hazard.Radius))
-                    return false;
+                var times = new List<DateTimeOffset> { intervalStart };
+                times.AddRange(hazard.BreakpointsBetween(intervalStart, intervalEnd));
+                times.Add(intervalEnd);
+                for (var index = 0; index < times.Count - 1; index++)
+                {
+                    var firstTime = times[index];
+                    var secondTime = times[index + 1];
+                    var firstFraction = (firstTime - intervalStart).TotalSeconds / timeStep.TotalSeconds;
+                    var secondFraction = (secondTime - intervalStart).TotalSeconds / timeStep.TotalSeconds;
+                    var playerFirst = from + (to - from) * firstFraction;
+                    var playerSecond = from + (to - from) * secondFraction;
+                    var hazardFirst = hazard.At(firstTime).Center;
+                    var hazardSecond = hazard.At(secondTime).Center;
+                    if (MovingCircleIntersectsSegment(
+                        playerFirst, playerSecond, hazardFirst, hazardSecond, hazard.Radius))
+                        return false;
+                }
             }
             return true;
         }
@@ -77,7 +90,7 @@ public sealed class TimeExpandedPathPlanner
         var cameFrom = new Dictionary<Node, Node>();
         var cost = new Dictionary<Node, double> { [source] = 0 };
         long sequence = 0;
-        open.Enqueue(source, (Heuristic(sourcePoint, targetPoint), sequence++));
+        open.Enqueue(source, (Heuristic(sourcePoint, targetPoint) / cellSize, sequence++));
 
         while (open.TryDequeue(out var current, out _))
         {
@@ -111,7 +124,7 @@ public sealed class TimeExpandedPathPlanner
                 if (cost.TryGetValue(next, out var known) && tentative >= known) continue;
                 cost[next] = tentative;
                 cameFrom[next] = current;
-                open.Enqueue(next, (tentative + Heuristic(nextPoint, targetPoint), sequence++));
+                open.Enqueue(next, (tentative + Heuristic(nextPoint, targetPoint) / cellSize, sequence++));
             }
         }
         return null;
