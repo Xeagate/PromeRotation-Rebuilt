@@ -1,5 +1,13 @@
 namespace PromeRotation.Rebuilt.Engine;
 
+/// <summary>Independently authored profile plus mandatory synthetic regression cases.</summary>
+public sealed record XaiverRotationProfile(
+    string Job,
+    string Name,
+    string Version,
+    XaiverPriorityRotation Rotation,
+    IReadOnlyList<XaiverRotationScenario> RegressionScenarios);
+
 /// <summary>Declarative regression case for a clean-room rotation profile.</summary>
 public sealed record XaiverRotationScenario(
     string Name,
