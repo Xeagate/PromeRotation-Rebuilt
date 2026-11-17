@@ -1,0 +1,75 @@
+using PromeRotation.Rebuilt.Engine;
+
+namespace PromeRotation.Rebuilt.SmokeTests;
+
+internal static class XaiverMachinistPlannerTests
+{
+    public static void Run()
+    {
+        var planner = new XaiverMachinistPlanner();
+        var baseline = new XaiverMachinistState(
+            true, true, 1, true, 40, 20,
+            false, false, false, false, false, false,
+            true, true, true, true, true, true,
+            true, true, true);
+
+        var single = planner.Evaluate(baseline);
+        if (single.UseAoEMode || single.GcdIntent != XaiverMachinistIntent.UseDrill)
+            throw new Exception("MCH planner did not choose the default single-target tool intent.");
+
+        var aoe = planner.Evaluate(baseline with { TargetCount = 3 });
+        if (!aoe.UseAoEMode)
+            throw new Exception("MCH planner did not enable AoE mode at the configured target threshold.");
+
+        var overheat = planner.Evaluate(baseline with { OverheatActive = true, HeatBlastReady = true });
+        if (overheat.GcdIntent != XaiverMachinistIntent.ContinueOverheat)
+            throw new Exception("MCH planner did not prioritize an active Overheat sequence.");
+
+        var reassemble = planner.Evaluate(baseline with { ReassembleReady = true });
+        if (reassemble.GcdIntent != XaiverMachinistIntent.UsePreparedTool)
+            throw new Exception("MCH planner did not reserve a ready Reassemble for a ready tool.");
+
+        var wildfire = planner.Evaluate(baseline with { WildfireReady = true });
+        if (wildfire.OgcdIntent != XaiverMachinistIntent.UseWildfire)
+            throw new Exception("MCH planner did not prioritize enabled Wildfire.");
+
+        var hypercharge = planner.Evaluate(baseline with
+        {
+            Heat = 60,
+            HyperchargeReady = true
+        }, new XaiverMachinistOptions(Wildfire: false));
+        if (hypercharge.OgcdIntent != XaiverMachinistIntent.ActivateHypercharge)
+            throw new Exception("MCH planner did not activate Hypercharge above its configured heat threshold.");
+
+        var queen = planner.Evaluate(baseline with
+        {
+            Battery = 60,
+            AutomatonQueenReady = true
+        }, new XaiverMachinistOptions(Wildfire: false, Overheat: false));
+        if (queen.OgcdIntent != XaiverMachinistIntent.DeployAutomatonQueen)
+            throw new Exception("MCH planner did not deploy the Queen above its configured battery threshold.");
+
+        var noTarget = planner.Evaluate(baseline with { HasTarget = false, WildfireReady = true });
+        if (noTarget.GcdIntent != XaiverMachinistIntent.None ||
+            noTarget.OgcdIntent != XaiverMachinistIntent.None)
+            throw new Exception("MCH planner attempted to use combat actions without a target.");
+
+        var noGcd = planner.Evaluate(baseline with { GcdReady = false });
+        if (noGcd.GcdIntent != XaiverMachinistIntent.None)
+            throw new Exception("MCH planner selected a GCD action while the GCD was unavailable.");
+
+        try
+        {
+            planner.Evaluate(baseline with { Heat = double.NaN });
+            throw new Exception("MCH planner accepted a non-finite Heat gauge.");
+        }
+        catch (ArgumentOutOfRangeException) { }
+
+        try
+        {
+            planner.Evaluate(baseline, new XaiverMachinistOptions(AoETargetThreshold: 0));
+            throw new Exception("MCH planner accepted an invalid AoE threshold.");
+        }
+        catch (ArgumentOutOfRangeException) { }
+    }
+}
