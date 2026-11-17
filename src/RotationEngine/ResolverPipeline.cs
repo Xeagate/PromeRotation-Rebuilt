@@ -32,6 +32,19 @@ public sealed class ResolverPipeline
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(context.Snapshot);
         ArgumentNullException.ThrowIfNull(context.Toggles);
+
+        var snapshotErrors = XaiverSnapshotValidator.Validate(context.Snapshot);
+        if (snapshotErrors.Count > 0)
+        {
+            var reason = "Rejected invalid combat snapshot: " + string.Join(" ", snapshotErrors);
+            return new RotationEvaluation(
+                new RotationDecision(0, "Pipeline", reason, DecisionKind.NoAction),
+                Array.AsReadOnly(new[]
+                {
+                    new ResolverTraceEntry("snapshot-validation", int.MaxValue, false, false, 0, reason)
+                }));
+        }
+
         var trace = new List<ResolverTraceEntry>();
         foreach (var resolver in _resolvers)
         {
