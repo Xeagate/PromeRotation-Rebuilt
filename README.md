@@ -55,7 +55,7 @@ Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
 
 ## Authentication and privacy
 
-PromeRotation-Rebuilt does not require its own activation code, license key, OTP, or account login. Core features are local-first. Host/platform permissions remain respected. See [Authentication Policy](docs/AUTHENTICATION_POLICY.md).
+Xaiver does not require its own activation code, license key, OTP, or account login. Core features are local-first. Host/platform permissions remain respected. See [Authentication Policy](docs/AUTHENTICATION_POLICY.md).
 
 ## Safety and scope
 
