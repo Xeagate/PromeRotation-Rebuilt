@@ -76,7 +76,10 @@ public sealed class XaiverAcrRegistry
             return new AcrResolution(context.Snapshot?.Job ?? string.Empty, null, false,
                 "Rejected invalid combat snapshot: " + string.Join(" ", snapshotErrors));
 
-        var job = NormalizeJob(context.Snapshot.Job);
+        var job = context.Snapshot.Job.Trim().ToUpperInvariant();
+        if (!IsKnownJob(job))
+            return new AcrResolution(job, null, false, $"Unknown FFXIV job abbreviation: {job}.");
+
         if (!resolvers.TryGetValue(job, out var resolver))
             return new AcrResolution(job, null, false, $"No Xaiver rotation is implemented for {job} yet.");
 
