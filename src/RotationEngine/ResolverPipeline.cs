@@ -30,6 +30,8 @@ public sealed class ResolverPipeline
     public RotationEvaluation EvaluateDetailed(RotationContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(context.Snapshot);
+        ArgumentNullException.ThrowIfNull(context.Toggles);
         var trace = new List<ResolverTraceEntry>();
         foreach (var resolver in _resolvers)
         {
@@ -41,10 +43,12 @@ public sealed class ResolverPipeline
             }
 
             var valid = proposed.Kind != DecisionKind.UseAction ||
-                (context.Snapshot.Actions.TryGetValue(proposed.ActionId, out var action) &&
-                 action.IsUnlocked && action.IsUsable && action.CooldownRemainingSeconds <= 0);
+                XaiverActionReadiness.TryGetRejection(context.Snapshot, proposed.ActionId, out var rejection);
+            var reason = proposed.Kind == DecisionKind.UseAction && !valid
+                ? "Rejected: " + rejection
+                : proposed.Reason;
             trace.Add(new ResolverTraceEntry(resolver.Name, resolver.Priority, true, valid,
-                proposed.ActionId, valid ? proposed.Reason : "Rejected: action is unavailable, locked, or cooling down."));
+                proposed.ActionId, reason));
             if (!valid) continue;
 
             var decision = proposed with { Resolver = resolver.Name };
