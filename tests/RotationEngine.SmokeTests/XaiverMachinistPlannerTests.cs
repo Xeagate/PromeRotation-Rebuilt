@@ -10,7 +10,7 @@ internal static class XaiverMachinistPlannerTests
         var baseline = new XaiverMachinistState(
             true, true, 1, true, 40, 20,
             false, false, false, false, false, false, false, false,
-            true, true, true, true, true, true,
+            true, true, true, true, false, true,
             true, true, true);
 
         var single = planner.Evaluate(baseline);
