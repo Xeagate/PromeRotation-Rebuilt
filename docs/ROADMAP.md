@@ -12,7 +12,7 @@
 - [x] Add ordered per-rule explainability traces for priority evaluation.
 - [x] Extend host-neutral snapshots and rules with generic HP, target range, resource and gauge predicates.
 - [x] Add deterministic named-scenario runner with expected-action assertions and regression traces.
-- [x] Gate job profile registration on passing job-matched regression scenarios; report prototype status separately from production availability.
+- [x] Gate job profile registration on passing job-matched regression scenarios; report prototype status separately from production availability.\n- [x] Add a strict, versioned JSON profile document loader with schema, rule, action-snapshot and scenario validation.
 - [x] Add deterministic smoke test and virtual clock.
 - [x] Add browser timeline editor and JSON schemas.
 - [x] Run .NET 10 and Node.js CI smoke tests.
@@ -82,7 +82,7 @@
 - [x] Audit the public PromeRotation API15 ACR documentation and record that the ACR category remains a skeleton without finalized signatures.
 - [ ] Verify a versioned PromeRotation ACR registration contract and SDK terms for the intended client distribution.
 - [ ] Implement independent synthetic host fixtures and rotation primitives (no live game integration).
-- [ ] Implement and test job rotations only after independent specifications and regression scenarios are authored.
+- [ ] Implement and test job rotations only after independent specifications and regression scenarios are authored.\n- [x] Document the independent JSON profile format and synthetic-only example.
 - [ ] Verify the public API15 ACR entry point and registration lifecycle before host integration.
 
 See [Xaiver ACR clean-room architecture](XAIVER_ACR_ARCHITECTURE.md).
