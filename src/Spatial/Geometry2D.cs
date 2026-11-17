@@ -135,13 +135,18 @@ public sealed class PolygonShape : IShape2D
     }
 }
 
-public sealed record ArenaBounds(double MinX, double MinY, double MaxX, double MaxY)
+public sealed class ArenaBounds
 {
-    public ArenaBounds : this(MinX, MinY, MaxX, MaxY)
+    public ArenaBounds(double minX, double minY, double maxX, double maxY)
     {
-        if (!double.IsFinite(MinX) || !double.IsFinite(MinY) || !double.IsFinite(MaxX) || !double.IsFinite(MaxY) || MaxX <= MinX || MaxY <= MinY)
-            throw new ArgumentOutOfRangeException(nameof(MaxX));
+        if (!double.IsFinite(minX) || !double.IsFinite(minY) || !double.IsFinite(maxX) || !double.IsFinite(maxY) || maxX <= minX || maxY <= minY)
+            throw new ArgumentOutOfRangeException(nameof(maxX));
+        MinX = minX; MinY = minY; MaxX = maxX; MaxY = maxY;
     }
+    public double MinX { get; }
+    public double MinY { get; }
+    public double MaxX { get; }
+    public double MaxY { get; }
     public bool Contains(Vec2 p) => p.IsFinite && p.X >= MinX && p.X <= MaxX && p.Y >= MinY && p.Y <= MaxY;
     public double Clearance(Vec2 p) => Math.Min(Math.Min(p.X - MinX, MaxX - p.X), Math.Min(p.Y - MinY, MaxY - p.Y));
 }
