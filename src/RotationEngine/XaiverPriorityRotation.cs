@@ -63,6 +63,7 @@ public sealed class XaiverPriorityRotation
     public XaiverRotationEvaluation EvaluateDetailed(RotationContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(context.Toggles);
         var snapshotErrors = XaiverSnapshotValidator.Validate(context.Snapshot);
         if (snapshotErrors.Count > 0)
         {
