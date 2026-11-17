@@ -4,6 +4,8 @@
 - [x] Review six public repositories and their roles.
 - [x] Record license/provenance constraints.
 - [x] Implement host-neutral resolver pipeline.
+- [x] Add clean-room 21-job Xaiver catalog and duplicate-safe resolver registry.
+- [x] Add deterministic tests for catalog integrity, empty implementation state, synthetic registration and resolution.
 - [x] Add deterministic smoke test and virtual clock.
 - [x] Add browser timeline editor and JSON schemas.
 - [x] Run .NET 10 and Node.js CI smoke tests.
@@ -69,7 +71,11 @@
 - [x] Rename the read-only Dalamud preview identity and command to Xaiver.
 - [ ] Obtain written redistribution permission or an independent feature specification.
 - [ ] Verify the PromeRotation API15 ACR registration contract and SDK terms.
-- [ ] Implement and test job rotations only after legal and host-contract blockers are resolved.
+- [ ] Implement independent synthetic host fixtures and rotation primitives (no live game integration).
+- [ ] Implement and test job rotations only after independent specifications and regression scenarios are authored.
+- [ ] Verify the public API15 ACR entry point and registration lifecycle before host integration.
+
+See [Xaiver ACR clean-room architecture](XAIVER_ACR_ARCHITECTURE.md).
 
 ## Product policy
 - [x] No product-owned activation code, license key, OTP, or account login.
