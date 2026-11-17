@@ -60,7 +60,11 @@ The action ID below is deliberately synthetic and is **not** a real FFXIV skill 
 }
 ```
 
-## JSON Schema\n\nThe editor-facing schema is published at [`schemas/xaiver-profile-v1.schema.json`](../schemas/xaiver-profile-v1.schema.json). The runtime loader remains authoritative and performs additional semantic checks, including duplicate rule/action IDs, matching job abbreviations, valid snapshots and expected-action presence.\n\n## Loading and registration
+## JSON Schema
+
+The editor-facing schema is published at [`schemas/xaiver-profile-v1.schema.json`](../schemas/xaiver-profile-v1.schema.json). The runtime loader remains authoritative and performs additional semantic checks, including duplicate rule/action IDs, matching job abbreviations, valid snapshots and expected-action presence.
+
+## Loading and registration
 
 Call `XaiverProfileDocumentLoader.LoadJson(json)`. A successful result contains a `XaiverRotationProfile`; invalid documents return structured errors and no profile. Pass a valid profile to `XaiverAcrRegistry.RegisterProfile` only after reviewing its assumptions. Registration runs every named scenario and marks the job `Prototype`, never `Available`.
 
