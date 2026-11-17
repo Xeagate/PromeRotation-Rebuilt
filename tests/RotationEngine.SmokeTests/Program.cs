@@ -205,6 +205,42 @@ catch (ArgumentException) { }
 Console.WriteLine("PASS: timeline JSON validation and deterministic start/end orchestration.");
 
 
+
+var gcdClock = new VirtualClock();
+var gcdState = new SimulationState();
+var gcdEngine = new SimulationEngine(gcdClock, gcdState);
+var gcdResult = TimelineSimulationOrchestrator.Run(
+    timeline,
+    new[] { new TimelineEffectBinding("boss-cast", TimelineEffectKind.SetGlobalCooldown) },
+    gcdEngine,
+    timelineStart);
+if (gcdResult.AppliedEffects != 1 ||
+    gcdResult.Trace[0].Outcome != "global-cooldown-set" ||
+    !gcdResult.Trace[2].After.IsGlobalCooldownReady)
+    throw new Exception("Timeline global-cooldown binding did not become ready at the event boundary.");
+
+try
+{
+    TimelineSimulationOrchestrator.Run(
+        timeline,
+        new[] { new TimelineEffectBinding("missing-event", TimelineEffectKind.UseAction, 700) },
+        new SimulationEngine(new VirtualClock(), new SimulationState()),
+        timelineStart);
+    throw new Exception("Timeline orchestrator accepted a binding for an unknown event.");
+}
+catch (ArgumentException) { }
+
+try
+{
+    TimelineSimulationOrchestrator.Run(
+        timeline,
+        new[] { new TimelineEffectBinding("mitigation", TimelineEffectKind.UseAction, 0) },
+        new SimulationEngine(new VirtualClock(), new SimulationState()),
+        timelineStart);
+    throw new Exception("Timeline orchestrator accepted a zero action id.");
+}
+catch (ArgumentOutOfRangeException) { }
+
 var movingHazard = new MovingCircleHazard(
     new Vec2(2, 5), new Vec2(1, 0), 1, DateTimeOffset.UnixEpoch);
 var movingNow = movingHazard.At(DateTimeOffset.UnixEpoch);
