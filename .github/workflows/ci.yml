@@ -39,9 +39,9 @@ jobs:
         shell: pwsh
         run: |
           $output = "src/DalamudPlugin/bin/Release"
-          $assembly = Join-Path $output "PromeRotation.Rebuilt.Dalamud.dll"
-          $manifest = Join-Path $output "PromeRotation.Rebuilt.Dalamud.json"
-          $packageDir = Join-Path $output "PromeRotation.Rebuilt.Dalamud"
+          $assembly = Join-Path $output "Xaiver.Dalamud.dll"
+          $manifest = Join-Path $output "Xaiver.Dalamud.json"
+          $packageDir = Join-Path $output "Xaiver.Dalamud"
           $archive = Join-Path $packageDir "latest.zip"
           if (-not (Test-Path $assembly)) { throw "Dalamud API 15 plugin assembly was not produced at $assembly." }
           if (-not (Test-Path $manifest)) { throw "DalamudPackager manifest was not produced at $manifest." }
@@ -52,7 +52,7 @@ jobs:
       - name: Upload plugin build output
         uses: actions/upload-artifact@v4
         with:
-          name: PromeRotation-Rebuilt-Dalamud-API15
+          name: Xaiver-Dalamud-API15
           path: src/DalamudPlugin/bin/Release/**
           if-no-files-found: error
           retention-days: 3
