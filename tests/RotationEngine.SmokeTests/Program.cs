@@ -200,20 +200,21 @@ if (rejectedResult.RejectedEffects != 1 ||
     !rejectedResult.Trace.Any(item => item.Outcome == "action-rejected"))
     throw new Exception("Unavailable action use was not recorded as a rejected simulation effect.");
 
-try
-{
-    TimelineSimulationOrchestrator.Run(
-        timeline,
-        new[]
-        {
-            new TimelineEffectBinding("boss-cast", TimelineEffectKind.ApplyStatus, 990),
-            new TimelineEffectBinding("boss-cast", TimelineEffectKind.UseAction, 700)
-        },
-        new SimulationEngine(new VirtualClock(), new SimulationState()),
-        timelineStart);
-    throw new Exception("Timeline orchestrator accepted duplicate effect bindings.");
-}
-catch (ArgumentException) { }
+var multiEffectEngine = new SimulationEngine(new VirtualClock(), new SimulationState());
+var multiEffectResult = TimelineSimulationOrchestrator.Run(
+    timeline,
+    new[]
+    {
+        new TimelineEffectBinding("boss-cast", TimelineEffectKind.ApplyStatus, 991, 2),
+        new TimelineEffectBinding("boss-cast", TimelineEffectKind.SetGlobalCooldown)
+    },
+    multiEffectEngine,
+    timelineStart);
+if (multiEffectResult.AppliedEffects != 2 ||
+    multiEffectResult.Trace[0].Outcome != "status-applied;global-cooldown-set" ||
+    multiEffectResult.Trace[0].After.StatusStacks[991] != 2 ||
+    multiEffectResult.Trace[0].After.GlobalCooldownReadyAt != timelineStart.AddSeconds(3))
+    throw new Exception("Multiple effects on one timeline event did not execute in declared order.");
 
 Console.WriteLine("PASS: timeline JSON validation and deterministic start/end orchestration.");
 
