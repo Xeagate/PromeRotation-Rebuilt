@@ -38,7 +38,7 @@
 - [x] Offline A* grid path preview.
 - [x] Synthetic geometry/path smoke tests.
 - [x] Constant-velocity moving-circle prediction and time-specific safe-zone scoring.
-- [ ] More sophisticated moving hazards (nonlinear paths, time-expanded route planning) and arena-specific fixtures.
+- [x] Discrete time-expanded A* route planning with waiting steps and continuous collision checks against constant-velocity moving circles.\n- [ ] Nonlinear hazard paths and arena-specific fixtures.
 
 ## P4 — Host adapter feasibility
 - [x] Review API15 SDK package target and compile-time-only scope.
