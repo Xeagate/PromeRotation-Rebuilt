@@ -20,7 +20,7 @@ public sealed class TimeExpandedPathPlanner
         Vec2 goal,
         ArenaBounds bounds,
         IEnumerable<IShape2D> staticObstacles,
-        IEnumerable<MovingCircleHazard> movingHazards,
+        IEnumerable<IMovingCircleHazard> movingHazards,
         DateTimeOffset startAt,
         double cellSize,
         TimeSpan timeStep,
