@@ -30,7 +30,7 @@ Spatial Geometry -> safe-zone scoring -> offline A* path preview
 
 ## Timeline
 - Versioned JSON contract for boss/player/mitigation/manual/simulated events.
-- Local editor supports event editing, history, keyboard adjustments and validated import/export.
+- Local editor supports event editing, history, keyboard adjustments and validated import/export. Its Node.js server binds only to 127.0.0.1, restricts methods to GET/HEAD, enforces path containment and emits browser security headers.
 - Timeline JSON is validated independently of the browser editor and expanded into deterministic start/end occurrences.
 - Equal-time starts are ordered before ends; events with the same boundary type retain source order.
 - Occurrences are descriptive by default. Explicit event-id bindings may apply synthetic action use, status application or GCD windows; event categories never imply behavior.
