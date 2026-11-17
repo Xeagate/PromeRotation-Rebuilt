@@ -11,8 +11,7 @@ public sealed class UsableActionResolver(
     public bool TryResolve(RotationContext context, out RotationDecision decision)
     {
         if ((condition?.Invoke(context) ?? true) &&
-            context.Snapshot.Actions.TryGetValue(actionId, out var action) &&
-            action.IsUnlocked && action.IsUsable && action.CooldownRemainingSeconds <= 0)
+            XaiverActionReadiness.IsReady(context.Snapshot, actionId))
         {
             decision = new RotationDecision(actionId, Name, reason);
             return true;
