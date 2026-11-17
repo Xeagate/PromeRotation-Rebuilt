@@ -28,7 +28,8 @@ public sealed class SimulationState
 
     public IReadOnlyDictionary<uint, SimulatedActionState> Actions => _actions;
     public IReadOnlyDictionary<uint, SimulatedStatusEffect> Statuses => _statuses;
-    public DateTimeOffset? GlobalCooldownReadyAt { get; private set; }\n    public bool IsGlobalCooldownReady(DateTimeOffset at) => GlobalCooldownReadyAt is null || at >= GlobalCooldownReadyAt.Value;
+    public DateTimeOffset? GlobalCooldownReadyAt { get; private set; }
+    public bool IsGlobalCooldownReady(DateTimeOffset at) => GlobalCooldownReadyAt is null || at >= GlobalCooldownReadyAt.Value;
 
     public void RegisterAction(SimulatedActionState action)
     {
