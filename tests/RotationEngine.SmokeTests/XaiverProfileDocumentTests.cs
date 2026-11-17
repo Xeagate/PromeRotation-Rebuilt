@@ -73,6 +73,26 @@ internal static class XaiverProfileDocumentTests
         if (missingExpectedAction.IsValid)
             throw new Exception("A scenario expecting an absent action was accepted.");
 
+        var duplicateActions = XaiverProfileDocumentLoader.Load(document with
+        {
+            RegressionScenarios = new[]
+            {
+                document.RegressionScenarios[0] with
+                {
+                    Snapshot = document.RegressionScenarios[0].Snapshot with
+                    {
+                        Actions = new[]
+                        {
+                            new ActionSnapshot(7, true, true, 0, 1, 1, false),
+                            new ActionSnapshot(7, true, true, 0, 1, 1, false)
+                        }
+                    }
+                }
+            }
+        });
+        if (duplicateActions.IsValid)
+            throw new Exception("A profile scenario with duplicate action IDs was accepted.");
+
         var malformedJson = XaiverProfileDocumentLoader.LoadJson("{ \"SchemaVersion\": 1, ");
         if (malformedJson.IsValid || malformedJson.Errors.Count == 0)
             throw new Exception("Malformed profile JSON did not return a structured validation error.");
