@@ -81,6 +81,30 @@ internal static class XaiverAcrFoundationTests
             throw new Exception("Xaiver registry did not reject an unavailable action returned by a resolver.");
 
 
+
+        var conditionRotation = new XaiverPriorityRotation(new[]
+        {
+            new XaiverActionRule("target-mark", 30, XaiverSyntheticSnapshots.TestBurstAction,
+                "Target mark present.",
+                RequiredTargetStatuses: new HashSet<uint> { XaiverSyntheticSnapshots.TestTargetDebuff },
+                ForbiddenPlayerStatuses: new HashSet<uint> { 12345 }),
+            new XaiverActionRule("out-of-combat", 20, XaiverSyntheticSnapshots.TestBurstAction,
+                "Out of combat.", RequireCombat: false)
+        });
+        if (conditionRotation.Evaluate(new RotationContext(
+            XaiverSyntheticSnapshots.Create(inCombat: true), new Dictionary<string, bool>()))?.Resolver != "out-of-combat")
+            throw new Exception("Xaiver target-status predicate incorrectly matched a missing target status.");
+        if (conditionRotation.Evaluate(new RotationContext(
+            XaiverSyntheticSnapshots.Create(inCombat: true,
+                targetStatuses: new[] { XaiverSyntheticSnapshots.TestTargetDebuff }),
+            new Dictionary<string, bool>()))?.Resolver != "target-mark")
+            throw new Exception("Xaiver target-status and forbidden-player-status predicates failed.");
+
+        var unknownJobResult = new XaiverAcrRegistry().Resolve(new RotationContext(
+            XaiverSyntheticSnapshots.Create(job: "XYZ"), new Dictionary<string, bool>()));
+        if (unknownJobResult.HasImplementation || !unknownJobResult.Message.Contains("Unknown", StringComparison.Ordinal))
+            throw new Exception("Xaiver registry did not return an explicit unknown-job result.");
+
         var fixture = XaiverSyntheticSnapshots.Create(
             job: "PLD",
             playerStatuses: new[] { XaiverSyntheticSnapshots.TestDamageBuff },
