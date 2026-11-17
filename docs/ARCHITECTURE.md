@@ -39,7 +39,7 @@ Spatial Geometry -> safe-zone scoring -> offline A* path preview
 ## Spatial
 - Independent 2D primitives: circle, axis-aligned rectangle, donut, cone and simple polygon.
 - Signed clearance convention: positive inside, zero on boundary, negative outside.
-- Synthetic arena safe-zone scoring and bounded-grid A* path preview.
+- Synthetic arena safe-zone scoring, constant-velocity moving-circle prediction at a requested time, and bounded-grid A* path preview.
 - Spatial output is informational only; it never controls a live character.
 
 ## Extensions
