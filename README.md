@@ -4,17 +4,18 @@ Independent clean-room research and rebuild project based on publicly observable
 
 > Not affiliated with or endorsed by PromeRotation maintainers or Square Enix. This project does not include upstream source, proprietary binaries, game packet decoders, injection, anti-cheat bypasses, or live game-control code.
 
-## Status: P0 foundation
+## Status
 
-- Host-neutral C# rotation decision pipeline.
-- Deterministic resolver smoke test.
-- Browser timeline editor prototype with JSON import/export.
-- Independent timeline and extension-manifest schemas.
-- Upstream license/provenance review and roadmap.
+This repository is an independently implemented offline prototype with:
+- Host-neutral C# rotation resolver pipeline and explainable decision traces.
+- Deterministic simulation clock, event queue, sequential action-charge recovery, GCD readiness and refresh-safe status expiry.
+- Independent 2D geometry contracts (circle, rectangle, donut, cone and polygon), safe-zone scoring and A* grid path preview.
+- Browser timeline editor with lanes, zoom, pan, drag/resize, keyboard controls, undo/redo and strict JSON import/export validation.
+- Versioned JSON schemas, CI smoke tests and upstream license/provenance review.
 
-This is not yet a compatible ACR plugin. Any future host adapter requires a separate review of public API permissions, SDK terms, and game/host rules.
+It is **not** an ACR-compatible or game-loadable plugin. There is no live game adapter, job rotation pack, game data integration, or live action submission. Those require separate SDK/license/host-rule review and compatibility testing.
 
-## Build
+## Build and test
 
 Requires .NET 10 SDK and Node.js 20+.
 
@@ -23,24 +24,32 @@ dotnet run --project tests/RotationEngine.SmokeTests
 node --test web/tests/*.test.mjs
 ```
 
+Start the local timeline editor:
+
+```powershell
+node web/server.mjs
+```
+
+Then open `http://127.0.0.1:4173`.
+
 ## Structure
 
-- `src/RotationEngine`: immutable snapshot contracts and resolver pipeline.
-- `src/Simulation`: deterministic virtual clock.
-- `web`: independent timeline editor.
+- `src/RotationEngine`: immutable snapshots, resolver pipeline and trace.
+- `src/Simulation`: deterministic event queue, virtual clock and combat-state primitives.
+- `src/Spatial`: geometry, safe-zone scoring and offline path preview.
+- `web`: local timeline editor.
 - `schemas`: versioned JSON contracts.
-- `docs`: architecture, roadmap and provenance review.
+- `docs`: architecture, roadmap, authentication and provenance policy.
 
 ## Authentication and privacy
 
-PromeRotation-Rebuilt does not require its own activation code, license key, OTP, or account login. Core features are local-first; host/platform permissions remain respected. See [Authentication Policy](docs/AUTHENTICATION_POLICY.md).
+PromeRotation-Rebuilt does not require its own activation code, license key, OTP, or account login. Core features are local-first. Host/platform permissions remain respected. See [Authentication Policy](docs/AUTHENTICATION_POLICY.md).
 
-## Principles
+## Safety and scope
 
-1. Clean-room implementation; no unlicensed source or assets copied.
-2. Host separation; core engine consumes immutable snapshots.
-3. Explainable decisions and deterministic simulation.
-4. Explicit dependency provenance and license review.
-5. No memory injection, packet interception, anti-cheat evasion, or unattended live-game automation.
+- Clean-room implementation; no unlicensed source, binaries, fixtures or assets copied.
+- No game-memory access, packet interception, injection, anti-cheat evasion or unattended gameplay automation.
+- Spatial and route features are offline previews only; they do not issue movement commands.
+- Live host integration is intentionally not included until SDK terms, host permissions and game rules are reviewed.
 
 Original code is licensed under MIT. This does not relicense upstream or third-party material. See `docs/UPSTREAM_REVIEW.md`.
