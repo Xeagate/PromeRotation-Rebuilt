@@ -9,19 +9,19 @@ Target baseline: **the exact Global game patch reported by the data source at im
 
 The official Global job guide confirms current MCH action names, unlock levels, GCD/oGCD classification, gauge costs, and action-replacement behavior. It does not publish numeric Action IDs or Status IDs. Xaiver must not derive IDs from action names, third-party examples, or memory.
 
-The XIVAPI v2 documentation describes a sheet search endpoint that returns each matching row's `row_id` and selected fields. It also documents pinning game/schema versions for stable queries. A row ID may be recorded as an Action ID only after the returned row is confirmed to be from the Action sheet and the MCH class/job category and English/Japanese name fields match the intended action.
+The XIVAPI v2 documentation describes a sheet search endpoint that returns each matching row's `row_id` and selected fields. It returns the data release version and schema identifier used for the response. Important limitation: the current search/sheet endpoints use the latest enabled game-data release; the `version` parameter does not select historical sheet data. The schema can be pinned, but this does not freeze the game data. A row ID may be recorded as an Action ID only after the returned row is confirmed to be from the Action sheet and the MCH class/job category and localized name fields match the intended action.
 
 ## Approved discovery path
 
-1. Query XIVAPI v2 `/api/search` with `sheets=Action`, a required MCH category filter, and fields sufficient to identify the action (at minimum `Name`, `ClassJobLevel`, `ClassJobCategory.MCH`, and relevant action metadata).
-2. Record the response's game version and schema version. Pin both for all subsequent extraction and regression runs.
-3. Query the `Status` sheet separately for the MCH statuses needed by the adapter. Do not infer Status IDs from Action rows.
+1. Run `node tools/global-mch-action-data/import-xivapi-mch-actions.mjs` (Node.js 20+) to retrieve all current Global Action rows matching `+ClassJobCategory.MCH=true`. The importer paginates results, validates the MCH category and level fields, and writes a review-only candidate manifest under `artifacts/`.
+2. Record the response's game-data release version, schema identifier, retrieval time, endpoint, and SHA-256. Pin the schema for reproducible field mapping. Since search uses the latest enabled game-data release, rerun after every patch and diff against the previously reviewed fixture; do not claim historical patch pinning.
+3. Query the `Status` sheet separately for the MCH statuses needed by the adapter. Do not infer Status IDs from Action rows. The current importer intentionally does not import statuses.
 4. Verify every imported action against the official Global job guide: name, unlock level, GCD/oGCD type, charge/recast semantics, and any replacement/proc behavior.
 5. Store the original source URI, retrieval timestamp (UTC), exact patch, client distribution, terms/licensing note, and SHA-256 of the exact downloaded source payload in the provenance manifest.
 6. Generate a reviewed, immutable fixture from that manifest. CI must validate unique IDs, source references, job/category ownership, levels, and expected action/status names.
 7. Re-run the extraction and diff the fixture after every game patch. Never silently overwrite a pinned dataset.
 
-## Initial MCH action coverage
+## Importer and review boundary\n\nThe importer is at `tools/global-mch-action-data/import-xivapi-mch-actions.mjs`. It is intentionally read-only with respect to production catalogs: it downloads the latest Global Action sheet candidates and writes a local JSON artifact, not a committed game-data file. The artifact is marked `UNREVIEWED_CANDIDATES`. Review the terms, row names, job category, levels, and patch delta before creating a checked-in fixture.\n\nXIVAPI search documentation: https://v2.xivapi.com/docs/guides/search/\nXIVAPI stability documentation: https://v2.xivapi.com/docs/guides/pinning/\n\n## Initial MCH action coverage
 
 The first mapping batch must cover, where present in the pinned Global Action sheet:
 
@@ -53,7 +53,7 @@ The official job guide currently documents the PvE MCH Heat Gauge, 50 Heat Hyper
 
 ## Explicit non-claims
 
-- No Action IDs or Status IDs have been imported by this document.
-- No action-data redistribution license is assumed.
+- The importer produces review-only Action row candidates; no Action IDs or Status IDs have been approved for runtime use.
+- No action-data redistribution license is assumed; the importer marks terms review as required.
 - No runtime adapter or in-game action submission is implemented by this document.
 - The existing MCH planner remains a host-neutral semantic prototype.
