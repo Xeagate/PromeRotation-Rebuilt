@@ -64,6 +64,25 @@ internal static class XaiverMachinistResourceLedgerTests
                projected.State.Sequence == 12,
             "Projection did not apply only explicit events inside the horizon.");
 
+        var sameTimestampEvents = XaiverMachinistResourceLedger.Project(initial,
+            new[]
+            {
+                new XaiverMachinistResourceEvent(11, t0.AddSeconds(1), 5, 0, "same-time-one"),
+                new XaiverMachinistResourceEvent(12, t0.AddSeconds(1), 0, 5, "same-time-two")
+            }, t0.AddSeconds(1));
+        Assert(sameTimestampEvents.Success && sameTimestampEvents.AppliedEventCount == 2 &&
+               sameTimestampEvents.State.Heat == 45 && sameTimestampEvents.State.Battery == 25,
+            "Projection rejected distinct ordered events sharing the same timestamp.");
+
+        var ignoredFuturePayload = XaiverMachinistResourceLedger.Project(initial,
+            new[]
+            {
+                new XaiverMachinistResourceEvent(11, t0.AddSeconds(10), double.NaN, 0, "")
+            }, t0.AddSeconds(3));
+        Assert(ignoredFuturePayload.Success && ignoredFuturePayload.AppliedEventCount == 0 &&
+               ignoredFuturePayload.State == initial,
+            "Projection did not ignore an event payload strictly beyond its horizon.");
+
         var atomicFailure = XaiverMachinistResourceLedger.Project(initial,
             new[]
             {
