@@ -19,10 +19,14 @@ jobs:
         with:
           node-version: 22
       - run: node --test web/tests/*.test.mjs
-      - name: Validate Global MCH data importer syntax
-        run: node --check tools/global-mch-action-data/import-xivapi-mch-actions.mjs
-      - name: Validate Global MCH data importer help
-        run: node tools/global-mch-action-data/import-xivapi-mch-actions.mjs --help
+      - name: Validate Global MCH Action importer
+        run: |
+          node --check tools/global-mch-action-data/import-xivapi-mch-actions.mjs
+          node tools/global-mch-action-data/import-xivapi-mch-actions.mjs --help
+      - name: Validate Global MCH Status importer
+        run: |
+          node --check tools/global-mch-action-data/import-xivapi-mch-statuses.mjs
+          node tools/global-mch-action-data/import-xivapi-mch-statuses.mjs --help
   dalamud-api15:
     runs-on: windows-2022
     steps:
