@@ -8,16 +8,17 @@ Source: [Official FFXIV Machinist Job Guide](https://na.finalfantasyxiv.com/jobg
 
 ## Verified action-guide facts
 
-The current official Global job guide describes the following charge-recast interactions:
+The current official Global job guide lists the following interactions and level-adjustment traits:
 
-| Overheat weaponskill | Acquired | Charge actions whose recast is reduced | Reduction |
-|---|---:|---|---:|
-| Heat Blast | Lv. 35 | Gauss Round and Ricochet | 15 seconds each |
-| Blazing Shot | Lv. 68 | Double Check and Checkmate | 15 seconds each |
+| Level band | Active single-target Overheat weaponskill | Active charge actions whose recast is reduced | Reduction |
+|---|---|---|---:|
+| Lv. 35–67 | Heat Blast | Gauss Round and Ricochet | 15 seconds each |
+| Lv. 68–91 | Blazing Shot (Heat Blast upgraded at Lv. 68) | Gauss Round and Ricochet | 15 seconds each |
+| Lv. 92–100 | Blazing Shot | Double Check and Checkmate (Gauss Round and Ricochet upgraded at Lv. 92) | 15 seconds each |
+
+The guide explicitly states that Heat Blast reduces the recast of Gauss Round and Ricochet by 15 seconds; Blazing Shot reduces Double Check and Checkmate by 15 seconds. It also states that Heat Blast is upgraded to Blazing Shot at level 68 and that Gauss Round and Ricochet are upgraded to Double Check and Checkmate at level 92. Because the guide's action descriptions are based on level-100 attributes, the middle level band must be resolved through the two documented upgrade traits rather than by blindly using the level-100 action names.
 
 The guide separately describes Auto Crossbow as an Overheat-only AoE weaponskill and does not list this charge-recast reduction on its action description. Xaiver must not apply the single-target reduction rule to Auto Crossbow.
-
-The guide lists Gauss Round and Ricochet at earlier levels and Double Check and Checkmate from level 92. The exact level-adjusted action identity must come from reviewed Global action data and the approved host action-adjustment contract; this document does not assign Action IDs or infer an ID replacement chain.
 
 ## Required event contract
 
