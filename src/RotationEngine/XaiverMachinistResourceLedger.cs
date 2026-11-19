@@ -144,15 +144,30 @@ public static class XaiverMachinistResourceLedger
                 XaiverResourceUpdateStatus.RejectedStaleTimestamp,
                 "Projection horizon cannot precede the starting observation.");
 
-        var projected = current;
-        var applied = 0;
+        long previousSequence = current.Sequence;
+        var previousTimestamp = current.ObservedAt;
         foreach (var item in events)
         {
             if (item is null)
                 return new(false, current, 0,
                     XaiverResourceUpdateStatus.RejectedInvalidValue,
                     "Projection contains a null event.");
+            if (item.Sequence <= previousSequence)
+                return new(false, current, 0,
+                    XaiverResourceUpdateStatus.RejectedStaleSequence,
+                    "Projection events must be strictly increasing by sequence.");
+            if (item.OccurredAt < previousTimestamp)
+                return new(false, current, 0,
+                    XaiverResourceUpdateStatus.RejectedStaleTimestamp,
+                    "Projection events must be ordered by non-decreasing timestamp.");
+            previousSequence = item.Sequence;
+            previousTimestamp = item.OccurredAt;
+        }
 
+        var projected = current;
+        var applied = 0;
+        foreach (var item in events)
+        {
             if (item.OccurredAt > through)
                 continue;
 
