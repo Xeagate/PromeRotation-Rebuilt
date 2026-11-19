@@ -146,6 +146,39 @@ public sealed class XaiverMachinistPlanner
     }
 
     /// <summary>
+    /// Projects explicit Heat/Battery events, then evaluates against the same
+    /// caller-supplied burst window used by the time-aware planner. This keeps
+    /// resource forecasting and Wildfire timing in one fail-closed decision.
+    /// </summary>
+    public XaiverMachinistProjectedPlanResult EvaluateProjectedAt(
+        XaiverMachinistState state,
+        XaiverMachinistResourceState resources,
+        IReadOnlyList<XaiverMachinistResourceEvent> events,
+        DateTimeOffset through,
+        DateTimeOffset now,
+        XaiverMachinistBurstWindow? burstWindow,
+        XaiverMachinistOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(resources);
+        ArgumentNullException.ThrowIfNull(events);
+
+        var projection = XaiverMachinistResourceLedger.Project(resources, events, through);
+        if (!projection.Success)
+            return new(false, null, projection,
+                "Resource projection failed; time-aware planner evaluation was suppressed.");
+
+        var projectedState = state with
+        {
+            Heat = projection.State.Heat,
+            Battery = projection.State.Battery
+        };
+        var plan = EvaluateAt(projectedState, now, burstWindow, options);
+        return new(true, plan, projection,
+            "Time-aware planner evaluated against the projected resource state.");
+    }
+
+    /// <summary>
     /// Evaluates the semantic rotation using the latest resource-ledger values.
     /// The ledger snapshot supplies Heat/Battery; all other combat state remains
     /// caller-supplied and must come from an independently approved snapshot.
