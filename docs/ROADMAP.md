@@ -108,3 +108,13 @@ See [Xaiver ACR clean-room architecture](XAIVER_ACR_ARCHITECTURE.md).
 - [x] Add atomic projection through a caller-selected horizon using explicit events only.
 - [x] Add deterministic tests for successful projection, invalid input, ordering, rollback and horizon limits.
 - [ ] Connect the ledger to verified live resource observations after approved adapter contracts are available.
+
+
+## P7 — MCH forecast-driven and time-aware decisions
+- [x] Compose explicit Heat/Battery event projection with semantic planner evaluation.
+- [x] Fail closed when resource projection is invalid; return no action plan.
+- [x] Add caller-supplied burst-window start/end and target-validity gating for Wildfire.
+- [x] Add synthetic tests for projected Heat threshold decisions and invalid projection suppression.
+- [x] Add synthetic tests for Wildfire before/inside burst window and insufficient target lifetime.
+- [ ] Replace synthetic resource deltas with reviewed Global game-data/event fixtures after data and terms review.
+- [ ] Supply burst-window and target-lifetime values from an approved, read-only host snapshot source.
