@@ -27,7 +27,7 @@ internal static class XaiverMachinistPlannerTests
 
         var aoeOverheat = planner.Evaluate(baseline with { TargetCount = 3, OverheatActive = true, AreaOverheatActionReady = true });
         if (aoeOverheat.GcdIntent != XaiverMachinistIntent.ContinueOverheatArea)
-            throw new Exception("MCH planner did not select Auto Crossbow during AoE Overheat.");
+            throw new Exception("MCH planner did not select the area Overheat lane.");
 
         var reassemble = planner.Evaluate(baseline with { ReassembleReady = true });
         if (reassemble.GcdIntent != XaiverMachinistIntent.UsePreparedTool ||
@@ -305,7 +305,7 @@ internal static class XaiverMachinistPlannerTests
             SingleTargetChargeAtCap = true
         });
         if (chargeAtCap.OgcdIntent != XaiverMachinistIntent.UseSingleTargetChargeAction)
-            throw new Exception("MCH planner did not prevent charge overcap.");
+            throw new Exception("MCH planner did not spend the single-target charge action at its charge cap.");
 
         var freeCharge = planner.Evaluate(baseline with
         {
@@ -313,7 +313,7 @@ internal static class XaiverMachinistPlannerTests
             SingleTargetChargeActionReady = true
         }, new XaiverMachinistOptions(SpendChargesFreely: true));
         if (freeCharge.OgcdIntent != XaiverMachinistIntent.UseSingleTargetChargeAction)
-            throw new Exception("MCH planner ignored the free-charge-spending option.");
+            throw new Exception("MCH planner did not honor the free-charge-spending option for the single-target charge lane.");
 
         var noTarget = planner.Evaluate(baseline with { HasTarget = false, WildfireReady = true });
         if (noTarget.GcdIntent != XaiverMachinistIntent.None ||
