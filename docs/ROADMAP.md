@@ -18,6 +18,7 @@
 - [x] Add deterministic smoke test and virtual clock.
 - [x] Add browser timeline editor and JSON schemas.
 - [x] Run .NET 10 and Node.js CI smoke tests.
+- [ ] Re-establish hosted CI runner allocation and verify all required jobs; see [CI_RUNNER_DIAGNOSTICS.md](CI_RUNNER_DIAGNOSTICS.md).
 
 ## P1 — Timeline Lab
 - [x] Multiple category lanes, zoom and horizontal pan.
