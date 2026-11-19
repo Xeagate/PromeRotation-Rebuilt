@@ -161,7 +161,6 @@ internal static class XaiverMachinistPlannerTests
                 new XaiverMachinistResourceEvent(31, DateTimeOffset.UnixEpoch.AddSeconds(1),
                     20, 0, "synthetic-heat-gain")
             },
-            DateTimeOffset.UnixEpoch.AddSeconds(2),
             DateTimeOffset.UnixEpoch.AddSeconds(12),
             new XaiverMachinistBurstWindow(
                 DateTimeOffset.UnixEpoch.AddSeconds(10),
@@ -178,7 +177,6 @@ internal static class XaiverMachinistPlannerTests
             baseline with { WildfireReady = true },
             new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 40),
             Array.Empty<XaiverMachinistResourceEvent>(),
-            DateTimeOffset.UnixEpoch.AddSeconds(2),
             DateTimeOffset.UnixEpoch.AddSeconds(5),
             new XaiverMachinistBurstWindow(
                 DateTimeOffset.UnixEpoch.AddSeconds(10),
