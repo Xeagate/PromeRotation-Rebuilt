@@ -153,3 +153,8 @@ The ledger also exposes an atomic horizon projection over an ordered list of exp
 - [x] Add atomic horizon projection over explicitly scheduled resource events.
 - [x] Add deterministic synthetic tests for projection success, rollback and horizon boundaries.
 - [ ] Connect verified live resource observations after an approved read-only adapter is available.
+
+
+### Planner integration
+
+The semantic planner now has an overload that consumes a `XaiverMachinistResourceState` and uses its Heat/Battery values for resource-threshold decisions. Combat state, action readiness, target information and timing remain separate caller-supplied inputs. This avoids silently mixing two independent gauge values while preserving the requirement that live observations must come from a verified read-only adapter.
