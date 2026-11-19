@@ -125,6 +125,23 @@ internal static class XaiverMachinistPlannerTests
         if (noGcd.GcdIntent != XaiverMachinistIntent.None)
             throw new Exception("MCH planner selected a GCD action while the GCD was unavailable.");
 
+        var noWeave = planner.Evaluate(baseline with
+        {
+            WildfireReady = true,
+            BurstWindowActive = true,
+            AvailableOgcdSlots = 0
+        });
+        if (noWeave.OgcdIntent != XaiverMachinistIntent.None ||
+            !noWeave.OgcdReason.Contains("No legal off-global-cooldown weave slot"))
+            throw new Exception("MCH planner selected an oGCD without a host-provided legal weave slot.");
+
+        try
+        {
+            planner.Evaluate(baseline with { AvailableOgcdSlots = 3 });
+            throw new Exception("MCH planner accepted an impossible oGCD weave-slot count.");
+        }
+        catch (ArgumentOutOfRangeException) { }
+
         try
         {
             planner.Evaluate(baseline with { Heat = double.NaN });
