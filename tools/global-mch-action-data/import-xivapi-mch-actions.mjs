@@ -18,8 +18,9 @@ import { dirname, resolve } from "node:path";
 const API = "https://v2.xivapi.com/api";
 const DEFAULT_OUT = "artifacts/global-mch-action-candidates.json";
 const FIELDS = ["Name", "ClassJobLevel", "ClassJobCategory.MCH"];
-const JOB_QUERY = '+ClassJobCategory.MCH=true';
-const USER_AGENT = "Xaiver-Global-MCH-Data-Intake/1.0 (+https://github.com/Xeagate/PromeRotation-Rebuilt)";
+const JOB_QUERY = "+ClassJobCategory.MCH=true";
+const LANGUAGE = "en";
+const USER_AGENT = "Xaiver-Global-MCH-Data-Intake/1.1 (+https://github.com/Xeagate/PromeRotation-Rebuilt)";
 
 function argsOf(argv) {
   const args = { schema: null, out: DEFAULT_OUT };
@@ -103,11 +104,13 @@ async function main() {
     url.searchParams.set("sheets", "Action");
     url.searchParams.set("fields", FIELDS.join(","));
     url.searchParams.set("limit", "500");
+    url.searchParams.set("language", LANGUAGE);
+    // Keep language and schema stable across every cursor page.
+    if (args.schema) url.searchParams.set("schema", args.schema);
     if (cursor) {
       url.searchParams.set("cursor", cursor);
     } else {
       url.searchParams.set("query", JOB_QUERY);
-      if (args.schema) url.searchParams.set("schema", args.schema);
     }
 
     const result = await getJson(url);
@@ -118,6 +121,9 @@ async function main() {
     }
     if (typeof body.version !== "string" || !body.version) {
       throw new Error("Search response omitted data version identifier.");
+    }
+    if (args.schema && body.schema !== args.schema) {
+      throw new Error("XIVAPI returned schema " + body.schema + " instead of requested schema " + args.schema);
     }
     if (responseSchema && responseSchema !== body.schema) throw new Error("Schema changed during pagination.");
     if (responseVersion && responseVersion !== body.version) throw new Error("Game data version changed during pagination.");
@@ -150,6 +156,7 @@ async function main() {
       endpoint: "https://v2.xivapi.com/api/search",
       versionEndpoint: versionUrl,
       clientDistribution: "Global",
+      language: LANGUAGE,
       gameDataVersion: responseVersion,
       schema: responseSchema,
       retrievedAtUtc: retrievedAt,
@@ -162,6 +169,7 @@ async function main() {
       sheets: "Action",
       filter: JOB_QUERY,
       fields: FIELDS,
+      language: LANGUAGE,
       pages: pageCount,
     },
     candidates,
