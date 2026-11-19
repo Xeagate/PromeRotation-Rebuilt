@@ -128,3 +128,10 @@ Source: https://na.finalfantasyxiv.com/jobguide/machinist/ (official job guide; 
 - Gauss Round and Ricochet are held by default unless the normalized state reports their charge cap is reached; the optional free-spend setting disables that reserve policy.
 
 - Barrel Stabilizer is modeled as granting the official `Hypercharged` status (and its Full Metal Machinist follow-up), not as directly generating Heat. The planner only requests it when the normalized snapshot says the status is absent.
+
+
+### Resource projection and reconciliation
+
+`XaiverMachinistResourceLedger` is a deterministic, host-neutral reducer for Heat and Battery. It accepts only explicit resource deltas with caller-supplied monotonic sequence numbers and timestamps, rejects duplicate/stale/out-of-order events, rejects non-finite or out-of-range values atomically, and replaces the projection only with a newer authoritative observation.
+
+The ledger intentionally does not infer resource costs from action names, passive regeneration, or patch-specific action behavior. A future adapter must supply verified events and authoritative snapshots from an approved read-only source. Until then, these tests are synthetic and do not represent live game telemetry.
