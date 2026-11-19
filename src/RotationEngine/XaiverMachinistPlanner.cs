@@ -73,6 +73,11 @@ public sealed record XaiverMachinistPlan(
     bool UseAoEMode,
     XaiverMachinistIntent PreparedToolIntent = XaiverMachinistIntent.None);
 
+public sealed record XaiverMachinistBurstWindow(
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    DateTimeOffset? TargetValidUntil);
+
 public sealed record XaiverMachinistProjectedPlanResult(
     bool Success,
     XaiverMachinistPlan? Plan,
@@ -86,6 +91,32 @@ public sealed record XaiverMachinistProjectedPlanResult(
 /// </summary>
 public sealed class XaiverMachinistPlanner
 {
+    /// <summary>
+    /// Evaluates the semantic planner against a caller-supplied burst window.
+    /// No duration or target lifetime is guessed: Wildfire alignment is active
+    /// only while the window is open and target validity covers its end.
+    /// </summary>
+    public XaiverMachinistPlan EvaluateAt(
+        XaiverMachinistState state,
+        DateTimeOffset now,
+        XaiverMachinistBurstWindow? burstWindow,
+        XaiverMachinistOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var active = false;
+        if (burstWindow is not null)
+        {
+            if (burstWindow.EndsAt <= burstWindow.StartsAt)
+                throw new ArgumentException("Burst window end must be later than its start.", nameof(burstWindow));
+            active = now >= burstWindow.StartsAt &&
+                     now < burstWindow.EndsAt &&
+                     burstWindow.TargetValidUntil is not null &&
+                     burstWindow.TargetValidUntil.Value >= burstWindow.EndsAt;
+        }
+
+        return Evaluate(state with { BurstWindowActive = active }, options);
+    }
+
     /// <summary>
     /// Projects explicitly supplied resource events to a horizon and evaluates
     /// the planner against that projected gauge state. Invalid projections fail
