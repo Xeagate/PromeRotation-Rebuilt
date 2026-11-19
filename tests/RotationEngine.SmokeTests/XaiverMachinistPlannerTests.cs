@@ -55,6 +55,38 @@ internal static class XaiverMachinistPlannerTests
         if (delayedWildfire.OgcdIntent == XaiverMachinistIntent.UseWildfire)
             throw new Exception("MCH planner ignored the default burst-alignment policy.");
 
+        var burstStart = DateTimeOffset.UnixEpoch.AddSeconds(10);
+        var burstEnd = DateTimeOffset.UnixEpoch.AddSeconds(20);
+        var timedWildfire = planner.EvaluateAt(
+            baseline with { WildfireReady = true },
+            DateTimeOffset.UnixEpoch.AddSeconds(12),
+            new XaiverMachinistBurstWindow(burstStart, burstEnd, burstEnd),
+            new XaiverMachinistOptions());
+        if (timedWildfire.OgcdIntent != XaiverMachinistIntent.UseWildfire)
+            throw new Exception("MCH planner did not enable Wildfire inside a valid supplied burst window.");
+
+        var earlyWildfire = planner.EvaluateAt(
+            baseline with { WildfireReady = true },
+            DateTimeOffset.UnixEpoch.AddSeconds(5),
+            new XaiverMachinistBurstWindow(burstStart, burstEnd, burstEnd));
+        if (earlyWildfire.OgcdIntent == XaiverMachinistIntent.UseWildfire)
+            throw new Exception("MCH planner used Wildfire before the supplied burst window.");
+
+        var targetExpiresEarly = planner.EvaluateAt(
+            baseline with { WildfireReady = true },
+            DateTimeOffset.UnixEpoch.AddSeconds(12),
+            new XaiverMachinistBurstWindow(burstStart, burstEnd, burstEnd.AddTicks(-1)));
+        if (targetExpiresEarly.OgcdIntent == XaiverMachinistIntent.UseWildfire)
+            throw new Exception("MCH planner ignored target validity ending before the burst window.");
+
+        try
+        {
+            planner.EvaluateAt(baseline, DateTimeOffset.UnixEpoch,
+                new XaiverMachinistBurstWindow(burstEnd, burstStart, burstEnd));
+            throw new Exception("MCH planner accepted a malformed burst window.");
+        }
+        catch (ArgumentException) { }
+
         var barrelStabilizer = planner.Evaluate(baseline with { BarrelStabilizerReady = true });
         if (barrelStabilizer.OgcdIntent != XaiverMachinistIntent.UseBarrelStabilizer)
             throw new Exception("MCH planner did not use Barrel Stabilizer when its Hypercharged status was absent.");
