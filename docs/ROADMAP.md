@@ -117,5 +117,6 @@ See [Xaiver ACR clean-room architecture](XAIVER_ACR_ARCHITECTURE.md).
 - [x] Add synthetic tests for projected Heat threshold decisions and invalid projection suppression.
 - [x] Add synthetic tests for Wildfire before/inside burst window and insufficient target lifetime.
 - [x] Return primary and secondary oGCD candidates when the supplied weave budget allows one or two slots.
+- [x] Combine projected Heat/Battery evaluation with time-aware Wildfire burst-window and target-lifetime gating.
 - [ ] Replace synthetic resource deltas with reviewed Global game-data/event fixtures after data and terms review.
 - [ ] Supply burst-window and target-lifetime values from an approved, read-only host snapshot source.
