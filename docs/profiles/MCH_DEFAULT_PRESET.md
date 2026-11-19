@@ -158,3 +158,8 @@ The ledger also exposes an atomic horizon projection over an ordered list of exp
 ### Planner integration
 
 The semantic planner now has an overload that consumes a `XaiverMachinistResourceState` and uses its Heat/Battery values for resource-threshold decisions. Combat state, action readiness, target information and timing remain separate caller-supplied inputs. This avoids silently mixing two independent gauge values while preserving the requirement that live observations must come from a verified read-only adapter.
+
+
+### Projected decision evaluation
+
+`XaiverMachinistPlanner.EvaluateProjected` now composes the resource ledger and semantic planner. It projects only caller-supplied, ordered resource events to a requested horizon, then evaluates the planner using the resulting Heat/Battery snapshot. If projection validation fails, it returns no plan (fail-closed). This is deterministic forecast plumbing, not a live clock or a source of guessed action effects. Callers must provide verified event deltas and an authoritative starting snapshot.
