@@ -26,7 +26,7 @@ internal static class XaiverMachinistPlannerTests
             throw new Exception("MCH planner did not prioritize an active Overheat sequence.");
 
         var aoeOverheat = planner.Evaluate(baseline with { TargetCount = 3, OverheatActive = true, AreaOverheatActionReady = true });
-        if (aoeOverheat.GcdIntent != XaiverMachinistIntent.ContinueOverheatSingleTargetArea)
+        if (aoeOverheat.GcdIntent != XaiverMachinistIntent.ContinueOverheatArea)
             throw new Exception("MCH planner did not select Auto Crossbow during AoE Overheat.");
 
         var reassemble = planner.Evaluate(baseline with { ReassembleReady = true });
