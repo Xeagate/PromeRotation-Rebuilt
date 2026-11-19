@@ -155,7 +155,6 @@ public sealed class XaiverMachinistPlanner
         XaiverMachinistResourceState resources,
         IReadOnlyList<XaiverMachinistResourceEvent> events,
         DateTimeOffset through,
-        DateTimeOffset now,
         XaiverMachinistBurstWindow? burstWindow,
         XaiverMachinistOptions? options = null)
     {
@@ -173,7 +172,9 @@ public sealed class XaiverMachinistPlanner
             Heat = projection.State.Heat,
             Battery = projection.State.Battery
         };
-        var plan = EvaluateAt(projectedState, now, burstWindow, options);
+        // The burst window is evaluated at the same instant as the projected
+        // resource state; mixing different timestamps would create a false plan.
+        var plan = EvaluateAt(projectedState, through, burstWindow, options);
         return new(true, plan, projection,
             "Time-aware planner evaluated against the projected resource state.");
     }
