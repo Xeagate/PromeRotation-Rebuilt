@@ -73,6 +73,12 @@ public sealed record XaiverMachinistPlan(
     bool UseAoEMode,
     XaiverMachinistIntent PreparedToolIntent = XaiverMachinistIntent.None);
 
+public sealed record XaiverMachinistProjectedPlanResult(
+    bool Success,
+    XaiverMachinistPlan? Plan,
+    XaiverMachinistProjectionResult Projection,
+    string Reason);
+
 /// <summary>
 /// Deterministic, host-neutral first-pass MCH policy. It consumes already
 /// normalized semantic state and returns intents only; it has no game API,
@@ -80,6 +86,32 @@ public sealed record XaiverMachinistPlan(
 /// </summary>
 public sealed class XaiverMachinistPlanner
 {
+    /// <summary>
+    /// Projects explicitly supplied resource events to a horizon and evaluates
+    /// the planner against that projected gauge state. Invalid projections fail
+    /// closed and produce no plan.
+    /// </summary>
+    public XaiverMachinistProjectedPlanResult EvaluateProjected(
+        XaiverMachinistState state,
+        XaiverMachinistResourceState resources,
+        IReadOnlyList<XaiverMachinistResourceEvent> events,
+        DateTimeOffset through,
+        XaiverMachinistOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(resources);
+        ArgumentNullException.ThrowIfNull(events);
+
+        var projection = XaiverMachinistResourceLedger.Project(resources, events, through);
+        if (!projection.Success)
+            return new(false, null, projection,
+                "Resource projection failed; planner evaluation was suppressed.");
+
+        var plan = Evaluate(state, projection.State, options);
+        return new(true, plan, projection,
+            "Planner evaluated against the projected resource state.");
+    }
+
     /// <summary>
     /// Evaluates the semantic rotation using the latest resource-ledger values.
     /// The ledger snapshot supplies Heat/Battery; all other combat state remains
