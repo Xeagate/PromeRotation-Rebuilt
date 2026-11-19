@@ -51,6 +51,47 @@ internal static class XaiverMachinistResourceLedgerTests
                staleSnapshot.State == authoritative,
             "Stale authoritative snapshot overwrote the reconciled state.");
 
+
+        var projected = XaiverMachinistResourceLedger.Project(initial,
+            new[]
+            {
+                new XaiverMachinistResourceEvent(11, t0.AddSeconds(1), 10, 5, "scheduled-one"),
+                new XaiverMachinistResourceEvent(12, t0.AddSeconds(2), -5, 10, "scheduled-two"),
+                new XaiverMachinistResourceEvent(13, t0.AddSeconds(10), 50, 50, "beyond-horizon")
+            }, t0.AddSeconds(3));
+        Assert(projected.Success && projected.AppliedEventCount == 2 &&
+               projected.State.Heat == 45 && projected.State.Battery == 35 &&
+               projected.State.Sequence == 12,
+            "Projection did not apply only explicit events inside the horizon.");
+
+        var atomicFailure = XaiverMachinistResourceLedger.Project(initial,
+            new[]
+            {
+                new XaiverMachinistResourceEvent(11, t0.AddSeconds(1), 10, 0, "valid"),
+                new XaiverMachinistResourceEvent(12, t0.AddSeconds(2), 100, 0, "invalid-overcap")
+            }, t0.AddSeconds(3));
+        Assert(!atomicFailure.Success && atomicFailure.AppliedEventCount == 0 &&
+               atomicFailure.State == initial &&
+               atomicFailure.RejectionStatus == XaiverResourceUpdateStatus.RejectedOutOfRange,
+            "Failed projection was not rolled back atomically.");
+
+        var unorderedProjection = XaiverMachinistResourceLedger.Project(initial,
+            new[]
+            {
+                new XaiverMachinistResourceEvent(12, t0.AddSeconds(2), 0, 0, "later-sequence"),
+                new XaiverMachinistResourceEvent(11, t0.AddSeconds(3), 0, 0, "older-sequence")
+            }, t0.AddSeconds(4));
+        Assert(!unorderedProjection.Success &&
+               unorderedProjection.State == initial &&
+               unorderedProjection.RejectionStatus == XaiverResourceUpdateStatus.RejectedStaleSequence,
+            "Projection accepted events in non-monotonic sequence order.");
+
+        var pastHorizon = XaiverMachinistResourceLedger.Project(initial,
+            Array.Empty<XaiverMachinistResourceEvent>(), t0.AddSeconds(-1));
+        Assert(!pastHorizon.Success &&
+               pastHorizon.RejectionStatus == XaiverResourceUpdateStatus.RejectedStaleTimestamp,
+            "Projection accepted a horizon before its starting observation.");
+
         var noPassiveRegen = XaiverMachinistResourceLedger.ApplyEvent(initial,
             new XaiverMachinistResourceEvent(11, t0.AddMinutes(5), 0, 0, "time-only"));
         Assert(noPassiveRegen.State.Heat == initial.Heat &&
