@@ -80,6 +80,29 @@ public sealed record XaiverMachinistPlan(
 /// </summary>
 public sealed class XaiverMachinistPlanner
 {
+    /// <summary>
+    /// Evaluates the semantic rotation using the latest resource-ledger values.
+    /// The ledger snapshot supplies Heat/Battery; all other combat state remains
+    /// caller-supplied and must come from an independently approved snapshot.
+    /// </summary>
+    public XaiverMachinistPlan Evaluate(
+        XaiverMachinistState state,
+        XaiverMachinistResourceState resources,
+        XaiverMachinistOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(resources);
+        if (resources.Sequence < 0)
+            throw new ArgumentOutOfRangeException(nameof(resources),
+                "Resource snapshot sequence cannot be negative.");
+
+        return Evaluate(state with
+        {
+            Heat = resources.Heat,
+            Battery = resources.Battery
+        }, options);
+    }
+
     public XaiverMachinistPlan Evaluate(
         XaiverMachinistState state,
         XaiverMachinistOptions? options = null)
