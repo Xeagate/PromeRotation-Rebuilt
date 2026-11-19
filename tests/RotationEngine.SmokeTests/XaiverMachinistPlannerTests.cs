@@ -51,6 +51,28 @@ internal static class XaiverMachinistPlannerTests
         if (wildfire.OgcdIntent != XaiverMachinistIntent.UseWildfire)
             throw new Exception("MCH planner did not prioritize enabled Wildfire inside the configured burst window.");
 
+        var doubleWeave = planner.Evaluate(baseline with
+        {
+            WildfireReady = true,
+            BurstWindowActive = true,
+            BarrelStabilizerReady = true,
+            AvailableOgcdSlots = 2
+        });
+        if (doubleWeave.OgcdIntent != XaiverMachinistIntent.UseWildfire ||
+            doubleWeave.AdditionalOgcdIntent != XaiverMachinistIntent.UseBarrelStabilizer)
+            throw new Exception("MCH planner did not return two prioritized oGCD intents when two slots were supplied.");
+
+        var singleWeave = planner.Evaluate(baseline with
+        {
+            WildfireReady = true,
+            BurstWindowActive = true,
+            BarrelStabilizerReady = true,
+            AvailableOgcdSlots = 1
+        });
+        if (singleWeave.OgcdIntent != XaiverMachinistIntent.UseWildfire ||
+            singleWeave.AdditionalOgcdIntent != XaiverMachinistIntent.None)
+            throw new Exception("MCH planner selected a second oGCD when only one slot was supplied.");
+
         var delayedWildfire = planner.Evaluate(baseline with { WildfireReady = true, BurstWindowActive = false });
         if (delayedWildfire.OgcdIntent == XaiverMachinistIntent.UseWildfire)
             throw new Exception("MCH planner ignored the default burst-alignment policy.");
