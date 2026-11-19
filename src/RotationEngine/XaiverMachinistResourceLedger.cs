@@ -110,6 +110,57 @@ public static class XaiverMachinistResourceLedger
             "Projection replaced by a newer authoritative observation.");
     }
 
+
+    /// <summary>
+    /// Projects only the supplied events through a horizon. Events must be
+    /// supplied in sequence order; the operation is atomic and returns the
+    /// original state if any included event is invalid or out of order.
+    /// Events after the horizon are ignored. No passive regeneration or
+    /// unprovided action effects are synthesized.
+    /// </summary>
+    public static XaiverMachinistProjectionResult Project(
+        XaiverMachinistResourceState current,
+        IReadOnlyList<XaiverMachinistResourceEvent> events,
+        DateTimeOffset through)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(events);
+
+        if (!IsValidState(current))
+            return new(false, current, 0,
+                XaiverResourceUpdateStatus.RejectedInvalidValue,
+                "Starting resource state is invalid.");
+
+        if (through < current.ObservedAt)
+            return new(false, current, 0,
+                XaiverResourceUpdateStatus.RejectedStaleTimestamp,
+                "Projection horizon cannot precede the starting observation.");
+
+        var projected = current;
+        var applied = 0;
+        foreach (var item in events)
+        {
+            if (item is null)
+                return new(false, current, 0,
+                    XaiverResourceUpdateStatus.RejectedInvalidValue,
+                    "Projection contains a null event.");
+
+            if (item.OccurredAt > through)
+                continue;
+
+            var update = ApplyEvent(projected, item);
+            if (!update.Accepted)
+                return new(false, current, 0, update.Status,
+                    $"Projection rejected atomically: {update.Reason}");
+
+            projected = update.State;
+            applied++;
+        }
+
+        return new(true, projected, applied, null,
+            $"Projected {applied} explicit resource event(s) through {through:O}.");
+    }
+
     private static bool IsValidState(XaiverMachinistResourceState state) =>
         double.IsFinite(state.Heat) && state.Heat is >= 0 and <= 100 &&
         double.IsFinite(state.Battery) && state.Battery is >= 0 and <= 100 &&
