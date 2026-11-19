@@ -8,7 +8,7 @@ public enum XaiverMachinistIntent
 {
     None,
     ContinueOverheatSingleTarget,
-    ContinueOverheatSingleTargetArea,
+    ContinueOverheatArea,
     UsePreparedTool,
     UseDrill,
     UseAirAnchor,
@@ -223,7 +223,7 @@ public sealed class XaiverMachinistPlanner
             if (options.Overheat && state.OverheatActive &&
                 ((aoe && state.AreaOverheatActionReady) || (!aoe && state.SingleTargetOverheatActionReady)))
             {
-                gcd = aoe ? XaiverMachinistIntent.ContinueOverheatSingleTargetArea : XaiverMachinistIntent.ContinueOverheatSingleTarget;
+                gcd = aoe ? XaiverMachinistIntent.ContinueOverheatArea : XaiverMachinistIntent.ContinueOverheatSingleTarget;
                 gcdReason = aoe
                     ? "Continue the active Overheat sequence with its AoE action."
                     : "Continue the active Overheat sequence with its single-target action.";
