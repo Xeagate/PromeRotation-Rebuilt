@@ -50,7 +50,8 @@ public sealed record XaiverMachinistState(
     bool BarrelStabilizerReady,
     bool GaussRoundAtChargeCap = false,
     bool RicochetAtChargeCap = false,
-    bool HyperchargedStatusActive = false);
+    bool HyperchargedStatusActive = false,
+    int AvailableOgcdSlots = 1);
 
 public sealed record XaiverMachinistOptions(
     bool AutoAoE = true,
@@ -134,35 +135,37 @@ public sealed class XaiverMachinistPlanner
         }
 
         var ogcd = XaiverMachinistIntent.None;
-        var ogcdReason = "No eligible off-global-cooldown action is ready.";
-        if (options.Wildfire && state.WildfireReady && (!options.BurstAlignment || state.BurstWindowActive))
+        var ogcdReason = state.AvailableOgcdSlots == 0
+            ? "No legal off-global-cooldown weave slot is available."
+            : "No eligible off-global-cooldown action is ready.";
+        if (state.AvailableOgcdSlots > 0 && options.Wildfire && state.WildfireReady && (!options.BurstAlignment || state.BurstWindowActive))
         {
             ogcd = XaiverMachinistIntent.UseWildfire;
             ogcdReason = "Wildfire is enabled and the target is valid.";
         }
-        else if (state.BarrelStabilizerReady && !state.HyperchargedStatusActive)
+        else if (state.AvailableOgcdSlots > 0 && state.BarrelStabilizerReady && !state.HyperchargedStatusActive)
         {
             ogcd = XaiverMachinistIntent.UseBarrelStabilizer;
             ogcdReason = "Barrel Stabilizer is ready and its Hypercharged status is not already active.";
         }
-        else if (options.Overheat && !state.OverheatActive && state.HyperchargeReady &&
+        else if (state.AvailableOgcdSlots > 0 && options.Overheat && !state.OverheatActive && state.HyperchargeReady &&
                  state.Heat >= options.HyperchargeHeatThreshold)
         {
             ogcd = XaiverMachinistIntent.ActivateHypercharge;
             ogcdReason = "Heat meets the configured Hypercharge threshold.";
         }
-        else if (options.AutomatonQueen && state.AutomatonQueenReady &&
+        else if (state.AvailableOgcdSlots > 0 && options.AutomatonQueen && state.AutomatonQueenReady &&
                  state.Battery >= options.QueenBatteryThreshold)
         {
             ogcd = XaiverMachinistIntent.DeployAutomatonQueen;
             ogcdReason = "Battery meets the configured Queen deployment threshold.";
         }
-        else if (state.GaussRoundReady && (options.SpendChargesFreely || state.GaussRoundAtChargeCap))
+        else if (state.AvailableOgcdSlots > 0 && state.GaussRoundReady && (options.SpendChargesFreely || state.GaussRoundAtChargeCap))
         {
             ogcd = XaiverMachinistIntent.UseGaussRound;
             ogcdReason = "Use a ready charge while no higher-priority burst action is selected.";
         }
-        else if (state.RicochetReady && (options.SpendChargesFreely || state.RicochetAtChargeCap))
+        else if (state.AvailableOgcdSlots > 0 && state.RicochetReady && (options.SpendChargesFreely || state.RicochetAtChargeCap))
         {
             ogcd = XaiverMachinistIntent.UseRicochet;
             ogcdReason = "Use a ready charge while no higher-priority burst action is selected.";
@@ -209,6 +212,8 @@ public sealed class XaiverMachinistPlanner
             throw new ArgumentOutOfRangeException(nameof(state), "Target count cannot be negative.");
         ValidateGauge(state.Heat, nameof(state.Heat));
         ValidateGauge(state.Battery, nameof(state.Battery));
+        if (state.AvailableOgcdSlots is < 0 or > 2)
+            throw new ArgumentOutOfRangeException(nameof(state), "Available oGCD weave slots must be between zero and two.");
         if (options.AoETargetThreshold < 1)
             throw new ArgumentOutOfRangeException(nameof(options), "AoE target threshold must be at least one.");
         ValidateGauge(options.HyperchargeHeatThreshold, nameof(options.HyperchargeHeatThreshold));
