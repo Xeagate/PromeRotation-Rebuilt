@@ -100,3 +100,11 @@ See [Xaiver ACR clean-room architecture](XAIVER_ACR_ARCHITECTURE.md).
 - [x] Core features designed for local-first/offline use.
 - [x] No required telemetry or online entitlement checks.
 - [ ] Optional network features, if ever added, must be opt-in and non-blocking.
+
+
+## P6 — MCH resource projection
+- [x] Add a host-neutral Heat/Battery event ledger with sequence and timestamp validation.
+- [x] Add authoritative snapshot reconciliation and stale-event rejection.
+- [x] Add atomic projection through a caller-selected horizon using explicit events only.
+- [x] Add deterministic tests for successful projection, invalid input, ordering, rollback and horizon limits.
+- [ ] Connect the ledger to verified live resource observations after approved adapter contracts are available.
