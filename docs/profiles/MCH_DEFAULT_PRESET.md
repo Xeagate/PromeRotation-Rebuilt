@@ -168,3 +168,8 @@ The semantic planner now has an overload that consumes a `XaiverMachinistResourc
 ### Time-aware burst alignment
 
 `XaiverMachinistPlanner.EvaluateAt` accepts an explicit burst window (`StartsAt`, `EndsAt`) and optional target-valid-until timestamp. Wildfire alignment is considered active only when the evaluation time is inside the window and the supplied target validity reaches the window end. Missing target-validity information fails closed for the alignment gate. No burst duration, target lifetime, GCD cadence or Wildfire hit count is inferred by Xaiver; the adapter or encounter planner must supply these values from a verified source.
+
+
+### One- and two-slot oGCD planning
+
+The semantic plan now exposes a primary and optional secondary oGCD intent. It returns at most the number of intents allowed by the caller-supplied legal weave-slot count (0–2), preserving the authored priority order: Wildfire, Barrel Stabilizer, Hypercharge, Queen, Gauss Round, Ricochet. This is a candidate ordering only; actual action lock durations, queue timing, cooldown conflicts and legal execution must be validated by an approved host timing adapter before runtime use.
