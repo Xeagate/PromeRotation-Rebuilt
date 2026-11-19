@@ -135,3 +135,6 @@ Source: https://na.finalfantasyxiv.com/jobguide/machinist/ (official job guide; 
 `XaiverMachinistResourceLedger` is a deterministic, host-neutral reducer for Heat and Battery. It accepts only explicit resource deltas with caller-supplied monotonic sequence numbers and timestamps, rejects duplicate/stale/out-of-order events, rejects non-finite or out-of-range values atomically, and replaces the projection only with a newer authoritative observation.
 
 The ledger intentionally does not infer resource costs from action names, passive regeneration, or patch-specific action behavior. A future adapter must supply verified events and authoritative snapshots from an approved read-only source. Until then, these tests are synthetic and do not represent live game telemetry.
+
+
+The ledger also exposes an atomic horizon projection over an ordered list of explicit scheduled events. It applies only events at or before the requested horizon, ignores later events, and rolls back the entire projection if an included event is invalid, stale, out of order, or would overcap a gauge. It does not advance Heat or Battery merely because time passes.
