@@ -154,7 +154,7 @@ internal static class XaiverMachinistPlannerTests
             throw new Exception("MCH planner did not evaluate Queen deployment against projected Battery.");
 
         var projectedTimedWildfire = planner.EvaluateProjectedAt(
-            baseline with { WildfireReady = true, HyperchargeReady = true },
+            baseline with { WildfireReady = true, HyperchargeReady = true, AvailableOgcdSlots = 2 },
             new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 30),
             new[]
             {
