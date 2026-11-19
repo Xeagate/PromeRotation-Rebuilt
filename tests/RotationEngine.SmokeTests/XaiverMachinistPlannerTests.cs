@@ -73,6 +73,39 @@ internal static class XaiverMachinistPlannerTests
             singleWeave.AdditionalOgcdIntent != XaiverMachinistIntent.None)
             throw new Exception("MCH planner selected a second oGCD when only one slot was supplied.");
 
+        var fallbackDoubleWeave = planner.Evaluate(baseline with
+        {
+            WildfireReady = false,
+            BarrelStabilizerReady = true,
+            HyperchargeReady = true,
+            Heat = 60,
+            AutomatonQueenReady = true,
+            Battery = 60,
+            AvailableOgcdSlots = 2
+        });
+        if (fallbackDoubleWeave.OgcdIntent != XaiverMachinistIntent.UseBarrelStabilizer ||
+            fallbackDoubleWeave.AdditionalOgcdIntent != XaiverMachinistIntent.ActivateHypercharge)
+            throw new Exception("MCH planner did not preserve oGCD priority when the highest-priority candidate was unavailable.");
+
+        var cappedWeave = planner.Evaluate(baseline with
+        {
+            WildfireReady = true,
+            BurstWindowActive = true,
+            BarrelStabilizerReady = true,
+            HyperchargeReady = true,
+            Heat = 60,
+            AutomatonQueenReady = true,
+            Battery = 60,
+            GaussRoundReady = true,
+            GaussRoundAtChargeCap = true,
+            RicochetReady = true,
+            RicochetAtChargeCap = true,
+            AvailableOgcdSlots = 2
+        });
+        if (cappedWeave.OgcdIntent != XaiverMachinistIntent.UseWildfire ||
+            cappedWeave.AdditionalOgcdIntent != XaiverMachinistIntent.UseBarrelStabilizer)
+            throw new Exception("MCH planner did not cap output at the two highest-priority oGCD candidates.");
+
         var delayedWildfire = planner.Evaluate(baseline with { WildfireReady = true, BurstWindowActive = false });
         if (delayedWildfire.OgcdIntent == XaiverMachinistIntent.UseWildfire)
             throw new Exception("MCH planner ignored the default burst-alignment policy.");
