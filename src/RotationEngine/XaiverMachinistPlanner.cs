@@ -7,8 +7,8 @@ namespace PromeRotation.Rebuilt.Engine;
 public enum XaiverMachinistIntent
 {
     None,
-    ContinueOverheat,
-    UseAutoCrossbow,
+    ContinueOverheatSingleTarget,
+    ContinueOverheatSingleTargetArea,
     UsePreparedTool,
     UseDrill,
     UseAirAnchor,
@@ -19,8 +19,8 @@ public enum XaiverMachinistIntent
     UseWildfire,
     ActivateHypercharge,
     DeployAutomatonQueen,
-    UseGaussRound,
-    UseRicochet,
+    UseSingleTargetChargeAction,
+    UseAreaChargeAction,
     UseBarrelStabilizer
 }
 
@@ -32,8 +32,8 @@ public sealed record XaiverMachinistState(
     double Heat,
     double Battery,
     bool OverheatActive,
-    bool HeatBlastReady,
-    bool AutoCrossbowReady,
+    bool SingleTargetOverheatActionReady,
+    bool AreaOverheatActionReady,
     bool WildfireReady,
     bool BurstWindowActive,
     bool HyperchargeReady,
@@ -45,11 +45,11 @@ public sealed record XaiverMachinistState(
     bool ExcavatorReady,
     bool FullMetalFieldReady,
     bool ComboAvailable,
-    bool GaussRoundReady,
-    bool RicochetReady,
+    bool SingleTargetChargeActionReady,
+    bool AreaChargeActionReady,
     bool BarrelStabilizerReady,
-    bool GaussRoundAtChargeCap = false,
-    bool RicochetAtChargeCap = false,
+    bool SingleTargetChargeAtCap = false,
+    bool AreaChargeAtCap = false,
     bool HyperchargedStatusActive = false,
     int AvailableOgcdSlots = 1);
 
@@ -221,9 +221,9 @@ public sealed class XaiverMachinistPlanner
         if (state.GcdReady)
         {
             if (options.Overheat && state.OverheatActive &&
-                ((aoe && state.AutoCrossbowReady) || (!aoe && state.HeatBlastReady)))
+                ((aoe && state.AreaOverheatActionReady) || (!aoe && state.SingleTargetOverheatActionReady)))
             {
-                gcd = aoe ? XaiverMachinistIntent.UseAutoCrossbow : XaiverMachinistIntent.ContinueOverheat;
+                gcd = aoe ? XaiverMachinistIntent.ContinueOverheatSingleTargetArea : XaiverMachinistIntent.ContinueOverheatSingleTarget;
                 gcdReason = aoe
                     ? "Continue the active Overheat sequence with its AoE action."
                     : "Continue the active Overheat sequence with its single-target action.";
@@ -274,13 +274,13 @@ public sealed class XaiverMachinistPlanner
                 state.Battery >= options.QueenBatteryThreshold)
                 ogcdCandidates.Add((XaiverMachinistIntent.DeployAutomatonQueen,
                     "Battery meets the configured Queen deployment threshold."));
-            if (state.GaussRoundReady &&
-                (options.SpendChargesFreely || state.GaussRoundAtChargeCap))
-                ogcdCandidates.Add((XaiverMachinistIntent.UseGaussRound,
+            if (state.SingleTargetChargeActionReady &&
+                (options.SpendChargesFreely || state.SingleTargetChargeAtCap))
+                ogcdCandidates.Add((XaiverMachinistIntent.UseSingleTargetChargeAction,
                     "Use a ready Gauss Round charge under the configured charge policy."));
-            if (state.RicochetReady &&
-                (options.SpendChargesFreely || state.RicochetAtChargeCap))
-                ogcdCandidates.Add((XaiverMachinistIntent.UseRicochet,
+            if (state.AreaChargeActionReady &&
+                (options.SpendChargesFreely || state.AreaChargeAtCap))
+                ogcdCandidates.Add((XaiverMachinistIntent.UseAreaChargeAction,
                     "Use a ready Ricochet charge under the configured charge policy."));
         }
 
