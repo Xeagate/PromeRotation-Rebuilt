@@ -23,6 +23,30 @@ The source tree contains additional job directories not present in those two pub
 
 README credits RyougiS for SCH, AST and SGE; it attributes the other listed rotations to MilkVio. Any future redistribution of those contributions requires clear permission and license terms from the relevant rights holders.
 
+## MCH architecture research notes (structure-level only)
+
+The public source tree was reviewed at the file-structure and responsibility level for the Machinist module. Relevant upstream file names include:
+
+- `Planning/MachinistHeatPlanner.cs`, `MachinistBatteryPlanner.cs`, `MachinistWildfire.cs`, `MachinistQueen.cs`
+- `Planning/MachinistModel.cs`, `MachinistState.cs`, `MachinistProjection.cs`, `MachinistRules.cs`
+- `Planning/MachinistDispatch.cs`, `MachinistPartyClock.cs`, `MachinistWindowPlanner.cs`
+- `MachinistWeaveLimiter.cs`
+- `MachinistRotation.cs` and separate GCD/oGCD action resolver classes
+
+This structure suggests useful *problem boundaries* for an independently designed MCH planner: resource forecasting, time projection, burst-window planning, Queen battery allocation, event reconciliation, and weave-slot budgeting. Xaiver's implementation must derive its own algorithms and tests; the names above are references for subsystem decomposition only, not permission to reproduce implementation details.
+
+Xaiver work already completed in this direction:
+- Host-neutral semantic MCH planner with GCD and oGCD intent lanes.
+- An externally supplied 0–2 oGCD weave-slot budget; no oGCD intent is emitted when the host reports zero legal slots.
+- Separate Global Action and Status candidate importers with explicit unreviewed status and provenance metadata.
+- CI syntax/help checks for both importers.
+
+Still not implemented:
+- Verified live job-gauge and status snapshot adapter.
+- Time-based heat/battery projection and simulation using verified patch data.
+- Wildfire hit/event reconciliation and Queen deployment timeline.
+- Verified action replacement/adjusted-ID resolution and in-game regression testing.
+
 ## Decision
 
 No upstream source, comments, assets, test fixtures, binaries or implementation details have been copied into Xaiver. The absence of a license means the repository's public visibility is not a grant to modify or redistribute its source.
