@@ -49,7 +49,7 @@ The exact ordering among Drill, Air Anchor, Chainsaw, Excavator, Full Metal Fiel
 - Barrel Stabilizer / heat generation: avoid overcapping heat and coordinate with the configured Overheat plan.
 - Reassemble: reserve for the configured high-value tool unless the user enables free-spend behavior.
 - Rook/Automaton Queen: deploy according to battery threshold and burst-alignment policy; prevent battery overcap.
-- Gauss Round / Ricochet and charge-based attacks: avoid charge overcap while preserving weave capacity for higher-priority burst actions.
+- single-target / area charge actions and charge-based attacks: avoid charge overcap while preserving weave capacity for higher-priority burst actions.
 - Role actions and defensive utility: separate opt-in policy; never silently consume offensive weave budget.
 
 ### 4. Resource policy
@@ -111,6 +111,19 @@ This document is a design preset only. It must not be shown as a working rotatio
 - [ ] Verify approved host lifecycle and compatibility before any live integration.
 
 
+### Level-adjusted action lanes
+
+The planner uses normalized semantic lanes rather than assuming a single hotbar action name remains valid at every level:
+
+| Semantic lane | Official Global action progression | Adapter requirement |
+|---|---|---|
+| Single-target Overheat | Heat Blast, upgraded to Blazing Shot by the level 68 trait | Supply readiness for the currently adjusted action |
+| Area Overheat | Auto Crossbow | Supply readiness only while Overheated and the adjusted action is available |
+| Single-target charge action | Gauss Round, upgraded to Double Check by the level 92 trait | Resolve current adjusted action and remaining charges |
+| Area charge action | Ricochet, upgraded to Checkmate by the level 92 trait | Resolve current adjusted action and remaining charges |
+
+The planner's `ContinueOverheatSingleTarget`, `ContinueOverheatArea`, `UseSingleTargetChargeAction`, and `UseAreaChargeAction` intents are semantic lanes, not action IDs or display names. The read-only adapter must resolve the correct current action from verified level, trait, unlock, replacement, cooldown and charge data. It must not submit an unadjusted base action merely because the base action's name appears in a profile.
+
 ### Semantic planner policy refinements
 
 - Wildfire respects the default burst-alignment gate and waits unless the normalized snapshot reports an active burst window.
@@ -130,7 +143,7 @@ Source: https://na.finalfantasyxiv.com/jobguide/machinist/ (official job guide; 
 - During Overheat, select the single-target Heat Blast/Blazing Shot lane or the AoE Auto Crossbow lane according to target mode; do not try to activate Hypercharge again while already overheated.
 - Prefer the Excavator follow-up when its ready state is present because the official guide describes Chain Saw changing into Excavator during that proc.
 - Reassemble selection excludes Full Metal Field because the official guide explicitly says that action is not affected by Reassemble.
-- Gauss Round and Ricochet are held by default unless the normalized state reports their charge cap is reached; the optional free-spend setting disables that reserve policy.
+- Single-target and area charge actions are held by default unless the normalized state reports their charge cap is reached; the optional free-spend setting disables that reserve policy.
 
 - Barrel Stabilizer is modeled as granting the official `Hypercharged` status (and its Full Metal Machinist follow-up), not as directly generating Heat. The planner only requests it when the normalized snapshot says the status is absent.
 
