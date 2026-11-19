@@ -70,6 +70,34 @@ internal static class XaiverMachinistPlannerTests
         if (ledgerDrivenHypercharge.OgcdIntent != XaiverMachinistIntent.ActivateHypercharge)
             throw new Exception("MCH planner did not consume Heat from the resource ledger.");
 
+        var projectedPlan = planner.EvaluateProjected(
+            baseline with { HyperchargeReady = true },
+            new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 10),
+            new[]
+            {
+                new XaiverMachinistResourceEvent(11, DateTimeOffset.UnixEpoch.AddSeconds(1),
+                    20, 0, "synthetic-heat-gain")
+            },
+            DateTimeOffset.UnixEpoch.AddSeconds(2),
+            new XaiverMachinistOptions(Wildfire: false));
+        if (!projectedPlan.Success || projectedPlan.Plan?.OgcdIntent != XaiverMachinistIntent.ActivateHypercharge ||
+            projectedPlan.Projection.State.Heat != 60)
+            throw new Exception("MCH planner did not evaluate against projected Heat.");
+
+        var rejectedProjectedPlan = planner.EvaluateProjected(
+            baseline with { HyperchargeReady = true },
+            new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 10),
+            new[]
+            {
+                new XaiverMachinistResourceEvent(11, DateTimeOffset.UnixEpoch.AddSeconds(1),
+                    100, 0, "synthetic-overcap")
+            },
+            DateTimeOffset.UnixEpoch.AddSeconds(2),
+            new XaiverMachinistOptions(Wildfire: false));
+        if (rejectedProjectedPlan.Success || rejectedProjectedPlan.Plan is not null ||
+            rejectedProjectedPlan.Projection.RejectionStatus != XaiverResourceUpdateStatus.RejectedOutOfRange)
+            throw new Exception("MCH planner did not fail closed on an invalid resource projection.");
+
         var hypercharge = planner.Evaluate(baseline with
         {
             Heat = 60,
