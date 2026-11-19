@@ -163,3 +163,8 @@ The semantic planner now has an overload that consumes a `XaiverMachinistResourc
 ### Projected decision evaluation
 
 `XaiverMachinistPlanner.EvaluateProjected` now composes the resource ledger and semantic planner. It projects only caller-supplied, ordered resource events to a requested horizon, then evaluates the planner using the resulting Heat/Battery snapshot. If projection validation fails, it returns no plan (fail-closed). This is deterministic forecast plumbing, not a live clock or a source of guessed action effects. Callers must provide verified event deltas and an authoritative starting snapshot.
+
+
+### Time-aware burst alignment
+
+`XaiverMachinistPlanner.EvaluateAt` accepts an explicit burst window (`StartsAt`, `EndsAt`) and optional target-valid-until timestamp. Wildfire alignment is considered active only when the evaluation time is inside the window and the supplied target validity reaches the window end. Missing target-validity information fails closed for the alignment gate. No burst duration, target lifetime, GCD cadence or Wildfire hit count is inferred by Xaiver; the adapter or encounter planner must supply these values from a verified source.
