@@ -22,6 +22,12 @@ Build a first-party, host-neutral rotation system from independently authored co
 - The smoke suite validates catalog uniqueness, empty initial implementation state, synthetic resolver registration, resolution, duplicate rejection and unknown-job rejection.
 - The Dalamud preview reports catalog size and actual registered resolver count; it does not claim any job rotation is complete.
 
+## Machinist semantic planner
+
+The independent MCH prototype in `XaiverMachinistPlanner` consumes normalized, caller-supplied combat state and returns semantic GCD/oGCD intents only. It does not contain live action IDs or submit actions. The planner supports explicit Heat/Battery ledger snapshots, caller-supplied resource events, bounded one/two-slot oGCD candidate ordering, and a time-aware Wildfire gate. `EvaluateProjectedAt` projects resource events through a specified instant and evaluates the burst window at that exact same instant; it fails closed when the resource projection is invalid. Wildfire additionally requires the supplied target-validity timestamp to cover the burst-window end. These are policy decisions over supplied inputs, not estimates of undocumented game timing.
+
+The synthetic regression suite covers successful projected Heat planning, projected Battery/Queen threshold planning, Wildfire before/inside/outside a burst window, insufficient target lifetime, invalid resource projection, and one/two-slot weave budgets. These tests still require a successful CI run before the latest changes can be considered verified.
+
 ## Boundaries
 
 The registry is not an ACR host entry point. It does not discover or call PromeRotation APIs, read game memory, intercept packets, inject code, submit actions, issue movement commands or automate gameplay. The current 21-job catalog is project metadata, not a claim of support or a statement about any third-party ACR's coverage.
