@@ -169,7 +169,7 @@ internal static class XaiverMachinistPlannerTests
             new XaiverMachinistOptions(Wildfire: true));
         if (!projectedTimedWildfire.Success ||
             projectedTimedWildfire.Plan?.OgcdIntent != XaiverMachinistIntent.UseWildfire ||
-            projectedTimedWildfire.Plan.AdditionalOgcdIntent != XaiverMachinistIntent.ActivateHypercharge ||
+            projectedTimedWildfire.Plan?.AdditionalOgcdIntent != XaiverMachinistIntent.ActivateHypercharge ||
             projectedTimedWildfire.Projection.State.Heat != 60)
             throw new Exception("MCH planner did not combine projected resources with the active Wildfire window.");
 
