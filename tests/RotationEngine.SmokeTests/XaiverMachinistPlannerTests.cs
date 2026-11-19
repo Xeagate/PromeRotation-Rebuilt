@@ -186,6 +186,35 @@ internal static class XaiverMachinistPlannerTests
             projectedTimedWildfireOutsideWindow.Plan?.OgcdIntent == XaiverMachinistIntent.UseWildfire)
             throw new Exception("MCH projected planner ignored the time gate for Wildfire.");
 
+        var projectedWildfireWithShortTargetLife = planner.EvaluateProjectedAt(
+            baseline with { WildfireReady = true },
+            new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 50),
+            Array.Empty<XaiverMachinistResourceEvent>(),
+            DateTimeOffset.UnixEpoch.AddSeconds(12),
+            new XaiverMachinistBurstWindow(
+                DateTimeOffset.UnixEpoch.AddSeconds(10),
+                DateTimeOffset.UnixEpoch.AddSeconds(20),
+                DateTimeOffset.UnixEpoch.AddSeconds(19)));
+        if (!projectedWildfireWithShortTargetLife.Success ||
+            projectedWildfireWithShortTargetLife.Plan?.OgcdIntent == XaiverMachinistIntent.UseWildfire)
+            throw new Exception("MCH projected planner ignored target lifetime when aligning Wildfire.");
+
+        var rejectedProjectedTimedPlan = planner.EvaluateProjectedAt(
+            baseline with { WildfireReady = true, HyperchargeReady = true },
+            new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 60),
+            new[]
+            {
+                new XaiverMachinistResourceEvent(61, DateTimeOffset.UnixEpoch.AddSeconds(1),
+                    100, 0, "synthetic-invalid-heat-gain")
+            },
+            DateTimeOffset.UnixEpoch.AddSeconds(12),
+            new XaiverMachinistBurstWindow(
+                DateTimeOffset.UnixEpoch.AddSeconds(10),
+                DateTimeOffset.UnixEpoch.AddSeconds(20),
+                DateTimeOffset.UnixEpoch.AddSeconds(20)));
+        if (rejectedProjectedTimedPlan.Success || rejectedProjectedTimedPlan.Plan is not null)
+            throw new Exception("MCH time-aware planner did not fail closed on invalid projected resources.");
+
         var rejectedProjectedPlan = planner.EvaluateProjected(
             baseline with { HyperchargeReady = true },
             new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 10),
