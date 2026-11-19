@@ -63,6 +63,13 @@ internal static class XaiverMachinistPlannerTests
         if (barrelAlreadyActive.OgcdIntent == XaiverMachinistIntent.UseBarrelStabilizer)
             throw new Exception("MCH planner attempted to refresh an already-active Hypercharged status.");
 
+        var ledgerDrivenHypercharge = planner.Evaluate(
+            baseline with { HyperchargeReady = true },
+            new XaiverMachinistResourceState(60, 20, DateTimeOffset.UnixEpoch, 1),
+            new XaiverMachinistOptions(Wildfire: false));
+        if (ledgerDrivenHypercharge.OgcdIntent != XaiverMachinistIntent.ActivateHypercharge)
+            throw new Exception("MCH planner did not consume Heat from the resource ledger.");
+
         var hypercharge = planner.Evaluate(baseline with
         {
             Heat = 60,
