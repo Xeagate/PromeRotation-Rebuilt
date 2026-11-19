@@ -277,11 +277,11 @@ public sealed class XaiverMachinistPlanner
             if (state.SingleTargetChargeActionReady &&
                 (options.SpendChargesFreely || state.SingleTargetChargeAtCap))
                 ogcdCandidates.Add((XaiverMachinistIntent.UseSingleTargetChargeAction,
-                    "Use a ready Gauss Round charge under the configured charge policy."));
+                    "Use a ready single-target charge action under the configured charge policy."));
             if (state.AreaChargeActionReady &&
                 (options.SpendChargesFreely || state.AreaChargeAtCap))
                 ogcdCandidates.Add((XaiverMachinistIntent.UseAreaChargeAction,
-                    "Use a ready Ricochet charge under the configured charge policy."));
+                    "Use a ready area charge action under the configured charge policy."));
         }
 
         var ogcd = ogcdCandidates.Count > 0
