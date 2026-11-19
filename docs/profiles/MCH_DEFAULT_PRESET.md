@@ -78,7 +78,11 @@ The exact ordering among Drill, Air Anchor, Chainsaw, Excavator, Full Metal Fiel
 
 The default preset does not ship a fixed scripted opener yet. An opener is patch-, level-, encounter-, latency- and party-buff-sensitive. The initial default is a conservative priority-based ramp-up. Scripted openers can be added as separately versioned presets after their action sequence and regression scenarios are independently validated.
 
-## Current Xaiver implementation\n\n`src/RotationEngine/XaiverMachinistPlanner.cs` implements a host-neutral semantic planner. Its input includes `AvailableOgcdSlots` (0–2); when no legal slot is reported, the planner suppresses all oGCD intents. `XaiverMachinistPlannerTests` covers single-target/AoE selection, Overheat continuation, Reassemble intent, Wildfire, Hypercharge, Queen deployment, no-target safety, GCD readiness, weave-slot suppression and invalid inputs. These tests use semantic flags only; they do not validate real game action IDs, potency, cooldowns, unlock levels, timing windows or client behavior. The planner is not registered as a live MCH rotation and cannot submit actions.\n\n## Required runtime data before activation
+## Current Xaiver implementation
+
+`src/RotationEngine/XaiverMachinistPlanner.cs` implements a host-neutral semantic planner. Its input includes `AvailableOgcdSlots` (0–2); when no legal slot is reported, the planner suppresses all oGCD intents. `XaiverMachinistPlannerTests` covers single-target/AoE selection, Overheat continuation, Reassemble intent, Wildfire, Hypercharge, Queen deployment, no-target safety, GCD readiness, weave-slot suppression and invalid inputs. These tests use semantic flags only; they do not validate real game action IDs, potency, cooldowns, unlock levels, timing windows or client behavior. The planner is not registered as a live MCH rotation and cannot submit actions.
+
+## Required runtime data before activation
 
 - Verified action IDs, unlock levels, GCD classification, charges and cooldown semantics.
 - Verified MCH job gauge mapping for Heat and Battery.
@@ -98,7 +102,8 @@ This document is a design preset only. It must not be shown as a working rotatio
 - [x] Independent MCH behavior specification authored.
 - [x] Default user-facing toggle policy defined.
 - [ ] Verify patch-specific public MCH action and status data with terms/provenance.
-- [x] Add a host-neutral available-oGCD-slot input and suppress oGCD intents when no slot is available.\n- [ ] Add verified MCH gauge, GCD timing, animation-lock and status-duration fields to the live snapshot adapter.
+- [x] Add a host-neutral available-oGCD-slot input and suppress oGCD intents when no slot is available.
+- [ ] Add verified MCH gauge, GCD timing, animation-lock and status-duration fields to the live snapshot adapter.
 - [ ] Implement the MCH semantic rule set using Xaiver's evaluator.
 - [ ] Add synthetic regression scenarios for every priority branch.
 - [ ] Add real-data regression fixtures for supported patch/client combinations.
@@ -138,3 +143,13 @@ The ledger intentionally does not infer resource costs from action names, passiv
 
 
 The ledger also exposes an atomic horizon projection over an ordered list of explicit scheduled events. It applies only events at or before the requested horizon, ignores later events, and rolls back the entire projection if an included event is invalid, stale, out of order, or would overcap a gauge. It does not advance Heat or Battery merely because time passes.
+
+
+### Resource projection implementation checklist
+
+- [x] Add a host-neutral resource ledger for explicit Heat/Battery deltas.
+- [x] Reject duplicate, stale, out-of-order, non-finite and out-of-range resource updates.
+- [x] Reconcile against a newer authoritative snapshot.
+- [x] Add atomic horizon projection over explicitly scheduled resource events.
+- [x] Add deterministic synthetic tests for projection success, rollback and horizon boundaries.
+- [ ] Connect verified live resource observations after an approved read-only adapter is available.
