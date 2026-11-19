@@ -153,6 +153,41 @@ internal static class XaiverMachinistPlannerTests
             projectedQueen.Projection.State.Battery != 60)
             throw new Exception("MCH planner did not evaluate Queen deployment against projected Battery.");
 
+        var projectedTimedWildfire = planner.EvaluateProjectedAt(
+            baseline with { WildfireReady = true, HyperchargeReady = true },
+            new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 30),
+            new[]
+            {
+                new XaiverMachinistResourceEvent(31, DateTimeOffset.UnixEpoch.AddSeconds(1),
+                    20, 0, "synthetic-heat-gain")
+            },
+            DateTimeOffset.UnixEpoch.AddSeconds(2),
+            DateTimeOffset.UnixEpoch.AddSeconds(12),
+            new XaiverMachinistBurstWindow(
+                DateTimeOffset.UnixEpoch.AddSeconds(10),
+                DateTimeOffset.UnixEpoch.AddSeconds(20),
+                DateTimeOffset.UnixEpoch.AddSeconds(20)),
+            new XaiverMachinistOptions(Wildfire: true));
+        if (!projectedTimedWildfire.Success ||
+            projectedTimedWildfire.Plan?.OgcdIntent != XaiverMachinistIntent.UseWildfire ||
+            projectedTimedWildfire.Plan.AdditionalOgcdIntent != XaiverMachinistIntent.ActivateHypercharge ||
+            projectedTimedWildfire.Projection.State.Heat != 60)
+            throw new Exception("MCH planner did not combine projected resources with the active Wildfire window.");
+
+        var projectedTimedWildfireOutsideWindow = planner.EvaluateProjectedAt(
+            baseline with { WildfireReady = true },
+            new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 40),
+            Array.Empty<XaiverMachinistResourceEvent>(),
+            DateTimeOffset.UnixEpoch.AddSeconds(2),
+            DateTimeOffset.UnixEpoch.AddSeconds(5),
+            new XaiverMachinistBurstWindow(
+                DateTimeOffset.UnixEpoch.AddSeconds(10),
+                DateTimeOffset.UnixEpoch.AddSeconds(20),
+                DateTimeOffset.UnixEpoch.AddSeconds(20)));
+        if (!projectedTimedWildfireOutsideWindow.Success ||
+            projectedTimedWildfireOutsideWindow.Plan?.OgcdIntent == XaiverMachinistIntent.UseWildfire)
+            throw new Exception("MCH projected planner ignored the time gate for Wildfire.");
+
         var rejectedProjectedPlan = planner.EvaluateProjected(
             baseline with { HyperchargeReady = true },
             new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 10),
