@@ -86,6 +86,16 @@ internal static class XaiverMachinistResourceLedgerTests
                unorderedProjection.RejectionStatus == XaiverResourceUpdateStatus.RejectedStaleSequence,
             "Projection accepted events in non-monotonic sequence order.");
 
+        var futureOutOfOrder = XaiverMachinistResourceLedger.Project(initial,
+            new[]
+            {
+                new XaiverMachinistResourceEvent(12, t0.AddSeconds(10), 0, 0, "future-first"),
+                new XaiverMachinistResourceEvent(11, t0.AddSeconds(2), 0, 0, "past-second")
+            }, t0.AddSeconds(3));
+        Assert(!futureOutOfOrder.Success &&
+               futureOutOfOrder.RejectionStatus == XaiverResourceUpdateStatus.RejectedStaleSequence,
+            "Projection ignored invalid sequence ordering because the first event was beyond the horizon.");
+
         var pastHorizon = XaiverMachinistResourceLedger.Project(initial,
             Array.Empty<XaiverMachinistResourceEvent>(), t0.AddSeconds(-1));
         Assert(!pastHorizon.Success &&
