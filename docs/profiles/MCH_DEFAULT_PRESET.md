@@ -80,7 +80,7 @@ The default preset does not ship a fixed scripted opener yet. An opener is patch
 
 ## Current Xaiver implementation
 
-`src/RotationEngine/XaiverMachinistPlanner.cs` implements a host-neutral semantic planner. Its input includes `AvailableOgcdSlots` (0–2); when no legal slot is reported, the planner suppresses all oGCD intents. `XaiverMachinistPlannerTests` covers single-target/AoE selection, Overheat continuation, Reassemble intent, Wildfire, Hypercharge, Queen deployment, no-target safety, GCD readiness, weave-slot suppression and invalid inputs. These tests use semantic flags only; they do not validate real game action IDs, potency, cooldowns, unlock levels, timing windows or client behavior. The planner is not registered as a live MCH rotation and cannot submit actions.
+`src/RotationEngine/XaiverMachinistPlanner.cs` implements a host-neutral semantic planner. Its input includes `AvailableOgcdSlots` (0–2); when no legal slot is reported, the planner suppresses all oGCD intents, and when two slots are reported it returns no more than the two highest-priority candidates. `EvaluateProjected` combines explicit Heat/Battery event projection with resource-threshold planning; `EvaluateProjectedAt` additionally evaluates the caller-supplied Wildfire window at the same timestamp as the resource horizon and fails closed on invalid projection or insufficient target lifetime. The deterministic synthetic tests cover single-target/AoE selection, Overheat continuation, Reassemble intent, Wildfire time gates, target expiry, Heat/Battery projections, Queen/Hypercharge thresholds, charge reserve policy, oGCD priority fallback, one/two-slot caps, no-target safety, GCD readiness and invalid inputs. These tests use semantic flags and synthetic resource events only; they do not validate real game action IDs, potency, cooldowns, unlock levels, live animation locks or client behavior. The planner is not registered as a live MCH rotation and cannot submit actions.
 
 ## Required runtime data before activation
 
@@ -169,6 +169,11 @@ The semantic planner now has an overload that consumes a `XaiverMachinistResourc
 
 `XaiverMachinistPlanner.EvaluateAt` accepts an explicit burst window (`StartsAt`, `EndsAt`) and optional target-valid-until timestamp. Wildfire alignment is considered active only when the evaluation time is inside the window and the supplied target validity reaches the window end. Missing target-validity information fails closed for the alignment gate. No burst duration, target lifetime, GCD cadence or Wildfire hit count is inferred by Xaiver; the adapter or encounter planner must supply these values from a verified source.
 
+
+
+### Combined resource and burst-window projection
+
+`EvaluateProjectedAt` uses the requested resource horizon as the exact evaluation instant for the supplied Wildfire burst window. The target-validity timestamp must cover the entire supplied burst window; absent or short target lifetime suppresses Wildfire. Invalid Heat/Battery event projection returns no plan. This keeps projected gauges and time-aware burst gating in one deterministic decision and deliberately does not estimate missing events or timing.
 
 ### One- and two-slot oGCD planning
 
