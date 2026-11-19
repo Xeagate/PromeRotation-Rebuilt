@@ -45,6 +45,14 @@ public sealed record XaiverResourceUpdateResult(
 /// models only explicitly supplied deltas and authoritative snapshots; it
 /// does not assume passive regeneration, action costs, or patch-specific rules.
 /// </summary>
+/// <summary>Atomic result of projecting explicit, scheduled resource events.</summary>
+public sealed record XaiverMachinistProjectionResult(
+    bool Success,
+    XaiverMachinistResourceState State,
+    int AppliedEventCount,
+    XaiverResourceUpdateStatus? RejectionStatus,
+    string Reason);
+
 public static class XaiverMachinistResourceLedger
 {
     public static XaiverResourceUpdateResult ApplyEvent(
