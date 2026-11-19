@@ -116,6 +116,21 @@ internal static class XaiverMachinistPlannerTests
             projectedPlan.Projection.State.Heat != 60)
             throw new Exception("MCH planner did not evaluate against projected Heat.");
 
+        var projectedQueen = planner.EvaluateProjected(
+            baseline with { AutomatonQueenReady = true },
+            new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 20),
+            new[]
+            {
+                new XaiverMachinistResourceEvent(21, DateTimeOffset.UnixEpoch.AddSeconds(1),
+                    0, 40, "synthetic-battery-gain")
+            },
+            DateTimeOffset.UnixEpoch.AddSeconds(2),
+            new XaiverMachinistOptions(Wildfire: false, Overheat: false));
+        if (!projectedQueen.Success ||
+            projectedQueen.Plan?.OgcdIntent != XaiverMachinistIntent.DeployAutomatonQueen ||
+            projectedQueen.Projection.State.Battery != 60)
+            throw new Exception("MCH planner did not evaluate Queen deployment against projected Battery.");
+
         var rejectedProjectedPlan = planner.EvaluateProjected(
             baseline with { HyperchargeReady = true },
             new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 10),
