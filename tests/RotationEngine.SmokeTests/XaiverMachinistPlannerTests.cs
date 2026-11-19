@@ -21,12 +21,12 @@ internal static class XaiverMachinistPlannerTests
         if (!aoe.UseAoEMode)
             throw new Exception("MCH planner did not enable AoE mode at the configured target threshold.");
 
-        var overheat = planner.Evaluate(baseline with { OverheatActive = true, HeatBlastReady = true });
-        if (overheat.GcdIntent != XaiverMachinistIntent.ContinueOverheat)
+        var overheat = planner.Evaluate(baseline with { OverheatActive = true, SingleTargetOverheatActionReady = true });
+        if (overheat.GcdIntent != XaiverMachinistIntent.ContinueOverheatSingleTarget)
             throw new Exception("MCH planner did not prioritize an active Overheat sequence.");
 
-        var aoeOverheat = planner.Evaluate(baseline with { TargetCount = 3, OverheatActive = true, AutoCrossbowReady = true });
-        if (aoeOverheat.GcdIntent != XaiverMachinistIntent.UseAutoCrossbow)
+        var aoeOverheat = planner.Evaluate(baseline with { TargetCount = 3, OverheatActive = true, AreaOverheatActionReady = true });
+        if (aoeOverheat.GcdIntent != XaiverMachinistIntent.ContinueOverheatSingleTargetArea)
             throw new Exception("MCH planner did not select Auto Crossbow during AoE Overheat.");
 
         var reassemble = planner.Evaluate(baseline with { ReassembleReady = true });
@@ -96,10 +96,10 @@ internal static class XaiverMachinistPlannerTests
             Heat = 60,
             AutomatonQueenReady = true,
             Battery = 60,
-            GaussRoundReady = true,
-            GaussRoundAtChargeCap = true,
-            RicochetReady = true,
-            RicochetAtChargeCap = true,
+            SingleTargetChargeActionReady = true,
+            SingleTargetChargeAtCap = true,
+            AreaChargeActionReady = true,
+            AreaChargeAtCap = true,
             AvailableOgcdSlots = 2
         });
         if (cappedWeave.OgcdIntent != XaiverMachinistIntent.UseWildfire ||
@@ -293,26 +293,26 @@ internal static class XaiverMachinistPlannerTests
         var chargeReserve = planner.Evaluate(baseline with
         {
             BarrelStabilizerReady = false,
-            GaussRoundReady = true
+            SingleTargetChargeActionReady = true
         });
-        if (chargeReserve.OgcdIntent == XaiverMachinistIntent.UseGaussRound)
+        if (chargeReserve.OgcdIntent == XaiverMachinistIntent.UseSingleTargetChargeAction)
             throw new Exception("MCH planner spent a charge before reaching its reserve policy threshold.");
 
         var chargeAtCap = planner.Evaluate(baseline with
         {
             BarrelStabilizerReady = false,
-            GaussRoundReady = true,
-            GaussRoundAtChargeCap = true
+            SingleTargetChargeActionReady = true,
+            SingleTargetChargeAtCap = true
         });
-        if (chargeAtCap.OgcdIntent != XaiverMachinistIntent.UseGaussRound)
+        if (chargeAtCap.OgcdIntent != XaiverMachinistIntent.UseSingleTargetChargeAction)
             throw new Exception("MCH planner did not prevent charge overcap.");
 
         var freeCharge = planner.Evaluate(baseline with
         {
             BarrelStabilizerReady = false,
-            GaussRoundReady = true
+            SingleTargetChargeActionReady = true
         }, new XaiverMachinistOptions(SpendChargesFreely: true));
-        if (freeCharge.OgcdIntent != XaiverMachinistIntent.UseGaussRound)
+        if (freeCharge.OgcdIntent != XaiverMachinistIntent.UseSingleTargetChargeAction)
             throw new Exception("MCH planner ignored the free-charge-spending option.");
 
         var noTarget = planner.Evaluate(baseline with { HasTarget = false, WildfireReady = true });
