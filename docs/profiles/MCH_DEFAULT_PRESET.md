@@ -24,7 +24,7 @@ This preset intentionally contains **no real action IDs, status IDs, or invented
 5. Evaluate ordinary oGCD maintenance only when it does not clip the next GCD.
 6. Fall back to the basic combo or a safe no-action result.
 
-The current Xaiver host-neutral snapshot does not yet expose every timing field required for safe weaving. Until that contract exists, the preset must not claim real-time weave safety.
+The current Xaiver semantic snapshot accepts an externally computed available oGCD weave-slot count (0–2) and refuses to select an oGCD when the count is zero. The live host adapter still does not provide a verified timing snapshot, so this guard is only as accurate as its caller and does not yet prove real-time weave safety.
 
 ### 2. GCD priority model
 
@@ -78,7 +78,7 @@ The exact ordering among Drill, Air Anchor, Chainsaw, Excavator, Full Metal Fiel
 
 The default preset does not ship a fixed scripted opener yet. An opener is patch-, level-, encounter-, latency- and party-buff-sensitive. The initial default is a conservative priority-based ramp-up. Scripted openers can be added as separately versioned presets after their action sequence and regression scenarios are independently validated.
 
-## Current Xaiver implementation\n\n`src/RotationEngine/XaiverMachinistPlanner.cs` now implements a host-neutral semantic planner and `XaiverMachinistPlannerTests` covers single-target/AoE selection, Overheat continuation, Reassemble intent, Wildfire, Hypercharge, Queen deployment, no-target safety, GCD readiness and invalid inputs. These tests use semantic flags only; they do not validate real game action IDs, potency, cooldowns, unlock levels, timing windows or client behavior. The planner is not registered as a live MCH rotation and cannot submit actions.\n\n## Required runtime data before activation
+## Current Xaiver implementation\n\n`src/RotationEngine/XaiverMachinistPlanner.cs` implements a host-neutral semantic planner. Its input includes `AvailableOgcdSlots` (0–2); when no legal slot is reported, the planner suppresses all oGCD intents. `XaiverMachinistPlannerTests` covers single-target/AoE selection, Overheat continuation, Reassemble intent, Wildfire, Hypercharge, Queen deployment, no-target safety, GCD readiness, weave-slot suppression and invalid inputs. These tests use semantic flags only; they do not validate real game action IDs, potency, cooldowns, unlock levels, timing windows or client behavior. The planner is not registered as a live MCH rotation and cannot submit actions.\n\n## Required runtime data before activation
 
 - Verified action IDs, unlock levels, GCD classification, charges and cooldown semantics.
 - Verified MCH job gauge mapping for Heat and Battery.
@@ -98,7 +98,7 @@ This document is a design preset only. It must not be shown as a working rotatio
 - [x] Independent MCH behavior specification authored.
 - [x] Default user-facing toggle policy defined.
 - [ ] Verify patch-specific public MCH action and status data with terms/provenance.
-- [ ] Add MCH gauge and timing fields to the host-neutral snapshot contract.
+- [x] Add a host-neutral available-oGCD-slot input and suppress oGCD intents when no slot is available.\n- [ ] Add verified MCH gauge, GCD timing, animation-lock and status-duration fields to the live snapshot adapter.
 - [ ] Implement the MCH semantic rule set using Xaiver's evaluator.
 - [ ] Add synthetic regression scenarios for every priority branch.
 - [ ] Add real-data regression fixtures for supported patch/client combinations.
