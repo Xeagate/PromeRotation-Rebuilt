@@ -249,7 +249,10 @@ public static class XaiverMachinistCooldownLedger
         if (state.Sequence < 0 || state.ChargeActions is null ||
             state.ChargeActions.Count != 4 ||
             state.ChargeActions.Any(item => item is null) ||
-            state.ChargeActions.Select(item => item.Action).Distinct().Count() != 4)
+            state.ChargeActions.Select(item => item.Action).Distinct().Count() != 4 ||
+            state.ChargeActions.Any(item => !Enum.IsDefined(item.Action)) ||
+            !Enum.GetValues<XaiverMachinistChargeAction>().All(action =>
+                state.ChargeActions.Any(item => item.Action == action)))
             return false;
 
         return state.ChargeActions.All(item =>
@@ -261,7 +264,7 @@ public static class XaiverMachinistCooldownLedger
             (item.Unlocked
                 ? item.MaximumCharges > 0
                 : item.MaximumCharges == 0 && item.CurrentCharges == 0 && item.RemainingSeconds == 0) &&
-            (item.CurrentCharges == item.MaximumCharges || item.RemainingSeconds >= 0));
+            (item.CurrentCharges != item.MaximumCharges || item.RemainingSeconds == 0));
     }
 
     private static XaiverCooldownUpdateResult Reject(
