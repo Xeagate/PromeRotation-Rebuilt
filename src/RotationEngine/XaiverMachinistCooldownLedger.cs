@@ -130,23 +130,36 @@ public static class XaiverMachinistCooldownLedger
         var pair = GetPair(execution.ActiveChargePair);
         var requiredUnlocked = execution.ExecutedAction switch
         {
+            XaiverMachinistOverheatAction.HeatBlast when execution.EffectiveLevel >= 50 =>
+                new[] { XaiverMachinistChargeAction.GaussRound, XaiverMachinistChargeAction.Ricochet },
             XaiverMachinistOverheatAction.HeatBlast =>
-                execution.EffectiveLevel >= 50
-                    ? new[] { XaiverMachinistChargeAction.GaussRound, XaiverMachinistChargeAction.Ricochet }
-                    : new[] { XaiverMachinistChargeAction.GaussRound },
+                new[] { XaiverMachinistChargeAction.GaussRound },
             XaiverMachinistOverheatAction.BlazingShot when execution.EffectiveLevel >= 92 =>
                 new[] { XaiverMachinistChargeAction.DoubleCheck, XaiverMachinistChargeAction.Checkmate },
             _ => Array.Empty<XaiverMachinistChargeAction>()
         };
-        if (requiredUnlocked.Any(action => !actions[action].Unlocked))
+        var requiredLocked = execution.ExecutedAction switch
+        {
+            XaiverMachinistOverheatAction.HeatBlast when execution.EffectiveLevel < 50 =>
+                new[] { XaiverMachinistChargeAction.Ricochet, XaiverMachinistChargeAction.DoubleCheck, XaiverMachinistChargeAction.Checkmate },
+            XaiverMachinistOverheatAction.HeatBlast =>
+                new[] { XaiverMachinistChargeAction.DoubleCheck, XaiverMachinistChargeAction.Checkmate },
+            XaiverMachinistOverheatAction.BlazingShot when execution.EffectiveLevel < 92 =>
+                new[] { XaiverMachinistChargeAction.DoubleCheck, XaiverMachinistChargeAction.Checkmate },
+            _ => new[] { XaiverMachinistChargeAction.GaussRound, XaiverMachinistChargeAction.Ricochet }
+        };
+        if (requiredUnlocked.Any(action => !actions[action].Unlocked) ||
+            requiredLocked.Any(action => actions[action].Unlocked))
             return Reject(XaiverCooldownUpdateStatus.RejectedLevelMapping, current,
-                "The required level-adjusted charge action is not unlocked in the supplied snapshot.");
+                "The supplied unlock state does not match the event's effective level.");
+
+        var eligiblePair = pair.Intersect(requiredUnlocked).ToArray();
 
         var next = new List<XaiverMachinistChargeCooldown>(actions.Count);
         foreach (var item in actions.Values.OrderBy(item => item.Action))
         {
             var remaining = Math.Max(0, item.RemainingSeconds - elapsed);
-            if (pair.Contains(item.Action) && item.Unlocked && item.CurrentCharges < item.MaximumCharges)
+            if (eligiblePair.Contains(item.Action) && item.Unlocked && item.CurrentCharges < item.MaximumCharges)
                 remaining = Math.Max(0, remaining - OverheatChargeRecastReductionSeconds);
 
             next.Add(item with { RemainingSeconds = remaining });
