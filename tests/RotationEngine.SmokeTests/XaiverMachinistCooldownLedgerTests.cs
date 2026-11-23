@@ -1,0 +1,159 @@
+using PromeRotation.Rebuilt.Engine;
+
+namespace PromeRotation.Rebuilt.SmokeTests;
+
+internal static class XaiverMachinistCooldownLedgerTests
+{
+    public static void Run()
+    {
+        var t0 = DateTimeOffset.UnixEpoch;
+        var initial = CreateState(t0, 10, 20, 15, 30);
+
+        var heatBlast = new XaiverMachinistOverheatExecutionEvent(
+            11, t0.AddSeconds(1), XaiverMachinistOverheatAction.HeatBlast, 60,
+            XaiverMachinistChargeActionPair.GaussRoundRicochet, true,
+            "synthetic-confirmed-cast-1", "synthetic-test-source");
+        var applied = XaiverMachinistCooldownLedger.ApplyExecution(initial, heatBlast);
+        Assert(applied.Accepted &&
+               Get(applied.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 0 &&
+               Get(applied.State, XaiverMachinistChargeAction.Ricochet).RemainingSeconds == 4 &&
+               Get(applied.State, XaiverMachinistChargeAction.DoubleCheck).RemainingSeconds == 14 &&
+               Get(applied.State, XaiverMachinistChargeAction.Checkmate).RemainingSeconds == 29,
+            "Heat Blast did not reduce only the unlocked single-target pair by 15 seconds after natural elapsed time.");
+
+        var level68 = CreateState(t0, 20, 20, 0, 0, includeHighLevelPair: false);
+        var blazingAt68 = heatBlast with
+        {
+            Sequence = 21,
+            ExecutedAction = XaiverMachinistOverheatAction.BlazingShot,
+            EffectiveLevel = 68,
+            OccurredAt = t0.AddSeconds(1),
+            EvidenceId = "synthetic-level68-cast",
+            ActiveChargePair = XaiverMachinistChargeActionPair.GaussRoundRicochet
+        };
+        var applied68 = XaiverMachinistCooldownLedger.ApplyExecution(level68, blazingAt68);
+        Assert(applied68.Accepted &&
+               Get(applied68.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 4 &&
+               Get(applied68.State, XaiverMachinistChargeAction.Ricochet).RemainingSeconds == 4,
+            "Level 68 Blazing Shot did not retain the Gauss Round/Ricochet charge pair.");
+
+        var level92 = CreateState(t0, 0, 0, 20, 20);
+        var blazingAt92 = heatBlast with
+        {
+            Sequence = 1,
+            ExecutedAction = XaiverMachinistOverheatAction.BlazingShot,
+            EffectiveLevel = 92,
+            ActiveChargePair = XaiverMachinistChargeActionPair.DoubleCheckCheckmate,
+            EvidenceId = "synthetic-level92-cast"
+        };
+        var applied92 = XaiverMachinistCooldownLedger.ApplyExecution(level92, blazingAt92);
+        Assert(applied92.Accepted &&
+               Get(applied92.State, XaiverMachinistChargeAction.DoubleCheck).RemainingSeconds == 4 &&
+               Get(applied92.State, XaiverMachinistChargeAction.Checkmate).RemainingSeconds == 4,
+            "Level 92 Blazing Shot did not reduce the Double Check/Checkmate pair.");
+
+        var unconfirmed = heatBlast with { Sequence = 12, ExecutionConfirmed = false };
+        var rejectedUnconfirmed = XaiverMachinistCooldownLedger.ApplyExecution(applied.State, unconfirmed);
+        Assert(rejectedUnconfirmed.Status == XaiverCooldownUpdateStatus.RejectedUnconfirmedExecution &&
+               rejectedUnconfirmed.State == applied.State,
+            "Unconfirmed/proposed Overheat action changed cooldown state.");
+
+        var invalidLevelMap = blazingAt92 with
+        {
+            Sequence = 2,
+            EffectiveLevel = 91,
+            ActiveChargePair = XaiverMachinistChargeActionPair.DoubleCheckCheckmate
+        };
+        var rejectedMapping = XaiverMachinistCooldownLedger.ApplyExecution(level92, invalidLevelMap);
+        Assert(rejectedMapping.Status == XaiverCooldownUpdateStatus.RejectedLevelMapping &&
+               rejectedMapping.State == level92,
+            "Level-incompatible action/charge mapping was accepted.");
+
+        var duplicate = XaiverMachinistCooldownLedger.ApplyExecution(applied.State,
+            heatBlast with { Sequence = 11, OccurredAt = t0.AddSeconds(2) });
+        Assert(duplicate.Status == XaiverCooldownUpdateStatus.RejectedStaleSequence &&
+               duplicate.State == applied.State,
+            "Duplicate execution event changed cooldown state.");
+
+        var stale = XaiverMachinistCooldownLedger.ApplyExecution(applied.State,
+            heatBlast with { Sequence = 12, OccurredAt = t0 });
+        Assert(stale.Status == XaiverCooldownUpdateStatus.RejectedStaleTimestamp &&
+               stale.State == applied.State,
+            "Stale execution timestamp changed cooldown state.");
+
+        var fullCharges = CreateState(t0, 0, 0, 0, 0);
+        var fullChargeResult = XaiverMachinistCooldownLedger.ApplyExecution(fullCharges,
+            heatBlast with { Sequence = 1, OccurredAt = t0 });
+        Assert(fullChargeResult.Accepted &&
+               Get(fullChargeResult.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 0 &&
+               Get(fullChargeResult.State, XaiverMachinistChargeAction.Ricochet).RemainingSeconds == 0,
+            "A fully charged action acquired a negative or synthetic cooldown.");
+
+        var projected = XaiverMachinistCooldownLedger.Project(
+            CreateState(t0, 30, 30, 0, 0, includeHighLevelPair: false),
+            new[]
+            {
+                heatBlast with { Sequence = 11, OccurredAt = t0.AddSeconds(1) },
+                heatBlast with { Sequence = 12, OccurredAt = t0.AddSeconds(2), EvidenceId = "synthetic-confirmed-cast-2" }
+            },
+            t0.AddSeconds(5));
+        Assert(projected.Success && projected.AppliedEventCount == 2 &&
+               Get(projected.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 0 &&
+               Get(projected.State, XaiverMachinistChargeAction.Ricochet).RemainingSeconds == 0,
+            "Cooldown projection did not apply ordered events and advance timers to the horizon.");
+
+        var invalidProjection = XaiverMachinistCooldownLedger.Project(
+            CreateState(t0, 30, 30, 0, 0, includeHighLevelPair: false),
+            new[]
+            {
+                heatBlast with { Sequence = 11, OccurredAt = t0.AddSeconds(1) },
+                heatBlast with { Sequence = 12, OccurredAt = t0.AddSeconds(2), ExecutionConfirmed = false }
+            },
+            t0.AddSeconds(3));
+        Assert(!invalidProjection.Success && invalidProjection.AppliedEventCount == 0 &&
+               invalidProjection.State == CreateState(t0, 30, 30, 0, 0, includeHighLevelPair: false) &&
+               invalidProjection.RejectionStatus == XaiverCooldownUpdateStatus.RejectedUnconfirmedExecution,
+            "Invalid cooldown projection was not rolled back atomically.");
+
+        var futureOutOfOrder = XaiverMachinistCooldownLedger.Project(
+            initial,
+            new[]
+            {
+                heatBlast with { Sequence = 13, OccurredAt = t0.AddSeconds(10) },
+                heatBlast with { Sequence = 12, OccurredAt = t0.AddSeconds(2) }
+            },
+            t0.AddSeconds(3));
+        Assert(!futureOutOfOrder.Success &&
+               futureOutOfOrder.RejectionStatus == XaiverCooldownUpdateStatus.RejectedStaleSequence,
+            "Projection ignored invalid sequence order because the first event was beyond the horizon.");
+    }
+
+    private static XaiverMachinistCooldownState CreateState(
+        DateTimeOffset at, double gauss, double ricochet, double doubleCheck, double checkmate,
+        bool includeHighLevelPair = true)
+    {
+        var actions = new[]
+        {
+            new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.GaussRound,
+                true, gauss == 0 ? 2 : 1, 2, gauss),
+            new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.Ricochet,
+                true, ricochet == 0 ? 2 : 1, 2, ricochet),
+            new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.DoubleCheck,
+                includeHighLevelPair, includeHighLevelPair ? (doubleCheck == 0 ? 2 : 1) : 0,
+                includeHighLevelPair ? 2 : 0, doubleCheck),
+            new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.Checkmate,
+                includeHighLevelPair, includeHighLevelPair ? (checkmate == 0 ? 2 : 1) : 0,
+                includeHighLevelPair ? 2 : 0, checkmate)
+        };
+        return new(at, 10, actions);
+    }
+
+    private static XaiverMachinistChargeCooldown Get(
+        XaiverMachinistCooldownState state, XaiverMachinistChargeAction action) =>
+        state.ChargeActions.Single(item => item.Action == action);
+
+    private static void Assert(bool condition, string message)
+    {
+        if (!condition) throw new Exception(message);
+    }
+}
