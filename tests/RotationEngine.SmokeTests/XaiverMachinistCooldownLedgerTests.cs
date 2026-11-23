@@ -64,6 +64,18 @@ internal static class XaiverMachinistCooldownLedgerTests
             EffectiveLevel = 91,
             ActiveChargePair = XaiverMachinistChargeActionPair.DoubleCheckCheckmate
         };
+
+        var autoCrossbow = heatBlast with
+        {
+            Sequence = 12,
+            ExecutedAction = XaiverMachinistOverheatAction.AutoCrossbow,
+            EffectiveLevel = 60,
+            EvidenceId = "synthetic-auto-crossbow-cast"
+        };
+        var rejectedAreaReduction = XaiverMachinistCooldownLedger.ApplyExecution(level92, autoCrossbow);
+        Assert(rejectedAreaReduction.Status == XaiverCooldownUpdateStatus.RejectedLevelMapping &&
+               rejectedAreaReduction.State == level92,
+            "Auto Crossbow incorrectly triggered the single-target charge-recast reduction.");
         var rejectedMapping = XaiverMachinistCooldownLedger.ApplyExecution(level92, invalidLevelMap);
         Assert(rejectedMapping.Status == XaiverCooldownUpdateStatus.RejectedLevelMapping &&
                rejectedMapping.State == level92,
