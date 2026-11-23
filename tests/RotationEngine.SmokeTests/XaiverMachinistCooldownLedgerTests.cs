@@ -9,6 +9,34 @@ internal static class XaiverMachinistCooldownLedgerTests
         var t0 = DateTimeOffset.UnixEpoch;
         var initial = CreateState(t0, 10, 20, 15, 30);
 
+        var level35Readiness = XaiverMachinistCooldownLedger.ReadChargeReadiness(
+            CreateState(t0, 10, 0, 0, 0, ricochetUnlocked: false));
+        Assert(level35Readiness.Success && level35Readiness.SingleTargetReady &&
+               !level35Readiness.AreaReady,
+            "Level 35 charge readiness did not expose Gauss Round without locked Ricochet.");
+
+        var level92Readiness = XaiverMachinistCooldownLedger.ReadChargeReadiness(
+            CreateState(t0, 0, 0, 20, 20,
+                activePair: XaiverMachinistChargeActionPair.DoubleCheckCheckmate,
+                maximumCharges: 3));
+        Assert(level92Readiness.Success && level92Readiness.SingleTargetReady &&
+               level92Readiness.AreaReady && !level92Readiness.SingleTargetAtCap &&
+               !level92Readiness.AreaAtCap,
+            "Level 92 charge readiness did not map Double Check/Checkmate or preserve charge-cap state.");
+
+        var ambiguous = CreateState(t0, 10, 20, 10, 20) with
+        {
+            ChargeActions = CreateState(t0, 10, 20, 10, 20).ChargeActions
+                .Select(item => item.Action == XaiverMachinistChargeAction.DoubleCheck
+                    ? item with { Unlocked = true, MaximumCharges = 2, CurrentCharges = 1, RemainingSeconds = 10 }
+                    : item)
+                .ToArray()
+        };
+        var rejectedAmbiguous = XaiverMachinistCooldownLedger.ReadChargeReadiness(ambiguous);
+        Assert(!rejectedAmbiguous.Success,
+            "Cooldown readiness accepted both old and upgraded single-target charge actions as unlocked.");
+
+
         var heatBlast = new XaiverMachinistOverheatExecutionEvent(
             11, t0.AddSeconds(1), XaiverMachinistOverheatAction.HeatBlast, 60,
             XaiverMachinistChargeActionPair.GaussRoundRicochet, true,
