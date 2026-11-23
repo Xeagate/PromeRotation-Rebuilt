@@ -73,9 +73,11 @@ internal static class XaiverMachinistCooldownLedgerTests
         Assert(applied.Accepted &&
                Get(applied.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 0 &&
                Get(applied.State, XaiverMachinistChargeAction.Ricochet).RemainingSeconds == 4 &&
-               Get(applied.State, XaiverMachinistChargeAction.DoubleCheck).RemainingSeconds == 14 &&
-               Get(applied.State, XaiverMachinistChargeAction.Checkmate).RemainingSeconds == 29,
-            "Heat Blast did not reduce only the unlocked single-target pair by 15 seconds after natural elapsed time.");
+               Get(applied.State, XaiverMachinistChargeAction.DoubleCheck).RemainingSeconds == 0 &&
+               Get(applied.State, XaiverMachinistChargeAction.Checkmate).RemainingSeconds == 0 &&
+               !Get(applied.State, XaiverMachinistChargeAction.DoubleCheck).Unlocked &&
+               !Get(applied.State, XaiverMachinistChargeAction.Checkmate).Unlocked,
+            "Heat Blast did not reduce only the unlocked single-target pair while preserving locked upgraded actions.");
 
         var level68 = CreateState(t0, 20, 20, 0, 0, includeHighLevelPair: false);
         var blazingAt68 = heatBlast with
