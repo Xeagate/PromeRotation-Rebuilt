@@ -209,6 +209,15 @@ internal static class XaiverMachinistCooldownLedgerTests
                invalidProjection.RejectionStatus == XaiverCooldownUpdateStatus.RejectedUnconfirmedExecution,
             "Invalid cooldown projection was not rolled back atomically.");
 
+        var noInferredChargeRecovery = XaiverMachinistCooldownLedger.Project(
+            CreateState(t0, 20, 20, 0, 0, includeHighLevelPair: false),
+            Array.Empty<XaiverMachinistOverheatExecutionEvent>(),
+            t0.AddMinutes(2));
+        Assert(noInferredChargeRecovery.Success &&
+               Get(noInferredChargeRecovery.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 0 &&
+               Get(noInferredChargeRecovery.State, XaiverMachinistChargeAction.GaussRound).CurrentCharges == 1,
+            "Cooldown projection invented a recovered charge without an authoritative charge-count event.");
+
         var futureOutOfOrder = XaiverMachinistCooldownLedger.Project(
             initial,
             new[]
