@@ -57,7 +57,7 @@ internal static class XaiverMachinistCooldownLedgerTests
         var reconciled = XaiverMachinistCooldownLedger.Reconcile(applied.State,
             authoritative with { Sequence = 13 });
         Assert(reconciled.Status == XaiverCooldownUpdateStatus.Reconciled &&
-               reconciled.State == authoritative with { Sequence = 13 },
+               reconciled.State == (authoritative with { Sequence = 13 }),
             "Newer authoritative cooldown snapshot did not replace the projection.");
 
         var staleSnapshot = XaiverMachinistCooldownLedger.Reconcile(applied.State, initial);
