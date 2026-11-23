@@ -128,9 +128,19 @@ public static class XaiverMachinistCooldownLedger
         var elapsed = (execution.OccurredAt - current.ObservedAt).TotalSeconds;
         var actions = current.ChargeActions.ToDictionary(item => item.Action);
         var pair = GetPair(execution.ActiveChargePair);
-        if (pair.Any(action => !actions[action].Unlocked))
+        var requiredUnlocked = execution.ExecutedAction switch
+        {
+            XaiverMachinistOverheatAction.HeatBlast =>
+                execution.EffectiveLevel >= 50
+                    ? new[] { XaiverMachinistChargeAction.GaussRound, XaiverMachinistChargeAction.Ricochet }
+                    : new[] { XaiverMachinistChargeAction.GaussRound },
+            XaiverMachinistOverheatAction.BlazingShot when execution.EffectiveLevel >= 92 =>
+                new[] { XaiverMachinistChargeAction.DoubleCheck, XaiverMachinistChargeAction.Checkmate },
+            _ => Array.Empty<XaiverMachinistChargeAction>()
+        };
+        if (requiredUnlocked.Any(action => !actions[action].Unlocked))
             return Reject(XaiverCooldownUpdateStatus.RejectedLevelMapping, current,
-                "The event's active charge-action pair is not unlocked in the supplied snapshot.");
+                "The required level-adjusted charge action is not unlocked in the supplied snapshot.");
 
         var next = new List<XaiverMachinistChargeCooldown>(actions.Count);
         foreach (var item in actions.Values.OrderBy(item => item.Action))
