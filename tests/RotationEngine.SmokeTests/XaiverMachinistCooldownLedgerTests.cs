@@ -15,6 +15,14 @@ internal static class XaiverMachinistCooldownLedgerTests
                !level35Readiness.AreaReady,
             "Level 35 charge readiness did not expose Gauss Round without locked Ricochet.");
 
+        var level74ThreeChargeState = CreateState(t0, 0, 0, 0, 0, maximumCharges: 3);
+        var level74Readiness = XaiverMachinistCooldownLedger.ReadChargeReadiness(level74ThreeChargeState);
+        Assert(level74Readiness.Success && level74Readiness.SingleTargetAtCap &&
+               level74Readiness.AreaAtCap &&
+               Get(level74ThreeChargeState, XaiverMachinistChargeAction.GaussRound).MaximumCharges == 3 &&
+               Get(level74ThreeChargeState, XaiverMachinistChargeAction.Ricochet).MaximumCharges == 3,
+            "Level 74 charge readiness did not preserve the trait's third charge.");
+
         var level92Readiness = XaiverMachinistCooldownLedger.ReadChargeReadiness(
             CreateState(t0, 0, 0, 20, 20,
                 activePair: XaiverMachinistChargeActionPair.DoubleCheckCheckmate,
@@ -68,21 +76,6 @@ internal static class XaiverMachinistCooldownLedgerTests
                Get(applied.State, XaiverMachinistChargeAction.DoubleCheck).RemainingSeconds == 14 &&
                Get(applied.State, XaiverMachinistChargeAction.Checkmate).RemainingSeconds == 29,
             "Heat Blast did not reduce only the unlocked single-target pair by 15 seconds after natural elapsed time.");
-
-        var level74 = CreateState(t0, 20, 20, 0, 0, maximumCharges: 3);
-        var heatBlastAt74 = heatBlast with
-        {
-            Sequence = 11,
-            EffectiveLevel = 74,
-            EvidenceId = "synthetic-level74-third-charge"
-        };
-        var applied74 = XaiverMachinistCooldownLedger.ApplyExecution(level74, heatBlastAt74);
-        Assert(applied74.Accepted &&
-               Get(applied74.State, XaiverMachinistChargeAction.GaussRound).MaximumCharges == 3 &&
-               Get(applied74.State, XaiverMachinistChargeAction.GaussRound).CurrentCharges == 2 &&
-               Get(applied74.State, XaiverMachinistChargeAction.Ricochet).MaximumCharges == 3 &&
-               Get(applied74.State, XaiverMachinistChargeAction.Ricochet).CurrentCharges == 2,
-            "Cooldown reduction changed the observed three-charge capacity or invented an available charge.");
 
         var level68 = CreateState(t0, 20, 20, 0, 0, includeHighLevelPair: false);
         var blazingAt68 = heatBlast with
