@@ -60,7 +60,7 @@ internal static class XaiverMachinistCooldownLedgerTests
 
         var invalidLevelMap = blazingAt92 with
         {
-            Sequence = 2,
+            Sequence = 11,
             EffectiveLevel = 91,
             ActiveChargePair = XaiverMachinistChargeActionPair.DoubleCheckCheckmate
         };
@@ -89,8 +89,9 @@ internal static class XaiverMachinistCooldownLedgerTests
                Get(fullChargeResult.State, XaiverMachinistChargeAction.Ricochet).RemainingSeconds == 0,
             "A fully charged action acquired a negative or synthetic cooldown.");
 
+        var projectionStart = CreateState(t0, 30, 30, 0, 0, includeHighLevelPair: false);
         var projected = XaiverMachinistCooldownLedger.Project(
-            CreateState(t0, 30, 30, 0, 0, includeHighLevelPair: false),
+            projectionStart,
             new[]
             {
                 heatBlast with { Sequence = 11, OccurredAt = t0.AddSeconds(1) },
@@ -103,7 +104,7 @@ internal static class XaiverMachinistCooldownLedgerTests
             "Cooldown projection did not apply ordered events and advance timers to the horizon.");
 
         var invalidProjection = XaiverMachinistCooldownLedger.Project(
-            CreateState(t0, 30, 30, 0, 0, includeHighLevelPair: false),
+            projectionStart,
             new[]
             {
                 heatBlast with { Sequence = 11, OccurredAt = t0.AddSeconds(1) },
@@ -111,7 +112,7 @@ internal static class XaiverMachinistCooldownLedgerTests
             },
             t0.AddSeconds(3));
         Assert(!invalidProjection.Success && invalidProjection.AppliedEventCount == 0 &&
-               invalidProjection.State == CreateState(t0, 30, 30, 0, 0, includeHighLevelPair: false) &&
+               invalidProjection.State == projectionStart &&
                invalidProjection.RejectionStatus == XaiverCooldownUpdateStatus.RejectedUnconfirmedExecution,
             "Invalid cooldown projection was not rolled back atomically.");
 
