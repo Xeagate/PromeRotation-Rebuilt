@@ -53,6 +53,18 @@ internal static class XaiverMachinistCooldownLedgerTests
                Get(applied92.State, XaiverMachinistChargeAction.Checkmate).RemainingSeconds == 4,
             "Level 92 Blazing Shot did not reduce the Double Check/Checkmate pair.");
 
+        var authoritative = CreateState(t0.AddSeconds(2), 5, 6, 0, 0);
+        var reconciled = XaiverMachinistCooldownLedger.Reconcile(applied.State,
+            authoritative with { Sequence = 13 });
+        Assert(reconciled.Status == XaiverCooldownUpdateStatus.Reconciled &&
+               reconciled.State == authoritative with { Sequence = 13 },
+            "Newer authoritative cooldown snapshot did not replace the projection.");
+
+        var staleSnapshot = XaiverMachinistCooldownLedger.Reconcile(applied.State, initial);
+        Assert(staleSnapshot.Status == XaiverCooldownUpdateStatus.RejectedStaleSequence &&
+               staleSnapshot.State == applied.State,
+            "Stale authoritative cooldown snapshot overwrote the current projection.");
+
         var unconfirmed = heatBlast with { Sequence = 12, ExecutionConfirmed = false };
         var rejectedUnconfirmed = XaiverMachinistCooldownLedger.ApplyExecution(applied.State, unconfirmed);
         Assert(rejectedUnconfirmed.Status == XaiverCooldownUpdateStatus.RejectedUnconfirmedExecution &&
