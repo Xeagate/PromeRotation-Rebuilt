@@ -34,6 +34,21 @@ internal static class XaiverMachinistCooldownLedgerTests
                Get(applied.State, XaiverMachinistChargeAction.Checkmate).RemainingSeconds == 29,
             "Heat Blast did not reduce only the unlocked single-target pair by 15 seconds after natural elapsed time.");
 
+        var level74 = CreateState(t0, 20, 20, 0, 0, maximumCharges: 3);
+        var heatBlastAt74 = heatBlast with
+        {
+            Sequence = 11,
+            EffectiveLevel = 74,
+            EvidenceId = "synthetic-level74-third-charge"
+        };
+        var applied74 = XaiverMachinistCooldownLedger.ApplyExecution(level74, heatBlastAt74);
+        Assert(applied74.Accepted &&
+               Get(applied74.State, XaiverMachinistChargeAction.GaussRound).MaximumCharges == 3 &&
+               Get(applied74.State, XaiverMachinistChargeAction.GaussRound).CurrentCharges == 2 &&
+               Get(applied74.State, XaiverMachinistChargeAction.Ricochet).MaximumCharges == 3 &&
+               Get(applied74.State, XaiverMachinistChargeAction.Ricochet).CurrentCharges == 2,
+            "Cooldown reduction changed the observed three-charge capacity or invented an available charge.");
+
         var level68 = CreateState(t0, 20, 20, 0, 0, includeHighLevelPair: false);
         var blazingAt68 = heatBlast with
         {
