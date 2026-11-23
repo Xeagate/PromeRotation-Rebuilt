@@ -4,7 +4,7 @@ Status: **CI still fails before runner assignment; no build or test step has exe
 
 ## Latest repository evidence
 
-On 2026-11-23, CI run `45114172930` for commit `9034d31a1c7d0c011394af41a0b30eb9737cd663` failed across all four jobs:
+On 2026-11-23, the latest checked CI run `45114297869` for commit `847e8c4f3dfa54a8cc4bb456587f4d463d485082` failed across all four jobs. The same runner-allocation pattern is also present in run `45114172930` for commit `9034d31a1c7d0c011394af41a0b30eb9737cd663`:
 
 - `core` (`ubuntu-latest`)
 - `timeline` (`ubuntu-latest`)
