@@ -14,7 +14,7 @@ The current official Global job guide lists the following interactions and level
 |---|---|---|---:|
 | Lv. 35–49 | Heat Blast | Gauss Round (Ricochet is not unlocked until Lv. 50) | 15 seconds to Gauss Round |
 | Lv. 50–67 | Heat Blast | Gauss Round and Ricochet | 15 seconds each |
-| Lv. 68–91 | Blazing Shot (Heat Blast upgraded at Lv. 68) | No eligible charge-action pair is unlocked yet | No charge-recast reduction |
+| Lv. 68–91 | Blazing Shot (Heat Blast upgraded at Lv. 68) | Double Check and Checkmate (not unlocked until Lv. 92) | No available recast to reduce |
 | Lv. 92–100 | Blazing Shot | Double Check and Checkmate (Gauss Round and Ricochet upgraded at Lv. 92) | 15 seconds each |
 
 The guide explicitly states that Heat Blast reduces the recast of Gauss Round and Ricochet by 15 seconds; Blazing Shot reduces Double Check and Checkmate by 15 seconds. It also states that Heat Blast is upgraded to Blazing Shot at level 68, while Gauss Round and Ricochet are not upgraded to Double Check and Checkmate until level 92. Therefore, at levels 68–91, Blazing Shot must not be treated as reducing Gauss Round/Ricochet: the new pair is not unlocked, and the guide does not say that Blazing Shot reduces the old pair. At level 92+, Blazing Shot reduces Double Check and Checkmate.
