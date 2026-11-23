@@ -20,9 +20,11 @@ dotnet run --project tools/MchTestBench
 1. 單體一般循環
 2. 3+ 目標 AoE
 3. Overheat 持續階段
-4. 自訂戰鬥狀態（Heat、Battery、GCD、Wildfire、爆發窗口、oGCD weave slots）
+4. 自訂戰鬥狀態（Heat、Battery、GCD、Wildfire、爆發窗口、oGCD weave slots，以及 Hypercharge、Queen、Reassemble、Drill、Air Anchor、Chain Saw、Excavator、Full Metal Field、Combo、充能技能、Barrel Stabilizer 的就緒旗標）
 
-測試台會輸出 GCD、兩個候選 oGCD、Reassemble 目標及決策原因。
+測試台會輸出 GCD、兩個候選 oGCD、Reassemble 目標及決策原因。自訂模式可逐項設定技能是否就緒、充能是否已滿，以及 Hypercharged 狀態，方便測試優先權與條件分支。
+
+預設模式使用合成測試狀態，不是即時角色狀態；要測試特定邏輯，請使用第 4 種自訂模式。
 
 ## Scope
 
