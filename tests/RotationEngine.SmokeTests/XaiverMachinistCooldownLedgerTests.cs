@@ -29,13 +29,13 @@ internal static class XaiverMachinistCooldownLedgerTests
             EffectiveLevel = 68,
             OccurredAt = t0.AddSeconds(1),
             EvidenceId = "synthetic-level68-cast",
-            ActiveChargePair = XaiverMachinistChargeActionPair.GaussRoundRicochet
+            ActiveChargePair = XaiverMachinistChargeActionPair.None
         };
         var applied68 = XaiverMachinistCooldownLedger.ApplyExecution(level68, blazingAt68);
         Assert(applied68.Accepted &&
-               Get(applied68.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 4 &&
-               Get(applied68.State, XaiverMachinistChargeAction.Ricochet).RemainingSeconds == 4,
-            "Level 68 Blazing Shot did not retain the Gauss Round/Ricochet charge pair.");
+               Get(applied68.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 19 &&
+               Get(applied68.State, XaiverMachinistChargeAction.Ricochet).RemainingSeconds == 19,
+            "Level 68-91 Blazing Shot incorrectly reduced charge actions that are not yet unlocked.");
 
         var level92 = CreateState(t0, 0, 0, 20, 20);
         var blazingAt92 = heatBlast with
