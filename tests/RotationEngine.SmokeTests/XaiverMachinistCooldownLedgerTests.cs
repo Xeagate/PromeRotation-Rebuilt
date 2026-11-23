@@ -40,7 +40,7 @@ internal static class XaiverMachinistCooldownLedgerTests
         var level92 = CreateState(t0, 0, 0, 20, 20);
         var blazingAt92 = heatBlast with
         {
-            Sequence = 1,
+            Sequence = 11,
             ExecutedAction = XaiverMachinistOverheatAction.BlazingShot,
             EffectiveLevel = 92,
             ActiveChargePair = XaiverMachinistChargeActionPair.DoubleCheckCheckmate,
@@ -83,7 +83,7 @@ internal static class XaiverMachinistCooldownLedgerTests
 
         var fullCharges = CreateState(t0, 0, 0, 0, 0);
         var fullChargeResult = XaiverMachinistCooldownLedger.ApplyExecution(fullCharges,
-            heatBlast with { Sequence = 1, OccurredAt = t0 });
+            heatBlast with { Sequence = 11, OccurredAt = t0 });
         Assert(fullChargeResult.Accepted &&
                Get(fullChargeResult.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 0 &&
                Get(fullChargeResult.State, XaiverMachinistChargeAction.Ricochet).RemainingSeconds == 0,
