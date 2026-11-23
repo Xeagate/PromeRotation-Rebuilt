@@ -19,6 +19,7 @@ public enum XaiverMachinistChargeAction
 /// <summary>Verified charge-action pair active at the event's effective level.</summary>
 public enum XaiverMachinistChargeActionPair
 {
+    None,
     GaussRoundRicochet,
     DoubleCheckCheckmate
 }
@@ -225,7 +226,7 @@ public static class XaiverMachinistCooldownLedger
         if (item.ExecutedAction == XaiverMachinistOverheatAction.BlazingShot)
             return item.EffectiveLevel >= 68 &&
                    (item.EffectiveLevel < 92
-                       ? item.ActiveChargePair == XaiverMachinistChargeActionPair.GaussRoundRicochet
+                       ? item.ActiveChargePair == XaiverMachinistChargeActionPair.None
                        : item.ActiveChargePair == XaiverMachinistChargeActionPair.DoubleCheckCheckmate);
 
         return false;
@@ -234,6 +235,7 @@ public static class XaiverMachinistCooldownLedger
     private static XaiverMachinistChargeAction[] GetPair(XaiverMachinistChargeActionPair pair) =>
         pair switch
         {
+            XaiverMachinistChargeActionPair.None => Array.Empty<XaiverMachinistChargeAction>(),
             XaiverMachinistChargeActionPair.GaussRoundRicochet =>
                 new[] { XaiverMachinistChargeAction.GaussRound, XaiverMachinistChargeAction.Ricochet },
             XaiverMachinistChargeActionPair.DoubleCheckCheckmate =>
