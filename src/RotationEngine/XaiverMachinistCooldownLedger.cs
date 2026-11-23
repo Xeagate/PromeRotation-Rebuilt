@@ -124,8 +124,9 @@ public static class XaiverMachinistCooldownLedger
         var hasCheckmate = actions[XaiverMachinistChargeAction.Checkmate].Unlocked;
 
         if (hasGauss == hasDoubleCheck ||
-            hasRicochet != hasGauss && hasCheckmate != hasDoubleCheck ||
-            hasCheckmate && !hasDoubleCheck)
+            hasGauss && hasCheckmate ||
+            hasDoubleCheck && (!hasCheckmate || hasRicochet) ||
+            !hasGauss && hasRicochet)
             return new(false, false, false, false, false,
                 "Cooldown snapshot does not identify one consistent level-adjusted charge-action pair.");
 
