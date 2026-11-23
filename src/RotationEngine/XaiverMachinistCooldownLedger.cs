@@ -4,7 +4,8 @@ namespace PromeRotation.Rebuilt.Engine;
 public enum XaiverMachinistOverheatAction
 {
     HeatBlast,
-    BlazingShot
+    BlazingShot,
+    AutoCrossbow
 }
 
 /// <summary>Level-adjusted Machinist charge-action family.</summary>
