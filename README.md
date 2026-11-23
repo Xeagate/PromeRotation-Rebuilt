@@ -4,6 +4,18 @@ Independent clean-room offline rotation engine, ACR research and timeline previe
 
 > Not affiliated with or endorsed by PromeRotation maintainers or Square Enix. This project does not include upstream source, proprietary binaries, game packet decoders, injection, anti-cheat bypasses, or live game-control code.
 
+## Try the MCH decision test bench
+
+A new interactive, offline test bench is available for inspecting Xaiver's current Machinist decision policy:
+
+- Windows launcher: double-click [scripts/start-mch-testbench.cmd](scripts/start-mch-testbench.cmd)
+- Or run from the repository root: `dotnet run --project tools/MchTestBench`
+- Requires the .NET 10 SDK.
+- Includes single-target, 3+ target AoE, Overheat continuation, and custom-state scenarios.
+- Prints GCD intent, up to two oGCD candidates, Reassemble target, and decision reasons.
+
+This test bench calls the repository's C# `XaiverMachinistPlanner` directly; it is not a separate mock implementation. It is an offline semantic test only: it does not connect to FFXIV, read game memory, resolve live action IDs, register an ACR, or submit actions.
+
 ## Status
 
 This repository is an independently implemented offline prototype with:
@@ -15,7 +27,6 @@ This repository is an independently implemented offline prototype with:
 - Independent 2D geometry contracts (circle, rectangle, donut, cone and polygon), static safe-zone scoring, constant-velocity moving-circle prediction, future safe-zone preview, static A* grid routing, and discrete time-expanded A* routing with continuous relative-motion collision checks, constant-velocity hazards and piecewise-linear waypoint trajectories.
 - Browser timeline editor with lanes, zoom, pan, drag/resize, keyboard controls, undo/redo and strict JSON import/export validation.
 - A read-only Dalamud API 15 plugin shell branded **Xaiver**, with the `/xaiver` command, status/settings windows, `XaiverBuiltIn` as the default provider selection, SDK-based manifest metadata and a dedicated Windows build job. The UI explicitly distinguishes provider selection from actual job coverage; the shell does not register an ACR or submit actions.
-- Versioned JSON schemas, CI smoke tests and upstream license/provenance review.
 
 It now includes a **loadable, read-only Dalamud API 15 shell named Xaiver**, but it is **not yet an ACR-compatible rotation plugin**. The shell exposes a status window and `/xaiver` command only. There is no live combat snapshot adapter, ACR registration, job rotation pack, game data integration, or live action submission. Those require separate host-contract, SDK/license/host-rule review and compatibility testing.
 
@@ -26,7 +37,7 @@ Requires .NET 10 SDK and Node.js 20+. Building the Dalamud shell additionally re
 On Windows, run the verification script from the repository root:
 
 ```powershell
-.\scripts\verify.ps1
+.\\scripts\\verify.ps1
 ```
 
 Or run the checks directly:
@@ -39,7 +50,7 @@ node --test web/tests/*.test.mjs
 Start the local timeline editor on Windows by double-clicking `scripts/start-timeline.cmd` (opens the browser automatically), or run the PowerShell launcher:
 
 ```powershell
-.\scripts\start-timeline.ps1
+.\\scripts\\start-timeline.ps1
 ```
 
 Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
@@ -51,6 +62,7 @@ Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
 - `src/Spatial`: geometry, safe-zone scoring and offline path preview.
 - `src/Extensions`: strict extension-manifest metadata validation plus local artifact SHA-256 and caller-defined license-allow-list verification; no assembly loading.
 - `src/DalamudPlugin`: read-only Xaiver Dalamud API 15 plugin shell and status UI.
+- `tools/MchTestBench`: interactive offline MCH decision test bench.
 - `web`: local timeline editor.
 - `schemas`: versioned JSON contracts.
 - `docs`: architecture, roadmap, authentication, provenance policy, [profile format](docs/XAIVER_PROFILE_FORMAT.md), [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md), [API15 compatibility audit](docs/PROMEROTATION_API15_COMPATIBILITY.md) and [MirukuACR research/integration decision](docs/MIRUKU_ACR_REVIEW.md).
