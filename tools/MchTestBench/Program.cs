@@ -52,7 +52,7 @@ while (true)
     Console.WriteLine("  1. 單體一般循環");
     Console.WriteLine("  2. 3+ 目標 AoE");
     Console.WriteLine("  3. Overheat 持續階段");
-    Console.WriteLine("  4. 自訂戰鬥狀態");
+    Console.WriteLine("  4. 自訂戰鬥狀態（完整技能就緒旗標）");
     Console.WriteLine("  0. 離開");
     var mode = AskInt("選擇", 1, 0, 4);
     if (mode == 0) break;
@@ -70,6 +70,21 @@ while (true)
     var wildfireReady = mode != 4 || AskBool("Wildfire 已就緒", true);
     var burstActive = mode != 4 || AskBool("目前位於有效爆發窗口", true);
     var slots = mode == 4 ? AskInt("可用 oGCD weave slots", 1, 0, 2) : 1;
+    var hyperchargeReady = mode != 4 || AskBool("Hypercharge 已就緒", true);
+    var queenReady = mode != 4 || AskBool("Automaton Queen 已就緒", true);
+    var reassembleReady = mode != 4 || AskBool("Reassemble 已就緒", true);
+    var drillReady = mode != 4 || AskBool("Drill 已就緒", true);
+    var airAnchorReady = mode != 4 || AskBool("Air Anchor 已就緒", true);
+    var chainsawReady = mode != 4 || AskBool("Chain Saw 已就緒", true);
+    var excavatorReady = mode != 4 || AskBool("Excavator 已就緒", targetCount >= 3);
+    var fullMetalReady = mode == 4 && AskBool("Full Metal Field 已就緒", false);
+    var comboAvailable = mode != 4 || AskBool("Combo 可繼續", true);
+    var singleChargeReady = mode != 4 || AskBool("單體充能技能已就緒", true);
+    var areaChargeReady = mode != 4 || AskBool("範圍充能技能已就緒", true);
+    var barrelReady = mode != 4 || AskBool("Barrel Stabilizer 已就緒", true);
+    var singleChargeAtCap = mode != 4 || AskBool("單體充能已滿", false);
+    var areaChargeAtCap = mode != 4 || AskBool("範圍充能已滿", false);
+    var hyperchargedActive = mode == 3 || (mode == 4 && AskBool("Hypercharged 狀態有效", overheat));
 
     var state = new XaiverMachinistState(
         InCombat: true,
@@ -83,21 +98,21 @@ while (true)
         AreaOverheatActionReady: overheat,
         WildfireReady: wildfireReady,
         BurstWindowActive: burstActive,
-        HyperchargeReady: !overheat,
-        AutomatonQueenReady: true,
-        ReassembleReady: true,
-        DrillReady: true,
-        AirAnchorReady: true,
-        ChainsawReady: true,
-        ExcavatorReady: targetCount >= 3,
-        FullMetalFieldReady: false,
-        ComboAvailable: true,
-        SingleTargetChargeActionReady: true,
-        AreaChargeActionReady: true,
-        BarrelStabilizerReady: true,
-        SingleTargetChargeAtCap: true,
-        AreaChargeAtCap: true,
-        HyperchargedStatusActive: overheat,
+        HyperchargeReady: hyperchargeReady && !overheat,
+        AutomatonQueenReady: queenReady,
+        ReassembleReady: reassembleReady,
+        DrillReady: drillReady,
+        AirAnchorReady: airAnchorReady,
+        ChainsawReady: chainsawReady,
+        ExcavatorReady: excavatorReady,
+        FullMetalFieldReady: fullMetalReady,
+        ComboAvailable: comboAvailable,
+        SingleTargetChargeActionReady: singleChargeReady,
+        AreaChargeActionReady: areaChargeReady,
+        BarrelStabilizerReady: barrelReady,
+        SingleTargetChargeAtCap: singleChargeAtCap,
+        AreaChargeAtCap: areaChargeAtCap,
+        HyperchargedStatusActive: hyperchargedActive,
         AvailableOgcdSlots: slots);
 
     var plan = planner.Evaluate(state);
@@ -112,7 +127,8 @@ while (true)
     Console.WriteLine($"oGCD #2：{plan.AdditionalOgcdIntent}");
     Console.WriteLine($"  原因：{plan.AdditionalOgcdReason}");
     Console.WriteLine();
-    Console.WriteLine("注意：這是語意規則測試結果，不代表遊戲內實際可用技能或最佳化輸出。");
+    Console.WriteLine("注意：預設模式使用合成測試資料；自訂模式可逐項控制技能就緒狀態。");
+    Console.WriteLine("此結果是語意規則測試，不代表遊戲內實際可用技能或最佳化輸出。");
     Console.WriteLine("----------------------------------------");
 }
 Console.WriteLine("Xaiver MCH Test Bench 已結束。");
