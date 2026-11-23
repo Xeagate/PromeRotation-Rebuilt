@@ -1,6 +1,6 @@
 # MCH Overheat Charge-Recast Interaction Contract
 
-Status: **official Global action-guide mechanics reviewed; runtime event ingestion and cooldown projection are not implemented**
+Status: **official Global action-guide mechanics reviewed; host-neutral cooldown event ledger and synthetic regression tests implemented; live event ingestion remains blocked on an approved read-only adapter**
 
 Target client: **Global**
 Target job: **Machinist**
@@ -32,7 +32,7 @@ The event must include:
 - Per-action charge count and each charge's observed ready-at / remaining-recast state.
 - A source/provenance identifier for the host observation.
 
-The reducer must then:
+The implemented host-neutral reducer currently models one observed next-charge recast timer per action family; it does not reconstruct multiple independent charge queues. A verified host adapter must provide the authoritative current/max charge counts and remaining recast values. The reducer must then:
 
 1. Apply the 15-second reduction to the two corresponding charge actions only.
 2. Apply the reduction to each eligible recast instance according to the verified host cooldown model.
@@ -56,4 +56,4 @@ The reducer must then:
 
 ## Current implementation boundary
 
-The current MCH planner consumes caller-supplied readiness booleans for its single-target and area charge actions. The Heat/Battery ledger does not model cooldowns. This document records the verified game mechanic and the required adapter contract only; it does not claim that charge recast projection or live cooldown observation is implemented.
+The current MCH planner still consumes caller-supplied readiness booleans for its single-target and area charge actions. `XaiverMachinistCooldownLedger` now accepts confirmed, sequenced Overheat execution events, applies the 15-second reduction to the level-appropriate pair, advances observed recast timers to an explicit horizon, and fails closed on unconfirmed casts, stale events, invalid level mappings, and atomic projection failures. Synthetic tests cover levels 60, 68, and 92, pair isolation, natural cooldown passage, full charges, duplicates, stale timestamps, and rollback. It does not read live game state, infer casts, reconstruct multi-charge queues, or yet feed readiness back into the MCH planner.
