@@ -12,13 +12,14 @@ The current official Global job guide lists the following interactions and level
 
 | Level band | Active single-target Overheat weaponskill | Active charge actions whose recast is reduced | Reduction |
 |---|---|---|---:|
-| Lv. 35–67 | Heat Blast | Gauss Round and Ricochet | 15 seconds each |
+| Lv. 35–49 | Heat Blast | Gauss Round (Ricochet is not unlocked until Lv. 50) | 15 seconds to Gauss Round |
+| Lv. 50–67 | Heat Blast | Gauss Round and Ricochet | 15 seconds each |
 | Lv. 68–91 | Blazing Shot (Heat Blast upgraded at Lv. 68) | No eligible charge-action pair is unlocked yet | No charge-recast reduction |
 | Lv. 92–100 | Blazing Shot | Double Check and Checkmate (Gauss Round and Ricochet upgraded at Lv. 92) | 15 seconds each |
 
 The guide explicitly states that Heat Blast reduces the recast of Gauss Round and Ricochet by 15 seconds; Blazing Shot reduces Double Check and Checkmate by 15 seconds. It also states that Heat Blast is upgraded to Blazing Shot at level 68, while Gauss Round and Ricochet are not upgraded to Double Check and Checkmate until level 92. Therefore, at levels 68–91, Blazing Shot must not be treated as reducing Gauss Round/Ricochet: the new pair is not unlocked, and the guide does not say that Blazing Shot reduces the old pair. At level 92+, Blazing Shot reduces Double Check and Checkmate.
 
-The guide separately describes Auto Crossbow as an Overheat-only AoE weaponskill and does not list this charge-recast reduction on its action description. Xaiver must not apply the single-target reduction rule to Auto Crossbow.
+The guide lists Gauss Round at level 15 and Ricochet at level 50, so the ledger applies the Heat Blast reduction to Gauss Round alone at levels 35–49 and to both actions from level 50. The guide separately describes Auto Crossbow as an Overheat-only AoE weaponskill and does not list this charge-recast reduction on its action description. Xaiver must not apply the single-target reduction rule to Auto Crossbow.
 
 ## Required event contract
 
@@ -43,7 +44,8 @@ The implemented host-neutral reducer currently models one observed next-charge r
 
 ## Regression matrix required before runtime use
 
-- Levels 35–67: Heat Blast event reduces the Gauss Round and Ricochet recasts.
+- Levels 35–49: Heat Blast reduces Gauss Round; Ricochet remains locked.
+- Levels 50–67: Heat Blast reduces both Gauss Round and Ricochet.
 - Levels 68–91: Blazing Shot event does not reduce Gauss Round/Ricochet; Double Check/Checkmate are not yet unlocked.
 - Level 92+: Blazing Shot event reduces Double Check and Checkmate recasts.
 - Auto Crossbow does not trigger this single-target reduction.
@@ -56,4 +58,4 @@ The implemented host-neutral reducer currently models one observed next-charge r
 
 ## Current implementation boundary
 
-The current MCH planner still consumes caller-supplied readiness booleans for its single-target and area charge actions. `XaiverMachinistCooldownLedger` now accepts confirmed, sequenced Overheat execution events, applies the 15-second reduction to the level-appropriate pair, advances observed recast timers to an explicit horizon, and fails closed on unconfirmed casts, stale events, invalid level mappings, and atomic projection failures. Synthetic tests cover levels 60, 68, and 92, including the no-reduction gap at levels 68–91, pair isolation, natural cooldown passage, full charges, three-charge caps, Auto Crossbow rejection, authoritative reconciliation, duplicates, stale timestamps, and atomic rollback. It does not read live game state, infer casts, reconstruct multi-charge queues, or yet feed readiness back into the MCH planner.
+The current MCH planner still consumes caller-supplied readiness booleans for its single-target and area charge actions. `XaiverMachinistCooldownLedger` now accepts confirmed, sequenced Overheat execution events, applies the 15-second reduction to the level-appropriate pair, advances observed recast timers to an explicit horizon, and fails closed on unconfirmed casts, stale events, invalid level mappings, and atomic projection failures. Synthetic tests cover levels 35, 60, 68, and 92, including the no-reduction gap at levels 68–91, pair isolation, natural cooldown passage, full charges, three-charge caps, Auto Crossbow rejection, authoritative reconciliation, duplicates, stale timestamps, and atomic rollback. It does not read live game state, infer casts, reconstruct multi-charge queues, or yet feed readiness back into the MCH planner.
