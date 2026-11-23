@@ -13,6 +13,19 @@ internal static class XaiverMachinistCooldownLedgerTests
             11, t0.AddSeconds(1), XaiverMachinistOverheatAction.HeatBlast, 60,
             XaiverMachinistChargeActionPair.GaussRoundRicochet, true,
             "synthetic-confirmed-cast-1", "synthetic-test-source");
+        var level35 = CreateState(t0, 10, 0, 0, 0, ricochetUnlocked: false);
+        var heatBlastAt35 = heatBlast with
+        {
+            Sequence = 11,
+            EffectiveLevel = 35,
+            EvidenceId = "synthetic-level35-cast"
+        };
+        var applied35 = XaiverMachinistCooldownLedger.ApplyExecution(level35, heatBlastAt35);
+        Assert(applied35.Accepted &&
+               Get(applied35.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 0 &&
+               !Get(applied35.State, XaiverMachinistChargeAction.Ricochet).Unlocked,
+            "Level 35 Heat Blast did not reduce the unlocked Gauss Round timer while leaving locked Ricochet unavailable.");
+
         var applied = XaiverMachinistCooldownLedger.ApplyExecution(initial, heatBlast);
         Assert(applied.Accepted &&
                Get(applied.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 0 &&
@@ -169,10 +182,12 @@ internal static class XaiverMachinistCooldownLedgerTests
     private static XaiverMachinistCooldownState CreateState(
         DateTimeOffset at, double gauss, double ricochet, double doubleCheck, double checkmate,
         bool includeHighLevelPair = true,
+        bool ricochetUnlocked = true,
         XaiverMachinistChargeActionPair activePair = XaiverMachinistChargeActionPair.GaussRoundRicochet,
         int maximumCharges = 2)
     {
         var gaussUnlocked = activePair == XaiverMachinistChargeActionPair.GaussRoundRicochet;
+        var areaChargeUnlocked = gaussUnlocked && ricochetUnlocked;
         var advancedUnlocked = activePair == XaiverMachinistChargeActionPair.DoubleCheckCheckmate && includeHighLevelPair;
         var actions = new[]
         {
@@ -180,8 +195,8 @@ internal static class XaiverMachinistCooldownLedgerTests
                 gaussUnlocked, gaussUnlocked ? (gauss == 0 ? maximumCharges : maximumCharges - 1) : 0,
                 gaussUnlocked ? maximumCharges : 0, gaussUnlocked ? gauss : 0),
             new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.Ricochet,
-                gaussUnlocked, gaussUnlocked ? (ricochet == 0 ? maximumCharges : maximumCharges - 1) : 0,
-                gaussUnlocked ? maximumCharges : 0, gaussUnlocked ? ricochet : 0),
+                areaChargeUnlocked, areaChargeUnlocked ? (ricochet == 0 ? maximumCharges : maximumCharges - 1) : 0,
+                areaChargeUnlocked ? maximumCharges : 0, areaChargeUnlocked ? ricochet : 0),
             new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.DoubleCheck,
                 advancedUnlocked, advancedUnlocked ? (doubleCheck == 0 ? maximumCharges : maximumCharges - 1) : 0,
                 advancedUnlocked ? maximumCharges : 0, advancedUnlocked ? doubleCheck : 0),
