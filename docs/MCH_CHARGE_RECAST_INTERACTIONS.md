@@ -38,7 +38,7 @@ The implemented host-neutral reducer currently models one observed next-charge r
 2. Apply the reduction to each eligible recast instance according to the verified host cooldown model.
 3. Clamp ready times at the event timestamp; never create negative remaining recast.
 4. Reject stale, duplicate, out-of-order, malformed, or inconsistent events atomically.
-5. Preserve an authoritative host observation as the source of truth when a later snapshot disagrees with projection.
+5. Preserve an authoritative host observation as the source of truth when a later snapshot disagrees with projection; the ledger exposes a monotonic-sequence/timestamp reconciliation method.
 6. Keep the action planner fail-closed when level-adjusted identity, charge count, or cooldown state is unknown.
 
 ## Regression matrix required before runtime use
@@ -56,4 +56,4 @@ The implemented host-neutral reducer currently models one observed next-charge r
 
 ## Current implementation boundary
 
-The current MCH planner still consumes caller-supplied readiness booleans for its single-target and area charge actions. `XaiverMachinistCooldownLedger` now accepts confirmed, sequenced Overheat execution events, applies the 15-second reduction to the level-appropriate pair, advances observed recast timers to an explicit horizon, and fails closed on unconfirmed casts, stale events, invalid level mappings, and atomic projection failures. Synthetic tests cover levels 60, 68, and 92, including the no-reduction gap at levels 68–91, pair isolation, natural cooldown passage, full charges, duplicates, stale timestamps, and rollback. It does not read live game state, infer casts, reconstruct multi-charge queues, or yet feed readiness back into the MCH planner.
+The current MCH planner still consumes caller-supplied readiness booleans for its single-target and area charge actions. `XaiverMachinistCooldownLedger` now accepts confirmed, sequenced Overheat execution events, applies the 15-second reduction to the level-appropriate pair, advances observed recast timers to an explicit horizon, and fails closed on unconfirmed casts, stale events, invalid level mappings, and atomic projection failures. Synthetic tests cover levels 60, 68, and 92, including the no-reduction gap at levels 68–91, pair isolation, natural cooldown passage, full charges, three-charge caps, Auto Crossbow rejection, authoritative reconciliation, duplicates, stale timestamps, and atomic rollback. It does not read live game state, infer casts, reconstruct multi-charge queues, or yet feed readiness back into the MCH planner.
