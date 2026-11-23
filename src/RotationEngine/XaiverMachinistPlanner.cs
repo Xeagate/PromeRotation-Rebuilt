@@ -92,6 +92,15 @@ public sealed record XaiverMachinistCooldownPlanResult(
     XaiverMachinistChargeReadiness ChargeReadiness,
     string Reason);
 
+public sealed record XaiverMachinistIntegratedProjectionResult(
+    bool Success,
+    XaiverMachinistPlan? Plan,
+    XaiverMachinistProjectionResult ResourceProjection,
+    XaiverMachinistCooldownProjectionResult CooldownProjection,
+    XaiverMachinistChargeReadiness ChargeReadiness,
+    string Reason);
+
+
 
 /// <summary>
 /// Deterministic, host-neutral first-pass MCH policy. It consumes already
@@ -221,6 +230,51 @@ public sealed class XaiverMachinistPlanner
     /// The ledger snapshot supplies Heat/Battery; all other combat state remains
     /// caller-supplied and must come from an independently approved snapshot.
     /// </summary>
+    /// <summary>
+    /// Projects Heat/Battery and charge cooldown events to one shared timestamp,
+    /// derives charge readiness from the projected cooldown snapshot, and
+    /// evaluates the time-aware planner. Any invalid projection suppresses the plan.
+    /// </summary>
+    public XaiverMachinistIntegratedProjectionResult EvaluateProjectedWithCooldownsAt(
+        XaiverMachinistState state,
+        XaiverMachinistResourceState resources,
+        IReadOnlyList<XaiverMachinistResourceEvent> resourceEvents,
+        XaiverMachinistCooldownState cooldowns,
+        IReadOnlyList<XaiverMachinistOverheatExecutionEvent> cooldownEvents,
+        DateTimeOffset through,
+        XaiverMachinistBurstWindow? burstWindow,
+        XaiverMachinistOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(resources);
+        ArgumentNullException.ThrowIfNull(resourceEvents);
+        ArgumentNullException.ThrowIfNull(cooldowns);
+        ArgumentNullException.ThrowIfNull(cooldownEvents);
+
+        var resourceProjection = XaiverMachinistResourceLedger.Project(
+            resources, resourceEvents, through);
+        var cooldownProjection = XaiverMachinistCooldownLedger.Project(
+            cooldowns, cooldownEvents, through);
+        var readiness = XaiverMachinistCooldownLedger.ReadChargeReadiness(cooldownProjection.State);
+
+        if (!resourceProjection.Success || !cooldownProjection.Success || !readiness.Success)
+            return new(false, null, resourceProjection, cooldownProjection, readiness,
+                "Resource, cooldown, or charge-readiness validation failed; integrated MCH planning was suppressed.");
+
+        var normalized = state with
+        {
+            Heat = resourceProjection.State.Heat,
+            Battery = resourceProjection.State.Battery,
+            SingleTargetChargeActionReady = readiness.SingleTargetReady,
+            AreaChargeActionReady = readiness.AreaReady,
+            SingleTargetChargeAtCap = readiness.SingleTargetAtCap,
+            AreaChargeAtCap = readiness.AreaAtCap
+        };
+        var plan = EvaluateAt(normalized, through, burstWindow, options);
+        return new(true, plan, resourceProjection, cooldownProjection, readiness,
+            "MCH planner evaluated at one timestamp using projected resources, confirmed cooldown events, and the supplied burst window.");
+    }
+
     public XaiverMachinistPlan Evaluate(
         XaiverMachinistState state,
         XaiverMachinistResourceState resources,
