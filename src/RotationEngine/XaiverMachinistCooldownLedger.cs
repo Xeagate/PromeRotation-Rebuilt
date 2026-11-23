@@ -283,7 +283,7 @@ public static class XaiverMachinistCooldownLedger
         return state.ChargeActions.All(item =>
             double.IsFinite(item.RemainingSeconds) &&
             item.RemainingSeconds >= 0 &&
-            item.MaximumCharges >= 0 &&
+            item.MaximumCharges is >= 0 and <= 3 &&
             item.CurrentCharges >= 0 &&
             item.CurrentCharges <= item.MaximumCharges &&
             (item.Unlocked
