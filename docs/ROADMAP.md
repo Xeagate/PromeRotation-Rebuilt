@@ -90,6 +90,7 @@
 - [x] Implement and smoke-test a host-neutral MCH semantic intent planner; live action mapping remains gated on verified patch-specific data.
 - [x] Record official Global Overheat charge-recast effects and a fail-closed event/cooldown adapter contract in [MCH_CHARGE_RECAST_INTERACTIONS.md](MCH_CHARGE_RECAST_INTERACTIONS.md).
 - [x] Implement a host-neutral, fail-closed MCH Overheat cooldown ledger with explicit confirmed-execution events, level-adjusted charge-pair mapping, horizon projection, and synthetic regression tests.
+- [x] Feed validated charge counts and charge-cap state from the cooldown ledger into the MCH planner; suppress planning when the level-adjusted action family is ambiguous.
 - [x] Set `XaiverBuiltIn` as the persisted default provider selection and surface it in the read-only status/settings UI; this does not claim that job rotations or host registration are available.
 - [x] Add source-attributed action-data metadata validation for HTTPS source, UTC retrieval time, patch, client distribution, terms, SHA-256, job/action uniqueness and provenance references.
 - [ ] Populate the catalog only with independently verified, patch-specific public game data before authoring real job profiles.
