@@ -26,6 +26,13 @@ internal static class XaiverMachinistCooldownLedgerTests
                !Get(applied35.State, XaiverMachinistChargeAction.Ricochet).Unlocked,
             "Level 35 Heat Blast did not reduce the unlocked Gauss Round timer while leaving locked Ricochet unavailable.");
 
+        var inconsistentLevel35 = CreateState(t0, 10, 20, 0, 0);
+        var rejectedInconsistent35 = XaiverMachinistCooldownLedger.ApplyExecution(
+            inconsistentLevel35, heatBlastAt35);
+        Assert(rejectedInconsistent35.Status == XaiverCooldownUpdateStatus.RejectedLevelMapping &&
+               rejectedInconsistent35.State == inconsistentLevel35,
+            "Level 35 snapshot incorrectly exposed Ricochet despite its level-50 unlock.");
+
         var applied = XaiverMachinistCooldownLedger.ApplyExecution(initial, heatBlast);
         Assert(applied.Accepted &&
                Get(applied.State, XaiverMachinistChargeAction.GaussRound).RemainingSeconds == 0 &&
