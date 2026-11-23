@@ -30,6 +30,26 @@ internal static class XaiverMachinistPlannerTests
             integratedChargePlan.Plan?.OgcdIntent != XaiverMachinistIntent.UseSingleTargetChargeAction)
             throw new Exception("MCH planner did not consume the observed single-target charge count from the cooldown ledger.");
 
+        var conservativeChargePlan = planner.EvaluateWithCooldowns(
+            baseline, observedChargeState,
+            new XaiverMachinistOptions(Wildfire: false, SpendChargesFreely: false));
+        if (!conservativeChargePlan.Success ||
+            conservativeChargePlan.Plan?.OgcdIntent != XaiverMachinistIntent.None)
+            throw new Exception("MCH planner spent a partially charged action before its configured charge cap.");
+
+        var atCapChargeState = observedChargeState with
+        {
+            ChargeActions = observedChargeState.ChargeActions.Select(item =>
+                item.Unlocked ? item with { CurrentCharges = item.MaximumCharges, RemainingSeconds = 0 } : item)
+                .ToArray()
+        };
+        var atCapChargePlan = planner.EvaluateWithCooldowns(
+            baseline, atCapChargeState,
+            new XaiverMachinistOptions(Wildfire: false, SpendChargesFreely: false));
+        if (!atCapChargePlan.Success ||
+            atCapChargePlan.Plan?.OgcdIntent != XaiverMachinistIntent.UseSingleTargetChargeAction)
+            throw new Exception("MCH planner did not use the single-target charge action at its observed charge cap.");
+
         var areaOnlyChargeState = observedChargeState with
         {
             ChargeActions = observedChargeState.ChargeActions.Select(item => item.Action switch
