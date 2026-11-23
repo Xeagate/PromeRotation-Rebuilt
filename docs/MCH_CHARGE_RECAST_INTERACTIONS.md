@@ -30,12 +30,12 @@ The event must include:
 - A monotonic source sequence and authoritative event timestamp.
 - The normalized executed action family: `HeatBlast` or `BlazingShot`.
 - The active level-adjusted charge-action family resolved from reviewed Global data.
-- Per-action charge count and each charge's observed ready-at / remaining-recast state.
+- Per-action current/max charge counts and the observed next-charge remaining-recast timer.
 - A source/provenance identifier for the host observation.
 
 The official guide grants a third Gauss Round/Ricochet charge at level 74; the ledger therefore accepts a host-reported maximum of up to three charges. It currently models one observed next-charge recast timer per action family and does not reconstruct multiple independent charge queues. A verified host adapter must provide the authoritative current/max charge counts and remaining recast values. The reducer must then:
 
-1. Apply the 15-second reduction to the two corresponding charge actions only.
+1. Apply the 15-second reduction only to charge actions that are both in the level-adjusted effect pair and unlocked at the effective level.
 2. Apply the reduction to each eligible recast instance according to the verified host cooldown model.
 3. Clamp ready times at the event timestamp; never create negative remaining recast.
 4. Reject stale, duplicate, out-of-order, malformed, or inconsistent events atomically.
@@ -58,4 +58,4 @@ The official guide grants a third Gauss Round/Ricochet charge at level 74; the l
 
 ## Current implementation boundary
 
-The current MCH planner still consumes caller-supplied readiness booleans for its single-target and area charge actions. `XaiverMachinistCooldownLedger` now accepts confirmed, sequenced Overheat execution events, applies the 15-second reduction to the level-appropriate pair, advances observed recast timers to an explicit horizon, and fails closed on unconfirmed casts, stale events, invalid level mappings, and atomic projection failures. Synthetic tests cover levels 35, 60, 68, 74, and 92, including the no-reduction gap at levels 68–91, pair isolation, natural cooldown passage, full charges, three-charge caps, Auto Crossbow rejection, authoritative reconciliation, duplicates, stale timestamps, and atomic rollback. It does not read live game state, infer casts, reconstruct multi-charge queues, or yet feed readiness back into the MCH planner.
+The current MCH planner still consumes caller-supplied readiness booleans for its single-target and area charge actions. `XaiverMachinistCooldownLedger` now acceptss confirmed, sequenced Overheat execution events, applies the 15-second reduction to the level-appropriate pair, advances observed recast timers to an explicit horizon, and fails closed on unconfirmed casts, stale events, invalid level mappings, and atomic projection failures. Synthetic tests cover levels 35, 60, 68, 74, and 92, including the no-reduction gap at levels 68–91, pair isolation, natural cooldown passage, full charges, three-charge caps, Auto Crossbow rejection, authoritative reconciliation, duplicates, stale timestamps, and atomic rollback. It does not read live game state, infer casts, reconstruct multi-charge queues, or yet feed readiness back into the MCH planner.
