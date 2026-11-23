@@ -13,6 +13,51 @@ internal static class XaiverMachinistPlannerTests
             true, true, true, true, false, true,
             true, true, false);
 
+        var observedChargeState = new XaiverMachinistCooldownState(
+            DateTimeOffset.UnixEpoch, 10,
+            new[]
+            {
+                new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.GaussRound, true, 1, 2, 20),
+                new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.Ricochet, true, 0, 2, 20),
+                new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.DoubleCheck, false, 0, 0, 0),
+                new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.Checkmate, false, 0, 0, 0)
+            });
+        var integratedChargePlan = planner.EvaluateWithCooldowns(
+            baseline with { SingleTargetChargeActionReady = false, AreaChargeActionReady = false },
+            observedChargeState,
+            new XaiverMachinistOptions(Wildfire: false, SpendChargesFreely: true));
+        if (!integratedChargePlan.Success ||
+            integratedChargePlan.Plan?.OgcdIntent != XaiverMachinistIntent.UseSingleTargetChargeAction)
+            throw new Exception("MCH planner did not consume the observed single-target charge count from the cooldown ledger.");
+
+        var areaOnlyChargeState = observedChargeState with
+        {
+            ChargeActions = observedChargeState.ChargeActions.Select(item => item.Action switch
+            {
+                XaiverMachinistChargeAction.GaussRound => item with { CurrentCharges = 0 },
+                XaiverMachinistChargeAction.Ricochet => item with { CurrentCharges = 1 },
+                _ => item
+            }).ToArray()
+        };
+        var integratedAreaPlan = planner.EvaluateWithCooldowns(
+            baseline with { SingleTargetChargeActionReady = true, AreaChargeActionReady = false },
+            areaOnlyChargeState,
+            new XaiverMachinistOptions(Wildfire: false, SpendChargesFreely: true));
+        if (!integratedAreaPlan.Success ||
+            integratedAreaPlan.Plan?.OgcdIntent != XaiverMachinistIntent.UseAreaChargeAction)
+            throw new Exception("MCH planner did not fall back to the observed area charge action.");
+
+        var noAvailableCharges = observedChargeState with
+        {
+            ChargeActions = observedChargeState.ChargeActions.Select(item =>
+                item.Unlocked ? item with { CurrentCharges = 0 } : item).ToArray()
+        };
+        var noChargePlan = planner.EvaluateWithCooldowns(
+            baseline, noAvailableCharges,
+            new XaiverMachinistOptions(Wildfire: false, SpendChargesFreely: true));
+        if (!noChargePlan.Success || noChargePlan.Plan?.OgcdIntent != XaiverMachinistIntent.None)
+            throw new Exception("MCH planner selected a charge action when the cooldown snapshot reported zero charges.");
+
         var single = planner.Evaluate(baseline);
         if (single.UseAoEMode || single.GcdIntent != XaiverMachinistIntent.UseDrill)
             throw new Exception("MCH planner did not choose the default single-target tool intent.");
