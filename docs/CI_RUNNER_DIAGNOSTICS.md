@@ -1,10 +1,10 @@
 # GitHub Actions Runner Allocation Diagnostics
 
-Status: **current CI runs are blocked before runner assignment; this is not a test result**
+Status: **CI still fails before runner assignment; no build or test step has executed**
 
-## Observed repository evidence
+## Latest repository evidence
 
-On 2026-11-19, the CI workflow run `44483284431` and the subsequent run `44483835306` failed across all four jobs:
+On 2026-11-23, CI run `45114172930` for commit `9034d31a1c7d0c011394af41a0b30eb9737cd663` failed across all four jobs:
 
 - `core` (`ubuntu-latest`)
 - `timeline` (`ubuntu-latest`)
@@ -16,35 +16,36 @@ The GitHub Actions job API reports, for every job:
 - `runner_id: 0`
 - Empty `runner_name`
 - `steps: []`
-- Job completes in approximately 2–3 seconds.
+- Completion in approximately 2 seconds.
 
-The retry of run `44483284431` reproduced the same pattern. The new run after the MCH documentation commits also reproduced it. No checkout, SDK setup, compilation, Node validation, or test step ran.
+The same pattern is present across the immediately preceding commits and retries. No checkout, SDK setup, compilation, Node validation, or test step ran. These records do not establish either a source-code failure or a passing build.
 
-Therefore, these failures do **not** establish a source-code or test failure. They also do not establish that the code passes.
+## Public service status cross-check
 
-## Triage
+The official [GitHub Status page](https://www.githubstatus.com/) was checked on 2026-11-23. It reported **All Systems Operational**, with Actions marked Operational and no incident reported for November 23.
 
-The repository is private. GitHub's official billing documentation states that private-repository GitHub-hosted runner usage draws from the repository owner's included compute allowance and that additional usage may be blocked when the allowance is exhausted and no valid payment method/budget permits overage.
+This makes a currently declared broad GitHub Actions outage less likely, but it does not rule out an account-, repository-, or runner-pool-specific issue. No root cause can be confirmed from the repository job records alone.
 
-Check the repository owner's GitHub **Settings → Billing and licensing → Usage** (or the billing overview) for:
+## Account-level checks
 
-1. Included compute usage and whether it is exhausted or blocked.
-2. Any spending limit or budget that blocks additional usage.
-3. Failed or overdue payments or account restrictions.
-4. The next included-usage reset date.
+The repository is private. GitHub's official [Actions billing documentation](https://docs.github.com/en/billing/concepts/product-billing/github-actions) explains that standard hosted runner usage for private repositories draws from the repository owner's included compute usage. If the included amount is consumed and there is no valid payment method, usage is blocked; configured budgets can also limit additional spending.
 
-The connected GitHub repository API used for this project does not expose the account's billing dashboard, so this repository-side inspection cannot confirm the billing cause. A GitHub Actions service incident is another possible cause; compare with the official GitHub Status page before attributing the failure.
+The repository connector cannot read the owner's billing dashboard, so none of the following is confirmed:
 
-Official reference: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+1. Whether the included compute allowance is exhausted.
+2. Whether a budget or spending limit blocks usage.
+3. Whether the account has a valid payment method or account restriction.
+4. Whether the repository's Actions policy or hosted runner availability is restricted.
+
+The repository owner can inspect **Settings → Billing and licensing → Usage** and the associated budgets/spending controls. Do not enable paid overage unless the owner independently chooses to incur those charges.
 
 ## Safe recovery choices
 
-- If included usage is exhausted, wait for the billing-cycle reset or adjust the account's billing configuration only if the owner independently chooses to incur additional charges.
-- A self-hosted runner can execute the private repository's CI without consuming GitHub-hosted runner minutes, but it requires installing and securing the runner on a machine controlled by the repository owner.
-- Standard GitHub-hosted runners for public repositories have different billing treatment. Do not change this private repository's visibility merely to bypass CI billing; first review whether its source and history are safe to publish.
-
-Do not repeatedly rerun jobs while the same pre-runner failure persists. Do not weaken or skip the build/test jobs and call the result a pass.
+- If included usage is exhausted, wait for the billing-cycle reset or review billing configuration.
+- A self-hosted runner can execute this private repository's CI without consuming GitHub-hosted runner minutes, but it requires installation and security maintenance on a machine controlled by the repository owner.
+- Do not make the repository public merely to bypass billing; first review whether its source, history, and metadata are safe to publish.
+- Do not keep rerunning jobs while they fail before runner assignment. Do not weaken or skip build/test jobs and call the result a pass.
 
 ## Release gate
 
-Until a run has nonzero runner IDs, nonempty steps, and successful conclusions for the required jobs, the current source changes remain **unverified by CI**. Local verification is also unavailable in the current editing environment because the .NET SDK is not installed.
+Until a run has nonzero runner IDs, nonempty steps, and successful conclusions for all required jobs, the current source changes remain **unverified by CI**. Local verification is also unavailable in the current editing environment because the .NET SDK is not installed.
