@@ -86,6 +86,20 @@ public sealed record XaiverMachinistCooldownProjectionResult(
     string Reason);
 
 /// <summary>
+/// Charge availability derived from one authoritative level-adjusted cooldown
+/// snapshot. Ready means at least one observed charge is currently available;
+/// at-cap is kept separate for conservative charge-spending policy.
+/// </summary>
+public sealed record XaiverMachinistChargeReadiness(
+    bool Success,
+    bool SingleTargetReady,
+    bool AreaReady,
+    bool SingleTargetAtCap,
+    bool AreaAtCap,
+    string Reason);
+
+
+/// <summary>
 /// Deterministic, host-neutral reducer for the official MCH Overheat charge
 /// recast reduction. It accepts only confirmed execution events and explicit
 /// host cooldown observations. It does not read game memory, infer casts,
@@ -94,6 +108,42 @@ public sealed record XaiverMachinistCooldownProjectionResult(
 public static class XaiverMachinistCooldownLedger
 {
     public const double OverheatChargeRecastReductionSeconds = 15;
+
+    public static XaiverMachinistChargeReadiness ReadChargeReadiness(
+        XaiverMachinistCooldownState snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (!IsValidState(snapshot))
+            return new(false, false, false, false, false,
+                "Cooldown snapshot is invalid.");
+
+        var actions = snapshot.ChargeActions.ToDictionary(item => item.Action);
+        var hasGauss = actions[XaiverMachinistChargeAction.GaussRound].Unlocked;
+        var hasRicochet = actions[XaiverMachinistChargeAction.Ricochet].Unlocked;
+        var hasDoubleCheck = actions[XaiverMachinistChargeAction.DoubleCheck].Unlocked;
+        var hasCheckmate = actions[XaiverMachinistChargeAction.Checkmate].Unlocked;
+
+        if (hasGauss == hasDoubleCheck ||
+            hasRicochet != hasGauss && hasCheckmate != hasDoubleCheck ||
+            hasCheckmate && !hasDoubleCheck)
+            return new(false, false, false, false, false,
+                "Cooldown snapshot does not identify one consistent level-adjusted charge-action pair.");
+
+        var single = actions[hasGauss
+            ? XaiverMachinistChargeAction.GaussRound
+            : XaiverMachinistChargeAction.DoubleCheck];
+        var areaUnlocked = hasGauss ? hasRicochet : hasCheckmate;
+        var area = actions[hasGauss
+            ? XaiverMachinistChargeAction.Ricochet
+            : XaiverMachinistChargeAction.Checkmate];
+
+        return new(true,
+            single.CurrentCharges > 0,
+            areaUnlocked && area.CurrentCharges > 0,
+            single.CurrentCharges == single.MaximumCharges,
+            areaUnlocked && area.CurrentCharges == area.MaximumCharges,
+            "Charge availability derived from the authoritative level-adjusted cooldown snapshot.");
+    }
 
     public static XaiverCooldownUpdateResult ApplyExecution(
         XaiverMachinistCooldownState current,
