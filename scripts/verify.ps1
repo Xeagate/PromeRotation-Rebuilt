@@ -19,6 +19,10 @@ try {
     dotnet run --project tests/RotationEngine.SmokeTests
     if ($LASTEXITCODE -ne 0) { throw ".NET smoke tests failed with exit code $LASTEXITCODE." }
 
+    Write-Host "Building Xaiver MCH Test Bench..."
+    dotnet build tools/MchTestBench/MchTestBench.csproj --configuration Release
+    if ($LASTEXITCODE -ne 0) { throw "MCH Test Bench build failed with exit code $LASTEXITCODE." }
+
     Write-Host "Running timeline editor tests..."
     node --test web/tests/*.test.mjs
     if ($LASTEXITCODE -ne 0) { throw "Timeline tests failed with exit code $LASTEXITCODE." }
