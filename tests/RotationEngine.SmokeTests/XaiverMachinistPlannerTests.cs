@@ -78,6 +78,55 @@ internal static class XaiverMachinistPlannerTests
         if (!noChargePlan.Success || noChargePlan.Plan?.OgcdIntent != XaiverMachinistIntent.None)
             throw new Exception("MCH planner selected a charge action when the cooldown snapshot reported zero charges.");
 
+        var integratedAt = DateTimeOffset.UnixEpoch.AddSeconds(12);
+        var integratedResult = planner.EvaluateProjectedWithCooldownsAt(
+            baseline with { WildfireReady = true, HyperchargeReady = true, AvailableOgcdSlots = 2 },
+            new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 30),
+            new[]
+            {
+                new XaiverMachinistResourceEvent(31, DateTimeOffset.UnixEpoch.AddSeconds(1),
+                    20, 0, "synthetic-verified-heat-gain")
+            },
+            observedChargeState,
+            new[]
+            {
+                new XaiverMachinistOverheatExecutionEvent(
+                    11, DateTimeOffset.UnixEpoch.AddSeconds(1),
+                    XaiverMachinistOverheatAction.HeatBlast, 60,
+                    XaiverMachinistChargeActionPair.GaussRoundRicochet, true,
+                    "synthetic-confirmed-heat-blast", "synthetic-test-source")
+            },
+            integratedAt,
+            new XaiverMachinistBurstWindow(
+                DateTimeOffset.UnixEpoch.AddSeconds(10),
+                DateTimeOffset.UnixEpoch.AddSeconds(20),
+                DateTimeOffset.UnixEpoch.AddSeconds(20)),
+            new XaiverMachinistOptions(Wildfire: true, SpendChargesFreely: true));
+        if (!integratedResult.Success ||
+            integratedResult.ResourceProjection.State.Heat != 60 ||
+            integratedResult.CooldownProjection.AppliedEventCount != 1 ||
+            integratedResult.Plan?.OgcdIntent != XaiverMachinistIntent.UseWildfire ||
+            integratedResult.Plan?.AdditionalOgcdIntent != XaiverMachinistIntent.ActivateHypercharge)
+            throw new Exception("MCH planner did not combine resource, cooldown, and burst-window projections at one timestamp.");
+
+        var invalidIntegratedCooldown = planner.EvaluateProjectedWithCooldownsAt(
+            baseline,
+            new XaiverMachinistResourceState(40, 20, DateTimeOffset.UnixEpoch, 30),
+            Array.Empty<XaiverMachinistResourceEvent>(),
+            observedChargeState,
+            new[]
+            {
+                new XaiverMachinistOverheatExecutionEvent(
+                    11, DateTimeOffset.UnixEpoch.AddSeconds(1),
+                    XaiverMachinistOverheatAction.HeatBlast, 60,
+                    XaiverMachinistChargeActionPair.GaussRoundRicochet, false,
+                    "synthetic-unconfirmed-cast", "synthetic-test-source")
+            },
+            DateTimeOffset.UnixEpoch.AddSeconds(2),
+            null);
+        if (invalidIntegratedCooldown.Success || invalidIntegratedCooldown.Plan is not null)
+            throw new Exception("Integrated MCH planner did not fail closed on an unconfirmed cooldown event.");
+
         var single = planner.Evaluate(baseline);
         if (single.UseAoEMode || single.GcdIntent != XaiverMachinistIntent.UseDrill)
             throw new Exception("MCH planner did not choose the default single-target tool intent.");
