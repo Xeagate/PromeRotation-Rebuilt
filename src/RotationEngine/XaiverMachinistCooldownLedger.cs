@@ -187,6 +187,8 @@ public static class XaiverMachinistCooldownLedger
                 new[] { XaiverMachinistChargeAction.GaussRound },
             XaiverMachinistOverheatAction.BlazingShot when execution.EffectiveLevel >= 92 =>
                 new[] { XaiverMachinistChargeAction.DoubleCheck, XaiverMachinistChargeAction.Checkmate },
+            XaiverMachinistOverheatAction.BlazingShot =>
+                new[] { XaiverMachinistChargeAction.GaussRound, XaiverMachinistChargeAction.Ricochet },
             _ => Array.Empty<XaiverMachinistChargeAction>()
         };
         var requiredLocked = execution.ExecutedAction switch
