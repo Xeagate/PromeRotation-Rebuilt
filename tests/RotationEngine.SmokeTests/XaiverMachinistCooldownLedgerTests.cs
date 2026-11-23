@@ -60,6 +60,18 @@ internal static class XaiverMachinistCooldownLedgerTests
                reconciled.State == (authoritative with { Sequence = 13 }),
             "Newer authoritative cooldown snapshot did not replace the projection.");
 
+        var staleTimestampSnapshot = XaiverMachinistCooldownLedger.Reconcile(
+            applied.State, authoritative with { Sequence = 14, ObservedAt = t0 });
+        Assert(staleTimestampSnapshot.Status == XaiverCooldownUpdateStatus.RejectedStaleTimestamp &&
+               staleTimestampSnapshot.State == applied.State,
+            "Older authoritative cooldown timestamp overwrote the current projection.");
+
+        var invalidCap = CreateState(t0, 1, 1, 0, 0, maximumCharges: 4);
+        var rejectedCap = XaiverMachinistCooldownLedger.ApplyExecution(invalidCap, heatBlast);
+        Assert(rejectedCap.Status == XaiverCooldownUpdateStatus.RejectedInvalidValue &&
+               rejectedCap.State == invalidCap,
+            "Cooldown ledger accepted a charge cap outside the verified 0-3 range.");
+
         var staleSnapshot = XaiverMachinistCooldownLedger.Reconcile(applied.State, initial);
         Assert(staleSnapshot.Status == XaiverCooldownUpdateStatus.RejectedStaleSequence &&
                staleSnapshot.State == applied.State,
