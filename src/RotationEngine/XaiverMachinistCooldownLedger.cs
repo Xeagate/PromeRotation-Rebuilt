@@ -62,6 +62,7 @@ public sealed record XaiverMachinistOverheatExecutionEvent(
 public enum XaiverCooldownUpdateStatus
 {
     Applied,
+    Reconciled,
     RejectedStaleSequence,
     RejectedStaleTimestamp,
     RejectedInvalidValue,
@@ -74,7 +75,7 @@ public sealed record XaiverCooldownUpdateResult(
     XaiverMachinistCooldownState State,
     string Reason)
 {
-    public bool Accepted => Status == XaiverCooldownUpdateStatus.Applied;
+    public bool Accepted => Status is XaiverCooldownUpdateStatus.Applied or XaiverCooldownUpdateStatus.Reconciled;
 }
 
 public sealed record XaiverMachinistCooldownProjectionResult(
@@ -145,6 +146,30 @@ public static class XaiverMachinistCooldownLedger
             execution.OccurredAt, execution.Sequence, next);
         return new(XaiverCooldownUpdateStatus.Applied, updated,
             $"Applied the verified 15-second Overheat recast reduction to {execution.ActiveChargePair}; source: {execution.Source}.");
+    }
+
+    /// <summary>Replaces a projection with a newer authoritative host observation.</summary>
+    public static XaiverCooldownUpdateResult Reconcile(
+        XaiverMachinistCooldownState current,
+        XaiverMachinistCooldownState authoritative)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        ArgumentNullException.ThrowIfNull(authoritative);
+
+        if (!IsValidState(current) || !IsValidState(authoritative))
+            return Reject(XaiverCooldownUpdateStatus.RejectedInvalidValue, current,
+                "Current or authoritative cooldown snapshot is invalid.");
+
+        if (authoritative.Sequence <= current.Sequence)
+            return Reject(XaiverCooldownUpdateStatus.RejectedStaleSequence, current,
+                "Authoritative cooldown sequence must be newer than the current projection.");
+
+        if (authoritative.ObservedAt < current.ObservedAt)
+            return Reject(XaiverCooldownUpdateStatus.RejectedStaleTimestamp, current,
+                "Authoritative cooldown timestamp cannot precede the current observation.");
+
+        return new(XaiverCooldownUpdateStatus.Reconciled, authoritative,
+            "Projection replaced by a newer authoritative cooldown observation.");
     }
 
     /// <summary>
