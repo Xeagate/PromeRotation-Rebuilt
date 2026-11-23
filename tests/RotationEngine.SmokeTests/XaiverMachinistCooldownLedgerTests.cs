@@ -37,7 +37,8 @@ internal static class XaiverMachinistCooldownLedgerTests
                Get(applied68.State, XaiverMachinistChargeAction.Ricochet).RemainingSeconds == 19,
             "Level 68-91 Blazing Shot incorrectly reduced charge actions that are not yet unlocked.");
 
-        var level92 = CreateState(t0, 0, 0, 20, 20);
+        var level92 = CreateState(t0, 0, 0, 20, 20,
+            activePair: XaiverMachinistChargeActionPair.DoubleCheckCheckmate, maximumCharges: 3);
         var blazingAt92 = heatBlast with
         {
             Sequence = 11,
@@ -143,20 +144,26 @@ internal static class XaiverMachinistCooldownLedgerTests
 
     private static XaiverMachinistCooldownState CreateState(
         DateTimeOffset at, double gauss, double ricochet, double doubleCheck, double checkmate,
-        bool includeHighLevelPair = true)
+        bool includeHighLevelPair = true,
+        XaiverMachinistChargeActionPair activePair = XaiverMachinistChargeActionPair.GaussRoundRicochet,
+        int maximumCharges = 2)
     {
+        var gaussUnlocked = activePair == XaiverMachinistChargeActionPair.GaussRoundRicochet;
+        var advancedUnlocked = activePair == XaiverMachinistChargeActionPair.DoubleCheckCheckmate && includeHighLevelPair;
         var actions = new[]
         {
             new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.GaussRound,
-                true, gauss == 0 ? 2 : 1, 2, gauss),
+                gaussUnlocked, gaussUnlocked ? (gauss == 0 ? maximumCharges : maximumCharges - 1) : 0,
+                gaussUnlocked ? maximumCharges : 0, gaussUnlocked ? gauss : 0),
             new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.Ricochet,
-                true, ricochet == 0 ? 2 : 1, 2, ricochet),
+                gaussUnlocked, gaussUnlocked ? (ricochet == 0 ? maximumCharges : maximumCharges - 1) : 0,
+                gaussUnlocked ? maximumCharges : 0, gaussUnlocked ? ricochet : 0),
             new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.DoubleCheck,
-                includeHighLevelPair, includeHighLevelPair ? (doubleCheck == 0 ? 2 : 1) : 0,
-                includeHighLevelPair ? 2 : 0, doubleCheck),
+                advancedUnlocked, advancedUnlocked ? (doubleCheck == 0 ? maximumCharges : maximumCharges - 1) : 0,
+                advancedUnlocked ? maximumCharges : 0, advancedUnlocked ? doubleCheck : 0),
             new XaiverMachinistChargeCooldown(XaiverMachinistChargeAction.Checkmate,
-                includeHighLevelPair, includeHighLevelPair ? (checkmate == 0 ? 2 : 1) : 0,
-                includeHighLevelPair ? 2 : 0, checkmate)
+                advancedUnlocked, advancedUnlocked ? (checkmate == 0 ? maximumCharges : maximumCharges - 1) : 0,
+                advancedUnlocked ? maximumCharges : 0, advancedUnlocked ? checkmate : 0)
         };
         return new(at, 10, actions);
     }
