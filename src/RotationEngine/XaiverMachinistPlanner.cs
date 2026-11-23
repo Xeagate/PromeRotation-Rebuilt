@@ -86,6 +86,13 @@ public sealed record XaiverMachinistProjectedPlanResult(
     XaiverMachinistProjectionResult Projection,
     string Reason);
 
+public sealed record XaiverMachinistCooldownPlanResult(
+    bool Success,
+    XaiverMachinistPlan? Plan,
+    XaiverMachinistChargeReadiness ChargeReadiness,
+    string Reason);
+
+
 /// <summary>
 /// Deterministic, host-neutral first-pass MCH policy. It consumes already
 /// normalized semantic state and returns intents only; it has no game API,
@@ -93,6 +100,36 @@ public sealed record XaiverMachinistProjectedPlanResult(
 /// </summary>
 public sealed class XaiverMachinistPlanner
 {
+    /// <summary>
+    /// Evaluates the planner using charge availability from an authoritative,
+    /// level-adjusted cooldown snapshot instead of caller-supplied charge flags.
+    /// Invalid or ambiguous cooldown state suppresses the plan.
+    /// </summary>
+    public XaiverMachinistCooldownPlanResult EvaluateWithCooldowns(
+        XaiverMachinistState state,
+        XaiverMachinistCooldownState cooldowns,
+        XaiverMachinistOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(cooldowns);
+
+        var readiness = XaiverMachinistCooldownLedger.ReadChargeReadiness(cooldowns);
+        if (!readiness.Success)
+            return new(false, null, readiness,
+                "Cooldown state is invalid or ambiguous; MCH planner evaluation was suppressed.");
+
+        var normalized = state with
+        {
+            SingleTargetChargeActionReady = readiness.SingleTargetReady,
+            AreaChargeActionReady = readiness.AreaReady,
+            SingleTargetChargeAtCap = readiness.SingleTargetAtCap,
+            AreaChargeAtCap = readiness.AreaAtCap
+        };
+        var plan = Evaluate(normalized, options);
+        return new(true, plan, readiness,
+            "MCH planner evaluated using level-adjusted charge availability from the cooldown snapshot.");
+    }
+
     /// <summary>
     /// Evaluates the semantic planner against a caller-supplied burst window.
     /// No duration or target lifetime is guessed: Wildfire alignment is active
