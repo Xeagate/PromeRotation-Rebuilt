@@ -6,7 +6,7 @@ You are the secondary engineering agent for Xaiver. Work from the current reposi
 - Repository: Xeagate/XaiverRotation
 - Product: XaiverRotation, an independent FFXIV Dalamud plugin and rotation-engine research project.
 - Target client: FFXIV Global (international client).
-- Reference projects: PromeRotation and MirukuACR may be studied for public architecture/workflow concepts only. Do not copy source, comments, assets, binaries, or unlicensed implementation.
+- Reference projects: PromeRotation, MirukuACR and RotationSolverReborn may be studied for public architecture/workflow concepts only. Do not copy source, comments, assets, binaries, or unlicensed implementation.
 - Current Dalamud integration is a read-only API 15 plugin shell. It is not yet a live ACR and does not submit game actions.
 - The MCH planner and test bench are semantic/offline prototypes, not a live rotation.
 
@@ -57,3 +57,9 @@ Always provide evidence and links where available.
 - Cover all 21 registered combat jobs with independently authored semantic profiles and deterministic regression scenarios.
 - Track single-target, AoE, opener, burst alignment, resources, cooldowns, and level-dependent availability separately for each job.
 - Keep synthetic profile coverage distinct from live compatibility. Do not mark a job Available solely because a simulation passes.
+
+## RotationSolverReborn reference
+- https://github.com/FFXIV-CombatReborn/RotationSolverReborn
+- Reviewed README and RotationSolver/RotationSolver.csproj: SDK 15.0.0, .NET 10 Windows target, separate game-data and source-generator projects, configurable Training Mode.
+- Use these architectural concepts for independent offline diagnostics and read-only guidance; retain XaiverRotation's existing engine and dependency set.
+- No upstream code or assets are imported: license and full rotation source availability have not been established.
