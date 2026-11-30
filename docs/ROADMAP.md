@@ -60,6 +60,8 @@
 - [x] Review API15 SDK package target and compile-time-only scope.
 - [x] Audit official public ACR documentation, SDK branch/package version drift and regional client compatibility; document blockers.
 - [x] Review public documentation coverage and record missing host contracts.
+- [x] Review the official PromeRotation organization, SDK package targets, RotationTemplate architecture and map their concepts to Xaiver; see [official-project alignment](PROMEROTATION_OFFICIAL_ALIGNMENT.md).
+- [ ] Obtain a supported Global/international-client SDK target or maintainer confirmation; CN/CNGL API15 and TC API13 packages do not establish Global API15 compatibility.
 - [x] Add an independently authored, read-only Dalamud API 15 plugin shell using the public SamplePlugin lifecycle/service-injection pattern.
 - [x] Add a dedicated Windows CI build against provisioned Dalamud development files.
 - [ ] Obtain verified plugin lifecycle/ACR entry-point contracts and permission model.
