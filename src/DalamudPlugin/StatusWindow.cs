@@ -38,6 +38,13 @@ internal sealed class StatusWindow : Window
     {
         ImGui.TextUnformatted("XaiverRotation");
         ImGui.Separator();
+        var client = Plugin.ClientState;
+        ImGui.TextUnformatted($"Client login: {(client.IsLoggedIn ? "Connected" : "Not logged in")}");
+        if (client.IsLoggedIn)
+        {
+            ImGui.BulletText($"Territory: {client.TerritoryType}");
+            ImGui.BulletText($"PvP: {client.IsPvP}");
+        }
 
         ImGui.TextWrapped("The Dalamud API 15 plugin shell is loaded. The offline resolver engine is linked into this plugin build.");
         ImGui.BulletText($"Engine contract: {typeof(CombatSnapshot).FullName}");
@@ -46,7 +53,7 @@ internal sealed class StatusWindow : Window
 
         if (configuration.ShowAdvancedDiagnostics)
         {
-            ImGui.BulletText("Host combat snapshot: not connected");
+            ImGui.BulletText("Live client status connected; combat snapshot not connected");
             ImGui.BulletText($"XaiverRotation job catalog: {acrRegistry.Jobs.Count} jobs");
             ImGui.BulletText($"Registered resolvers: {acrRegistry.RegisteredRotationCount}");
             ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Prototype)}");
