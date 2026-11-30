@@ -1,3 +1,4 @@
+using Dalamud.Game.ClientState.Conditions;
 using System.Numerics;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
@@ -44,6 +45,17 @@ internal sealed class StatusWindow : Window
         {
             ImGui.BulletText($"Territory: {client.TerritoryType}");
             ImGui.BulletText($"PvP: {client.IsPvP}");
+            var player = Plugin.ObjectTable.LocalPlayer;
+            if (player is not null)
+            {
+                ImGui.BulletText($"ClassJob row: {player.ClassJob.RowId}");
+                ImGui.BulletText($"Level: {player.Level}");
+                ImGui.BulletText($"In combat: {Plugin.Condition[ConditionFlag.InCombat]}");
+            }
+            else
+            {
+                ImGui.TextUnformatted("Local player unavailable.");
+            }
         }
 
         ImGui.TextWrapped("The Dalamud API 15 plugin shell is loaded. The offline resolver engine is linked into this plugin build.");
