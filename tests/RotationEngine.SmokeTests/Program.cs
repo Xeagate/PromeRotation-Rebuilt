@@ -7,6 +7,41 @@ using PromeRotation.Rebuilt.Extensions;
 
 XaiverMachinistPlannerTests.Run();
 XaiverSemanticRotationTests.Run();
+foreach (var healer in new[] { "WHM", "SCH", "AST", "SGE" })
+{
+    var observation = XaiverHealerDiagnostics.Inspect(healer, new double[] { 100, 50, 0 }, 60, 3, 3, 2000, 3000);
+    if (observation.LivingMembers != 2 || observation.FallenMembers != 1 ||
+        observation.MembersBelowThreshold != 1 || observation.MeanLivingHealth != 75 ||
+        !observation.ResourceCapped || !observation.MpBelowReserve)
+        throw new Exception("Healer observation regression: " + healer);
+    var empty = XaiverHealerDiagnostics.Inspect(healer, Array.Empty<double>(), 60, 0, 3, 3000, 3000);
+    if (empty.MeanLivingHealth != null || empty.ResourceCapped || empty.MpBelowReserve)
+        throw new Exception("Empty healer snapshot regression: " + healer);
+}
+
+foreach (var melee in new[] { "MNK", "DRG", "NIN", "SAM", "RPR", "VPR" })
+{
+    var capped = XaiverMeleeDiagnostics.Inspect(melee, 100, 100, 0, 0, 4, 3);
+    if (!capped.ResourceCapped || !capped.ComboExpired || !capped.BuffExpired ||
+        !capped.TargetOutsideConfiguredRange)
+        throw new Exception("Melee boundary regression: " + melee);
+    var normal = XaiverMeleeDiagnostics.Inspect(melee, 50, 100, 10, 10, 3, 3);
+    if (normal.ResourceCapped || normal.ComboExpired || normal.BuffExpired ||
+        normal.TargetOutsideConfiguredRange)
+        throw new Exception("Melee normal state regression: " + melee);
+}
+
+foreach (var caster in new[] { "BLM", "SMN", "RDM", "PCT" })
+{
+    var warning = XaiverCasterDiagnostics.Inspect(caster, 100, 100, 1000, 2000, true, 1, 0);
+    if (!warning.ResourceCapped || !warning.MpBelowReserve ||
+        !warning.MovingDuringCast || !warning.TimerExpired)
+        throw new Exception("Caster boundary regression: " + caster);
+    var normal = XaiverCasterDiagnostics.Inspect(caster, 50, 100, 2000, 2000, false, 1, 10);
+    if (normal.ResourceCapped || normal.MpBelowReserve ||
+        normal.MovingDuringCast || normal.TimerExpired)
+        throw new Exception("Caster normal state regression: " + caster);
+}
 XaiverRangedDiagnosticsTests.Run();
 XaiverMachinistResourceLedgerTests.Run();
 XaiverMachinistCooldownLedgerTests.Run();
