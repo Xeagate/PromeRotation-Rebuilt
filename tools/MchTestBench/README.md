@@ -7,7 +7,20 @@
 - Windows 10/11
 - .NET 10 SDK
 
-## Run
+## Download a ready-to-run Windows build
+
+1. Open the repository's **Actions** tab.
+2. Select **Build Xaiver MCH Test Bench**.
+3. Select **Run workflow** on the default branch.
+4. When the run succeeds, open that run's **Artifacts** section and download
+   `Xaiver-MCH-TestBench-win-x64`.
+5. Extract the ZIP and run `Xaiver.MCH.TestBench.exe`.
+
+The package is self-contained for Windows x64 and does not require a separate
+.NET runtime installation. The workflow runs the engine smoke tests before
+publishing the package. The artifact is retained for 14 days.
+
+## Run from source
 
 在 repository 根目錄開啟 PowerShell 或命令提示字元：
 
