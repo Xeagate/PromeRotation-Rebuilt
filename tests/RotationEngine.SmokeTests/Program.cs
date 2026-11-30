@@ -7,6 +7,17 @@ using PromeRotation.Rebuilt.Extensions;
 
 XaiverMachinistPlannerTests.Run();
 XaiverSemanticRotationTests.Run();
+foreach (var caster in new[] { "BLM", "SMN", "RDM", "PCT" })
+{
+    var warning = XaiverCasterDiagnostics.Inspect(caster, 100, 100, 1000, 2000, true, 1, 0);
+    if (!warning.ResourceCapped || !warning.MpBelowReserve ||
+        !warning.MovingDuringCast || !warning.TimerExpired)
+        throw new Exception("Caster boundary regression: " + caster);
+    var normal = XaiverCasterDiagnostics.Inspect(caster, 50, 100, 2000, 2000, false, 1, 10);
+    if (normal.ResourceCapped || normal.MpBelowReserve ||
+        normal.MovingDuringCast || normal.TimerExpired)
+        throw new Exception("Caster normal state regression: " + caster);
+}
 XaiverMachinistResourceLedgerTests.Run();
 XaiverMachinistCooldownLedgerTests.Run();
 
