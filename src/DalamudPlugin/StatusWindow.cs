@@ -56,12 +56,23 @@ internal sealed class StatusWindow : Window
                 if (!client.IsPvP && player.ClassJob.RowId == 31)
                 {
                     var gauge = Plugin.JobGauges.Get<MCHGauge>();
-                    ImGui.BulletText($"Live MCH Heat: {gauge.Heat} / 100");
-                    ImGui.BulletText($"Live MCH Battery: {gauge.Battery} / 100");
-                    ImGui.BulletText($"Overheated: {gauge.IsOverheated}");
-                    ImGui.BulletText($"Overheat remaining: {gauge.OverheatTimeRemaining / 1000.0:F1}s");
-                    ImGui.BulletText($"Robot active: {gauge.IsRobotActive}");
-                    ImGui.BulletText($"Summon remaining: {gauge.SummonTimeRemaining / 1000.0:F1}s");
+                    var liveHeat = gauge.Heat;
+                    var liveBattery = gauge.Battery;
+                    var overheatMs = gauge.OverheatTimeRemaining;
+                    var summonMs = gauge.SummonTimeRemaining;
+                    if (liveHeat > 100 || liveBattery > 100)
+                    {
+                        ImGui.TextUnformatted("MCH gauge observation outside expected range.");
+                    }
+                    else
+                    {
+                        ImGui.BulletText($"Live MCH Heat: {liveHeat} / 100");
+                        ImGui.BulletText($"Live MCH Battery: {liveBattery} / 100");
+                        ImGui.BulletText($"Overheated: {gauge.IsOverheated}");
+                        ImGui.BulletText($"Overheat remaining: {Math.Max(0, (int)overheatMs) / 1000.0:F1}s");
+                        ImGui.BulletText($"Robot active: {gauge.IsRobotActive}");
+                        ImGui.BulletText($"Summon remaining: {Math.Max(0, (int)summonMs) / 1000.0:F1}s");
+                    }
                 }
             }
             else
