@@ -7,6 +7,17 @@ using PromeRotation.Rebuilt.Extensions;
 
 XaiverMachinistPlannerTests.Run();
 XaiverSemanticRotationTests.Run();
+foreach (var healer in new[] { "WHM", "SCH", "AST", "SGE" })
+{
+    var observation = XaiverHealerDiagnostics.Inspect(healer, new double[] { 100, 50, 0 }, 60, 3, 3, 2000, 3000);
+    if (observation.LivingMembers != 2 || observation.FallenMembers != 1 ||
+        observation.MembersBelowThreshold != 1 || observation.MeanLivingHealth != 75 ||
+        !observation.ResourceCapped || !observation.MpBelowReserve)
+        throw new Exception("Healer observation regression: " + healer);
+    var empty = XaiverHealerDiagnostics.Inspect(healer, Array.Empty<double>(), 60, 0, 3, 3000, 3000);
+    if (empty.MeanLivingHealth != null || empty.ResourceCapped || empty.MpBelowReserve)
+        throw new Exception("Empty healer snapshot regression: " + healer);
+}
 XaiverMachinistResourceLedgerTests.Run();
 XaiverMachinistCooldownLedgerTests.Run();
 
