@@ -69,9 +69,9 @@ internal sealed class StatusWindow : Window
                         ImGui.BulletText($"Live MCH Heat: {liveHeat} / 100");
                         ImGui.BulletText($"Live MCH Battery: {liveBattery} / 100");
                         ImGui.BulletText($"Overheated: {gauge.IsOverheated}");
-                        ImGui.BulletText($"Overheat remaining: {Math.Max(0, (int)overheatMs) / 1000.0:F1}s");
+                        ImGui.BulletText($"Overheat remaining: {System.Math.Max(0, (int)overheatMs) / 1000.0:F1}s");
                         ImGui.BulletText($"Robot active: {gauge.IsRobotActive}");
-                        ImGui.BulletText($"Summon remaining: {Math.Max(0, (int)summonMs) / 1000.0:F1}s");
+                        ImGui.BulletText($"Summon remaining: {System.Math.Max(0, (int)summonMs) / 1000.0:F1}s");
                     }
                 }
             }
