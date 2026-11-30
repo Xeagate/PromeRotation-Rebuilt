@@ -34,6 +34,22 @@ internal static class XaiverMachinistResourceLedgerTests
                overcap.State == applied.State,
             "Out-of-range projected gauge was not rejected atomically.");
 
+        var capped = XaiverMachinistResourceLedger.ApplyEvent(initial,
+            new XaiverMachinistResourceEvent(11, t0.AddSeconds(1), 60, 80, "exact-cap"));
+        Assert(capped.Accepted && capped.State.Heat == 100 && capped.State.Battery == 100,
+            "Exact gauge cap must be accepted.");
+        foreach (var delta in new[] { (1d, 0d), (0d, 1d), (1d, 1d), (-101d, 0d), (0d, -101d) })
+        {
+            var rejected = XaiverMachinistResourceLedger.ApplyEvent(capped.State,
+                new XaiverMachinistResourceEvent(12, t0.AddSeconds(2), delta.Item1, delta.Item2, "boundary"));
+            Assert(rejected.Status == XaiverResourceUpdateStatus.RejectedOutOfRange &&
+                   rejected.State == capped.State, "Gauge boundary must reject atomically.");
+        }
+        var depleted = XaiverMachinistResourceLedger.ApplyEvent(capped.State,
+            new XaiverMachinistResourceEvent(12, t0.AddSeconds(2), -100, -100, "exact-zero"));
+        Assert(depleted.Accepted && depleted.State.Heat == 0 && depleted.State.Battery == 0,
+            "Exact zero must be accepted.");
+
         var invalid = XaiverMachinistResourceLedger.ApplyEvent(applied.State,
             new XaiverMachinistResourceEvent(12, t0.AddSeconds(2), double.NaN, 0, "invalid"));
         Assert(invalid.Status == XaiverResourceUpdateStatus.RejectedInvalidValue &&
