@@ -9,6 +9,7 @@ namespace Xaiver.Dalamud;
 internal sealed class StatusWindow : Window
 {
     private readonly Configuration configuration;
+    private readonly XaiverAcrRegistry acrRegistry = new();
 
     public StatusWindow(Configuration configuration) : base("Xaiver — Read-only Preview")
     {
@@ -30,7 +31,6 @@ internal sealed class StatusWindow : Window
         if (configuration.ShowAdvancedDiagnostics)
         {
             ImGui.BulletText("Host combat snapshot: not connected");
-            var acrRegistry = new XaiverAcrRegistry();
             ImGui.BulletText($"Xaiver job catalog: {acrRegistry.Jobs.Count} jobs");
             ImGui.BulletText($"Registered resolvers: {acrRegistry.RegisteredRotationCount}");
             ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Prototype)}");

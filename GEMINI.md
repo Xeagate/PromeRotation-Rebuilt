@@ -44,3 +44,11 @@ For each task, distinguish:
 - Blocked / not yet verified
 
 Always provide evidence and links where available.
+
+## Dalamud engineering standards
+- Use C# and pin a verified Global-compatible Dalamud.NET.Sdk version; do not assume the newest published version is compatible.
+- Inject public Dalamud services with `[PluginService]`; do not use deprecated static DalamudApi access.
+- Use `Dalamud.Bindings.ImGui` and `Dalamud.Interface.Utility.Raii` (`ImRaii`) for scoped UI resources. WindowSystem owns window Begin/End; do not duplicate them.
+- Use `IDataManager.GetExcelSheet<T>()` (Lumina) for static game data, with verified sheet types and fields.
+- FFXIVClientStructs may be consulted as a public structure reference; the current read-only shell must not dereference game-process pointers. Never invent struct fields or signatures; request authoritative definitions when unavailable.
+- Study PromeRotation public SDK, documentation and templates for architecture and packaging only; verify licenses and Global compatibility independently.
