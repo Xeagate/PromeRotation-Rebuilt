@@ -10,6 +10,8 @@ internal sealed class StatusWindow : Window
 {
     private readonly Configuration configuration;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
+    private int diagnosticFeathers = 2;
+    private bool diagnosticDancing;
     private int diagnosticResource = 50;
     private int diagnosticHealth = 75;
     private int diagnosticMp = 3000;
@@ -75,6 +77,12 @@ internal sealed class StatusWindow : Window
         ImGui.TextWrapped($"Caster: capped={caster.ResourceCapped}, MP below reserve={caster.MpBelowReserve}");
         foreach (var note in XaiverRangedDiagnostics.InspectBard(diagnosticResource, 20, 30))
             ImGui.TextWrapped($"BRD: {note}");
+        ImGui.SliderInt("Example DNC feathers", ref diagnosticFeathers, 0, 4);
+        ImGui.Checkbox("Example dance active", ref diagnosticDancing);
+        var dancer = XaiverRangedDiagnostics.InspectDancer(diagnosticResource, diagnosticFeathers, diagnosticDancing);
+        ImGui.TextWrapped($"DNC: {dancer.Count} observations");
+        foreach (var note in dancer)
+            ImGui.TextWrapped($"DNC: {note}");
         ImGui.TextWrapped("Normalized examples only; not actual job gauge capacities.");
         ImGui.Separator();
         ImGui.TextUnformatted("MCH offline decision preview");
