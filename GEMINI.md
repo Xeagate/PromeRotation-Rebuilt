@@ -62,4 +62,7 @@ Always provide evidence and links where available.
 - https://github.com/FFXIV-CombatReborn/RotationSolverReborn
 - Reviewed README and RotationSolver/RotationSolver.csproj: SDK 15.0.0, .NET 10 Windows target, separate game-data and source-generator projects, configurable Training Mode.
 - Use these architectural concepts for independent offline diagnostics and read-only guidance; retain XaiverRotation's existing engine and dependency set.
-- No upstream code or assets are imported: license and full rotation source availability have not been established.
+- Reference fork: https://github.com/Xeagate/RotationSolverReborn (main; verified GitHub fork relationship).
+- GitHub identifies the upstream license as LGPL-3.0; COPYING and COPYING.LESSER exist and the latter's version header was inspected. Review file-specific notices and dependencies before any reuse.
+- MCH reference files are under RotationSolver/Rotations/Ranged/Machinist/; MCH_Reborn.cs declares PvE game version 7.58. This is not evidence of XaiverRotation runtime compatibility.
+- No upstream code or assets are imported. Preserve the fork unchanged for upstream synchronization.
