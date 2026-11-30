@@ -4,8 +4,8 @@
 
 ## Requirements
 
-- Windows 10/11
-- .NET 10 SDK
+- Downloaded package: Windows 10/11 x64 (no separate .NET runtime required)
+- Run from source: .NET 10 SDK
 
 ## Download a ready-to-run Windows build
 
