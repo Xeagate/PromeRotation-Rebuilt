@@ -20,7 +20,7 @@ public sealed class Plugin : IDalamudPlugin
     internal static IPluginLog Log { get; private set; } = null!;
 
     public Configuration Configuration { get; }
-    private readonly WindowSystem windowSystem = new("Xaiver");
+    private readonly WindowSystem windowSystem = new("XaiverRotation");
     private readonly StatusWindow statusWindow;
     private readonly SettingsWindow settingsWindow;
 
@@ -34,14 +34,14 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open the Xaiver read-only status window."
+            HelpMessage = "Open the XaiverRotation read-only status window."
         });
 
         PluginInterface.UiBuilder.Draw += windowSystem.Draw;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleSettingsUi;
 
-        Log.Information("Xaiver API 15 read-only shell loaded.");
+        Log.Information("XaiverRotation API 15 read-only shell loaded.");
     }
 
     public void Dispose()
@@ -52,7 +52,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandName);
         windowSystem.RemoveAllWindows();
 
-        Log.Information("Xaiver API 15 read-only shell unloaded.");
+        Log.Information("XaiverRotation API 15 read-only shell unloaded.");
     }
 
     private void OnCommand(string command, string arguments) => ToggleMainUi();
