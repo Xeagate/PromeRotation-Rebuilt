@@ -6,3 +6,7 @@ node_modules/
 *.suo
 .vscode/
 .idea/
+
+# Gemini CLI local configuration and telemetry
+.gemini/
+gha-creds-*.json
