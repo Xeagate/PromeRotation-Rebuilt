@@ -9,7 +9,7 @@ namespace Xaiver.Dalamud;
 internal sealed class StatusWindow : Window
 {
     private readonly Configuration configuration;
-    private readonly XaiverMachinistPlanner planner = new();
+    private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
     private int targets = 1;
     private int heat = 50;
     private int battery = 50;
@@ -19,7 +19,7 @@ internal sealed class StatusWindow : Window
     private bool drill = true;
     private bool wildfire = true;
     private bool reassemble = true;
-    private XaiverMachinistPlan? preview;
+    private XaiverSemanticRotationEvaluation? preview;
     private readonly XaiverAcrRegistry acrRegistry = new();
 
     public StatusWindow(Configuration configuration) : base("Xaiver — Read-only Preview")
@@ -71,7 +71,7 @@ internal sealed class StatusWindow : Window
         ImGui.Checkbox("Reassemble ready", ref reassemble);
         if (ImGui.Button("Evaluate synthetic state"))
         {
-            preview = planner.Evaluate(new XaiverMachinistState(
+            preview = rotation.Evaluate(new XaiverMachinistState(
                 InCombat: true, HasTarget: true, TargetCount: targets,
                 GcdReady: true, Heat: heat, Battery: battery,
                 OverheatActive: overheat, SingleTargetOverheatActionReady: overheat,
@@ -85,11 +85,11 @@ internal sealed class StatusWindow : Window
         }
         if (preview is not null)
         {
-            ImGui.TextWrapped($"Last evaluation: {(preview.UseAoEMode ? "AoE" : "Single target")}");
-            ImGui.TextWrapped($"GCD: {preview.GcdIntent} — {preview.GcdReason}");
-            ImGui.TextWrapped($"Prepared tool: {preview.PreparedToolIntent}");
-            ImGui.TextWrapped($"oGCD 1: {preview.OgcdIntent} — {preview.OgcdReason}");
-            ImGui.TextWrapped($"oGCD 2: {preview.AdditionalOgcdIntent} — {preview.AdditionalOgcdReason}");
+            ImGui.TextWrapped($"Last evaluation: {(preview.UseAoE ? "AoE" : "Single target")}");
+            ImGui.TextWrapped($"Rotation: {preview.Rotation} ({preview.Job})");
+            ImGui.TextWrapped($"Prepared tool: {preview.PreparedTool}");
+            foreach (var decision in preview.Decisions)
+                ImGui.TextWrapped($"{decision.Lane}: {decision.Intent} — {decision.Reason}");
         }
 
         ImGui.Spacing();
