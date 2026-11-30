@@ -1,3 +1,4 @@
+using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Conditions;
 using System.Numerics;
 using System.Linq;
@@ -51,6 +52,17 @@ internal sealed class StatusWindow : Window
                 ImGui.BulletText($"ClassJob row: {player.ClassJob.RowId}");
                 ImGui.BulletText($"Level: {player.Level}");
                 ImGui.BulletText($"In combat: {Plugin.Condition[ConditionFlag.InCombat]}");
+                ImGui.BulletText($"Target selected: {Plugin.TargetManager.Target is not null}");
+                if (!client.IsPvP && player.ClassJob.RowId == 31)
+                {
+                    var gauge = Plugin.JobGauges.Get<MCHGauge>();
+                    ImGui.BulletText($"Live MCH Heat: {gauge.Heat} / 100");
+                    ImGui.BulletText($"Live MCH Battery: {gauge.Battery} / 100");
+                    ImGui.BulletText($"Overheated: {gauge.IsOverheated}");
+                    ImGui.BulletText($"Overheat remaining: {gauge.OverheatTimeRemaining / 1000.0:F1}s");
+                    ImGui.BulletText($"Robot active: {gauge.IsRobotActive}");
+                    ImGui.BulletText($"Summon remaining: {gauge.SummonTimeRemaining / 1000.0:F1}s");
+                }
             }
             else
             {
