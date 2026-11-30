@@ -65,7 +65,7 @@ Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
 - `tools/MchTestBench`: interactive offline MCH decision test bench.
 - `web`: local timeline editor.
 - `schemas`: versioned JSON contracts.
-- `docs`: architecture, roadmap, authentication, provenance policy, [profile format](docs/XAIVER_PROFILE_FORMAT.md), [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md), [API15 compatibility audit](docs/PROMEROTATION_API15_COMPATIBILITY.md) and [MirukuACR research/integration decision](docs/MIRUKU_ACR_REVIEW.md).
+- `docs`: architecture, roadmap, authentication, provenance policy, [profile format](docs/XAIVER_PROFILE_FORMAT.md), [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md), [API15 compatibility audit](docs/PROMEROTATION_API15_COMPATIBILITY.md), [official ACR workflow mapping](docs/PROMEROTATION_ACR_WORKFLOW.md), [official project alignment](docs/PROMEROTATION_OFFICIAL_ALIGNMENT.md) and [MirukuACR research/integration decision](docs/MIRUKU_ACR_REVIEW.md).
 
 ## Authentication and privacy
 
