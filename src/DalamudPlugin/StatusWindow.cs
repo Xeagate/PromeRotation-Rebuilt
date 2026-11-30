@@ -85,7 +85,7 @@ internal sealed class StatusWindow : Window
         }
         if (preview is not null)
         {
-            ImGui.TextWrapped($"Last evaluation: {(preview.UseAoEMode ? "AoE" : "Single target")}");
+            ImGui.TextWrapped($"Last evaluation: {(preview.UseAoE ? "AoE" : "Single target")}");
             ImGui.TextWrapped($"Rotation: {preview.Rotation} ({preview.Job})");
             ImGui.TextWrapped($"Prepared tool: {preview.PreparedTool}");
             foreach (var decision in preview.Decisions)
