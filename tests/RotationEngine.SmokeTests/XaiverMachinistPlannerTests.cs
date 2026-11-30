@@ -184,8 +184,9 @@ internal static class XaiverMachinistPlannerTests
             AvailableOgcdSlots = 1
         });
         if (singleWeave.OgcdIntent != XaiverMachinistIntent.UseWildfire ||
-            singleWeave.AdditionalOgcdIntent != XaiverMachinistIntent.None)
-            throw new Exception("MCH planner selected a second oGCD when only one slot was supplied.");
+            singleWeave.AdditionalOgcdIntent != XaiverMachinistIntent.None ||
+            !singleWeave.AdditionalOgcdReason.Contains("Only one legal weave slot"))
+            throw new Exception("MCH planner did not explain why a second oGCD was deferred when only one slot was supplied.");
 
         var fallbackDoubleWeave = planner.Evaluate(baseline with
         {
