@@ -9,7 +9,7 @@ internal sealed class SettingsWindow : Window
     private readonly Configuration configuration;
 
     public SettingsWindow(Configuration configuration)
-        : base("Xaiver Settings###XaiverSettings")
+        : base("XaiverRotation Settings###XaiverSettings")
     {
         this.configuration = configuration;
         Size = new Vector2(440, 210);
@@ -21,7 +21,7 @@ internal sealed class SettingsWindow : Window
         ImGui.TextUnformatted("Default rotation provider");
         ImGui.Separator();
         ImGui.TextUnformatted(configuration.DefaultRotationProvider.ToString());
-        ImGui.TextWrapped("Xaiver's independently implemented built-in provider is selected by default. No third-party ACR source or binary is bundled.");
+        ImGui.TextWrapped("XaiverRotation's independently implemented built-in provider is selected by default. No third-party ACR source or binary is bundled.");
         ImGui.Spacing();
 
         ImGui.TextUnformatted("Display");
@@ -34,6 +34,6 @@ internal sealed class SettingsWindow : Window
             configuration.Save();
         }
 
-        ImGui.TextWrapped("Job rotations and live host registration are not implemented yet. This setting only changes the information shown in Xaiver's read-only status window; it does not enable game control or automation.");
+        ImGui.TextWrapped("An offline MCH semantic prototype exists; live host registration is not implemented. This setting only changes the information shown in XaiverRotation's read-only status window; it does not enable game control or automation.");
     }
 }
