@@ -1,3 +1,5 @@
+using Dalamud.Game.ClientState.JobGauge.Types;
+using Dalamud.Game.ClientState.Conditions;
 using System.Numerics;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
@@ -38,6 +40,46 @@ internal sealed class StatusWindow : Window
     {
         ImGui.TextUnformatted("XaiverRotation");
         ImGui.Separator();
+        var client = Plugin.ClientState;
+        ImGui.TextUnformatted($"Client login: {(client.IsLoggedIn ? "Connected" : "Not logged in")}");
+        if (client.IsLoggedIn)
+        {
+            ImGui.BulletText($"Territory: {client.TerritoryType}");
+            ImGui.BulletText($"PvP: {client.IsPvP}");
+            var player = Plugin.ObjectTable.LocalPlayer;
+            if (player is not null)
+            {
+                ImGui.BulletText($"ClassJob row: {player.ClassJob.RowId}");
+                ImGui.BulletText($"Level: {player.Level}");
+                ImGui.BulletText($"In combat: {Plugin.Condition[ConditionFlag.InCombat]}");
+                ImGui.BulletText($"Target selected: {Plugin.TargetManager.Target is not null}");
+                if (!client.IsPvP && player.ClassJob.RowId == 31)
+                {
+                    var gauge = Plugin.JobGauges.Get<MCHGauge>();
+                    var liveHeat = gauge.Heat;
+                    var liveBattery = gauge.Battery;
+                    var overheatMs = gauge.OverheatTimeRemaining;
+                    var summonMs = gauge.SummonTimeRemaining;
+                    if (liveHeat > 100 || liveBattery > 100)
+                    {
+                        ImGui.TextUnformatted("MCH gauge observation outside expected range.");
+                    }
+                    else
+                    {
+                        ImGui.BulletText($"Live MCH Heat: {liveHeat} / 100");
+                        ImGui.BulletText($"Live MCH Battery: {liveBattery} / 100");
+                        ImGui.BulletText($"Overheated: {gauge.IsOverheated}");
+                        ImGui.BulletText($"Overheat remaining: {System.Math.Max(0, (int)overheatMs) / 1000.0:F1}s");
+                        ImGui.BulletText($"Robot active: {gauge.IsRobotActive}");
+                        ImGui.BulletText($"Summon remaining: {System.Math.Max(0, (int)summonMs) / 1000.0:F1}s");
+                    }
+                }
+            }
+            else
+            {
+                ImGui.TextUnformatted("Local player unavailable.");
+            }
+        }
 
         ImGui.TextWrapped("The Dalamud API 15 plugin shell is loaded. The offline resolver engine is linked into this plugin build.");
         ImGui.BulletText($"Engine contract: {typeof(CombatSnapshot).FullName}");
@@ -46,7 +88,7 @@ internal sealed class StatusWindow : Window
 
         if (configuration.ShowAdvancedDiagnostics)
         {
-            ImGui.BulletText("Host combat snapshot: not connected");
+            ImGui.BulletText("Live client status connected; combat snapshot not connected");
             ImGui.BulletText($"XaiverRotation job catalog: {acrRegistry.Jobs.Count} jobs");
             ImGui.BulletText($"Registered resolvers: {acrRegistry.RegisteredRotationCount}");
             ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Prototype)}");
