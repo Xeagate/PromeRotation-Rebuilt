@@ -7,6 +7,7 @@ using PromeRotation.Rebuilt.Extensions;
 
 XaiverMachinistPlannerTests.Run();
 XaiverSemanticRotationTests.Run();
+XaiverRangedDiagnosticsTests.Run();
 XaiverMachinistResourceLedgerTests.Run();
 XaiverMachinistCooldownLedgerTests.Run();
 
