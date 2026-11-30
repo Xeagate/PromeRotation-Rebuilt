@@ -10,6 +10,11 @@ internal sealed class StatusWindow : Window
 {
     private readonly Configuration configuration;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
+    private int diagnosticFeathers = 2;
+    private bool diagnosticDancing;
+    private int diagnosticResource = 50;
+    private int diagnosticHealth = 75;
+    private int diagnosticMp = 3000;
     private int targets = 1;
     private int heat = 50;
     private int battery = 50;
@@ -46,7 +51,7 @@ internal sealed class StatusWindow : Window
             ImGui.BulletText($"Registered resolvers: {acrRegistry.RegisteredRotationCount}");
             ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Prototype)}");
             ImGui.BulletText($"Production-ready profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Available)} / {acrRegistry.Jobs.Count}");
-            ImGui.BulletText("Job rotation coverage: not implemented yet");
+            ImGui.BulletText("Offline diagnostic coverage: 21 jobs; MCH semantic prototype only");
             ImGui.BulletText("ACR host registration: not enabled");
             ImGui.BulletText("Action submission: disabled");
             ImGui.BulletText("Movement commands: disabled");
@@ -57,6 +62,28 @@ internal sealed class StatusWindow : Window
         }
 
         ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextUnformatted("Role diagnostics (synthetic examples)");
+        ImGui.SliderInt("Example resource (%)", ref diagnosticResource, 0, 100);
+        ImGui.SliderInt("Example health (%)", ref diagnosticHealth, 0, 100);
+        ImGui.SliderInt("Example MP", ref diagnosticMp, 0, 10000);
+        var tank = XaiverTankDiagnostics.Inspect("DRK", diagnosticResource, 100, diagnosticHealth, 0, diagnosticMp, 3000);
+        foreach (var note in tank) ImGui.TextWrapped($"Tank: {note}");
+        var healer = XaiverHealerDiagnostics.Inspect("WHM", new double[] { diagnosticHealth }, 60, diagnosticResource, 100, diagnosticMp, 3000);
+        ImGui.TextWrapped($"Healer: low health={healer.MembersBelowThreshold}, fallen={healer.FallenMembers}, capped={healer.ResourceCapped}");
+        var melee = XaiverMeleeDiagnostics.Inspect("SAM", diagnosticResource, 100, 10, 10, 3, 3);
+        ImGui.TextWrapped($"Melee: capped={melee.ResourceCapped}");
+        var caster = XaiverCasterDiagnostics.Inspect("BLM", diagnosticResource, 100, diagnosticMp, 3000, false, 0, 10);
+        ImGui.TextWrapped($"Caster: capped={caster.ResourceCapped}, MP below reserve={caster.MpBelowReserve}");
+        foreach (var note in XaiverRangedDiagnostics.InspectBard(diagnosticResource, 20, 30))
+            ImGui.TextWrapped($"BRD: {note}");
+        ImGui.SliderInt("Example DNC feathers", ref diagnosticFeathers, 0, 4);
+        ImGui.Checkbox("Example dance active", ref diagnosticDancing);
+        var dancer = XaiverRangedDiagnostics.InspectDancer(diagnosticResource, diagnosticFeathers, diagnosticDancing);
+        ImGui.TextWrapped($"DNC: {dancer.Count} observations");
+        foreach (var note in dancer)
+            ImGui.TextWrapped($"DNC: {note}");
+        ImGui.TextWrapped("Normalized examples only; not actual job gauge capacities.");
         ImGui.Separator();
         ImGui.TextUnformatted("MCH offline decision preview");
         ImGui.TextWrapped("Synthetic inputs only. Unlisted readiness flags are false except combo, Hypercharge and Queen. No game actions are sent.");
