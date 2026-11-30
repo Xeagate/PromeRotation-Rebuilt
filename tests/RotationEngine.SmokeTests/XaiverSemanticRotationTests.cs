@@ -46,6 +46,34 @@ internal static class XaiverSemanticRotationTests
             aoe.SecondOffGcd != XaiverMachinistIntent.None)
             throw new Exception("AoE/Overheat routing or weave guard failed.");
 
+        var noTarget = rotation.Evaluate(state with { HasTarget = false, TargetCount = 0 });
+        if (noTarget.Gcd != XaiverMachinistIntent.None ||
+            noTarget.FirstOffGcd != XaiverMachinistIntent.None ||
+            noTarget.SecondOffGcd != XaiverMachinistIntent.None)
+            throw new Exception("Missing target produced a decision.");
+
+        foreach (var invalid in new[]
+        {
+            state with { Heat = -1 },
+            state with { Heat = 101 },
+            state with { Battery = double.PositiveInfinity },
+            state with { Battery = -1 },
+            state with { Battery = 101 },
+            state with { AvailableOgcdSlots = -1 },
+            state with { AvailableOgcdSlots = 3 },
+            state with { TargetCount = -1 }
+        })
+        {
+            try
+            {
+                rotation.Evaluate(invalid);
+                throw new Exception("Invalid semantic input was accepted.");
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+            }
+        }
+
         var idle = rotation.Evaluate(state with { InCombat = false });
         if (idle.Gcd != XaiverMachinistIntent.None ||
             idle.FirstOffGcd != XaiverMachinistIntent.None ||
