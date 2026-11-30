@@ -7,6 +7,17 @@ using PromeRotation.Rebuilt.Extensions;
 
 XaiverMachinistPlannerTests.Run();
 XaiverSemanticRotationTests.Run();
+foreach (var melee in new[] { "MNK", "DRG", "NIN", "SAM", "RPR", "VPR" })
+{
+    var capped = XaiverMeleeDiagnostics.Inspect(melee, 100, 100, 0, 0, 4, 3);
+    if (!capped.ResourceCapped || !capped.ComboExpired || !capped.BuffExpired ||
+        !capped.TargetOutsideConfiguredRange)
+        throw new Exception("Melee boundary regression: " + melee);
+    var normal = XaiverMeleeDiagnostics.Inspect(melee, 50, 100, 10, 10, 3, 3);
+    if (normal.ResourceCapped || normal.ComboExpired || normal.BuffExpired ||
+        normal.TargetOutsideConfiguredRange)
+        throw new Exception("Melee normal state regression: " + melee);
+}
 XaiverMachinistResourceLedgerTests.Run();
 XaiverMachinistCooldownLedgerTests.Run();
 
