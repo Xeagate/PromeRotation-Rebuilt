@@ -29,6 +29,16 @@ Public NuGet listings reviewed on 2026-11-30:
 
 These package names and target frameworks are evidence of published package targets, not proof that a package is compatible with another client distribution. Do not substitute API15 CN/CNGL for Global, or API13 TC for API15 Global.
 
+## Official ACR loading workflow
+
+The official ACR tutorial documents a PromeRotation ACR as a C# class library loaded by the host, not as an ordinary `IDalamudPlugin`. It specifies a public concrete `IRotation` implementation with a public parameterless constructor, `RotationMetadata(jobId, displayName, author, version)`, and an output directory whose final folder matches the metadata author. The documented callback surface includes `NextAlways`, `NextGcd`, `NextOffGcd`, opener selection, event handler, QT/settings drawing and debug-status reporting.
+
+The official template organizes GCD and oGCD decisions as ordered `IDecisionResolver` lists, with the first successful `Check()` selected. It also separates opener, event handler, job helper, skill/buff data, QT/settings and UI. The public API documentation category for ACR remains a documentation skeleton, so tutorial examples are useful evidence of the current workflow but are not a substitute for a versioned, Global-compatible SDK contract.
+
+These examples are tied to XIVLauncherCN paths and dependencies. Xaiver adopts the architecture and lifecycle concepts only; it does not copy the template source, `ApiHelper` wrapper, sample action IDs or host-specific install paths.
+
+See [the detailed Xaiver workflow map](PROMEROTATION_ACR_WORKFLOW.md) for the implementation mapping and validation gates.
+
 ## Map RotationTemplate concepts to Xaiver
 
 | Template concept | Xaiver counterpart / next boundary |
