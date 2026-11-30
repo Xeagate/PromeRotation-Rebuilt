@@ -22,6 +22,12 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static IClientState ClientState { get; private set; } = null!;
 
+    [PluginService]
+    internal static IObjectTable ObjectTable { get; private set; } = null!;
+
+    [PluginService]
+    internal static ICondition Condition { get; private set; } = null!;
+
     public Configuration Configuration { get; }
     private readonly WindowSystem windowSystem = new("XaiverRotation");
     private readonly StatusWindow statusWindow;
