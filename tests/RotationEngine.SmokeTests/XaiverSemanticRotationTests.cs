@@ -1,0 +1,64 @@
+using PromeRotation.Rebuilt.Engine;
+
+namespace PromeRotation.Rebuilt.SmokeTests;
+
+internal static class XaiverSemanticRotationTests
+{
+    public static void Run()
+    {
+        IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
+        if (rotation.Job != "MCH" || rotation.Name != "Xaiver MCH")
+            throw new Exception("Unexpected semantic rotation identity.");
+
+        var state = new XaiverMachinistState(
+            InCombat: true, HasTarget: true, TargetCount: 1,
+            GcdReady: true, Heat: 50, Battery: 50,
+            OverheatActive: false, SingleTargetOverheatActionReady: false,
+            AreaOverheatActionReady: false, WildfireReady: true,
+            BurstWindowActive: true, HyperchargeReady: true,
+            AutomatonQueenReady: true, ReassembleReady: true,
+            DrillReady: true, AirAnchorReady: false, ChainsawReady: false,
+            ExcavatorReady: false, FullMetalFieldReady: false,
+            ComboAvailable: true, SingleTargetChargeActionReady: false,
+            AreaChargeActionReady: false, BarrelStabilizerReady: false,
+            AvailableOgcdSlots: 1);
+
+        var single = rotation.Evaluate(state);
+        if (single.UseAoE || single.Gcd != XaiverMachinistIntent.UsePreparedTool ||
+            single.PreparedTool != XaiverMachinistIntent.UseDrill ||
+            single.FirstOffGcd != XaiverMachinistIntent.UseWildfire ||
+            single.SecondOffGcd != XaiverMachinistIntent.None ||
+            single.Decisions.Count != 3 ||
+            single.Decisions[0].Lane != XaiverDecisionLane.Gcd ||
+            single.Decisions[1].Lane != XaiverDecisionLane.OffGcd ||
+            single.Decisions[2].Selected ||
+            single.Decisions.Any(d => string.IsNullOrWhiteSpace(d.Reason)))
+            throw new Exception("Single-target semantic contract emitted an invalid result.");
+
+        var aoe = rotation.Evaluate(state with
+        {
+            TargetCount = 3, OverheatActive = true,
+            SingleTargetOverheatActionReady = true,
+            AreaOverheatActionReady = true, AvailableOgcdSlots = 0
+        });
+        if (!aoe.UseAoE || aoe.Gcd != XaiverMachinistIntent.ContinueOverheatArea ||
+            aoe.FirstOffGcd != XaiverMachinistIntent.None ||
+            aoe.SecondOffGcd != XaiverMachinistIntent.None)
+            throw new Exception("AoE/Overheat routing or weave guard failed.");
+
+        var idle = rotation.Evaluate(state with { InCombat = false });
+        if (idle.Gcd != XaiverMachinistIntent.None ||
+            idle.FirstOffGcd != XaiverMachinistIntent.None ||
+            idle.Decisions[0].Selected)
+            throw new Exception("Combat-unavailable snapshot produced a decision.");
+
+        try
+        {
+            rotation.Evaluate(state with { Heat = double.NaN });
+            throw new Exception("Invalid heat gauge was accepted.");
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+        }
+    }
+}
