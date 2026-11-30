@@ -9,12 +9,23 @@ namespace Xaiver.Dalamud;
 internal sealed class StatusWindow : Window
 {
     private readonly Configuration configuration;
+    private readonly XaiverMachinistPlanner planner = new();
+    private int targets = 1;
+    private int heat = 50;
+    private int battery = 50;
+    private int slots = 1;
+    private bool overheat;
+    private bool burst = true;
+    private bool drill = true;
+    private bool wildfire = true;
+    private bool reassemble = true;
+    private XaiverMachinistPlan? preview;
     private readonly XaiverAcrRegistry acrRegistry = new();
 
     public StatusWindow(Configuration configuration) : base("Xaiver — Read-only Preview")
     {
         this.configuration = configuration;
-        Size = new Vector2(560, 390);
+        Size = new Vector2(620, 680);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
@@ -43,6 +54,42 @@ internal sealed class StatusWindow : Window
         else
         {
             ImGui.TextWrapped("Advanced diagnostics are hidden. Open Xaiver Settings to show them.");
+        }
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextUnformatted("MCH offline decision preview");
+        ImGui.TextWrapped("Synthetic inputs only. Unlisted readiness flags are false except combo, Hypercharge and Queen. No game actions are sent.");
+        ImGui.SliderInt("Targets", ref targets, 1, 20);
+        ImGui.SliderInt("Heat", ref heat, 0, 100);
+        ImGui.SliderInt("Battery", ref battery, 0, 100);
+        ImGui.SliderInt("Weave slots", ref slots, 0, 2);
+        ImGui.Checkbox("Overheat active", ref overheat);
+        ImGui.Checkbox("Burst window", ref burst);
+        ImGui.Checkbox("Drill ready", ref drill);
+        ImGui.Checkbox("Wildfire ready", ref wildfire);
+        ImGui.Checkbox("Reassemble ready", ref reassemble);
+        if (ImGui.Button("Evaluate synthetic state"))
+        {
+            preview = planner.Evaluate(new XaiverMachinistState(
+                InCombat: true, HasTarget: true, TargetCount: targets,
+                GcdReady: true, Heat: heat, Battery: battery,
+                OverheatActive: overheat, SingleTargetOverheatActionReady: overheat,
+                AreaOverheatActionReady: overheat, WildfireReady: wildfire,
+                BurstWindowActive: burst, HyperchargeReady: !overheat,
+                AutomatonQueenReady: true, ReassembleReady: reassemble,
+                DrillReady: drill, AirAnchorReady: false, ChainsawReady: false,
+                ExcavatorReady: false, FullMetalFieldReady: false, ComboAvailable: true,
+                SingleTargetChargeActionReady: false, AreaChargeActionReady: false,
+                BarrelStabilizerReady: false, AvailableOgcdSlots: slots));
+        }
+        if (preview is not null)
+        {
+            ImGui.TextWrapped($"Last evaluation: {(preview.UseAoEMode ? "AoE" : "Single target")}");
+            ImGui.TextWrapped($"GCD: {preview.GcdIntent} — {preview.GcdReason}");
+            ImGui.TextWrapped($"Prepared tool: {preview.PreparedToolIntent}");
+            ImGui.TextWrapped($"oGCD 1: {preview.OgcdIntent} — {preview.OgcdReason}");
+            ImGui.TextWrapped($"oGCD 2: {preview.AdditionalOgcdIntent} — {preview.AdditionalOgcdReason}");
         }
 
         ImGui.Spacing();
