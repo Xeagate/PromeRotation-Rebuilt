@@ -72,6 +72,20 @@ internal sealed class StatusWindow : Window
                         ImGui.BulletText($"Overheat remaining: {System.Math.Max(0, (int)overheatMs) / 1000.0:F1}s");
                         ImGui.BulletText($"Robot active: {gauge.IsRobotActive}");
                         ImGui.BulletText($"Summon remaining: {System.Math.Max(0, (int)summonMs) / 1000.0:F1}s");
+                        ImGui.TextUnformatted("Live resource observations (not action readiness)");
+                        if (liveHeat == 100)
+                            ImGui.TextWrapped("Heat is capped; further generation may be lost.");
+                        if (liveBattery == 100)
+                            ImGui.TextWrapped("Battery is capped; further generation may be lost.");
+                        ImGui.TextWrapped("Skill cooldowns, charges and valid enemy count are not verified. No live skill recommendation is available.");
+                        if (ImGui.Button("Copy live resources to synthetic preview"))
+                        {
+                            heat = liveHeat;
+                            battery = liveBattery;
+                            overheat = gauge.IsOverheated;
+                            preview = null;
+                        }
+                        ImGui.TextWrapped("Copying resources does not copy skill readiness or execute actions.");
                     }
                 }
             }
@@ -162,6 +176,6 @@ internal sealed class StatusWindow : Window
         }
 
         ImGui.Spacing();
-        ImGui.TextWrapped("This build is intentionally read-only. It does not read game memory, intercept packets, submit actions, or automate combat. A live adapter remains blocked pending a verified public host contract and an approved compatibility test environment.");
+        ImGui.TextWrapped("This build uses public Dalamud services for read-only observations. It does not directly access memory, intercept packets, submit actions, or automate combat. Skill readiness and live decision integration remain unverified.");
     }
 }
