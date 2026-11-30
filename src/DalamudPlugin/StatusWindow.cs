@@ -22,7 +22,7 @@ internal sealed class StatusWindow : Window
     private XaiverSemanticRotationEvaluation? preview;
     private readonly XaiverAcrRegistry acrRegistry = new();
 
-    public StatusWindow(Configuration configuration) : base("Xaiver — Read-only Preview")
+    public StatusWindow(Configuration configuration) : base("XaiverRotation — Read-only Preview")
     {
         this.configuration = configuration;
         Size = new Vector2(620, 680);
@@ -31,18 +31,18 @@ internal sealed class StatusWindow : Window
 
     public override void Draw()
     {
-        ImGui.TextUnformatted("Xaiver");
+        ImGui.TextUnformatted("XaiverRotation");
         ImGui.Separator();
 
         ImGui.TextWrapped("The Dalamud API 15 plugin shell is loaded. The offline resolver engine is linked into this plugin build.");
         ImGui.BulletText($"Engine contract: {typeof(CombatSnapshot).FullName}");
         ImGui.BulletText($"Default rotation provider: {configuration.DefaultRotationProvider}");
-        ImGui.BulletText("Provider mode: built-in Xaiver provider selected; read-only preview only");
+        ImGui.BulletText("Provider mode: built-in XaiverRotation provider selected; read-only preview only");
 
         if (configuration.ShowAdvancedDiagnostics)
         {
             ImGui.BulletText("Host combat snapshot: not connected");
-            ImGui.BulletText($"Xaiver job catalog: {acrRegistry.Jobs.Count} jobs");
+            ImGui.BulletText($"XaiverRotation job catalog: {acrRegistry.Jobs.Count} jobs");
             ImGui.BulletText($"Registered resolvers: {acrRegistry.RegisteredRotationCount}");
             ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Prototype)}");
             ImGui.BulletText($"Production-ready profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Available)} / {acrRegistry.Jobs.Count}");
@@ -53,7 +53,7 @@ internal sealed class StatusWindow : Window
         }
         else
         {
-            ImGui.TextWrapped("Advanced diagnostics are hidden. Open Xaiver Settings to show them.");
+            ImGui.TextWrapped("Advanced diagnostics are hidden. Open XaiverRotation Settings to show them.");
         }
 
         ImGui.Spacing();
