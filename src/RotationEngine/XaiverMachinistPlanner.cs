@@ -388,7 +388,11 @@ public sealed class XaiverMachinistPlanner
             : XaiverMachinistIntent.None;
         var additionalOgcdReason = additionalOgcd != XaiverMachinistIntent.None
             ? ogcdCandidates[1].Reason
-            : "No second off-global-cooldown action selected.";
+            : state.AvailableOgcdSlots == 0
+                ? "No legal weave slot is available for a second off-global-cooldown action."
+                : state.AvailableOgcdSlots == 1 && ogcdCandidates.Count > 1
+                    ? "Only one legal weave slot is available; lower-priority oGCD candidates were deferred."
+                    : "No second eligible off-global-cooldown action is ready.";
 
         return new(gcd, ogcd, gcdReason, ogcdReason, aoe, preparedToolIntent,
             additionalOgcd, additionalOgcdReason);
