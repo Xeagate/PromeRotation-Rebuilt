@@ -28,6 +28,21 @@ public static class XaiverRangedDiagnostics
         return notes.AsReadOnly();
     }
 
+    // Resource-only advisory output; no skill IDs, readiness inference or execution.
+    public static IReadOnlyList<string> AdviseBard(double soulVoice, double songRemainingSeconds,
+        double plannedSongSeconds, bool inCombat, bool hasTarget)
+    {
+        var notes = InspectBard(soulVoice, songRemainingSeconds, plannedSongSeconds);
+        return inCombat && hasTarget ? notes : Array.Empty<string>();
+    }
+
+    public static IReadOnlyList<string> AdviseDancer(double esprit, int feathers, bool dancing,
+        bool inCombat, bool hasTarget)
+    {
+        var notes = InspectDancer(esprit, feathers, dancing);
+        return inCombat && hasTarget ? notes : Array.Empty<string>();
+    }
+
     private static void Validate(double value, double maximum, string name)
     {
         if (!double.IsFinite(value) || value < 0 || value > maximum)
