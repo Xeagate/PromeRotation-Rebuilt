@@ -3,15 +3,21 @@ namespace PromeRotation.Rebuilt.Engine;
 public enum XaiverBardAction
 {
     None, SingleFiller, AreaFiller, SingleProc, AreaProc, ApexArrow, BlastArrow,
-    PitchPerfect, SingleCharge, AreaCharge, BattleVoice
+    PitchPerfect, SingleCharge, AreaCharge, BattleVoice,
+    PoisonBite, WindBite, IronJaws, WanderersMinuet, MagesBallad, ArmysPaeon
 }
 
 public enum XaiverDancerAction
 {
     None, SingleCombo, AreaCombo, SingleProc, AreaProc, SaberDance, DanceOfTheDawn,
     StandardStep, TechnicalStep, NextDanceStep, DanceFinish,
-    FanDance, FanDanceII, FanDanceIII, FanDanceIV
+    FanDance, FanDanceII, FanDanceIII, FanDanceIV,
+    Tillana, StarfallDance, LastDance, FinishingMove
 }
+
+public sealed record XaiverBardMaintenance(
+    double? OwnPoisonSeconds = null, double? OwnWindSeconds = null, bool TargetWillLiveForDots = false,
+    double? SongRemainingSeconds = null, XaiverBardAction NextSong = XaiverBardAction.None);
 
 public sealed record XaiverRangedPlan<TAction>(TAction Gcd, TAction OffGcd) where TAction : struct, Enum;
 
@@ -21,13 +27,22 @@ public static class XaiverRangedRotation
     public static XaiverRangedPlan<XaiverBardAction> EvaluateBard(
         bool inCombat, bool hasTarget, bool areaMode, bool gcdReady, bool canWeave,
         bool burstWindow, int soulVoice, int repertoire, bool sharedChargesAtCap,
-        IReadOnlySet<XaiverBardAction> ready)
+        IReadOnlySet<XaiverBardAction> ready, XaiverBardMaintenance? maintenance = null)
     {
         ArgumentNullException.ThrowIfNull(ready);
         ArgumentOutOfRangeException.ThrowIfNegative(soulVoice);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(soulVoice, 100);
         ArgumentOutOfRangeException.ThrowIfNegative(repertoire);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(repertoire, 3);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(repertoire, 4);
+        if (maintenance is not null)
+        {
+            ValidateDuration(maintenance.OwnPoisonSeconds);
+            ValidateDuration(maintenance.OwnWindSeconds);
+            ValidateDuration(maintenance.SongRemainingSeconds);
+            if (maintenance.NextSong is not (XaiverBardAction.None or XaiverBardAction.WanderersMinuet
+                or XaiverBardAction.MagesBallad or XaiverBardAction.ArmysPaeon))
+                throw new ArgumentOutOfRangeException(nameof(maintenance));
+        }
         if (!inCombat || !hasTarget)
             return new(XaiverBardAction.None, XaiverBardAction.None);
 
@@ -39,7 +54,10 @@ public static class XaiverRangedRotation
             else if (ready.Contains(XaiverBardAction.ApexArrow) &&
                      (soulVoice == 100 || (burstWindow && soulVoice >= 80)))
                 gcd = XaiverBardAction.ApexArrow;
-            else
+            else if (!areaMode && maintenance is { TargetWillLiveForDots: true, OwnPoisonSeconds: double poison, OwnWindSeconds: double wind })
+                gcd = SelectDot(ready, poison, wind);
+
+            if (gcd == XaiverBardAction.None)
                 gcd = SelectMode(ready, areaMode, XaiverBardAction.AreaProc, XaiverBardAction.SingleProc,
                     XaiverBardAction.AreaFiller, XaiverBardAction.SingleFiller);
         }
@@ -47,8 +65,12 @@ public static class XaiverRangedRotation
         var offGcd = XaiverBardAction.None;
         if (canWeave)
         {
-            if (repertoire == 3 && ready.Contains(XaiverBardAction.PitchPerfect))
+            if ((repertoire == 3 || (repertoire is 1 or 2 && maintenance?.SongRemainingSeconds is > 0 and <= 3)) &&
+                ready.Contains(XaiverBardAction.PitchPerfect))
                 offGcd = XaiverBardAction.PitchPerfect;
+            else if (maintenance is { SongRemainingSeconds: 0, NextSong: not XaiverBardAction.None } &&
+                     ready.Contains(maintenance.NextSong))
+                offGcd = maintenance.NextSong;
             else if (burstWindow && ready.Contains(XaiverBardAction.BattleVoice))
                 offGcd = XaiverBardAction.BattleVoice;
             else if (sharedChargesAtCap || burstWindow)
@@ -84,8 +106,18 @@ public static class XaiverRangedRotation
                 gcd = XaiverDancerAction.TechnicalStep;
             else if (esprit >= 50 && ready.Contains(XaiverDancerAction.DanceOfTheDawn))
                 gcd = XaiverDancerAction.DanceOfTheDawn;
+            else if (esprit <= 50 && ready.Contains(XaiverDancerAction.Tillana))
+                gcd = XaiverDancerAction.Tillana;
+            else if (esprit >= 50 && ready.Contains(XaiverDancerAction.Tillana) && ready.Contains(XaiverDancerAction.SaberDance))
+                gcd = XaiverDancerAction.SaberDance;
             else if (esprit >= (burstWindow ? 50 : 80) && ready.Contains(XaiverDancerAction.SaberDance))
                 gcd = XaiverDancerAction.SaberDance;
+            else if (ready.Contains(XaiverDancerAction.StarfallDance))
+                gcd = XaiverDancerAction.StarfallDance;
+            else if (ready.Contains(XaiverDancerAction.LastDance))
+                gcd = XaiverDancerAction.LastDance;
+            else if (ready.Contains(XaiverDancerAction.FinishingMove))
+                gcd = XaiverDancerAction.FinishingMove;
             else if (ready.Contains(XaiverDancerAction.StandardStep))
                 gcd = XaiverDancerAction.StandardStep;
             else
@@ -104,6 +136,29 @@ public static class XaiverRangedRotation
                 offGcd = SelectMode(ready, areaMode, XaiverDancerAction.FanDanceII, XaiverDancerAction.FanDance);
         }
         return new(gcd, offGcd);
+    }
+
+    private static XaiverBardAction SelectDot(IReadOnlySet<XaiverBardAction> ready, double poison, double wind)
+    {
+        const double refreshSeconds = 3;
+        if (wind == 0 && ready.Contains(XaiverBardAction.WindBite))
+            return XaiverBardAction.WindBite;
+        if (poison == 0 && ready.Contains(XaiverBardAction.PoisonBite))
+            return XaiverBardAction.PoisonBite;
+        if (poison > 0 && wind > 0 && Math.Min(poison, wind) <= refreshSeconds &&
+            ready.Contains(XaiverBardAction.IronJaws))
+            return XaiverBardAction.IronJaws;
+        if (wind <= refreshSeconds && ready.Contains(XaiverBardAction.WindBite))
+            return XaiverBardAction.WindBite;
+        if (poison <= refreshSeconds && ready.Contains(XaiverBardAction.PoisonBite))
+            return XaiverBardAction.PoisonBite;
+        return XaiverBardAction.None;
+    }
+
+    private static void ValidateDuration(double? seconds)
+    {
+        if (seconds is double value && (!double.IsFinite(value) || value is < 0 or > 45))
+            throw new ArgumentOutOfRangeException(nameof(seconds));
     }
 
     private static TAction SelectMode<TAction>(IReadOnlySet<TAction> ready, bool areaMode,
