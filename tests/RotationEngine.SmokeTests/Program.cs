@@ -43,6 +43,26 @@ foreach (var caster in new[] { "BLM", "SMN", "RDM", "PCT" })
         throw new Exception("Caster normal state regression: " + caster);
 }
 XaiverRangedDiagnosticsTests.Run();
+foreach (var tank in new[] { "PLD", "WAR", "DRK", "GNB" })
+{
+    if (XaiverTankDiagnostics.Inspect(tank, 100, 100, 0, 2, 1000, 2000).Count != 4 ||
+        XaiverTankDiagnostics.Inspect(tank, 50, 100, 100, 1, 2000, 2000).Count != 0)
+        throw new Exception($"Tank diagnostic regression: {tank}");
+}
+foreach (var invalidTankInput in new Action[]
+{
+    () => XaiverTankDiagnostics.Inspect("MCH", 0, 100, 100, 0),
+    () => XaiverTankDiagnostics.Inspect("PLD", 101, 100, 100, 0),
+    () => XaiverTankDiagnostics.Inspect("WAR", 0, 100, double.NaN, 0),
+    () => XaiverTankDiagnostics.Inspect("DRK", 0, 100, 100, 0, 1000),
+    () => XaiverTankDiagnostics.Inspect("GNB", 0, 100, 100, -1)
+})
+{
+    var rejected = false;
+    try { invalidTankInput(); }
+    catch (ArgumentException) { rejected = true; }
+    if (!rejected) throw new Exception("Invalid tank diagnostic input was accepted.");
+}
 XaiverMachinistResourceLedgerTests.Run();
 XaiverMachinistCooldownLedgerTests.Run();
 
