@@ -73,14 +73,23 @@ function normalizeRow(row) {
   const name = readNested(row, "fields.Name");
   const level = readNested(row, "fields.ClassJobLevel");
   const mch = readNested(row, "fields.ClassJobCategory.MCH");
-  if (typeof name !== "string" || !name.trim()) throw new Error("Action row " + row.row_id + " has no usable Name.");
+  // The Action sheet contains unnamed, non-player-facing rows. Keep their IDs
+  // quarantined for review rather than silently inventing a usable action name.
+  const hasUsableName = typeof name === "string" && name.trim().length > 0;
   if (!Number.isInteger(level) || level < 0 || level > 100) {
     throw new Error("Action row " + row.row_id + " has invalid ClassJobLevel: " + String(level));
   }
   if (mch !== true && mch !== 1) {
     throw new Error("Action row " + row.row_id + " did not confirm ClassJobCategory.MCH=true.");
   }
-  return { actionId: row.row_id, job: "MCH", name: name.trim(), requiredLevel: level, levelReviewRequired: level === 0 };
+  return {
+    actionId: row.row_id,
+    job: "MCH",
+    name: hasUsableName ? name.trim() : null,
+    requiredLevel: level,
+    levelReviewRequired: level === 0,
+    nameReviewRequired: !hasUsableName,
+  };
 }
 
 async function main() {
@@ -176,9 +185,12 @@ async function main() {
     reviewFlags: {
       zeroLevelActionIds: candidates.filter(item => item.levelReviewRequired).map(item => item.actionId),
       zeroLevelRequiresManualClassification: true,
+      unnamedActionIds: candidates.filter(item => item.nameReviewRequired).map(item => item.actionId),
+      unnamedRequiresManualClassification: true,
     },
     warnings: [
       "Action ClassJobLevel=0 is retained only as an explicitly flagged candidate. It is not proof of level 0 availability, executable status, or valid job ownership; manually classify and exclude irrelevant rows.",
+      "Unnamed Action rows are preserved with name=null and flagged for manual review. They must be excluded from any approved action catalog unless independently verified; do not fabricate names.",
       "Candidate row_id values are not approved production Action IDs until each row is manually reviewed against the official Global job guide and the exact client/game-data version.",
       "This import does not discover Status IDs, action replacement IDs, recast groups, charge behavior, or runtime action adjustments.",
       "Do not redistribute imported game data until its applicable terms have been reviewed.",
@@ -191,6 +203,7 @@ async function main() {
   await writeFile(outputPath, JSON.stringify(output, null, 2) + "\n", "utf8");
   console.log("Wrote " + candidates.length + " review-only MCH Action candidates.");
   console.log("Action rows requiring zero-level review: " + output.reviewFlags.zeroLevelActionIds.length);
+  console.log("Action rows requiring missing-name review: " + output.reviewFlags.unnamedActionIds.length);
   console.log("Game data version: " + responseVersion);
   console.log("Schema: " + responseSchema);
   console.log("SHA-256: " + sha256);
