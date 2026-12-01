@@ -43,6 +43,7 @@ foreach (var caster in new[] { "BLM", "SMN", "RDM", "PCT" })
         throw new Exception("Caster normal state regression: " + caster);
 }
 XaiverRangedDiagnosticsTests.Run();
+XaiverTankRotationTests.Run();
 foreach (var tank in new[] { "PLD", "WAR", "DRK", "GNB" })
 {
     if (XaiverTankDiagnostics.Inspect(tank, 100, 100, 0, 2, 1000, 2000).Count != 4 ||
