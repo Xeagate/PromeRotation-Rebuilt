@@ -74,13 +74,13 @@ function normalizeRow(row) {
   const level = readNested(row, "fields.ClassJobLevel");
   const mch = readNested(row, "fields.ClassJobCategory.MCH");
   if (typeof name !== "string" || !name.trim()) throw new Error("Action row " + row.row_id + " has no usable Name.");
-  if (!Number.isInteger(level) || level < 1 || level > 100) {
+  if (!Number.isInteger(level) || level < 0 || level > 100) {
     throw new Error("Action row " + row.row_id + " has invalid ClassJobLevel: " + String(level));
   }
   if (mch !== true && mch !== 1) {
     throw new Error("Action row " + row.row_id + " did not confirm ClassJobCategory.MCH=true.");
   }
-  return { actionId: row.row_id, job: "MCH", name: name.trim(), requiredLevel: level };
+  return { actionId: row.row_id, job: "MCH", name: name.trim(), requiredLevel: level, levelReviewRequired: level === 0 };
 }
 
 async function main() {
@@ -173,7 +173,12 @@ async function main() {
       pages: pageCount,
     },
     candidates,
+    reviewFlags: {
+      zeroLevelActionIds: candidates.filter(item => item.levelReviewRequired).map(item => item.actionId),
+      zeroLevelRequiresManualClassification: true,
+    },
     warnings: [
+      "Action ClassJobLevel=0 is retained only as an explicitly flagged candidate. It is not proof of level 0 availability, executable status, or valid job ownership; manually classify and exclude irrelevant rows.",
       "Candidate row_id values are not approved production Action IDs until each row is manually reviewed against the official Global job guide and the exact client/game-data version.",
       "This import does not discover Status IDs, action replacement IDs, recast groups, charge behavior, or runtime action adjustments.",
       "Do not redistribute imported game data until its applicable terms have been reviewed.",
@@ -185,6 +190,7 @@ async function main() {
   await mkdir(dirname(outputPath), { recursive: true });
   await writeFile(outputPath, JSON.stringify(output, null, 2) + "\n", "utf8");
   console.log("Wrote " + candidates.length + " review-only MCH Action candidates.");
+  console.log("Action rows requiring zero-level review: " + output.reviewFlags.zeroLevelActionIds.length);
   console.log("Game data version: " + responseVersion);
   console.log("Schema: " + responseSchema);
   console.log("SHA-256: " + sha256);
