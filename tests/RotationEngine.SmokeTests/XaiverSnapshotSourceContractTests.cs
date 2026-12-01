@@ -57,6 +57,13 @@ internal static class XaiverSnapshotSourceContractTests
         if (inconsistent.Status != XaiverSnapshotReadStatus.Invalid)
             throw new Exception("An inconsistent unavailable result containing a snapshot was accepted.");
 
+        var throwing = XaiverSnapshotSourceGuard.Read(
+            new ThrowingSource(), now, TimeSpan.FromSeconds(3));
+        if (throwing.Status != XaiverSnapshotReadStatus.Invalid ||
+            throwing.Snapshot is not null ||
+            throwing.Message.Contains("sensitive host detail", StringComparison.Ordinal))
+            throw new Exception("A failed host read escaped or exposed host exception detail.");
+
         try
         {
             XaiverSnapshotSourceGuard.Read(new FixedSource(
@@ -64,6 +71,12 @@ internal static class XaiverSnapshotSourceContractTests
             throw new Exception("A zero maximum snapshot age was accepted.");
         }
         catch (ArgumentOutOfRangeException) { }
+    }
+
+    private sealed class ThrowingSource : ICombatSnapshotSource
+    {
+        public XaiverSnapshotReadResult Read() =>
+            throw new InvalidOperationException("sensitive host detail");
     }
 
     private sealed class FixedSource(XaiverSnapshotReadResult result) : ICombatSnapshotSource
