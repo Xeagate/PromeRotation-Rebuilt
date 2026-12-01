@@ -15,6 +15,16 @@ internal static class XaiverRangedDiagnosticsTests
             XaiverRangedDiagnostics.InspectDancer(0, 0, true).Count != 1)
             throw new Exception("Dancer diagnostic regression.");
 
+        if (XaiverRangedDiagnostics.AdviseBard(100, 0, 30, true, true).Count != 2 ||
+            XaiverRangedDiagnostics.AdviseBard(100, 0, 30, false, true).Count != 0 ||
+            XaiverRangedDiagnostics.AdviseBard(100, 0, 30, true, false).Count != 0 ||
+            XaiverRangedDiagnostics.AdviseDancer(100, 4, true, true, true).Count != 3 ||
+            XaiverRangedDiagnostics.AdviseDancer(100, 4, true, false, true).Count != 0 ||
+            XaiverRangedDiagnostics.AdviseDancer(100, 4, true, true, false).Count != 0)
+            throw new Exception("Ranged advisory combat gating regression.");
+        Reject(() => XaiverRangedDiagnostics.AdviseBard(double.NaN, 20, 30, false, false));
+        Reject(() => XaiverRangedDiagnostics.AdviseDancer(101, 4, true, false, false));
+
         Reject(() => XaiverRangedDiagnostics.InspectBard(double.NaN, 20, 30));
         Reject(() => XaiverRangedDiagnostics.InspectBard(101, 20, 30));
         Reject(() => XaiverRangedDiagnostics.InspectBard(50, -1, 30));
