@@ -109,6 +109,9 @@ public sealed record XaiverMachinistIntegratedProjectionResult(
 /// </summary>
 public sealed class XaiverMachinistPlanner
 {
+    private const double HyperchargeHeatCost = 50;
+    private const double QueenBatteryCost = 50;
+
     /// <summary>
     /// Evaluates the planner using charge availability from an authoritative,
     /// level-adjusted cooldown snapshot instead of caller-supplied charge flags.
@@ -312,10 +315,11 @@ public sealed class XaiverMachinistPlanner
         if (state.GcdReady)
         {
             if (options.Overheat && state.OverheatActive &&
-                ((aoe && state.AreaOverheatActionReady) || (!aoe && state.SingleTargetOverheatActionReady)))
+                ((aoe && state.AreaOverheatActionReady) || state.SingleTargetOverheatActionReady))
             {
-                gcd = aoe ? XaiverMachinistIntent.ContinueOverheatArea : XaiverMachinistIntent.ContinueOverheatSingleTarget;
-                gcdReason = aoe
+                var useAreaOverheat = aoe && state.AreaOverheatActionReady;
+                gcd = useAreaOverheat ? XaiverMachinistIntent.ContinueOverheatArea : XaiverMachinistIntent.ContinueOverheatSingleTarget;
+                gcdReason = useAreaOverheat
                     ? "Continue the active Overheat sequence with its AoE action."
                     : "Continue the active Overheat sequence with its single-target action.";
             }
@@ -358,11 +362,11 @@ public sealed class XaiverMachinistPlanner
                 ogcdCandidates.Add((XaiverMachinistIntent.UseBarrelStabilizer,
                     "Barrel Stabilizer is ready and its Hypercharged status is not already active."));
             if (options.Overheat && !state.OverheatActive && state.HyperchargeReady &&
-                state.Heat >= options.HyperchargeHeatThreshold)
+                state.Heat >= Math.Max(HyperchargeHeatCost, options.HyperchargeHeatThreshold))
                 ogcdCandidates.Add((XaiverMachinistIntent.ActivateHypercharge,
                     "Heat meets the configured Hypercharge threshold."));
             if (options.AutomatonQueen && state.AutomatonQueenReady &&
-                state.Battery >= options.QueenBatteryThreshold)
+                state.Battery >= Math.Max(QueenBatteryCost, options.QueenBatteryThreshold))
                 ogcdCandidates.Add((XaiverMachinistIntent.DeployAutomatonQueen,
                     "Battery meets the configured Queen deployment threshold."));
             if (state.SingleTargetChargeActionReady &&

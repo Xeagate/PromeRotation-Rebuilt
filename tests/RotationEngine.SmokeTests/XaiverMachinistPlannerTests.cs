@@ -139,9 +139,25 @@ internal static class XaiverMachinistPlannerTests
         if (overheat.GcdIntent != XaiverMachinistIntent.ContinueOverheatSingleTarget)
             throw new Exception("MCH planner did not prioritize an active Overheat sequence.");
 
-        var aoeOverheat = planner.Evaluate(baseline with { TargetCount = 3, OverheatActive = true, AreaOverheatActionReady = true });
+        var aoeOverheat = planner.Evaluate(baseline with
+        {
+            TargetCount = 3,
+            OverheatActive = true,
+            AreaOverheatActionReady = true,
+            SingleTargetOverheatActionReady = true
+        });
         if (aoeOverheat.GcdIntent != XaiverMachinistIntent.ContinueOverheatArea)
             throw new Exception("MCH planner did not select the area Overheat lane.");
+
+        var syncedOverheat = planner.Evaluate(baseline with
+        {
+            TargetCount = 3,
+            OverheatActive = true,
+            SingleTargetOverheatActionReady = true
+        });
+        if (!syncedOverheat.UseAoEMode ||
+            syncedOverheat.GcdIntent != XaiverMachinistIntent.ContinueOverheatSingleTarget)
+            throw new Exception("MCH planner did not fall back to the ready single-target Overheat action.");
 
         var reassemble = planner.Evaluate(baseline with { ReassembleReady = true });
         if (reassemble.GcdIntent != XaiverMachinistIntent.UsePreparedTool ||
@@ -400,6 +416,28 @@ internal static class XaiverMachinistPlannerTests
         }, new XaiverMachinistOptions(Wildfire: false, Overheat: false));
         if (queen.OgcdIntent != XaiverMachinistIntent.DeployAutomatonQueen)
             throw new Exception("MCH planner did not deploy the Queen above its configured battery threshold.");
+
+        var lowThresholds = new XaiverMachinistOptions(
+            HyperchargeHeatThreshold: 10, QueenBatteryThreshold: 10);
+        var belowCosts = baseline with
+        {
+            Heat = 49,
+            Battery = 49,
+            HyperchargeReady = true,
+            AutomatonQueenReady = true,
+            AvailableOgcdSlots = 2
+        };
+        if (planner.Evaluate(belowCosts, lowThresholds).OgcdIntent != XaiverMachinistIntent.None)
+            throw new Exception("MCH planner selected a gauge spender below its resource cost.");
+
+        var atCosts = planner.Evaluate(belowCosts with { Heat = 50, Battery = 50 }, lowThresholds);
+        if (atCosts.OgcdIntent != XaiverMachinistIntent.ActivateHypercharge ||
+            atCosts.AdditionalOgcdIntent != XaiverMachinistIntent.DeployAutomatonQueen)
+            throw new Exception("MCH planner did not allow both gauge spenders at their exact costs.");
+
+        var highThresholds = lowThresholds with { HyperchargeHeatThreshold = 70, QueenBatteryThreshold = 80 };
+        if (planner.Evaluate(belowCosts with { Heat = 69, Battery = 79 }, highThresholds).OgcdIntent != XaiverMachinistIntent.None)
+            throw new Exception("MCH planner ignored configured thresholds above the resource costs.");
 
         var highBattery = planner.Evaluate(baseline with { Battery = 95, AutomatonQueenReady = true }, new XaiverMachinistOptions(Wildfire: false, Overheat: false));
         if (highBattery.OgcdIntent != XaiverMachinistIntent.DeployAutomatonQueen)
