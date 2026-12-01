@@ -1,6 +1,15 @@
 name: Global MCH Data Intake
 
 on:
+  pull_request:
+    paths:
+      - 'tools/global-mch-action-data/**'
+      - '.github/workflows/global-mch-data-intake.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/global-mch-action-data/**'
+      - '.github/workflows/global-mch-data-intake.yml'
   workflow_dispatch:
     inputs:
       schema:
@@ -14,6 +23,7 @@ permissions:
 jobs:
   collect-candidates:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
