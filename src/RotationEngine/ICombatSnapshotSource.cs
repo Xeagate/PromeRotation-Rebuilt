@@ -49,7 +49,19 @@ public static class XaiverSnapshotSourceGuard
         if (maximumAge <= TimeSpan.Zero)
             throw new ArgumentOutOfRangeException(nameof(maximumAge), "Maximum snapshot age must be positive.");
 
-        var result = source.Read();
+        XaiverSnapshotReadResult? result;
+        try
+        {
+            result = source.Read();
+        }
+        catch (Exception)
+        {
+            // Host service failures must not escape into the resolver pipeline.
+            // Do not expose the exception text or retain a partial host snapshot.
+            return new(XaiverSnapshotReadStatus.Invalid, null,
+                "Snapshot source failed to provide a valid observation.");
+        }
+
         if (result is null)
             return new(XaiverSnapshotReadStatus.Invalid, null, "Snapshot source returned no result.");
 
