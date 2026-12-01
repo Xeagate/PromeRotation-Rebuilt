@@ -1,3 +1,13 @@
+## RotationSolverReborn-inspired clean-room validation (2026-12-01)
+- [x] Review upstream LGPL-3.0 license identification, directory layout, job/engine/game-data/IPC separation and contrast with Xaiver's read-only policy.
+- [x] Publish independently authored architecture mapping and explicit gates in [ROTATIONSOLVERREBORN_ALIGNMENT.md](ROTATIONSOLVERREBORN_ALIGNMENT.md).
+- [x] Merge PR #26's MCH level-zero candidate quarantine after CI checks.
+- [ ] Re-run manually dispatched Global MCH Data Intake on merged main; confirm both candidate manifests upload and review all level-zero rows.
+- [ ] Validate current Global patch, data source terms, individual MCH Action/Status identities and adjusted action behavior; do not auto-approve candidate IDs.
+- [ ] Verify Global Dalamud API15 public read-only contracts for cooldowns, charges, statuses, target count, GCD and action adjustment before runtime guidance.
+- [ ] Test MCH single-target/AoE/Overheat, charge recovery, heat/battery limits and level sync with reviewed fixtures.
+- [ ] Manual in-game acceptance of read-only MCH guidance; other jobs remain prototypes until their own fixtures and acceptance gates pass.
+
 # Xaiver Roadmap
 
 ## P0 — Foundation
