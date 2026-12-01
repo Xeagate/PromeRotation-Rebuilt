@@ -79,6 +79,7 @@ while (true)
     var excavatorReady = mode != 4 || AskBool("Excavator 已就緒", targetCount >= 3);
     var fullMetalReady = mode == 4 && AskBool("Full Metal Field 已就緒", false);
     var comboAvailable = mode != 4 || AskBool("Combo 可繼續", true);
+    var areaFillerReady = mode == 2 || (mode == 4 && AskBool("Spread Shot / Scattergun 已就緒", targetCount >= 3));
     var singleChargeReady = mode != 4 || AskBool("單體充能技能已就緒", true);
     var areaChargeReady = mode != 4 || AskBool("範圍充能技能已就緒", true);
     var barrelReady = mode != 4 || AskBool("Barrel Stabilizer 已就緒", true);
@@ -113,7 +114,10 @@ while (true)
         SingleTargetChargeAtCap: singleChargeAtCap,
         AreaChargeAtCap: areaChargeAtCap,
         HyperchargedStatusActive: hyperchargedActive,
-        AvailableOgcdSlots: slots);
+        AvailableOgcdSlots: slots)
+    {
+        AreaFillerReady = areaFillerReady
+    };
 
     var plan = planner.Evaluate(state);
     Console.WriteLine();

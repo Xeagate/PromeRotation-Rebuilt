@@ -21,7 +21,8 @@ public enum XaiverMachinistIntent
     DeployAutomatonQueen,
     UseSingleTargetChargeAction,
     UseAreaChargeAction,
-    UseBarrelStabilizer
+    UseBarrelStabilizer,
+    UseAreaFiller
 }
 
 public sealed record XaiverMachinistState(
@@ -51,7 +52,11 @@ public sealed record XaiverMachinistState(
     bool SingleTargetChargeAtCap = false,
     bool AreaChargeAtCap = false,
     bool HyperchargedStatusActive = false,
-    int AvailableOgcdSlots = 1);
+    int AvailableOgcdSlots = 1)
+{
+    /// <summary>Readiness of the applicable Spread Shot or Scattergun. Null preserves legacy snapshot behavior.</summary>
+    public bool? AreaFillerReady { get; init; }
+}
 
 public sealed record XaiverMachinistOptions(
     bool AutoAoE = true,
@@ -339,10 +344,17 @@ public sealed class XaiverMachinistPlanner
                 gcd = SelectBestTool(state, aoe);
                 if (gcd != XaiverMachinistIntent.None)
                     gcdReason = "Use the highest-priority ready tool for the selected target mode.";
+                else if (aoe && state.AreaFillerReady == true)
+                {
+                    gcd = XaiverMachinistIntent.UseAreaFiller;
+                    gcdReason = "Use the ready level-adjusted AoE filler.";
+                }
                 else if (state.ComboAvailable)
                 {
                     gcd = XaiverMachinistIntent.ContinueCombo;
-                    gcdReason = aoe ? "Continue the AoE combo." : "Continue the single-target combo.";
+                    gcdReason = aoe && state.AreaFillerReady is null
+                        ? "Use the legacy filler readiness signal in AoE mode."
+                        : "Continue the single-target combo.";
                 }
             }
         }
