@@ -84,33 +84,9 @@ public sealed class XaiverPriorityRotation
                 continue;
             }
 
-            if (!TryGetAction(context.Snapshot, rule.ActionId, out var action))
+            if (!XaiverActionReadiness.TryGetRejection(context.Snapshot, rule.ActionId, out var readinessRejection))
             {
-                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is absent from the snapshot."));
-                continue;
-            }
-
-            if (!action.IsUnlocked)
-            {
-                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is not unlocked."));
-                continue;
-            }
-
-            if (!action.IsUsable || (action.MaximumCharges > 0 && action.Charges == 0))
-            {
-                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is not usable or has no remaining charges."));
-                continue;
-            }
-
-            if (action.CooldownRemainingSeconds > 0)
-            {
-                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Action is on cooldown."));
-                continue;
-            }
-
-            if (action.IsGlobalCooldown && context.Snapshot.GlobalCooldownRemainingSeconds > 0)
-            {
-                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, "Global cooldown is not ready."));
+                trace.Add(new XaiverRuleTrace(rule.Name, rule.Priority, false, readinessRejection));
                 continue;
             }
 
@@ -148,21 +124,6 @@ public sealed class XaiverPriorityRotation
             return;
         if (values.Any(pair => string.IsNullOrWhiteSpace(pair.Key) || !double.IsFinite(pair.Value) || pair.Value < 0))
             throw new ArgumentException($"Minimum {label} requirements must have names and finite non-negative values.", nameof(values));
-    }
-
-    private static bool TryGetAction(
-        CombatSnapshot snapshot,
-        uint actionId,
-        out ActionSnapshot action)
-    {
-        if (snapshot.Actions.TryGetValue(actionId, out var found))
-        {
-            action = found;
-            return true;
-        }
-
-        action = null!;
-        return false;
     }
 
     private static bool MeetsMinimums(

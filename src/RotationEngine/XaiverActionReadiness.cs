@@ -13,7 +13,9 @@ public static class XaiverActionReadiness
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        if (!snapshot.Actions.TryGetValue(actionId, out var action))
+        if (actionId == 0)
+            return Reject("Action ID must be non-zero.", out reason);
+        if (snapshot.Actions is null || !snapshot.Actions.TryGetValue(actionId, out var action) || action is null)
             return Reject("Action is absent from the snapshot.", out reason);
         if (action.ActionId != actionId)
             return Reject("Action snapshot ID does not match the requested action.", out reason);
