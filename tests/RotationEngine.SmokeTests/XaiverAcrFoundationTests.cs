@@ -250,6 +250,19 @@ internal static class XaiverAcrFoundationTests
             !emptyChargeEvaluation.Trace[0].Explanation.Contains("charges", StringComparison.OrdinalIgnoreCase))
             throw new Exception("Xaiver priority evaluator accepted an action with zero remaining charges.");
 
+        var malformedActions = fixture with
+        {
+            Actions = new Dictionary<uint, ActionSnapshot>
+            {
+                [0] = new(0, true, true, 0, 1, 1, false),
+                [XaiverSyntheticSnapshots.TestBasicAction] = null!
+            }
+        };
+        if (XaiverActionReadiness.IsReady(malformedActions, 0) ||
+            XaiverActionReadiness.IsReady(malformedActions, XaiverSyntheticSnapshots.TestBasicAction) ||
+            XaiverActionReadiness.IsReady(fixture with { Actions = null! }, XaiverSyntheticSnapshots.TestBasicAction))
+            throw new Exception("Direct action readiness accepted a malformed action entry.");
+
         var enrichedSnapshot = fixture with
         {
             PlayerHpPercent = 35,
