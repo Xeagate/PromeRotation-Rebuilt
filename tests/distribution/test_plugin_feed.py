@@ -1,0 +1,67 @@
+import importlib.util
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import zipfile
+
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "publish-plugin-feed.py"
+SPEC = importlib.util.spec_from_file_location("plugin_feed", SCRIPT)
+feed = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(feed)
+
+
+class PreviewDistribution(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.dist = self.root / "dist"
+        self.dist.mkdir()
+        self.index = self.dist / "repo.json"
+        self.index.write_text(json.dumps([{"InternalName": "XaiverRotation", "AssemblyVersion": "0.1.6.0"}]))
+        self.archive = self.root / "latest.zip"
+
+    def package(self, version="0.1.7.0", api=15, dependency=True, extra=None):
+        with zipfile.ZipFile(self.archive, "w") as z:
+            z.writestr("XaiverRotation.json", json.dumps({"InternalName": "XaiverRotation",
+                "AssemblyVersion": version, "DalamudApiLevel": api, "Description": "Fixture"}))
+            for member in ["XaiverRotation.dll", "XaiverRotation.deps.json"] + (["RotationEngine.dll"] if dependency else []):
+                z.writestr(member, b"fixture")
+            if extra:
+                z.writestr(extra, b"invalid")
+
+    def stage(self):
+        return feed.stage_package(self.archive, self.dist, "a" * 40, "123")
+
+    def test_publish_newer_and_pin_versioned_url(self):
+        self.package()
+        self.assertTrue(self.stage())
+        index, = json.loads(self.index.read_text())
+        out = self.dist / "packages" / "0.1.7.0" / "XaiverRotation.zip"
+        self.assertEqual(out.read_bytes(), self.archive.read_bytes())
+        self.assertTrue(index["DownloadLinkUpdate"].endswith("/0.1.7.0/XaiverRotation.zip"))
+        self.assertEqual(index["DownloadLinkUpdate"], index["DownloadLinkInstall"])
+        proof = json.loads((self.dist / "latest.json").read_text())
+        self.assertEqual(proof["sha256"], hashlib.sha256(out.read_bytes()).hexdigest())
+        self.assertFalse(self.stage())
+
+    def test_never_downgrade(self):
+        self.package(version="0.1.5.9")
+        self.assertFalse(self.stage())
+        self.assertFalse((self.dist / "packages").exists())
+
+    def test_reject_invalid_inputs_without_changing_destination(self):
+        original = self.index.read_bytes()
+        for args in [{"api": 16}, {"dependency": False}, {"version": "bad"}, {"extra": "../oops"}]:
+            with self.subTest(args=args):
+                self.package(**args)
+                with self.assertRaises(ValueError):
+                    self.stage()
+                self.assertEqual(self.index.read_bytes(), original)
+                self.assertFalse((self.dist / "packages").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

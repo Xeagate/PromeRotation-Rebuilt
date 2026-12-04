@@ -2,7 +2,19 @@
 
 XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Other jobs are not part of this batch's native combat rotation. Installing and using third-party plugins remains subject to the game's rules.
 
-## Install the CI ZIP
+## Install once and get updates through Dalamud
+
+In `/xlsettings` → **Experimental → Custom Plugin Repositories**, add and enable:
+
+```text
+https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json
+```
+
+Save, then open `/xlplugins` and look for **XaiverRotation**. If you previously loaded a DLL via **Dev Plugin Locations**, disable and remove that development entry before installing the managed copy. This prevents loading two copies. Use the installer to check for subsequent updates rather than replacing files yourself. Client settings determine whether installation is automatic.
+
+The feed uses immutable versioned ZIPs from green CI, with a source SHA and checksum in [latest.json](https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/latest.json). Only CI pushes to the approved preview branch or `main` can publish, and a new assembly version is required. Dalamud/GitHub may cache the index briefly. This is a custom preview source, not official Dalamud distribution or Global in-game acceptance.
+
+## Install the CI ZIP (fallback)
 
 1. Download the `XaiverRotation-Dalamud-API15` artifact from a successful CI run for the intended commit.
 2. In the artifact, use `XaiverRotation/latest.zip` as the packaged plugin. Unzip it to a dedicated directory, keeping the DLL, manifest and dependencies together. Do not use the outer CI bundle as the plugin archive.

@@ -11,6 +11,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet run --project tests/RotationEngine.SmokeTests
+      - run: python3 -m unittest discover -s tests/distribution
   mch-testbench:
     runs-on: windows-latest
     steps:
@@ -86,3 +87,41 @@ jobs:
       - name: Run Windows verification script
         shell: pwsh
         run: ./scripts/verify.ps1
+  plugin-update-feed:
+    name: Publish verified API 15 package
+    if: github.event_name == 'push' && github.repository == 'Xeagate/XaiverRotation' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dot/plugin-update-feed')
+    needs: [core, mch-testbench, timeline, dalamud-api15, windows-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: xaiver-api15-plugin-feed
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: plugin-dist
+          path: distribution
+      - uses: actions/download-artifact@v4
+        with:
+          name: XaiverRotation-Dalamud-API15
+          path: build
+      - name: Verify package and stage the feed
+        run: |
+          python3 -m unittest discover -s source/tests/distribution
+          python3 source/scripts/publish-plugin-feed.py \
+            --archive build/XaiverRotation/latest.zip \
+            --dist distribution --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
+      - name: Publish package and index together
+        working-directory: distribution
+        run: |
+          git add repo.json latest.json packages
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Publish API 15 preview from ${GITHUB_SHA:0:7}"
+          git push origin HEAD:refs/heads/plugin-dist
