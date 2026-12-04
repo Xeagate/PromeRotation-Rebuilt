@@ -26,13 +26,13 @@ internal static class XaiverNinjaTenChiJinTests
             Tcj.Next(2259, 2261, 2263, true, 0) != 0)
             throw new Exception("Only follow the native single-target or AoE stage; unchanged slots must not cause a duplicate send.");
 
-        if (!Tcj.CanStart(100, false, false, false, 16, 9, 45) ||
-            !Tcj.CanStart(70, false, false, true, 3, 0, null) ||
-            Tcj.CanStart(69, false, false, true, 3, 0, null) ||
-            Tcj.CanStart(100, true, false, true, 3, 9, null) ||
-            Tcj.CanStart(100, false, true, false, 3, 9, 45) ||
-            Tcj.CanStart(100, false, false, true, 21, 9, null) ||
-            Tcj.CanStart(100, false, false, false, 3, 0, 3) ||
+        if (!Tcj.CanStart(100, false, false, false, true, 16, 9, 45) ||
+            !Tcj.CanStart(70, false, false, true, true, 3, 0, null) ||
+            Tcj.CanStart(69, false, false, true, true, 3, 0, null) ||
+            Tcj.CanStart(100, true, false, true, true, 3, 9, null) ||
+            Tcj.CanStart(100, false, true, false, true, 3, 9, 45) ||
+            Tcj.CanStart(100, false, false, true, true, 21, 9, null) ||
+            Tcj.CanStart(100, false, false, false, true, 3, 0, 3) ||
             !Tcj.CanConvertShadowWalker(50, 15, true, 30) ||
             Tcj.CanConvertShadowWalker(51, 15, true, 30) ||
             Tcj.CanConvertShadowWalker(50, 15, true, 8))
