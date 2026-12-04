@@ -172,10 +172,23 @@ public static class XaiverBatteryPlanner
         (window.Phase == XaiverBurstPhase.Ready ||
          (window.SecondsToWindow is > 0 and <= 12 && window.Phase is (XaiverBurstPhase.Preparing or XaiverBurstPhase.Building)));
 
+    public static bool RecastFinishesBeforeNextGcd(float remaining, float secondsUntilGcd) =>
+        float.IsFinite(remaining) && remaining >= 0 &&
+        float.IsFinite(secondsUntilGcd) && secondsUntilGcd is > 0 and <= 5 &&
+        remaining <= secondsUntilGcd;
+
+    // A real overcap is separate from spending speculatively to align the next window.
+    // Inside the final setup, let the known +20 finish a 90 Battery Queen at 100 first.
+    public static bool ShouldSpendBeforeOverflow(XaiverBurstForecast window, int observedBattery,
+        XaiverBatteryPlan plan) =>
+        plan.FirstOverflow > 0 && (observedBattery == 100 ||
+            observedBattery == 90 && window.Phase is not (XaiverBurstPhase.Ready or XaiverBurstPhase.Active) &&
+            window.SecondsToWindow is not (>= 0 and <= 12));
+
     public static bool QueenTakesNextLegalWeave(XaiverBurstForecast window, int observedBattery,
         XaiverBatteryPlan plan) =>
+        ShouldSpendBeforeOverflow(window, observedBattery, plan) ||
         IsOddMinuteQueen(window, observedBattery, plan) ||
         observedBattery == 100 && (window.Phase is XaiverBurstPhase.Ready or XaiverBurstPhase.Active ||
-            window.Phase == XaiverBurstPhase.Preparing && window.SecondsToWindow is > 0 and <= 6 ||
-            plan.FirstOverflow > 0 && (plan.CanRebuild || !plan.HasForecast));
+            window.Phase == XaiverBurstPhase.Preparing && window.SecondsToWindow is > 0 and <= 6);
 }

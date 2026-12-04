@@ -17,7 +17,7 @@ internal static class XaiverBatteryPlannerTests
             XaiverBatteryPlanner.IsOddMinuteQueen(odd, 90, unsafeShort) ||
             XaiverBatteryPlanner.IsOddMinuteQueen(XaiverBurstWindow.Forecast(37, 0), 90, safe) ||
             unsafeShort.CanRebuild || unsafeShort.FirstOverflow != 20 ||
-            XaiverBatteryPlanner.QueenTakesNextLegalWeave(XaiverBurstWindow.Forecast(28, 0), 100, unsafeShort) ||
+            !XaiverBatteryPlanner.QueenTakesNextLegalWeave(XaiverBurstWindow.Forecast(28, 0), 100, unsafeShort) ||
             !XaiverBatteryPlanner.QueenTakesNextLegalWeave(active, 100, unsafeShort) ||
             XaiverBatteryPlanner.QueenTakesNextLegalWeave(active, 90, unsafeShort) ||
             !XaiverBatteryPlanner.QueenTakesNextLegalWeave(XaiverBurstWindow.Forecast(null, 0), 100, unknown) ||
@@ -25,6 +25,26 @@ internal static class XaiverBatteryPlannerTests
             XaiverBatteryPlanner.ShouldFillBeforeQueen(XaiverBurstWindow.Forecast(28, 0), 90) ||
             XaiverBatteryPlanner.ShouldFillBeforeQueen(XaiverBurstWindow.Forecast(10, 0), 100))
             throw new Exception("MCH 90/100 timing, overflow, or measured refill scenarios regressed.");
+        // The live report: 90 now, a +20 GCD next, and the refill forecast can't reach 100.
+        var ninetyPlusTwenty = unsafeShort with { FirstOverflow = 10 };
+        var ninetyPlusTen = unsafeShort with { FirstOverflow = 0 };
+        var far = XaiverBurstWindow.Forecast(28, 0);
+        var near = XaiverBurstWindow.Forecast(9, 0);
+        var missingClock = XaiverBurstWindow.Forecast(null, 0);
+        if (!XaiverBatteryPlanner.QueenTakesNextLegalWeave(far, 90, ninetyPlusTwenty) ||
+            !XaiverBatteryPlanner.QueenTakesNextLegalWeave(missingClock, 90, ninetyPlusTwenty) ||
+            XaiverBatteryPlanner.QueenTakesNextLegalWeave(far, 90, ninetyPlusTen) ||
+            XaiverBatteryPlanner.QueenTakesNextLegalWeave(near, 90, ninetyPlusTwenty) ||
+            XaiverBatteryPlanner.QueenTakesNextLegalWeave(active, 90, ninetyPlusTwenty) ||
+            !XaiverBatteryPlanner.QueenTakesNextLegalWeave(near, 100, unsafeShort))
+            throw new Exception("Known overcap must take the next weave without discarding an imminent 100-Battery window.");
+
+        if (!XaiverBatteryPlanner.RecastFinishesBeforeNextGcd(.6f, 1.1f) ||
+            XaiverBatteryPlanner.RecastFinishesBeforeNextGcd(1.2f, 1.1f) ||
+            XaiverBatteryPlanner.RecastFinishesBeforeNextGcd(float.NaN, 1.1f) ||
+            XaiverBatteryPlanner.RecastFinishesBeforeNextGcd(.1f, 0))
+            throw new Exception("Only predict a tool when its real recast ends by the next GCD.");
+
         var sustained = new XaiverBatteryInputs(120, 2.5f, 0, 0, 0, 0, true, 0, true, 0, 0, 0);
         var eight = XaiverBatteryPlanner.ForecastHorizon(sustained, 0);
         if (!eight.Known || eight.Windows != 8 || eight.FullWindows != 8 ||

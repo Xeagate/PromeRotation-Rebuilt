@@ -223,7 +223,7 @@ internal sealed class MachinistAutoRotation
         if (!opening || gauge.IsOverheated || wildfireRemaining > 0)
             openerStep = XaiverMachinistOpener.Done;
         if (queenPendingUntil != 0 && gauge.IsRobotActive) queenPendingUntil = 0;
-        if (gauge.Battery < 100)
+        if (gauge.Battery < 90)
         {
             postponedBatteryTool = false;
             queenNote = "";
@@ -236,12 +236,14 @@ internal sealed class MachinistAutoRotation
         var currentElapsed = gcdActive ? manager->GetRecastTimeElapsed(ActionType.Action, adjustedSplit) : 0;
         var fillBeforeQueen = level >= 80 && !opening && !gauge.IsOverheated && !fullMetalNow &&
             XaiverBatteryPlanner.ShouldFillBeforeQueen(robotWindow, gauge.Battery);
-        nextBatteryGain = EstimateNextBatteryGain(manager, level, gauge.IsOverheated, fullMetalNow, fillBeforeQueen);
+        var nextGcd = Math.Max(0, currentCycle - currentElapsed);
+        nextBatteryGain = EstimateNextBatteryGain(manager, level, gauge.IsOverheated, fullMetalNow,
+            nextGcd, fillBeforeQueen);
         var horizonDue = level >= 80 && now >= nextBatteryHorizonCheck;
         if (gauge.Battery >= 80 || horizonDue)
         {
             var input = ReadBatteryInputs(manager, gauge, level, robotWindow, gcdSeconds,
-                Math.Max(0, currentCycle - currentElapsed), nextBatteryGain);
+                nextGcd, nextBatteryGain);
             batteryPlan = gauge.Battery >= 80 ? XaiverBatteryPlanner.Forecast(input) : default;
             if (horizonDue)
             {
@@ -278,7 +280,9 @@ internal sealed class MachinistAutoRotation
                 BurstStatus += "・保留電量給兩分鐘女王";
             if (gauge.Battery >= 90 && batteryPlan.HasForecast && robotWindow.Phase == XaiverBurstPhase.Building)
                 BurstStatus += $"・現在派出後預估回 {batteryPlan.RebuildBattery}/100 電";
-            if (gauge.Battery == 100 && queenNote.Length > 0)
+            if (gauge.Battery >= 90 && nextBatteryGain > 0)
+                BurstStatus += $"・下一個技能預估 +{nextBatteryGain} 電";
+            if (gauge.Battery >= 90 && queenNote.Length > 0)
                 BurstStatus += $"・{queenNote}";
             if (batteryHorizon.Known && batteryHorizon.Windows > 0)
                 BurstStatus += $"・至16分預估滿電 {batteryHorizon.FullWindows}/{batteryHorizon.Windows} 輪";
@@ -330,7 +334,8 @@ internal sealed class MachinistAutoRotation
         }
         // If the known next GCD would spill, a ready non-generator can create one more
         // weave opportunity. Never delay damage repeatedly or override a disabled Queen.
-        if (level >= 80 && gauge.Battery == 100 && nextBatteryGain > 0 && !postponedBatteryTool &&
+        if (level >= 80 && !gauge.IsRobotActive && now >= queenPendingUntil && !postponedBatteryTool &&
+            XaiverBatteryPlanner.ShouldSpendBeforeOverflow(robotWindow, gauge.Battery, batteryPlan) &&
             openerStep == XaiverMachinistOpener.Done &&
             ResolveAction(manager, "Rook Autoturret", "Automaton Queen", QueenRow) != 0 &&
             ((level >= 58 && TryUse(manager, "Drill", "Drill", targetId, charged: level >= 94)) ||
@@ -463,9 +468,11 @@ internal sealed class MachinistAutoRotation
         return true;
     }
 
-    private unsafe bool IsSawReadyForNextGcd(ActionManager* manager, int level, XaiverMachinistSawForm wanted) =>
+    private unsafe bool IsSawReadyForNextGcd(ActionManager* manager, int level, XaiverMachinistSawForm wanted,
+        float secondsUntilGcd = 0) =>
         ReadSawForm(manager, level) == wanted && IsToolReady(manager, "Chain Saw", "Excavator",
-            requiredRow: wanted == XaiverMachinistSawForm.Excavator ? ExcavatorRow : ChainSawRow);
+            requiredRow: wanted == XaiverMachinistSawForm.Excavator ? ExcavatorRow : ChainSawRow,
+            secondsUntilGcd: secondsUntilGcd);
 
     private unsafe bool TryWeave(ActionManager* manager, MCHGauge gauge, int level,
         float remaining, long now, float wildfireRemaining, bool freeHypercharge, bool fullMetalReady, bool reassembled,
@@ -686,30 +693,30 @@ internal sealed class MachinistAutoRotation
     }
 
     private unsafe int EstimateNextBatteryGain(ActionManager* manager, int level, bool overheated, bool fullMetalReady,
-        bool preferBattery = false)
+        float secondsUntilGcd, bool preferBattery = false)
     {
         if (XaiverMachinistLivePolicy.IsExcavatorExpiring(excavatorRemaining, overheated) &&
-            IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator))
+            IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator, secondsUntilGcd))
             return 20;
         if (overheated || fullMetalReady) return 0;
         if (openerStep == XaiverMachinistOpener.Drill) return 0;
-        if ((AreaMode || preferBattery) && (IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator) ||
-            IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.ChainSaw)))
+        if ((AreaMode || preferBattery) && (IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator, secondsUntilGcd) ||
+            IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.ChainSaw, secondsUntilGcd)))
             return 20;
-        if (IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator) ||
-            IsToolReady(manager, "Hot Shot", "Air Anchor"))
+        if (IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator, secondsUntilGcd) ||
+            IsToolReady(manager, "Hot Shot", "Air Anchor", secondsUntilGcd: secondsUntilGcd))
             return 20;
         if (level >= 94 && skills.TryGetValue("Drill", out var drill) && manager->GetCurrentCharges(drill) >= 2 &&
             IsToolReady(manager, "Drill", "Drill", charged: true))
             return 0;
-        if (IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.ChainSaw))
+        if (IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.ChainSaw, secondsUntilGcd))
             return 20;
-        if (level >= 58 && IsToolReady(manager, "Drill", "Drill", charged: level >= 94))
+        if (level >= 58 && IsToolReady(manager, "Drill", "Drill", charged: level >= 94, secondsUntilGcd: secondsUntilGcd))
             return 0;
         if (AreaMode) return 0;
         return level >= 26 && manager->Combo.Timer > 0 &&
             (manager->Combo.Action == skills["Slug Shot"] || manager->Combo.Action == skills["Heated Slug Shot"]) &&
-            IsToolReady(manager, "Clean Shot", "Heated Clean Shot") ? 10 : 0;
+            IsToolReady(manager, "Clean Shot", "Heated Clean Shot", secondsUntilGcd: secondsUntilGcd) ? 10 : 0;
     }
 
     private unsafe float? ReadEnabledRecast(ActionManager* manager, string skill)
@@ -730,7 +737,7 @@ internal sealed class MachinistAutoRotation
         (level >= 58 && IsToolReady(manager, "Drill", "Drill", charged: level >= 94));
 
     private unsafe bool IsToolReady(ActionManager* manager, string baseName, string upgradeName,
-        bool charged = false, uint requiredRow = 0)
+        bool charged = false, uint requiredRow = 0, float secondsUntilGcd = 0)
     {
         var action = ResolveAction(manager, baseName, upgradeName, requiredRow);
         if (action == 0 || manager->GetActionStatus(ActionType.Action, action, targetId, false) != 0)
@@ -744,16 +751,18 @@ internal sealed class MachinistAutoRotation
         var gcdGroup = manager->GetRecastGroup((int)ActionType.Action,
             manager->GetAdjustedActionId(skills["Split Shot"]));
         return gcdGroup >= 0 &&
-            IsToolGroupReady(manager, manager->GetRecastGroup((int)ActionType.Action, action), gcdGroup) &&
-            IsToolGroupReady(manager, manager->GetAdditionalRecastGroup(ActionType.Action, action), gcdGroup);
+            IsToolGroupReady(manager, manager->GetRecastGroup((int)ActionType.Action, action), gcdGroup, secondsUntilGcd) &&
+            IsToolGroupReady(manager, manager->GetAdditionalRecastGroup(ActionType.Action, action), gcdGroup, secondsUntilGcd);
     }
 
-    private static unsafe bool IsToolGroupReady(ActionManager* manager, int group, int gcdGroup)
+    private static unsafe bool IsToolGroupReady(ActionManager* manager, int group, int gcdGroup,
+        float secondsUntilGcd)
     {
         if (group < 0 || group == gcdGroup)
             return true;
         var recast = manager->GetRecastGroupDetail(group);
-        return recast != null && !recast->IsActive;
+        return recast != null && (!recast->IsActive ||
+            XaiverBatteryPlanner.RecastFinishesBeforeNextGcd(recast->Total - recast->Elapsed, secondsUntilGcd));
     }
 
     private unsafe bool TryUse(ActionManager* manager, string baseName, string upgradeName, ulong target,

@@ -97,3 +97,9 @@
 - 機工電量規劃可往後看至 **16 分鐘**，涵蓋名目第 2、4、6、8、10、12、14、16 分鐘的八輪滿電女王。以實際首次野火與每輪冷卻重新定位；如果後續野火漂移，估算一起調整，不會為了整點強放。16 分鐘上限只限制長程預測，單輪實時循環不會到點停止。
 - 逐 GCD 模擬工具冷卻、連段、是否能用掘進機與滿電派出後的回補。每輪評估兵器可用時序；一分鐘 90 電只在預估下一輪可補滿時派，未滿的窗口不假設已成功叫出。狀態提示可看到餘下窗口的預估滿電輪數。新增八輪、漂移、停手／未知資料回歸。
 - 同一更新包含 0.1.54 的雙排懸浮窗、收合模式與控制，以及 0.1.53 的部隊狀態顯示修正。國際服仍待遊戲內實測。
+
+## 0.1.58 機工士電量
+
+- 90 電遇到下一招預計 +20 時，會在一般時段把女王提到下一個合法插技位，不再要求預測能在爆發前回滿。90 電遇到 +10 則不是溢出。偶數爆發前 12 秒以及野火就緒／生效時，先讓加電招蓄到 100，再派滿電女王；已經 100 又遇到確定加電則直接優先派。
+- 估算下一個 GCD 時會錨定實際武器技剩餘時間，檢查空氣錨、迴轉飛鋸及掘進機的獨立冷卻能否及時結束。技能停用、女王已在場及遊戲原生限制仍會阻止施放。
+- 對照 [The Balance](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/#generalized-battery-usage) 的開場／偶數窗口、[RSR](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs#L572-L622) 的下一個 GCD 防溢出，以及 [PromeRotation 生態的 MirukuACR-TC](https://github.com/MilkVio/MirukuACR-TC/blob/3a4f9299474e658e6a80b67cfb11036b9bca789e/MilkVio/DPS/Machinist/Action/OffGcd/%E6%9C%BA%E5%99%A8%E4%BA%BAOffGcd.cs) 的 90 電判斷。三者不是完全相同的固定時間表。
