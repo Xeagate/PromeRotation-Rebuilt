@@ -54,7 +54,7 @@ public static class XaiverMachinistLivePolicy
         level >= 35 && !overheated && heat is >= 0 and <= 100 && (heat >= 50 || freeHypercharge);
 
     public static bool CanUseBarrel(int level, int heat, bool overheated, bool freeHypercharge, bool fullMetalReady) =>
-        level >= 66 && heat is >= 0 and <= 50 && !overheated && !freeHypercharge && !fullMetalReady;
+        level >= 66 && heat is >= 0 and <= 100 && !overheated && !freeHypercharge && !fullMetalReady;
 
     public static bool CanUseFullMetal(int level, bool fullMetalReady, bool overheated) =>
         level >= 100 && fullMetalReady && !overheated;
@@ -128,6 +128,61 @@ public static class XaiverMachinistLivePolicy
 
     public static bool IsExcavatorExpiring(float remaining, bool shortCycle) =>
         float.IsFinite(remaining) && remaining > 0 && remaining <= (shortCycle ? 1.75f : 3f);
+
+    /// <summary>Uses only enabled tool cooldown estimates; future combo uptime is deliberately not assumed.</summary>
+    public static int ProjectBatteryBeforeBurst(float? airAnchorReady, float? chainSawReady, bool haveExcavator, float seconds)
+    {
+        if (!float.IsFinite(seconds) || seconds is < 0 or > 120) return 0;
+        return Math.Min(100, 20 * ToolUses(airAnchorReady, 40, seconds) +
+            (haveExcavator ? 40 : 20) * ToolUses(chainSawReady, 60, seconds));
+
+        static int ToolUses(float? ready, float recast, float horizon) =>
+            ready is float r && float.IsFinite(r) && r >= 0 && r + 5 <= horizon
+                ? 1 + (int)MathF.Floor((horizon - 5 - r) / recast) : 0;
+    }
+
+    public static bool ShouldDeployQueen(XaiverBurstForecast burst, int battery, bool openingAfterExcavator,
+        float observedPartyBuffSeconds, int conservativeRebuild, bool openingPhase)
+    {
+        if (battery is < 50 or > 100) return false;
+        var observedBuff = float.IsFinite(observedPartyBuffSeconds) && observedPartyBuffSeconds >= 7;
+        if (openingPhase && openingAfterExcavator && battery >= 60 &&
+            (observedBuff || burst.Phase is XaiverBurstPhase.Ready or XaiverBurstPhase.Active))
+            return true;
+        // No 80/90-Battery fallback at a recurring window. Wait for actual gauge confirmation.
+        if (battery != 100) return false;
+        if (burst.Phase is XaiverBurstPhase.Active or XaiverBurstPhase.Ready)
+            return true;
+        if (burst.Phase == XaiverBurstPhase.Preparing)
+            return burst.SecondsToWindow is > 0 and <= 6;
+        if (burst.Phase == XaiverBurstPhase.Unknown) return observedBuff || conservativeRebuild >= 100;
+        return burst.SecondsToWindow is >= 60 && conservativeRebuild >= 100;
+    }
+
+    public static bool ShouldReserveHypercharge(XaiverBurstForecast burst, int heat,
+        float freeHeatSeconds, int nextHeatGain)
+    {
+        if (burst.Phase is not (XaiverBurstPhase.Preparing or XaiverBurstPhase.Building) ||
+            burst.SecondsToWindow is not float time || time is <= 0 or > 12 ||
+            heat is < 0 or > 100 || nextHeatGain is < 0 or > 10)
+            return false;
+
+        // A free charge can be banked only if the actual buff lasts until the setup.
+        if (float.IsFinite(freeHeatSeconds) && freeHeatSeconds > 0)
+            return freeHeatSeconds >= time + .5f;
+        // A paid spend near the window leaves the next paid use short unless Heat is already full.
+        return heat < 100 || nextHeatGain == 0;
+    }
+
+    public static bool MayUseFullMetalInWindow(XaiverBurstForecast wildfire, float fullMetalSeconds,
+        float nativeWildfireSeconds, bool canPair)
+    {
+        if (!float.IsFinite(fullMetalSeconds) || fullMetalSeconds <= 0) return false;
+        if (!canPair || fullMetalSeconds <= 3 || nativeWildfireSeconds > 0) return true;
+        // With Wildfire enabled and close, wait for the actual debuff rather than assuming send success.
+        return wildfire.Phase != XaiverBurstPhase.Ready &&
+            (wildfire.Phase != XaiverBurstPhase.Preparing || wildfire.SecondsToWindow is > 5);
+    }
 
     public static bool PreferAreaOverheat(bool areaMode, int level) => areaMode && level >= 52;
     public static bool PreferAreaFiller(bool areaMode, int level) => areaMode && level >= 18;

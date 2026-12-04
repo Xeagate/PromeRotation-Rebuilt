@@ -128,6 +128,37 @@ internal static class XaiverMachinistLivePolicyTests
             !XaiverMachinistLivePolicy.IsExcavatorExpiring(1.5f, true))
             throw new Exception("MCH Chain Saw sync, observed Excavator form, confirmation or expiry regressed.");
 
+        var nearQueen = XaiverBurstWindow.Forecast(4, 0);
+        var tooEarly = XaiverBurstWindow.Forecast(7, 0);
+        var middle = XaiverBurstWindow.Forecast(43, 0);
+        if (XaiverMachinistLivePolicy.ShouldDeployQueen(nearQueen, 80, false, 15, 100, false) ||
+            XaiverMachinistLivePolicy.ShouldDeployQueen(ongoing, 90, true, 15, 100, false) ||
+            !XaiverMachinistLivePolicy.ShouldDeployQueen(nearQueen, 100, false, 0, 0, false) ||
+            XaiverMachinistLivePolicy.ShouldDeployQueen(tooEarly, 100, false, 0, 0, false) ||
+            !XaiverMachinistLivePolicy.ShouldDeployQueen(ongoing, 100, false, 0, 0, false) ||
+            !XaiverMachinistLivePolicy.ShouldDeployQueen(ongoing, 60, true, 0, 0, true) ||
+            XaiverMachinistLivePolicy.ShouldDeployQueen(ongoing, 60, false, 0, 0, true) ||
+            XaiverMachinistLivePolicy.ShouldDeployQueen(middle, 100, false, 12, 100, false) ||
+            !XaiverMachinistLivePolicy.ShouldDeployQueen(XaiverBurstWindow.Forecast(90, 0), 100, false, 0, 100, false) ||
+            XaiverMachinistLivePolicy.ProjectBatteryBeforeBurst(3, 8, true, 40) != 60 ||
+            XaiverMachinistLivePolicy.ProjectBatteryBeforeBurst(null, 8, false, 40) != 20 ||
+            XaiverMachinistLivePolicy.ProjectBatteryBeforeBurst(float.NaN, null, true, 95) != 0 ||
+            XaiverMachinistLivePolicy.ProjectBatteryBeforeBurst(0, 0, true, 90) != 100)
+            throw new Exception("MCH recurring Queen must use observed 100 Battery with a separate opener exception.");
+
+        if (!XaiverMachinistLivePolicy.ShouldReserveHypercharge(XaiverBurstWindow.Forecast(10, 0), 90, 0, 5) ||
+            XaiverMachinistLivePolicy.ShouldReserveHypercharge(nearQueen, 100, 0, 5) ||
+            !XaiverMachinistLivePolicy.ShouldReserveHypercharge(nearQueen, 100, 0, 0) ||
+            XaiverMachinistLivePolicy.ShouldReserveHypercharge(nearQueen, 40, 1.5f, 5) ||
+            !XaiverMachinistLivePolicy.ShouldReserveHypercharge(nearQueen, 40, 8, 5) ||
+            XaiverMachinistLivePolicy.ShouldReserveHypercharge(invalid, 90, 0, 5) ||
+            !XaiverMachinistLivePolicy.CanUseBarrel(100, 95, false, false, false) ||
+            XaiverMachinistLivePolicy.MayUseFullMetalInWindow(firstPull, 21, 0, true) ||
+            !XaiverMachinistLivePolicy.MayUseFullMetalInWindow(firstPull, 2.9f, 0, true) ||
+            !XaiverMachinistLivePolicy.MayUseFullMetalInWindow(ongoing, 21, 8, true) ||
+            !XaiverMachinistLivePolicy.MayUseFullMetalInWindow(invalid, 21, 0, true))
+            throw new Exception("MCH Heat banking and Full Metal/Wildfire confirmation regressed.");
+
         if (XaiverMachinistLivePolicy.PreferAreaFiller(true, 17) ||
             !XaiverMachinistLivePolicy.PreferAreaFiller(true, 18) ||
             XaiverMachinistLivePolicy.PreferAreaFiller(false, 100) ||
