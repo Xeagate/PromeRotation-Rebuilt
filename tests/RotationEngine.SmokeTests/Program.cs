@@ -56,6 +56,26 @@ foreach (var caster in new[] { "BLM", "SMN", "RDM", "PCT" })
         normal.MovingDuringCast || normal.TimerExpired)
         throw new Exception("Caster normal state regression: " + caster);
 }
+foreach (var invalidRoleInput in new Action[]
+{
+    () => XaiverHealerDiagnostics.Inspect("WHM", new[] { double.NaN }, 60, 0, 3, 0, 0),
+    () => XaiverHealerDiagnostics.Inspect("SCH", new[] { 101.0 }, 60, 0, 3, 0, 0),
+    () => XaiverHealerDiagnostics.Inspect("AST", Array.Empty<double>(), 60, 4, 3, 0, 0),
+    () => XaiverHealerDiagnostics.Inspect("SGE", Array.Empty<double>(), 60, 0, 3, -1, 0),
+    () => XaiverMeleeDiagnostics.Inspect("MNK", double.NaN, 100, 0, 0, 0, 3),
+    () => XaiverMeleeDiagnostics.Inspect("DRG", 101, 100, 0, 0, 0, 3),
+    () => XaiverMeleeDiagnostics.Inspect("NIN", 0, 100, 0, 0, 0, 0),
+    () => XaiverCasterDiagnostics.Inspect("BLM", 0, 100, -1, 0, false, 0, 0),
+    () => XaiverCasterDiagnostics.Inspect("SMN", 0, 100, 0, 0, false, double.PositiveInfinity, 0),
+    () => XaiverCasterDiagnostics.Inspect("RDM", 101, 100, 0, 0, false, 0, 0),
+    () => XaiverCasterDiagnostics.Inspect("PCT", 0, 100, 0, 0, false, 0, -1)
+})
+{
+    var rejected = false;
+    try { invalidRoleInput(); }
+    catch (ArgumentException) { rejected = true; }
+    if (!rejected) throw new Exception("Invalid role diagnostic input was accepted.");
+}
 XaiverRangedDiagnosticsTests.Run();
 foreach (var tank in new[] { "PLD", "WAR", "DRK", "GNB" })
 {

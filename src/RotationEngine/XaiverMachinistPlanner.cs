@@ -21,7 +21,8 @@ public enum XaiverMachinistIntent
     DeployAutomatonQueen,
     UseSingleTargetChargeAction,
     UseAreaChargeAction,
-    UseBarrelStabilizer
+    UseBarrelStabilizer,
+    UseAreaFiller
 }
 
 public sealed record XaiverMachinistState(
@@ -51,7 +52,11 @@ public sealed record XaiverMachinistState(
     bool SingleTargetChargeAtCap = false,
     bool AreaChargeAtCap = false,
     bool HyperchargedStatusActive = false,
-    int AvailableOgcdSlots = 1);
+    int AvailableOgcdSlots = 1)
+{
+    /// <summary>Readiness of the applicable Spread Shot or Scattergun. Null preserves legacy snapshot behavior.</summary>
+    public bool? AreaFillerReady { get; init; }
+}
 
 public sealed record XaiverMachinistOptions(
     bool AutoAoE = true,
@@ -109,6 +114,9 @@ public sealed record XaiverMachinistIntegratedProjectionResult(
 /// </summary>
 public sealed class XaiverMachinistPlanner
 {
+    private const double HyperchargeHeatCost = 50;
+    private const double QueenBatteryCost = 50;
+
     /// <summary>
     /// Evaluates the planner using charge availability from an authoritative,
     /// level-adjusted cooldown snapshot instead of caller-supplied charge flags.
@@ -312,10 +320,11 @@ public sealed class XaiverMachinistPlanner
         if (state.GcdReady)
         {
             if (options.Overheat && state.OverheatActive &&
-                ((aoe && state.AreaOverheatActionReady) || (!aoe && state.SingleTargetOverheatActionReady)))
+                ((aoe && state.AreaOverheatActionReady) || state.SingleTargetOverheatActionReady))
             {
-                gcd = aoe ? XaiverMachinistIntent.ContinueOverheatArea : XaiverMachinistIntent.ContinueOverheatSingleTarget;
-                gcdReason = aoe
+                var useAreaOverheat = aoe && state.AreaOverheatActionReady;
+                gcd = useAreaOverheat ? XaiverMachinistIntent.ContinueOverheatArea : XaiverMachinistIntent.ContinueOverheatSingleTarget;
+                gcdReason = useAreaOverheat
                     ? "Continue the active Overheat sequence with its AoE action."
                     : "Continue the active Overheat sequence with its single-target action.";
             }
@@ -335,10 +344,17 @@ public sealed class XaiverMachinistPlanner
                 gcd = SelectBestTool(state, aoe);
                 if (gcd != XaiverMachinistIntent.None)
                     gcdReason = "Use the highest-priority ready tool for the selected target mode.";
+                else if (aoe && state.AreaFillerReady == true)
+                {
+                    gcd = XaiverMachinistIntent.UseAreaFiller;
+                    gcdReason = "Use the ready level-adjusted AoE filler.";
+                }
                 else if (state.ComboAvailable)
                 {
                     gcd = XaiverMachinistIntent.ContinueCombo;
-                    gcdReason = aoe ? "Continue the AoE combo." : "Continue the single-target combo.";
+                    gcdReason = aoe && state.AreaFillerReady is null
+                        ? "Use the legacy filler readiness signal in AoE mode."
+                        : "Continue the single-target combo.";
                 }
             }
         }
@@ -358,11 +374,11 @@ public sealed class XaiverMachinistPlanner
                 ogcdCandidates.Add((XaiverMachinistIntent.UseBarrelStabilizer,
                     "Barrel Stabilizer is ready and its Hypercharged status is not already active."));
             if (options.Overheat && !state.OverheatActive && state.HyperchargeReady &&
-                state.Heat >= options.HyperchargeHeatThreshold)
+                state.Heat >= Math.Max(HyperchargeHeatCost, options.HyperchargeHeatThreshold))
                 ogcdCandidates.Add((XaiverMachinistIntent.ActivateHypercharge,
                     "Heat meets the configured Hypercharge threshold."));
             if (options.AutomatonQueen && state.AutomatonQueenReady &&
-                state.Battery >= options.QueenBatteryThreshold)
+                state.Battery >= Math.Max(QueenBatteryCost, options.QueenBatteryThreshold))
                 ogcdCandidates.Add((XaiverMachinistIntent.DeployAutomatonQueen,
                     "Battery meets the configured Queen deployment threshold."));
             if (state.SingleTargetChargeActionReady &&

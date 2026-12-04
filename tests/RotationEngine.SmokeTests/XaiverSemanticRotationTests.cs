@@ -46,6 +46,32 @@ internal static class XaiverSemanticRotationTests
             aoe.SecondOffGcd != XaiverMachinistIntent.None)
             throw new Exception("AoE/Overheat routing or weave guard failed.");
 
+        var fillerState = state with
+        {
+            TargetCount = 3,
+            DrillReady = false,
+            ComboAvailable = false,
+            AreaFillerReady = true
+        };
+        var areaFiller = rotation.Evaluate(fillerState);
+        if (!areaFiller.UseAoE || areaFiller.Gcd != XaiverMachinistIntent.UseAreaFiller ||
+            areaFiller.Decisions[0].Intent != areaFiller.Gcd || !areaFiller.Decisions[0].Selected)
+            throw new Exception("A ready AoE filler did not reach the semantic GCD lane.");
+
+        var fallback = rotation.Evaluate(fillerState with { AreaFillerReady = false, ComboAvailable = true });
+        if (fallback.Gcd != XaiverMachinistIntent.ContinueCombo ||
+            fallback.Decisions[0].Reason != "Continue the single-target combo.")
+            throw new Exception("Unavailable AoE filler did not fall back to the ready single-target combo.");
+
+        if (rotation.Evaluate(fillerState with { AreaFillerReady = false }).Gcd != XaiverMachinistIntent.None ||
+            rotation.Evaluate(fillerState with { TargetCount = 1 }).Gcd != XaiverMachinistIntent.None ||
+            rotation.Evaluate(fillerState with { GcdReady = false }).Gcd != XaiverMachinistIntent.None)
+            throw new Exception("AoE filler bypassed readiness, target mode, or GCD gating.");
+
+        if (rotation.Evaluate(fillerState with { DrillReady = true }).Gcd != XaiverMachinistIntent.UsePreparedTool ||
+            rotation.Evaluate(fillerState with { AreaFillerReady = null, ComboAvailable = true }).Gcd != XaiverMachinistIntent.ContinueCombo)
+            throw new Exception("AoE filler changed tool priority or legacy filler behavior.");
+
         var noTarget = rotation.Evaluate(state with { HasTarget = false, TargetCount = 0 });
         if (noTarget.Gcd != XaiverMachinistIntent.None ||
             noTarget.FirstOffGcd != XaiverMachinistIntent.None ||
