@@ -1,0 +1,83 @@
+using PromeRotation.Rebuilt.Engine;
+
+namespace Xaiver.Dalamud;
+
+/// <summary>One explicit PvE session at a time; job implementations never choose a new target.</summary>
+internal sealed class CombatAutoRotation
+{
+    private readonly MachinistAutoRotation machinist = new();
+    private readonly TankAutoRotation tank = new();
+    private XaiverAutoRun session;
+    private bool area;
+    private string status = "關閉";
+
+    public bool IsRunning => session.IsValid;
+    public bool AreaMode => area;
+    public uint ActiveJob => session.Job;
+    public string Status => IsRunning ? (session.Job == 31 ? machinist.Status : tank.Status) : status;
+
+    public void Start(bool areaMode)
+    {
+        if (IsRunning)
+            return;
+        if (!TankAutoRotation.TryObserve(out var candidate, out _, out _))
+        {
+            status = "請以支援的職業進入 PvE 戰鬥並選取可攻擊的目標。";
+            return;
+        }
+        if (XaiverRoleLab.Find(candidate.Job).Capability != XaiverJobCapability.ManualStart)
+        {
+            status = "這個職業尚未支援自動循環。";
+            return;
+        }
+
+        area = areaMode;
+        if (candidate.Job == 31)
+        {
+            machinist.Start(areaMode);
+            if (!machinist.IsRunning)
+            {
+                status = machinist.Status;
+                return;
+            }
+        }
+        else if (!tank.Start(candidate.Job, areaMode))
+        {
+            status = tank.Status;
+            return;
+        }
+        session = candidate;
+    }
+
+    public void Stop(string reason = "關閉")
+    {
+        session = default;
+        machinist.Stop(reason);
+        tank.Stop(reason);
+        status = reason;
+    }
+
+    public void Update()
+    {
+        if (!IsRunning)
+            return;
+        // TryObserve rejects PvP, missing actor/target, and out-of-combat conditions.
+        if (!TankAutoRotation.TryObserve(out var current, out var actor, out var target) ||
+            !session.CanContinue(current, true, false, true))
+        {
+            Stop("角色、目標、區域或戰鬥狀態已變更，自動循環已停止。");
+            return;
+        }
+
+        if (session.Job == 31)
+        {
+            machinist.Update();
+            if (!machinist.IsRunning)
+                Stop(machinist.Status);
+        }
+        else
+        {
+            tank.Update(actor!, target!);
+        }
+    }
+}

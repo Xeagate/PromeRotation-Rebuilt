@@ -8,13 +8,13 @@ internal static class XaiverRoleLabTests
     {
         var jobs = XaiverRoleLab.Jobs;
         if (jobs.Count != 21 || jobs.Select(j => j.Row).Distinct().Count() != 21 ||
-            jobs.Count(j => j.Capability == XaiverJobCapability.Offline) != 18 ||
+            jobs.Count(j => j.Capability == XaiverJobCapability.Offline) != 14 ||
             jobs.Count(j => j.Capability == XaiverJobCapability.ReadOnly) != 2 ||
-            jobs.Single(j => j.Capability == XaiverJobCapability.ManualStart).Code != "MCH" ||
+            !jobs.Where(j => j.Capability == XaiverJobCapability.ManualStart).Select(j => j.Row).ToHashSet().SetEquals(new uint[] { 19, 21, 31, 32, 37 }) ||
             XaiverRoleLab.Find(0).Capability != XaiverJobCapability.Unsupported)
             throw new Exception("Job coverage or capability labels are inconsistent.");
         var basic = new XaiverRoleLabInput(true, true, false, true, true, true, true);
-        foreach (var job in jobs.Where(j => j.Capability == XaiverJobCapability.Offline))
+        foreach (var job in jobs.Where(XaiverRoleLab.CanSimulate))
         {
             foreach (var area in new[] { false, true })
             {

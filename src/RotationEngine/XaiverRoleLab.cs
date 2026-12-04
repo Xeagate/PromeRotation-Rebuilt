@@ -20,10 +20,10 @@ public static class XaiverRoleLab
 {
     public static IReadOnlyList<XaiverJobEntry> Jobs { get; } = Array.AsReadOnly<XaiverJobEntry>(
     [
-        new(19, "PLD", "Tank", XaiverJobCapability.Offline),
-        new(21, "WAR", "Tank", XaiverJobCapability.Offline),
-        new(32, "DRK", "Tank", XaiverJobCapability.Offline),
-        new(37, "GNB", "Tank", XaiverJobCapability.Offline),
+        new(19, "PLD", "Tank", XaiverJobCapability.ManualStart),
+        new(21, "WAR", "Tank", XaiverJobCapability.ManualStart),
+        new(32, "DRK", "Tank", XaiverJobCapability.ManualStart),
+        new(37, "GNB", "Tank", XaiverJobCapability.ManualStart),
         new(24, "WHM", "Healer", XaiverJobCapability.Offline),
         new(28, "SCH", "Healer", XaiverJobCapability.Offline),
         new(33, "AST", "Healer", XaiverJobCapability.Offline),
@@ -42,6 +42,8 @@ public static class XaiverRoleLab
         new(35, "RDM", "Caster", XaiverJobCapability.Offline),
         new(42, "PCT", "Caster", XaiverJobCapability.Offline),
     ]);
+
+    public static bool CanSimulate(XaiverJobEntry entry) => entry.Role is "Tank" or "Healer" or "Caster" or "Melee";
 
     public static XaiverJobEntry Find(uint jobRow) => Jobs.FirstOrDefault(x => x.Row == jobRow);
 

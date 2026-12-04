@@ -1,0 +1,308 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Game;
+using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.JobGauge.Types;
+using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Enums;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using PromeRotation.Rebuilt.Engine;
+using GameAction = Lumina.Excel.Sheets.Action;
+
+namespace Xaiver.Dalamud;
+
+internal sealed class TankAutoRotation
+{
+    private const ulong Self = 0xE000_0000;
+    private static readonly string[] Swords =
+        ["Fast Blade","Riot Blade","Rage of Halone","Royal Authority","Total Eclipse","Prominence",
+         "Holy Spirit","Holy Circle","Confiteor","Blade of Faith","Blade of Truth","Blade of Valor",
+         "Atonement","Supplication","Sepulchre","Fight or Flight","Requiescat","Imperator","Circle of Scorn","Spirits Within","Expiacion"];
+    private static readonly string[] Axes =
+        ["Heavy Swing","Maim","Storm's Path","Storm's Eye","Overpower","Mythril Tempest","Inner Beast","Fell Cleave",
+         "Steel Cyclone","Decimate","Inner Chaos","Chaotic Cyclone","Berserk","Inner Release","Infuriate","Upheaval","Orogeny"];
+    private static readonly string[] Greatswords =
+        ["Hard Slash","Syphon Strike","Souleater","Unleash","Stalwart Soul","Bloodspiller","Quietus","Scarlet Delirium",
+         "Comeuppance","Torcleaver","Impalement","Flood of Darkness","Flood of Shadow","Edge of Darkness","Edge of Shadow",
+         "Blood Weapon","Delirium","Carve and Spit","Abyssal Drain","Living Shadow"];
+    private static readonly string[] Gunblades =
+        ["Keen Edge","Brutal Shell","Solid Barrel","Demon Slice","Demon Slaughter","Burst Strike","Fated Circle",
+         "Gnashing Fang","Savage Claw","Wicked Talon","Double Down","Continuation","Jugular Rip","Abdomen Tear",
+         "Eye Gouge","Hypervelocity","Fated Brand","No Mercy","Danger Zone","Blasting Zone","Bow Shock","Sonic Break","Bloodfest","Reign of Beasts","Noble Blood","Lion Heart"];
+
+    private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
+    private XaiverTankJob job;
+    private bool area;
+    private long nextAttempt;
+    private bool usedWeave;
+    private float lastRemaining;
+    public string Status { get; private set; } = "關閉";
+
+    public static bool TryObserve(out XaiverAutoRun run, out IPlayerCharacter? actor, out IBattleNpc? target)
+    {
+        run = default;
+        actor = null;
+        target = null;
+        if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP ||
+            !Plugin.Condition[ConditionFlag.InCombat] ||
+            Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } player ||
+            Plugin.TargetManager.Target is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy ||
+            (enemy.StatusFlags & StatusFlags.Hostile) == 0)
+            return false;
+        actor = player;
+        target = enemy;
+        run = new(player.ClassJob.RowId, player.GameObjectId, enemy.GameObjectId, Plugin.ClientState.TerritoryType);
+        return run.IsValid;
+    }
+
+    public bool Start(uint jobRow, bool areaMode)
+    {
+        string[] names;
+        uint baseJob;
+        (job, names, baseJob) = jobRow switch
+        {
+            19 => (XaiverTankJob.Paladin, Swords, 1u),
+            21 => (XaiverTankJob.Warrior, Axes, 3u),
+            32 => (XaiverTankJob.DarkKnight, Greatswords, 32u),
+            37 => (XaiverTankJob.Gunbreaker, Gunblades, 37u),
+            _ => (default, [], 0u)
+        };
+        if (names.Length == 0)
+            return false;
+        rows.Clear();
+        var expected = names.ToHashSet(StringComparer.Ordinal);
+        var ambiguous = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var a in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+        {
+            if (a.IsPvP || (a.ClassJob.RowId != jobRow && a.ClassJob.RowId != baseJob))
+                continue;
+            var name = a.Name.ToString();
+            if (expected.Contains(name) && !rows.TryAdd(name, a.RowId))
+                ambiguous.Add(name);
+        }
+        foreach (var name in ambiguous)
+            rows.Remove(name);
+        if (!rows.ContainsKey(names[0]))
+        {
+            Status = "無法驗證該職業的起手技能，未啟動。";
+            return false;
+        }
+        area = areaMode;
+        nextAttempt = 0;
+        usedWeave = false;
+        lastRemaining = 0;
+        Status = area ? "已啟動坦克群怪模式（預覽）。" : "已啟動坦克單體模式（預覽）。";
+        return true;
+    }
+
+    public void Stop(string reason) => Status = reason;
+
+    public unsafe void Update(IPlayerCharacter actor, IBattleNpc target)
+    {
+        var now = Environment.TickCount64;
+        if (now < nextAttempt)
+            return;
+        nextAttempt = now + 100;
+        var m = ActionManager.Instance();
+        if (m == null || m->ActionQueued || !float.IsFinite(m->AnimationLock) || m->AnimationLock > 0)
+            return;
+        var first = job switch
+        {
+            XaiverTankJob.Paladin => "Fast Blade", XaiverTankJob.Warrior => "Heavy Swing",
+            XaiverTankJob.DarkKnight => "Hard Slash", _ => "Keen Edge"
+        };
+        var reference = Resolve(m, first, []);
+        if (!reference.IsValid)
+            return;
+        // A manually selected anchor must be close for self-centred attacks.
+        var separation = Vector2.Distance(new(actor.Position.X, actor.Position.Z), new(target.Position.X, target.Position.Z));
+        var near = float.IsFinite(separation) && separation <= 5 + Math.Max(0, target.HitboxRadius);
+        if (!near)
+            return;
+        bool gcd = !m->IsRecastTimerActive(ActionType.Action, reference.Id);
+        var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, reference.Id) -
+                              m->GetRecastTimeElapsed(ActionType.Action, reference.Id);
+        if (!float.IsFinite(remaining))
+            return;
+        if (gcd || remaining > lastRemaining + 0.15f)
+            usedWeave = false;
+        lastRemaining = remaining;
+        var weave = !gcd && !usedWeave && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds;
+        if (!gcd && !weave)
+            return;
+
+        var singleTarget = target.GameObjectId;
+        var source = actor.EntityId;
+        var mp = (int)actor.CurrentMp;
+        if (mp is < 0 or > 10000)
+            return;
+        var previous = m->Combo.Timer > 0 ? m->Combo.Action : 0;
+        var single = default(ResolvedAction);
+        var group = default(ResolvedAction);
+        var choices = new Dictionary<XaiverTankIntent, ResolvedAction>();
+        int gauge = 0, capacity = 100;
+        bool free = false, darkArts = false, burst = false, capped = false;
+        bool Known(string name) => rows.ContainsKey(name);
+        float Remaining(uint id) => actor.StatusList.Where(s => s.SourceId == source && s.StatusId == id &&
+            float.IsFinite(s.RemainingTime) && s.RemainingTime > 0).Select(s => s.RemainingTime).DefaultIfEmpty(0).Max();
+        bool Own(uint id) => Remaining(id) > 0;
+        bool Prior(string name) => rows.GetValueOrDefault(name) is uint row && row != 0 && previous == row;
+        ResolvedAction Ready(string name, ulong on, params string[] upgrades) =>
+            GetReady(m, on, name, false, upgrades);
+        void Add(XaiverTankIntent intent, string name, ulong on, params string[] upgrades)
+        {
+            if (Ready(name, on, upgrades) is { IsValid: true } a)
+                choices[intent] = a;
+        }
+
+        switch (job)
+        {
+            case XaiverTankJob.Paladin:
+                gauge = Plugin.JobGauges.Get<PLDGauge>().OathGauge;
+                single = Prior("Riot Blade") ? Ready("Rage of Halone", singleTarget, "Royal Authority") :
+                    Prior("Fast Blade") && Known("Riot Blade") ? Ready("Riot Blade", singleTarget) : Ready(first, singleTarget);
+                group = Prior("Total Eclipse") && Known("Prominence") ? Ready("Prominence", Self) : Ready("Total Eclipse", Self);
+                if (gcd)
+                {
+                    var spell = Ready("Confiteor", singleTarget, "Blade of Faith", "Blade of Truth", "Blade of Valor");
+                    if (spell.IsValid && Submit(m, spell)) return;
+                    var follow = Ready("Atonement", singleTarget, "Supplication", "Sepulchre");
+                    if (follow.IsValid && Submit(m, follow)) return;
+                }
+                if (Own(2673) || Own(1368))
+                {
+                    Add(XaiverTankIntent.HolySpirit, "Holy Spirit", singleTarget);
+                    Add(XaiverTankIntent.HolyCircle, "Holy Circle", Self);
+                }
+                if (weave && TryOffGcd(m, Ready("Fight or Flight", Self),
+                    Ready("Requiescat", singleTarget, "Imperator"), Ready("Circle of Scorn", Self),
+                    Ready("Spirits Within", singleTarget, "Expiacion"))) return;
+                break;
+
+            case XaiverTankJob.Warrior:
+                gauge = Plugin.JobGauges.Get<WARGauge>().BeastGauge;
+                free = Own(1177);
+                burst = !free;
+                single = Prior("Maim") ? Ready(Remaining(2677) > 12 || !Known("Storm's Eye") ? "Storm's Path" : "Storm's Eye", singleTarget) :
+                    Prior("Heavy Swing") && Known("Maim") ? Ready("Maim", singleTarget) : Ready(first, singleTarget);
+                group = Prior("Overpower") && Known("Mythril Tempest") ? Ready("Mythril Tempest", Self) : Ready("Overpower", Self);
+                Add(XaiverTankIntent.BeastSingleSpender, "Inner Beast", singleTarget, "Fell Cleave", "Inner Chaos");
+                Add(XaiverTankIntent.BeastAreaSpender, "Steel Cyclone", Self, "Decimate", "Chaotic Cyclone");
+                Add(XaiverTankIntent.InnerRelease, "Berserk", Self, "Inner Release");
+                if (GetReady(m, Self, "Infuriate", true, []) is { IsValid: true } infuriate)
+                {
+                    choices[XaiverTankIntent.Infuriate] = infuriate;
+                    var max = ActionManager.GetMaxCharges(infuriate.Id, actor.Level);
+                    capped = max > 0 && m->GetCurrentCharges(infuriate.Id) >= max;
+                }
+                if (weave && TryOffGcd(m, Ready("Berserk", Self, "Inner Release"),
+                    area ? Ready("Orogeny", Self) : Ready("Upheaval", singleTarget))) return;
+                break;
+
+            case XaiverTankJob.DarkKnight:
+                var dark = Plugin.JobGauges.Get<DRKGauge>();
+                gauge = dark.Blood;
+                darkArts = dark.HasDarkArts;
+                free = Own(1972) || dark.DeliriumComboStep > 0;
+                single = Prior("Syphon Strike") ? Ready("Souleater", singleTarget) :
+                    Prior("Hard Slash") && Known("Syphon Strike") ? Ready("Syphon Strike", singleTarget) : Ready(first, singleTarget);
+                group = Prior("Unleash") && Known("Stalwart Soul") ? Ready("Stalwart Soul", Self) : Ready("Unleash", Self);
+                Add(XaiverTankIntent.Bloodspiller, "Bloodspiller", singleTarget, "Scarlet Delirium", "Comeuppance", "Torcleaver");
+                Add(XaiverTankIntent.Quietus, "Quietus", Self, "Impalement");
+                Add(XaiverTankIntent.Edge, "Edge of Darkness", singleTarget, "Edge of Shadow");
+                Add(XaiverTankIntent.Flood, "Flood of Darkness", singleTarget, "Flood of Shadow");
+                if (weave && TryOffGcd(m, Ready("Blood Weapon", Self, "Delirium"),
+                    Ready("Living Shadow", Self), area ? Ready("Abyssal Drain", singleTarget) : Ready("Carve and Spit", singleTarget))) return;
+                break;
+
+            case XaiverTankJob.Gunbreaker:
+                var gun = Plugin.JobGauges.Get<GNBGauge>();
+                gauge = gun.Ammo;
+                capacity = actor.Level >= 88 ? 3 : 2;
+                burst = Own(1831);
+                single = Prior("Brutal Shell") ? Ready("Solid Barrel", singleTarget) :
+                    Prior("Keen Edge") && Known("Brutal Shell") ? Ready("Brutal Shell", singleTarget) : Ready(first, singleTarget);
+                group = Prior("Demon Slice") && Known("Demon Slaughter") ? Ready("Demon Slaughter", Self) : Ready("Demon Slice", Self);
+                if (gcd && (gun.AmmoComboStep != 0 || burst) &&
+                    Ready("Reign of Beasts", singleTarget, "Noble Blood", "Lion Heart") is { IsValid: true } reign &&
+                    Submit(m, reign)) return;
+                if (gcd && gun.AmmoComboStep != 0 &&
+                    Ready("Gnashing Fang", singleTarget, "Savage Claw", "Wicked Talon") is { IsValid: true } chain &&
+                    chain.Name != "Gnashing Fang" && Submit(m, chain)) return;
+                if (gcd && burst && Ready("Sonic Break", singleTarget) is { IsValid: true } sonic && Submit(m, sonic)) return;
+                Add(XaiverTankIntent.BurstStrike, "Burst Strike", singleTarget);
+                Add(XaiverTankIntent.FatedCircle, "Fated Circle", Self);
+                Add(XaiverTankIntent.DoubleDown, "Double Down", Self);
+                if (GetReady(m, singleTarget, "Gnashing Fang", true, []) is { IsValid: true } fang)
+                    choices[XaiverTankIntent.GnashingFang] = fang;
+                Add(XaiverTankIntent.NoMercy, "No Mercy", Self);
+                if (weave && TryOffGcd(m, Ready("Continuation", singleTarget, "Jugular Rip", "Abdomen Tear",
+                    "Eye Gouge", "Hypervelocity", "Fated Brand"), burst ? default : Ready("No Mercy", Self), gauge == 0 && burst ? Ready("Bloodfest", singleTarget) : default,
+                    Ready("Danger Zone", singleTarget, "Blasting Zone"),
+                    Ready("Bow Shock", Self))) return;
+                break;
+        }
+
+        if (gauge < 0 || gauge > capacity)
+            return;
+        if (single.IsValid) choices[XaiverTankIntent.SingleCombo] = single;
+        if (group.IsValid) choices[XaiverTankIntent.AreaCombo] = group;
+        var state = new XaiverTankCombatState(job, true, true, area, gcd, weave, burst, gauge, capacity,
+            mp, 3000, free, darkArts, false, capped);
+        var plan = XaiverTankRotation.Evaluate(state, choices.Keys.ToHashSet());
+        if (gcd && choices.TryGetValue(plan.Gcd, out var action)) Submit(m, action);
+        if (weave && choices.TryGetValue(plan.OffGcd, out var off) && Submit(m, off)) usedWeave = true;
+    }
+
+    private unsafe bool TryOffGcd(ActionManager* manager, params ResolvedAction[] actions)
+    {
+        foreach (var action in actions)
+            if (action.IsValid && Submit(manager, action))
+            {
+                usedWeave = true;
+                return true;
+            }
+        return false;
+    }
+
+    private unsafe ResolvedAction Resolve(ActionManager* manager, string name, string[] upgrades)
+    {
+        // Resolve only known English data rows. Never pass an unexpected adjusted action to the client.
+        if (!rows.TryGetValue(name, out var baseId))
+            return default;
+        var adjusted = manager->GetAdjustedActionId(baseId);
+        if (adjusted == baseId)
+            return new(adjusted, 0, name);
+        foreach (var upgrade in upgrades)
+            if (rows.TryGetValue(upgrade, out var id) && adjusted == id)
+                return new(adjusted, 0, upgrade);
+        return default;
+    }
+
+    private unsafe ResolvedAction GetReady(ActionManager* manager, ulong target, string name, bool charged, string[] upgrades)
+    {
+        var action = Resolve(manager, name, upgrades);
+        if (!action.IsValid ||
+            (charged ? manager->GetCurrentCharges(action.Id) == 0 : manager->IsRecastTimerActive(ActionType.Action, action.Id)) ||
+            manager->GetActionStatus(ActionType.Action, action.Id, target, !charged) != 0)
+            return default;
+        return action with { Target = target };
+    }
+
+    private unsafe bool Submit(ActionManager* manager, ResolvedAction action)
+    {
+        if (!action.IsValid || !manager->UseAction(ActionType.Action, action.Id, action.Target))
+            return false;
+        nextAttempt = Environment.TickCount64 + 600;
+        Status = $"已送出：{UiZhTw.Label(action.Name)}";
+        return true;
+    }
+
+    private readonly record struct ResolvedAction(uint Id, ulong Target, string Name)
+    {
+        public bool IsValid => Id != 0;
+    }
+}

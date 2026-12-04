@@ -30,6 +30,18 @@ internal static class UiZhTw
         ["Hot Shot"] = "熱彈", ["Air Anchor"] = "空氣錨", ["Chain Saw"] = "迴轉飛鋸", ["Excavator"] = "掘進機",
         ["Rook Autoturret"] = "車式浮空砲塔", ["Automaton Queen"] = "後式自走人偶",
         ["Gauss Round"] = "虹吸彈", ["Double Check"] = "雙重將軍", ["Ricochet"] = "彈射", ["Checkmate"] = "將死",
+        ["Fast Blade"] = "Fast Blade（單體起手）", ["Riot Blade"] = "Riot Blade（單體二段）",
+        ["Rage of Halone"] = "Rage of Halone（單體終段）", ["Royal Authority"] = "Royal Authority（單體終段）",
+        ["Total Eclipse"] = "Total Eclipse（群體起手）", ["Prominence"] = "Prominence（群體二段）",
+        ["Holy Spirit"] = "聖靈", ["Holy Circle"] = "聖環",
+        ["Confiteor"] = "Confiteor（魔法連段）", ["Blade of Faith"] = "Blade of Faith（魔法連段）",
+        ["Blade of Truth"] = "Blade of Truth（魔法連段）", ["Blade of Valor"] = "Blade of Valor（魔法連段）",
+        ["Heavy Swing"] = "Heavy Swing（單體起手）", ["Maim"] = "Maim（單體二段）",
+        ["Storm's Path"] = "Storm's Path（單體終段）", ["Storm's Eye"] = "Storm's Eye（傷害增益）",
+        ["Fell Cleave"] = "Fell Cleave（單體消耗獸魂）", ["Decimate"] = "Decimate（群體消耗獸魂）",
+        ["Hard Slash"] = "Hard Slash（單體起手）", ["Syphon Strike"] = "Syphon Strike（單體二段）", ["Souleater"] = "Souleater（單體終段）",
+        ["Keen Edge"] = "Keen Edge（單體起手）", ["Brutal Shell"] = "Brutal Shell（單體二段）", ["Solid Barrel"] = "Solid Barrel（單體終段）",
+        ["Burst Strike"] = "爆發擊", ["Fated Circle"] = "命運之環", ["Double Down"] = "倍攻", ["No Mercy"] = "無情",
         ["Wildfire"] = "野火", ["Spread Shot"] = "散射", ["Scattergun"] = "霰彈槍",
         ["Auto Crossbow"] = "自動弩", ["Bioblaster"] = "生化槍",
         ["Heavy Shot"] = "強力射擊", ["Burst Shot"] = "爆發射擊", ["Quick Nock"] = "連珠箭",
@@ -125,7 +137,7 @@ internal static class UiZhTw
     }
 
     internal static string YesNo(bool value) => value ? "是" : "否";
-    private const string Glyphs = "→、。「」・一三上下不且並中主之九也事二亞亡人介仍代令以任伍估伶低何作使例供依俐保個倍倒值停偵偶備傷僅僧優元充先光克入內全兩公共典冊冰冷出刀刃分切列初到制則前剩割劍力功加動勵化北匿區升半卜占即卻原及取口古只召可各合名向吟否含吸命和咖員唯唱啟喚喜單器噬噴嚎圍在地均坦型域執塔填境墜增士外多夜夠天太失奧女始存學安完定室害家寂寄察實射將專對小尚就居屈層屬岸峰工巨已師幅幻序度延建式引弩強彈彗影後得復循心必忍快急性怪情想態慮慰或戰戲扇手才技把拉指捷掘接控提插換揮援撓擇擊操擎據擬支收攻放效敘散整敵數料斷方於施明星是時晶暗暴曉曲更最會有期未末板果查核根械業極構槍標模機橡檔檢檻次歌歐止正此步武死殺比毛氣汁求決沒沖治泉法波活流浪浮消涵深淺清減測源準溢滅滿漆潰澤濁濺瀉瀑火灰炎為烈無焦煌照熱熾燕爆爛牙物狀狂狙獨獸王玩珠理環生用留異疊痛療登發白的目直盾看石砲破碎確碼示祖神禱秒移程稟積穢空窗第等策管箭範簡粉系紅納級素累終結絕經綠緒線繪繼續署美群義羽考者耗聖聲職能臨自至與舞色艾苦荷落蓋藍藏蘭虹蛇蝰血行術衝表裂製複要見視覽觀角解言計設診註評詠試詩該認誤調請謠證譜議讀變讚貓資賢賦赤走起超足跑距跳身車軍較輝輸轉近返迴送逆透通速連進遊運過達遠選部都重野量金鋒鋸錄錨錯鎖鐮鑽門閉開間關降限陣除隊階際隱集雙離難雨零電需震霰靈非面音頁預頭顯風飛食餘騎驗體高鬥魂魔黎黑鼓龍（），／：；＝｜";
+    private const string Glyphs = "→、。「」・一三上下不且並中主之九也事二亞亡人介仍代令以任伍估伶低何作使例供依俐保個倍倒值停偵偶備傷僅僧優元充先光克入內全兩公共典冊冰冷出刀刃分切列初到制則前剩割劍力功加動勵化北匿區升半卜占即卻原及取口古只召可各合名向吟否含吸命和咖員唯唱啟喚喜單器噬噴嚎圍在地均坦型域執塔填境墜增士外多夜夠天太失奧女始存學安完定室害家寂寄察實射將專對小尚就居屈層屬岸峰工巨已師幅幻序度延建式引弩強彈彗影後得復循心必忍快急性怪情想態慮慰或戰戲扇手才技把拉指挑捷掘接控提插換揮援撓擇擊操擎據擬支收攻放效敘散整敵數料斷方於施明星是時晶暗暴曉曲更最會有期未末板果查核根械業極構槍標模機橡檔檢檻次歌歐止正此步武死段殺比毛氣汁求決沒沖治泉法波活流浪浮消涵深淺清減測源準溢滅滿漆潰澤濁濺瀉瀑火灰炎為烈無焦煌照熱熾燕爆爛牙物狀狂狙獨獸王玩珠理環生用留異疊痛療登發白的益目直盾看石砲破碎確碼示祖神禱秒移程稟積穢空窗第等策管箭範簡粉系紅納級素累終結絕經綠緒線繪繼續署美群義羽考者耗聖聲職能臨自至與舞色艾苦荷落蓋藍藏蘭虹蛇蝰血行術衝表裂製複要見視覽觀角解言計設診註評詠試詩該認誤調請謠證譜議讀變讚貓資賢賦赤走起超足跑距跳身車軍較輝輸轉近返迴送逆透這通速連進遊運過達遠選部都釁重野量金鋒鋸錄錨錯鎖鐮鑽門閉開間關降限陣除隊階際隱集雙離難雨零電需震霰靈非面音頁預頭顯風飛食餘騎驗體高鬥魂魔黎黑鼓龍（），／：；＝｜";
 
     internal static UnicodeRange[] FontRanges()
     {

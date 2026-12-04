@@ -11,11 +11,11 @@ namespace Xaiver.Dalamud;
 internal sealed class ControlWindow : Window
 {
     private readonly Configuration configuration;
-    private readonly MachinistAutoRotation rotation;
+    private readonly CombatAutoRotation rotation;
     private readonly GlassworkHost glasswork;
     private readonly Action openWorkspace;
 
-    public ControlWindow(Configuration configuration, MachinistAutoRotation rotation, GlassworkHost glasswork, Action openWorkspace)
+    public ControlWindow(Configuration configuration, CombatAutoRotation rotation, GlassworkHost glasswork, Action openWorkspace)
         : base("Xaiver 小型控制###XaiverControlWindow")
     {
         this.configuration = configuration;
@@ -36,7 +36,7 @@ internal sealed class ControlWindow : Window
         ImGui.TextUnformatted($"{(job.Code is null ? "未選擇支援的職業" : UiZhTw.Label(job.Code))} · {(inCombat ? "戰鬥中" : "非戰鬥中")}");
         ImGui.TextUnformatted(!eligible ? "已停用・僅限 PvE" : job.Capability switch
         {
-            XaiverJobCapability.ManualStart => rotation.IsRunning ? "運作中・機工士" : "已停止・可手動啟動",
+            XaiverJobCapability.ManualStart => rotation.IsRunning ? "自動循環運作中" : "已停止・可手動啟動",
             XaiverJobCapability.ReadOnly => "唯讀・在戰鬥頁查看技能建議",
             XaiverJobCapability.Offline => "離線・在職業實驗室查看模擬建議",
             _ => "已停用・目前職業不支援",
@@ -51,11 +51,10 @@ internal sealed class ControlWindow : Window
         }
         else if (eligible && job.Capability == XaiverJobCapability.ManualStart)
         {
-            var area = configuration.MachinistAreaMode;
+            var area = configuration.AreaFor(job.Row);
             if (ImGui.Checkbox("群怪模式", ref area))
             {
-                configuration.MachinistAreaMode = area;
-                configuration.Save();
+                configuration.SetAreaFor(job.Row, area);
             }
 
             ImGui.BeginDisabled(!inCombat);

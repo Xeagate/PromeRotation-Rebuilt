@@ -53,7 +53,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly StatusWindow statusWindow;
     private readonly SettingsWindow settingsWindow;
     private readonly ControlWindow controlWindow;
-    private readonly MachinistAutoRotation autoRotation = new();
+    private readonly CombatAutoRotation autoRotation = new();
 
     public Plugin()
     {
@@ -201,7 +201,7 @@ public sealed class Plugin : IDalamudPlugin
         if (!controlWindow.IsOpen)
             statusWindow.IsOpen = true;
         if (!autoRotation.IsRunning)
-            autoRotation.Start(Configuration.MachinistAreaMode);
+            autoRotation.Start(Configuration.AreaFor(ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0));
     }
 
     private void ToggleMainUi() => statusWindow.Toggle();

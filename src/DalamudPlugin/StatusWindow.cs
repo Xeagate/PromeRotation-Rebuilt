@@ -13,7 +13,7 @@ namespace Xaiver.Dalamud;
 internal sealed class StatusWindow : Window
 {
     private readonly Configuration configuration;
-    private readonly MachinistAutoRotation autoRotation;
+    private readonly CombatAutoRotation autoRotation;
     private readonly GlassworkHost glasswork;
     private readonly RangedLivePreview rangedPreview = new();
     private bool rangedPreviewArea;
@@ -41,7 +41,7 @@ internal sealed class StatusWindow : Window
     private XaiverSemanticRotationEvaluation? preview;
     private readonly XaiverAcrRegistry acrRegistry = new();
 
-    public StatusWindow(Configuration configuration, MachinistAutoRotation autoRotation, GlassworkHost glasswork) : base("XaiverRotation###XaiverRotation — Read-only Preview")
+    public StatusWindow(Configuration configuration, CombatAutoRotation autoRotation, GlassworkHost glasswork) : base("XaiverRotation###XaiverRotation — Read-only Preview")
     {
         this.configuration = configuration;
         this.autoRotation = autoRotation;
@@ -116,14 +116,15 @@ internal sealed class StatusWindow : Window
             return;
         }
 
-        ImGui.TextUnformatted("機工士自動循環");
+        ImGui.TextUnformatted($"{UiZhTw.Label(liveJob.Code)}自動循環");
+        if (liveJob.Role == "Tank")
+            ImGui.TextWrapped("坦克輸出循環預覽；不代為挑釁、開減傷或移動。");
         if (!autoRotation.IsRunning)
         {
-            var areaMode = configuration.MachinistAreaMode;
+            var areaMode = configuration.AreaFor(liveJob.Row);
             if (ImGui.Checkbox("群怪模式（AoE；請選擇怪群中的目標）", ref areaMode))
             {
-                configuration.MachinistAreaMode = areaMode;
-                configuration.Save();
+                configuration.SetAreaFor(liveJob.Row, areaMode);
             }
         }
         else
@@ -137,7 +138,7 @@ internal sealed class StatusWindow : Window
         }
         else if (ImGui.Button("對目前目標啟動"))
         {
-            autoRotation.Start(configuration.MachinistAreaMode);
+            autoRotation.Start(configuration.AreaFor(liveJob.Row));
         }
         ImGui.TextWrapped(autoRotation.Status);
         ImGui.TextWrapped("快捷列巨集：/xaiver start、/xaiver stop、/xaiver toggle。");
@@ -236,7 +237,7 @@ internal sealed class StatusWindow : Window
         }
 
         var job = XaiverRoleLab.Find(labJob);
-        if (job.Capability != XaiverJobCapability.Offline)
+        if (!XaiverRoleLab.CanSimulate(job))
         {
             ImGui.TextWrapped(job.Code == "MCH"
                 ? "機工士有專屬離線實驗室；要啟停循環請開啟「戰鬥」。"
@@ -288,7 +289,7 @@ internal sealed class StatusWindow : Window
             ImGui.BulletText($"可正式使用的設定檔： {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Available)} / {acrRegistry.Jobs.Count}");
             ImGui.BulletText("離線診斷涵蓋 21 職業；各職業即時支援程度請見職業實驗室。");
             ImGui.BulletText("未啟用 ACR 主程式註冊");
-            ImGui.BulletText($"機工士技能送出： {(autoRotation.IsRunning ? "啟用" : "關閉")}");
+            ImGui.BulletText($"自動循環技能送出： {(autoRotation.IsRunning ? "啟用" : "關閉")}");
             ImGui.BulletText("移動指令：已停用");
         }
         else
