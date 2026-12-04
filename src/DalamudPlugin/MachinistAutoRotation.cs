@@ -62,6 +62,9 @@ internal sealed class MachinistAutoRotation
     private long queenPendingUntil;
     private XaiverMachinistOpener openerStep;
     private XaiverBatteryPlan batteryPlan;
+    private XaiverBatteryHorizon batteryHorizon;
+    private long nextBatteryHorizonCheck;
+    private long firstObservedWildfireAt;
     private int nextBatteryGain;
     private bool postponedBatteryTool;
     private string queenNote = "";
@@ -129,6 +132,9 @@ internal sealed class MachinistAutoRotation
             queenPendingUntil = 0;
             openerStep = XaiverMachinistOpener.Done;
             batteryPlan = default;
+            batteryHorizon = default;
+            nextBatteryHorizonCheck = 0;
+            firstObservedWildfireAt = 0;
             nextBatteryGain = 0;
             postponedBatteryTool = false;
             queenNote = "";
@@ -203,7 +209,13 @@ internal sealed class MachinistAutoRotation
             openerStep = XaiverMachinistLivePolicy.BeginOpener(level, AreaMode, wildfireRecast, gauge.Heat, gauge.Battery,
                 ReadEnabledRecast(manager, "Air Anchor"));
         }
-        if (wildfireRemaining > 0) sawOwnWildfire = true;
+        if (wildfireRemaining > 0)
+        {
+            if (!sawOwnWildfire && !repeatingBurst && wildfireRecast is float remainingRecast &&
+                remainingRecast is >= 105 and <= 120)
+                firstObservedWildfireAt = Math.Max(startedAt, now - (long)((120 - remainingRecast) * 1000));
+            sawOwnWildfire = true;
+        }
         else if (sawOwnWildfire) repeatingBurst = true;
         var robotWindow = wildfire.Phase != XaiverBurstPhase.Unknown ? wildfire :
             XaiverBurstWindow.Forecast(level >= 66 ? ReadEnabledRecast(manager, "Barrel Stabilizer") : null, 0);
@@ -225,8 +237,27 @@ internal sealed class MachinistAutoRotation
         var fillBeforeQueen = level >= 80 && !opening && !gauge.IsOverheated && !fullMetalNow &&
             XaiverBatteryPlanner.ShouldFillBeforeQueen(robotWindow, gauge.Battery);
         nextBatteryGain = EstimateNextBatteryGain(manager, level, gauge.IsOverheated, fullMetalNow, fillBeforeQueen);
-        batteryPlan = gauge.Battery >= 80 ? ReadBatteryPlan(manager, gauge, level, robotWindow, gcdSeconds,
-            Math.Max(0, currentCycle - currentElapsed), nextBatteryGain) : default;
+        var horizonDue = level >= 80 && now >= nextBatteryHorizonCheck;
+        if (gauge.Battery >= 80 || horizonDue)
+        {
+            var input = ReadBatteryInputs(manager, gauge, level, robotWindow, gcdSeconds,
+                Math.Max(0, currentCycle - currentElapsed), nextBatteryGain);
+            batteryPlan = gauge.Battery >= 80 ? XaiverBatteryPlanner.Forecast(input) : default;
+            if (horizonDue)
+            {
+                nextBatteryHorizonCheck = now + 350;
+                var elapsedCombat = (now - (firstObservedWildfireAt > 0 ? firstObservedWildfireAt : startedAt)) / 1000f;
+                // If this window's Queen is already deployed, forecast from the observed next recast,
+                // rather than inventing a second summon in the current Wildfire window.
+                var horizonInput = wildfire.Phase == XaiverBurstPhase.Active &&
+                    (opening || gauge.IsRobotActive || now < queenPendingUntil) && wildfireRecast is > 0
+                    ? input with { NextBurstSeconds = wildfireRecast }
+                    : (opening && !sawOwnWildfire && wildfireRecast.HasValue
+                        ? input with { NextBurstSeconds = XaiverBurstWindow.RepeatSeconds } : input);
+                batteryHorizon = XaiverBatteryPlanner.ForecastHorizon(horizonInput, elapsedCombat);
+            }
+        }
+        else batteryPlan = default;
         var partyBuffSeconds = 0f;
         foreach (var status in player.StatusList)
             partyBuffSeconds = XaiverBurstWindow.SelectObservedPartyBuffSeconds(partyBuffSeconds, status.StatusId, status.RemainingTime);
@@ -249,6 +280,8 @@ internal sealed class MachinistAutoRotation
                 BurstStatus += $"・現在派出後預估回 {batteryPlan.RebuildBattery}/100 電";
             if (gauge.Battery == 100 && queenNote.Length > 0)
                 BurstStatus += $"・{queenNote}";
+            if (batteryHorizon.Known && batteryHorizon.Windows > 0)
+                BurstStatus += $"・至16分預估滿電 {batteryHorizon.FullWindows}/{batteryHorizon.Windows} 輪";
         }
         if (partyBuffSeconds > 0)
             BurstStatus += $" 團隊增益最長剩 {partyBuffSeconds:F1} 秒。";
@@ -526,7 +559,7 @@ internal sealed class MachinistAutoRotation
         return TryBestDamageCharge(manager, level, wildfire, partyBuffSeconds, gauge.IsOverheated || shortAcceptedCycle);
     }
 
-    private unsafe XaiverBatteryPlan ReadBatteryPlan(ActionManager* manager, MCHGauge gauge,
+    private unsafe XaiverBatteryInputs ReadBatteryInputs(ActionManager* manager, MCHGauge gauge,
         int level, XaiverBurstForecast window, float gcd, float nextGcd, int gain)
     {
         bool EnabledFamily(string root, string upgraded, uint exact = 0) => ResolveAction(manager, root, upgraded, exact) != 0;
@@ -546,9 +579,9 @@ internal sealed class MachinistAutoRotation
         var canCombo = level >= 26 && !AreaMode &&
             EnabledFamily("Split Shot", "Heated Split Shot") &&
             EnabledFamily("Slug Shot", "Heated Slug Shot") && EnabledFamily("Clean Shot", "Heated Clean Shot");
-        return XaiverBatteryPlanner.Forecast(new(window.SecondsToWindow, gcd,
+        return new(window.SecondsToWindow, gcd,
             gauge.IsOverheated ? Math.Max(7.5f, nextGcd) : nextGcd, air, chain, drill,
-            canExcavate, excavatorRemaining, canCombo, combo, gauge.Battery, gain));
+            canExcavate, excavatorRemaining, canCombo, combo, gauge.Battery, gain);
     }
 
     private unsafe bool TryDeployRobot(ActionManager* manager, MCHGauge gauge, int level, long now,

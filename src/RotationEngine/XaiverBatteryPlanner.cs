@@ -9,61 +9,157 @@ public readonly record struct XaiverBatteryPlan(bool HasForecast, int HoldBatter
     public bool CanRebuild => HasForecast && RebuildBattery == 100;
 }
 
+public readonly record struct XaiverBatteryHorizon(bool Known, int Windows, int FullWindows,
+    int OddMinuteSummons, float FirstWindowAt, float LastWindowAt);
+
 /// <summary>Slot-based projection for one stable-target interval, refreshed from live recasts.
 /// Does not assume that a projected cast landed, does not invent unknown tool recasts,
 /// and stops five seconds before the recurring burst to leave room for Queen's startup.</summary>
 public static class XaiverBatteryPlanner
 {
+    public const float MaxCombatHorizonSeconds = 16 * 60;
+    private const float BurstInterval = 120;
+    private const float QueenLead = 5;
+
     public static XaiverBatteryPlan Forecast(XaiverBatteryInputs a)
     {
         if (a.Battery is < 0 or > 100 || a.NextGain is not (0 or 10 or 20)) return default;
         var knownOverflow = Math.Max(0, a.Battery + a.NextGain - 100);
-        if (a.NextBurstSeconds is not float burst || !float.IsFinite(burst) || burst is < 0 or > 120 ||
-            !float.IsFinite(a.GcdSeconds) || a.GcdSeconds is < 1.9f or > 3.5f ||
-            !float.IsFinite(a.FirstGcdSeconds) || a.FirstGcdSeconds is < 0 or > 15)
+        if (!TryReadClock(a, out var burst))
             return new(false, a.Battery, 0, knownOverflow);
 
-        var horizon = burst - 5;
-        var air = ReadyAt(a.AirAnchorReady);
-        var saw = ReadyAt(a.ChainSawReady);
-        var drill = ReadyAt(a.DrillReady);
-        var hasExcavator = a.CanFollowWithExcavator && float.IsFinite(a.ExcavatorProcSeconds) && a.ExcavatorProcSeconds > 0;
-        var excExpires = hasExcavator ? a.ExcavatorProcSeconds : -1;
-        var combo = Math.Clamp(a.ComboStep, 0, 2);
-        var gained = 0;
-        // Optimizing the summon, not a simulated raid rotation. These are legal generator slots.
-        for (float at = a.FirstGcdSeconds; at <= horizon; at += a.GcdSeconds)
+        var tools = new ToolTimeline(a);
+        var gained = CountUntil(tools, a.FirstGcdSeconds, burst - QueenLead, a.GcdSeconds);
+        return new(true, Math.Min(100, a.Battery + gained), gained, knownOverflow);
+    }
+
+    /// <summary>Forecast the observed next anchor and its subsequent windows, capped at 16 minutes
+    /// from the current combat session's start. Future anchors are estimates and get recomputed.</summary>
+    public static XaiverBatteryHorizon ForecastHorizon(XaiverBatteryInputs a, float combatElapsed)
+    {
+        if (a.Battery is < 0 or > 100 || !TryReadClock(a, out var first) ||
+            !float.IsFinite(combatElapsed) || combatElapsed is < 0 or >= MaxCombatHorizonSeconds)
+            return default;
+
+        var limit = MaxCombatHorizonSeconds - combatElapsed;
+        var firstAbsolute = combatElapsed + first;
+        if (first > limit) return new(true, 0, 0, 0, firstAbsolute, firstAbsolute);
+        var finalSlot = Math.Min(limit, first + (int)MathF.Floor((limit - first) / BurstInterval) * BurstInterval);
+        var tools = new ToolTimeline(a);
+        var battery = a.Battery;
+        var nextWindow = first;
+        var oddUsed = false;
+        var windows = 0;
+        var full = 0;
+        var odd = 0;
+        var lastAbsolute = firstAbsolute;
+
+        // Has forecast at t=0 even if the first live GCD is still locked; Queen is an oGCD.
+        for (float at = 0; at <= finalSlot + .01f;)
         {
-            if (excExpires >= at)
+            if (!oddUsed && nextWindow - at is >= 50 and <= 70 && battery == 90 &&
+                CountUntil(tools, Math.Max(at, a.FirstGcdSeconds), nextWindow - QueenLead, a.GcdSeconds) == 100)
             {
-                gained += 20;
-                excExpires = -1;
+                battery = 0;
+                oddUsed = true;
+                odd++;
             }
-            else if (at >= air)
+
+            if (at >= Math.Max(0, nextWindow - QueenLead))
             {
-                gained += 20;
-                air = at + 40;
+                windows++;
+                lastAbsolute = combatElapsed + nextWindow;
+                if (battery == 100)
+                {
+                    full++;
+                    battery = 0;
+                }
+                nextWindow += BurstInterval;
+                oddUsed = false;
+                if (nextWindow > limit)
+                    break;
             }
-            else if (at >= saw)
-            {
-                gained += 20;
-                saw = at + 60;
-                if (a.CanFollowWithExcavator) excExpires = at + 30;
-            }
-            else if (at >= drill)
-                drill = at + 20;
-            else if (a.CanBuildCombo && ++combo == 3)
-            {
-                gained += 10;
-                combo = 0;
-            }
-            if (gained >= 100)
-                break;
+
+            if (at >= a.FirstGcdSeconds)
+                battery = Math.Min(100, battery + tools.Advance(at));
+            var nextSlot = at < a.FirstGcdSeconds ? a.FirstGcdSeconds : at + a.GcdSeconds;
+            // Evaluate the final burst gate even if the GCD grid ends between the last two markers.
+            at = Math.Min(nextSlot, finalSlot);
+            if (at == finalSlot && nextWindow > finalSlot + QueenLead) break;
         }
 
-        return new(true, Math.Min(100, a.Battery + gained), Math.Min(100, gained), knownOverflow);
+        return new(true, windows, full, odd, firstAbsolute, lastAbsolute);
+    }
 
-        static float ReadyAt(float? when) => when is float time && float.IsFinite(time) && time is >= 0 and <= 120
+    private static bool TryReadClock(XaiverBatteryInputs a, out float next)
+    {
+        next = a.NextBurstSeconds.GetValueOrDefault(float.NaN);
+        return float.IsFinite(next) && next is >= 0 and <= BurstInterval &&
+            float.IsFinite(a.GcdSeconds) && a.GcdSeconds is >= 1.9f and <= 3.5f &&
+            float.IsFinite(a.FirstGcdSeconds) && a.FirstGcdSeconds is >= 0 and <= 15;
+    }
+
+    private static int CountUntil(ToolTimeline tools, float first, float horizon, float gcd)
+    {
+        var gained = 0;
+        for (var at = first; at <= horizon; at += gcd)
+        {
+            gained += tools.Advance(at);
+            if (gained >= 100) return 100;
+        }
+        return gained;
+    }
+
+    private struct ToolTimeline
+    {
+        private float air, saw, drill, expiringExcavator;
+        private readonly bool hasExcavator, hasCombo;
+        private int combo;
+
+        public ToolTimeline(XaiverBatteryInputs a)
+        {
+            air = ReadyAt(a.AirAnchorReady);
+            saw = ReadyAt(a.ChainSawReady);
+            drill = ReadyAt(a.DrillReady);
+            hasExcavator = a.CanFollowWithExcavator;
+            hasCombo = a.CanBuildCombo;
+            expiringExcavator = hasExcavator && float.IsFinite(a.ExcavatorProcSeconds) &&
+                a.ExcavatorProcSeconds is > 0 and <= 31 ? a.ExcavatorProcSeconds : -1;
+            combo = Math.Clamp(a.ComboStep, 0, 2);
+        }
+
+        public int Advance(float at)
+        {
+            if (expiringExcavator >= at)
+            {
+                expiringExcavator = -1;
+                return 20;
+            }
+            if (at >= air)
+            {
+                air = at + 40;
+                return 20;
+            }
+            if (at >= saw)
+            {
+                saw = at + 60;
+                if (hasExcavator) expiringExcavator = at + 30;
+                return 20;
+            }
+            if (at >= drill)
+            {
+                drill = at + 20;
+                return 0;
+            }
+            if (hasCombo && ++combo == 3)
+            {
+                combo = 0;
+                return 10;
+            }
+            return 0;
+        }
+
+        private static float ReadyAt(float? when) => when is float time && float.IsFinite(time) && time is >= 0 and <= 120
             ? time : float.PositiveInfinity;
     }
 

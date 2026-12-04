@@ -91,3 +91,9 @@
 - 分開處理開場 60 電（掘進機後）、約一分鐘的 90 電（預估能在兩分鐘前重新蓄滿才派）、兩分鐘的 100 電（以實際量譜為準）。100 電且預估可回滿時，下個可用插技可先派女王；遊戲不允許時讓一個可用的不加電 GCD 創造機會，不反覆卡住。超荷的單插也先考慮合適的女王，再用雙將／將死。
 - 參照 [The Balance 機工兩分鐘 burst](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)、[RSR 女王施放](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs#L572-L622)與 [Prome 收錄 Miruku 的女王邏輯](https://github.com/MilkVio/MirukuACR-TC/blob/3a4f9299474e658e6a80b67cfb11036b9bca789e/MilkVio/DPS/Machinist/Action/OffGcd/%E6%9C%BA%E5%99%A8%E4%BA%BAOffGcd.cs)；實際停手、技能停用或延遲會偏離預測。
 - 其他職業的本批調整：吟遊先安排團隊增益，武僧及時花斗氣、鐮刀為即將就緒的 Gluttony 留靈魂、蝰蛇避免覆蓋免費 Reawaken，白魔依附近受傷隊員實際狀態判定團補、召喚確認半神替換、赤魔按量譜及觸發選擇終結。為獨立實作，沒有移植第三方原始碼。
+
+## 0.1.56 補充
+
+- 機工電量規劃可往後看至 **16 分鐘**，涵蓋名目第 2、4、6、8、10、12、14、16 分鐘的八輪滿電女王。以實際首次野火與每輪冷卻重新定位；如果後續野火漂移，估算一起調整，不會為了整點強放。16 分鐘上限只限制長程預測，單輪實時循環不會到點停止。
+- 逐 GCD 模擬工具冷卻、連段、是否能用掘進機與滿電派出後的回補。每輪評估兵器可用時序；一分鐘 90 電只在預估下一輪可補滿時派，未滿的窗口不假設已成功叫出。狀態提示可看到餘下窗口的預估滿電輪數。新增八輪、漂移、停手／未知資料回歸。
+- 同一更新包含 0.1.54 的雙排懸浮窗、收合模式與控制，以及 0.1.53 的部隊狀態顯示修正。國際服仍待遊戲內實測。
