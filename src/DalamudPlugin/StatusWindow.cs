@@ -30,17 +30,38 @@ internal sealed class StatusWindow : Window
     private XaiverSemanticRotationEvaluation? preview;
     private readonly XaiverAcrRegistry acrRegistry = new();
 
-    public StatusWindow(Configuration configuration) : base("XaiverRotation — Read-only Preview")
+    public StatusWindow(Configuration configuration) : base("XaiverRotation###XaiverRotation — Read-only Preview")
     {
         this.configuration = configuration;
-        Size = new Vector2(620, 680);
+        Size = new Vector2(560, 460);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
     public override void Draw()
     {
-        ImGui.TextUnformatted("XaiverRotation");
-        ImGui.Separator();
+        if (!ImGui.BeginTabBar("XaiverWorkspace"))
+            return;
+
+        if (ImGui.BeginTabItem("Combat"))
+        {
+            DrawCombat();
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Rotation Lab"))
+        {
+            DrawRotationLab();
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Diagnostics"))
+        {
+            DrawDiagnostics();
+            ImGui.EndTabItem();
+        }
+        ImGui.EndTabBar();
+    }
+
+    private void DrawCombat()
+    {
         var client = Plugin.ClientState;
         ImGui.TextUnformatted($"Client login: {(client.IsLoggedIn ? "Connected" : "Not logged in")}");
         if (client.IsLoggedIn)
@@ -67,8 +88,8 @@ internal sealed class StatusWindow : Window
                     }
                     else
                     {
-                        ImGui.BulletText($"Live MCH Heat: {liveHeat} / 100");
-                        ImGui.BulletText($"Live MCH Battery: {liveBattery} / 100");
+                        ImGui.ProgressBar(liveHeat / 100f, new Vector2(-1, 0), $"Heat {liveHeat} / 100");
+                        ImGui.ProgressBar(liveBattery / 100f, new Vector2(-1, 0), $"Battery {liveBattery} / 100");
                         ImGui.BulletText($"Overheated: {gauge.IsOverheated}");
                         ImGui.BulletText($"Overheat remaining: {System.Math.Max(0, (int)overheatMs) / 1000.0:F1}s");
                         ImGui.BulletText($"Robot active: {gauge.IsRobotActive}");
@@ -110,7 +131,10 @@ internal sealed class StatusWindow : Window
             }
         }
 
-        ImGui.TextWrapped("The Dalamud API 15 plugin shell is loaded. The offline resolver engine is linked into this plugin build.");
+    }
+
+    private void DrawDiagnostics()
+    {
         ImGui.BulletText($"Engine contract: {typeof(CombatSnapshot).FullName}");
         ImGui.BulletText($"Default rotation provider: {configuration.DefaultRotationProvider}");
         ImGui.BulletText("Provider mode: built-in XaiverRotation provider selected; read-only preview only");
@@ -155,8 +179,11 @@ internal sealed class StatusWindow : Window
         foreach (var note in dancer)
             ImGui.TextWrapped($"DNC: {note}");
         ImGui.TextWrapped("Normalized examples only; not actual job gauge capacities.");
-        ImGui.Separator();
-        ImGui.TextUnformatted("MCH offline decision preview");
+    }
+
+    private void DrawRotationLab()
+    {
+        ImGui.TextUnformatted("Machinist simulation");
         ImGui.TextWrapped("Synthetic inputs only. Unlisted readiness flags are false except combo, Hypercharge and Queen. No game actions are sent.");
         ImGui.SliderInt("Targets", ref targets, 1, 20);
         ImGui.SliderInt("Heat", ref heat, 0, 100);
