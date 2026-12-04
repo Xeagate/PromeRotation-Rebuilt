@@ -126,7 +126,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         statusWindow.IsOpen = true;
         if (!autoRotation.IsRunning)
-            autoRotation.Start();
+            autoRotation.Start(Configuration.MachinistAreaMode);
     }
 
     private void ToggleMainUi() => statusWindow.Toggle();

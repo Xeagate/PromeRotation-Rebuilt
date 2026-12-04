@@ -5,6 +5,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using PromeRotation.Rebuilt.Engine;
 using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
@@ -14,24 +15,31 @@ internal sealed class MachinistAutoRotation
     // The adjusted PvE action sits outside the MCH Job column in the Action sheet.
     private const uint ExcavatorRow = 36981;
     private const ulong NoExplicitTarget = 0xE000_0000;
-    private const float MinimumWeaveSeconds = 0.9f;
+    private const uint WildfireStatus = 861;
+    private const uint BioblasterStatus = 1866;
+    private const long StatusConfirmationMilliseconds = 1800;
     private static readonly string[] SkillNames =
     [
         "Split Shot", "Slug Shot", "Clean Shot", "Heated Split Shot", "Heated Slug Shot",
         "Heated Clean Shot", "Heat Blast", "Blazing Shot", "Hypercharge", "Drill",
         "Hot Shot", "Air Anchor", "Chain Saw", "Excavator", "Rook Autoturret", "Automaton Queen",
-        "Gauss Round", "Double Check", "Ricochet", "Checkmate"
+        "Gauss Round", "Double Check", "Ricochet", "Checkmate",
+        "Wildfire", "Spread Shot", "Scattergun", "Auto Crossbow", "Bioblaster"
     ];
 
     private readonly Dictionary<string, uint> skills = new(StringComparer.Ordinal);
     private ulong targetId;
     private long nextAttempt;
     private bool usedWeave;
+    private long wildfirePendingUntil;
+    private long bioblasterPendingUntil;
+
+    public bool AreaMode { get; private set; }
 
     public bool IsRunning => targetId != 0;
     public string Status { get; private set; } = "Off";
 
-    public void Start()
+    public void Start(bool areaMode)
     {
         if (GetCombatTarget() is not { } target)
         {
@@ -59,7 +67,10 @@ internal sealed class MachinistAutoRotation
             targetId = target.GameObjectId;
             nextAttempt = 0;
             usedWeave = false;
-            Status = "Active on the current target.";
+            wildfirePendingUntil = 0;
+            bioblasterPendingUntil = 0;
+            AreaMode = areaMode;
+            Status = areaMode ? "Active: selected target, group mode." : "Active: single target.";
         }
         catch (Exception ex)
         {
@@ -99,24 +110,40 @@ internal sealed class MachinistAutoRotation
         var adjustedSplit = manager->GetAdjustedActionId(split);
         if (adjustedSplit != split && adjustedSplit != skills["Heated Split Shot"])
             return;
-        var level = Plugin.ObjectTable.LocalPlayer?.Level ?? 0;
+        if (Plugin.ObjectTable.LocalPlayer is not { } player)
+            return;
+        var level = player.Level;
         if (manager->IsRecastTimerActive(ActionType.Action, adjustedSplit))
         {
             var remaining = manager->GetRecastTime(ActionType.Action, adjustedSplit) -
                 manager->GetRecastTimeElapsed(ActionType.Action, adjustedSplit);
-            if (!usedWeave && float.IsFinite(remaining) && remaining >= MinimumWeaveSeconds)
-                usedWeave = TryWeave(manager, gauge, level);
+            if (!usedWeave && float.IsFinite(remaining) && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds)
+                usedWeave = TryWeave(manager, gauge, level, remaining, now,
+                    ReadOwnStatus(target, player.EntityId, WildfireStatus));
             return;
         }
         usedWeave = false;
 
         if (gauge.IsOverheated && level >= 35)
         {
-            TryUse(manager, "Heat Blast", "Blazing Shot", targetId);
+            if (!XaiverMachinistLivePolicy.PreferAreaOverheat(AreaMode, level) ||
+                !TryUse(manager, "Auto Crossbow", "Auto Crossbow", targetId))
+                TryUse(manager, "Heat Blast", "Blazing Shot", targetId);
             return;
         }
-        if ((level >= 90 && TryUse(manager, "Chain Saw", "Excavator", targetId)) ||
-            (level >= 4 && TryUse(manager, "Hot Shot", "Air Anchor", targetId)) ||
+        if (level >= 90 && TryUse(manager, "Chain Saw", "Excavator", targetId))
+            return;
+        if (XaiverMachinistLivePolicy.CanApplyBioblaster(AreaMode, level,
+                ReadOwnStatus(target, player.EntityId, BioblasterStatus) != 0, now < bioblasterPendingUntil) &&
+            TryUse(manager, "Bioblaster", "Bioblaster", targetId, charged: level >= 94))
+        {
+            bioblasterPendingUntil = now + StatusConfirmationMilliseconds;
+            return;
+        }
+        if (XaiverMachinistLivePolicy.PreferAreaFiller(AreaMode, level) &&
+            TryUse(manager, "Spread Shot", "Scattergun", targetId))
+            return;
+        if ((level >= 4 && TryUse(manager, "Hot Shot", "Air Anchor", targetId)) ||
             (level >= 58 && TryUse(manager, "Drill", "Drill", targetId)))
             return;
 
@@ -137,12 +164,33 @@ internal sealed class MachinistAutoRotation
         TryUse(manager, "Split Shot", "Heated Split Shot", targetId);
     }
 
-    private unsafe bool TryWeave(ActionManager* manager, MCHGauge gauge, int level)
+    private unsafe bool TryWeave(ActionManager* manager, MCHGauge gauge, int level,
+        float remaining, long now, float wildfireRemaining)
     {
+        var canHypercharge = level >= 35 && !gauge.IsOverheated && gauge.Heat is >= 50 and <= 100 &&
+            GetReadyAction(manager, "Hypercharge", "Hypercharge", NoExplicitTarget, false) != 0;
+        var canWildfire = !AreaMode && level >= 45 && wildfireRemaining == 0 &&
+            GetReadyAction(manager, "Wildfire", "Wildfire", targetId, false) != 0;
+
+        switch (XaiverMachinistLivePolicy.SelectBurstWeave(AreaMode, level, gauge.Heat,
+                    gauge.IsOverheated, remaining, canWildfire, canHypercharge,
+                    now < wildfirePendingUntil, wildfireRemaining))
+        {
+            case XaiverMachinistBurstDecision.HoldWeave:
+                return false;
+            case XaiverMachinistBurstDecision.ApplyWildfire:
+                if (!TryUse(manager, "Wildfire", "Wildfire", targetId))
+                    return false;
+                wildfirePendingUntil = now + StatusConfirmationMilliseconds;
+                return true;
+            case XaiverMachinistBurstDecision.ActivateHypercharge:
+                return TryUse(manager, "Hypercharge", "Hypercharge", NoExplicitTarget);
+        }
+
         if (level >= 40 && !gauge.IsRobotActive && gauge.Battery is >= 80 and <= 100 &&
             TryUse(manager, "Rook Autoturret", "Automaton Queen", NoExplicitTarget))
             return true;
-        if (level >= 35 && !gauge.IsOverheated && gauge.Heat is >= 50 and <= 100 &&
+        if (canHypercharge &&
             TryUse(manager, "Hypercharge", "Hypercharge", NoExplicitTarget))
             return true;
         return (level >= 15 && TryUse(manager, "Gauss Round", "Double Check", targetId, charged: true)) ||
@@ -151,18 +199,33 @@ internal sealed class MachinistAutoRotation
 
     private unsafe bool TryUse(ActionManager* manager, string baseName, string upgradeName, ulong target, bool charged = false)
     {
-        var action = manager->GetAdjustedActionId(skills[baseName]);
-        if (action != skills[baseName] && action != skills[upgradeName])
-            return false;
-        if (charged ? manager->GetCurrentCharges(action) == 0 : manager->IsRecastTimerActive(ActionType.Action, action))
-            return false;
-        if (manager->GetActionStatus(ActionType.Action, action, target, !charged) != 0 ||
-            !manager->UseAction(ActionType.Action, action, target))
+        var action = GetReadyAction(manager, baseName, upgradeName, target, charged);
+        if (action == 0 || !manager->UseAction(ActionType.Action, action, target))
             return false;
 
         Status = $"Submitted {(action == skills[baseName] ? baseName : upgradeName)}.";
         nextAttempt = Environment.TickCount64 + 600;
         return true;
+    }
+
+    private unsafe uint GetReadyAction(ActionManager* manager, string baseName, string upgradeName,
+        ulong target, bool charged)
+    {
+        var action = manager->GetAdjustedActionId(skills[baseName]);
+        if (action == 0 || (action != skills[baseName] && action != skills[upgradeName]))
+            return 0;
+        if (charged ? manager->GetCurrentCharges(action) == 0 : manager->IsRecastTimerActive(ActionType.Action, action))
+            return 0;
+        return manager->GetActionStatus(ActionType.Action, action, target, !charged) == 0 ? action : 0;
+    }
+
+    private static float ReadOwnStatus(IBattleNpc target, uint sourceId, uint statusId)
+    {
+        foreach (var status in target.StatusList)
+            if (status.StatusId == statusId && status.SourceId == sourceId &&
+                float.IsFinite(status.RemainingTime) && status.RemainingTime > 0)
+                return status.RemainingTime;
+        return 0;
     }
 
     private static IBattleNpc? GetCombatTarget()

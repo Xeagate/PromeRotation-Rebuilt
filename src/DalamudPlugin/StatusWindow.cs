@@ -64,7 +64,20 @@ internal sealed class StatusWindow : Window
 
     private void DrawCombat()
     {
-        ImGui.TextUnformatted("Machinist automatic rotation · single target");
+        ImGui.TextUnformatted("Machinist automatic rotation");
+        if (!autoRotation.IsRunning)
+        {
+            var areaMode = configuration.MachinistAreaMode;
+            if (ImGui.Checkbox("Group mode (AoE; select a target in a pack)", ref areaMode))
+            {
+                configuration.MachinistAreaMode = areaMode;
+                configuration.Save();
+            }
+        }
+        else
+        {
+            ImGui.TextUnformatted(autoRotation.AreaMode ? "Mode: group (AoE)" : "Mode: single target");
+        }
         if (autoRotation.IsRunning)
         {
             if (ImGui.Button("Stop automatic rotation"))
@@ -72,7 +85,7 @@ internal sealed class StatusWindow : Window
         }
         else if (ImGui.Button("Start on current target"))
         {
-            autoRotation.Start();
+            autoRotation.Start(configuration.MachinistAreaMode);
         }
         ImGui.TextWrapped(autoRotation.Status);
         ImGui.TextWrapped("Hotbar macros: /xaiver start, /xaiver stop, /xaiver toggle.");

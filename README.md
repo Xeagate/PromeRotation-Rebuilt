@@ -1,8 +1,8 @@
 # XaiverRotation
 
-Independent clean-room offline rotation engine, ACR research and timeline preview project. The Dalamud preview is branded **XaiverRotation**.
+Independent **XaiverRotation** Dalamud API 15 plugin, offline rotation engine, and timeline tooling.
 
-> Not affiliated with or endorsed by PromeRotation maintainers or Square Enix. This project does not include upstream source, proprietary binaries, game packet decoders, injection, anti-cheat bypasses, or live game-control code.
+> Not affiliated with or endorsed by PromeRotation maintainers or Square Enix. This project does not include upstream source, proprietary binaries, game packet decoders, custom injection, or anti-cheat bypasses. The opt-in Machinist preview submits in-game actions; the offline test bench does not.
 
 ## Try the MCH decision test bench
 
@@ -26,9 +26,8 @@ This repository is an independently implemented offline prototype with:
 - Validated timeline JSON loading, deterministic start/end occurrence orchestration, ordered multiple action/status/GCD simulation bindings per timeline event, per-boundary state-diff traces, and JSON/CSV exports for both scenario timelines and full simulation-state reports.
 - Independent 2D geometry contracts (circle, rectangle, donut, cone and polygon), static safe-zone scoring, constant-velocity moving-circle prediction, future safe-zone preview, static A* grid routing, and discrete time-expanded A* routing with continuous relative-motion collision checks, constant-velocity hazards and piecewise-linear waypoint trajectories.
 - Browser timeline editor with lanes, zoom, pan, drag/resize, keyboard controls, undo/redo and strict JSON import/export validation.
-- A read-only Dalamud API 15 plugin shell branded **XaiverRotation**, with the `/xaiver` command, status/settings windows, `XaiverBuiltIn` as the default provider selection, SDK-based manifest metadata and a dedicated Windows build job. The UI explicitly distinguishes provider selection from actual job coverage; the shell does not register an ACR or submit actions.
-
-It now includes a **loadable, read-only Dalamud API 15 shell named Xaiver**, but it is **not yet an ACR-compatible rotation plugin**. The shell exposes a status window and `/xaiver` command only. There is no live combat snapshot adapter, ACR registration, job rotation pack, game data integration, or live action submission. Those require separate host-contract, SDK/license/host-rule review and compatibility testing.
+- A standalone Dalamud API 15 preview with opt-in Machinist PvE rotation. Use `/xaiver toggle` or the Combat tab; the default is single-target with a target-scoped Wildfire/Hypercharge sequence. Group mode is selected explicitly before starting and enables AoE priorities. It is not an automatic nearby-target counter.
+- Other jobs remain offline/prototype in this build. No separate ACR host, upstream plugin, credentials, or repository is required to load this package into Dalamud. **Global client loading, actual cast timing, and combat behavior are pending in-game acceptance.**
 
 ## Build and test
 

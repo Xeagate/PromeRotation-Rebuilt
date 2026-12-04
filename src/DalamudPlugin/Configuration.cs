@@ -13,6 +13,8 @@ public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 2;
 
+    public bool MachinistAreaMode { get; set; }
+
     public bool ShowAdvancedDiagnostics { get; set; } = true;
 
     // New and existing installations use Xaiver's independently implemented provider by default.
