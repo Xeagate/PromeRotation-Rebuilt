@@ -56,6 +56,7 @@ public sealed class Configuration : IPluginConfiguration
 
     public bool FloatingControlVisible { get; set; }
     public bool FloatingControlCollapsed { get; set; }
+    public bool FloatingControlLocked { get; set; }
     public float FloatingExpandedWidth { get; set; }
     public float FloatingExpandedHeight { get; set; }
     public bool QuickShowCooldown { get; set; } = true;

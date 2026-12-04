@@ -37,3 +37,9 @@
 - **其餘本批調整**：騎士接 Blade of Honor，絕槍接 Reign 連段和 Sonic Break；吟遊避免優先插技被充能壓掉，舞者保護即將開始的技巧舞步；召喚重新判斷 Aetherflow 與團隊爆發，赤魔在既有候選不可用時先檢查另一色的合法技能。
 - 參照：[The Balance 機工](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)、[RSR 機工施放順序](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs)、[PromeRotation 國際服 ACR 索引](https://github.com/PromeRotation/PromeRotation-CommunityRegistry/blob/bc2ebc155c1cd0b91f13fc6ca48e7599ba92aad0/ACR/Featured-TC.json)。Prome 公開索引是社群套件清單，不是職業核心原始碼，未載入或移植任何第三方套件。
 - 以上是本批變更，不是 21 職業已完整等效或國際服實機通過。尤其需用滿等機工在單體木樁和爆發期間確認兩個技能的實際施放和充能回補。
+
+## 0.1.47 補充
+
+- 懸浮窗改為黑色玻璃、雙層古金線框、紫晶飾紋和紫色選中模式。顯示插件本身的圖示及實際版本，不依賴示意圖的底圖或文字。
+- 右上鎖頭鎖定／解除拖曳與縮放，並記住設定；減號仍可收合。解除鎖定後可拖動標題或右下角，寬度不夠時標題和版本會自動分行。完整畫面保留自動、手動、關閉，右鍵「設定」可隱藏懸浮窗。
+- 0.1.46 的機工充能及各職業循環修正一併保留。新增懸浮窗幾何與控制項驗證，畫面仍待國際服實機確認。
