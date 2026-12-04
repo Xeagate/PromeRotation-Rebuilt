@@ -25,19 +25,21 @@ internal static class XaiverBatteryPlannerTests
             XaiverBatteryPlanner.ShouldFillBeforeQueen(XaiverBurstWindow.Forecast(28, 0), 90) ||
             XaiverBatteryPlanner.ShouldFillBeforeQueen(XaiverBurstWindow.Forecast(10, 0), 100))
             throw new Exception("MCH 90/100 timing, overflow, or measured refill scenarios regressed.");
-        // The live report: 90 now, a +20 GCD next, and the refill forecast can't reach 100.
-        var ninetyPlusTwenty = unsafeShort with { FirstOverflow = 10 };
-        var ninetyPlusTen = unsafeShort with { FirstOverflow = 0 };
-        var far = XaiverBurstWindow.Forecast(28, 0);
-        var near = XaiverBurstWindow.Forecast(9, 0);
-        var missingClock = XaiverBurstWindow.Forecast(null, 0);
-        if (!XaiverBatteryPlanner.QueenTakesNextLegalWeave(far, 90, ninetyPlusTwenty) ||
-            !XaiverBatteryPlanner.QueenTakesNextLegalWeave(missingClock, 90, ninetyPlusTwenty) ||
-            XaiverBatteryPlanner.QueenTakesNextLegalWeave(far, 90, ninetyPlusTen) ||
-            XaiverBatteryPlanner.QueenTakesNextLegalWeave(near, 90, ninetyPlusTwenty) ||
-            XaiverBatteryPlanner.QueenTakesNextLegalWeave(active, 90, ninetyPlusTwenty) ||
-            !XaiverBatteryPlanner.QueenTakesNextLegalWeave(near, 100, unsafeShort))
-            throw new Exception("Known overcap must take the next weave without discarding an imminent 100-Battery window.");
+        // Surplus must beat burst alignment in every phase, with or without a refill forecast.
+        foreach (float? recast in new float?[] { null, 62, 28, 9, 3, 0 })
+        {
+            var window = XaiverBurstWindow.Forecast(recast, 0);
+            var mk = new XaiverBatteryInputs(recast, 2.5f, 0, null, null, null, false, 0, false, 0, 90, 20);
+            var ninetyPlusTwenty = XaiverBatteryPlanner.Forecast(mk);
+            var ninetyPlusTen = XaiverBatteryPlanner.Forecast(mk with { NextGain = 10 });
+            var fullPlusTen = XaiverBatteryPlanner.Forecast(mk with { Battery = 100, NextGain = 10 });
+            if (ninetyPlusTwenty.CanRebuild ||
+                !XaiverBatteryPlanner.QueenTakesNextLegalWeave(window, 90, ninetyPlusTwenty) ||
+                !XaiverBatteryPlanner.QueenTakesNextLegalWeave(active, 90, ninetyPlusTwenty) ||
+                XaiverBatteryPlanner.QueenTakesNextLegalWeave(window, 90, ninetyPlusTen) ||
+                !XaiverBatteryPlanner.QueenTakesNextLegalWeave(window, 100, fullPlusTen))
+                throw new Exception("90 +20 and 100 +10 must take the next weave in every phase; 90 +10 is not overflow.");
+        }
 
         if (!XaiverBatteryPlanner.RecastFinishesBeforeNextGcd(.6f, 1.1f) ||
             XaiverBatteryPlanner.RecastFinishesBeforeNextGcd(1.2f, 1.1f) ||

@@ -223,7 +223,7 @@ internal sealed class MachinistAutoRotation
         if (!opening || gauge.IsOverheated || wildfireRemaining > 0)
             openerStep = XaiverMachinistOpener.Done;
         if (queenPendingUntil != 0 && gauge.IsRobotActive) queenPendingUntil = 0;
-        if (gauge.Battery < 90)
+        if (gauge.Battery <= 80)
         {
             postponedBatteryTool = false;
             queenNote = "";
@@ -276,13 +276,15 @@ internal sealed class MachinistAutoRotation
         if (level >= 80)
         {
             BurstStatus += $" 電量 {gauge.Battery}/100・熱量 {gauge.Heat}/100";
-            if (!opening && robotWindow.IsPreparing && gauge.Battery < 100)
+            if (XaiverBatteryPlanner.ShouldSpendBeforeOverflow(gauge.Battery, batteryPlan))
+                BurstStatus += "・下一招會溢出，優先派女王";
+            else if (!opening && robotWindow.IsPreparing && gauge.Battery < 100)
                 BurstStatus += "・保留電量給兩分鐘女王";
             if (gauge.Battery >= 90 && batteryPlan.HasForecast && robotWindow.Phase == XaiverBurstPhase.Building)
                 BurstStatus += $"・現在派出後預估回 {batteryPlan.RebuildBattery}/100 電";
-            if (gauge.Battery >= 90 && nextBatteryGain > 0)
+            if (gauge.Battery > 80 && nextBatteryGain > 0)
                 BurstStatus += $"・下一個技能預估 +{nextBatteryGain} 電";
-            if (gauge.Battery >= 90 && queenNote.Length > 0)
+            if (gauge.Battery > 80 && queenNote.Length > 0)
                 BurstStatus += $"・{queenNote}";
             if (batteryHorizon.Known && batteryHorizon.Windows > 0)
                 BurstStatus += $"・至16分預估滿電 {batteryHorizon.FullWindows}/{batteryHorizon.Windows} 輪";
@@ -335,7 +337,7 @@ internal sealed class MachinistAutoRotation
         // If the known next GCD would spill, a ready non-generator can create one more
         // weave opportunity. Never delay damage repeatedly or override a disabled Queen.
         if (level >= 80 && !gauge.IsRobotActive && now >= queenPendingUntil && !postponedBatteryTool &&
-            XaiverBatteryPlanner.ShouldSpendBeforeOverflow(robotWindow, gauge.Battery, batteryPlan) &&
+            XaiverBatteryPlanner.ShouldSpendBeforeOverflow(gauge.Battery, batteryPlan) &&
             openerStep == XaiverMachinistOpener.Done &&
             ResolveAction(manager, "Rook Autoturret", "Automaton Queen", QueenRow) != 0 &&
             ((level >= 58 && TryUse(manager, "Drill", "Drill", targetId, charged: level >= 94)) ||

@@ -11,9 +11,9 @@ public readonly record struct XaiverFloatingLayout(
         float headerHeight, float segmentHeight, float minimumHit)
     {
         scale = float.IsFinite(scale) ? Math.Clamp(scale, .5f, 3f) : 1;
-        var gap = 5 * scale;
-        var header = Math.Max(headerHeight, minimumHit) * scale;
-        var segments = Math.Max(segmentHeight, minimumHit * .75f) * scale;
+        var gap = (collapsed ? 5 : 9) * scale;
+        var header = Math.Max(Math.Max(headerHeight, minimumHit), collapsed ? 0 : 42) * scale;
+        var segments = Math.Max(Math.Max(segmentHeight, minimumHit * .75f), collapsed ? 0 : 43) * scale;
         var edge = 3 * scale;
         var minWidth = (collapsed ? 352 : 300) * scale + 2 * paddingX;
         if (collapsed)
@@ -27,9 +27,15 @@ public readonly record struct XaiverFloatingLayout(
     }
 
     public float ActionWidth => 39 * Scale;
-    public float CommandGroupWidth => 3 * ActionWidth;
-    public float AvailableBrandWidth(float available) =>
-        Math.Max(1, available - CommandGroupWidth - Gap);
+    /// <summary>At the default width, commands occupy the rightmost 36% of the row.</summary>
+    public (float BrandWidth, float CommandWidth) ExpandedHeader(float available)
+    {
+        var command = Math.Clamp(available * .36f / 3, 35 * Scale, 55 * Scale);
+        return (Math.Max(1, available - 3 * command - Gap), command);
+    }
+
+    public float ExpandedCommandInset => 2 * Scale;
+    public float ExpandedArtworkSide => Math.Min(39 * Scale, HeaderHeight - 2 * ExpandedCommandInset);
 
     public float ModeRailInset => 4 * Scale;
 

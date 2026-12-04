@@ -80,6 +80,7 @@ internal sealed class FloatingControlWindow : Window
         glasswork.Glass.DrawWindowBackground(in shell, 24 * layout.Scale);
         DrawFrame(layout, glasswork.Glass.CanRecord());
 
+        var left = ImGui.GetCursorPosX();
         var top = ImGui.GetCursorPosY() + layout.EdgeClearance;
         ImGui.SetCursorPosY(top);
         var railTop = collapsed ? top : layout.RailTop(top + layout.HeaderHeight, ImGui.GetWindowSize().Y, padding.Y);
@@ -93,8 +94,8 @@ internal sealed class FloatingControlWindow : Window
         DrawExpandedHeader(layout, headerGlass);
         if (IsOpen && !configuration.FloatingControlCollapsed)
         {
-            ImGui.SetCursorPosY(railTop);
-            DrawModes(layout, railGlass, ImGui.GetContentRegionAvail().X);
+            ImGui.SetCursorPos(new Vector2(left, railTop));
+            DrawModes(layout, railGlass, ImGui.GetContentRegionAvail().X, expanded: true);
         }
     }
 
@@ -104,7 +105,7 @@ internal sealed class FloatingControlWindow : Window
         var origin = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
         var action = layout.ActionWidth;
-        var yInset = 4 * scale;
+        var yInset = collapsed ? 4 * scale : layout.ExpandedCommandInset;
         var pillHeight = Math.Max(1, layout.HeaderHeight - 2 * yInset);
         var cursor = origin + new Vector2(0, yInset);
         Span<GlassShape> shapes = stackalloc GlassShape[4];
@@ -118,8 +119,9 @@ internal sealed class FloatingControlWindow : Window
         }
         else
         {
-            AddPill(shapes, ref count, ref cursor, layout.AvailableBrandWidth(width), pillHeight, layout.Gap);
-            AddPill(shapes, ref count, ref cursor, layout.CommandGroupWidth, pillHeight, 0);
+            var (brand, command) = layout.ExpandedHeader(width);
+            cursor.X += brand + layout.Gap;
+            AddPill(shapes, ref count, ref cursor, 3 * command, pillHeight, 0);
         }
 
         var glass = GlassMaterial.Tinted(Tint(0x322039, glasswork.Look.SecondaryBackground), .34f).WithAmount(.37f);
@@ -194,36 +196,40 @@ internal sealed class FloatingControlWindow : Window
     private void DrawExpandedHeader(XaiverFloatingLayout layout, bool glass)
     {
         var scale = layout.Scale;
-        var brand = layout.AvailableBrandWidth(ImGui.GetContentRegionAvail().X);
+        var (brand, command) = layout.ExpandedHeader(ImGui.GetContentRegionAvail().X);
         var start = ImGui.GetCursorScreenPos();
-        Pill("XaiverRotation##Move", brand, layout.HeaderHeight, scale, glass, out _);
+        ImGui.InvisibleButton("XaiverRotation##Move", new Vector2(brand, layout.HeaderHeight));
         CaptureHeaderDrag();
 
         var middle = start.Y + layout.HeaderHeight * .5f;
-        DrawArtwork(new Vector2(start.X + 15 * scale, middle), 28 * scale);
-        var textX = start.X + 37 * scale;
-        var titleScale = FitLabel(Title, brand - 39 * scale);
-        DrawLeft(Title, new Vector2(textX, middle - 8 * scale), Ink, titleScale);
+        var side = layout.ExpandedArtworkSide;
+        DrawArtwork(new Vector2(start.X + side * .5f, middle), side);
+        var textOffset = side + 9 * scale;
+        var textX = start.X + textOffset;
+        var textWidth = brand - textOffset - 2 * scale;
+        var titleScale = FitLabel(Title, textWidth, 1.10f);
+        DrawLeft(Title, new Vector2(textX, middle - layout.HeaderHeight * .24f), Ink, titleScale);
         var mode = rotation.SelectedMode is XaiverFloatingMode.Auto ? Modes[0]
             : rotation.SelectedMode is XaiverFloatingMode.Manual ? Modes[1] : Modes[2];
         var modeText = "目前：" + mode;
-        DrawLeft(modeText, new Vector2(textX, middle + 8 * scale), MutedInk, FitLabel(modeText, brand - 39 * scale, .86f));
+        DrawLeft(modeText, new Vector2(textX, middle + layout.HeaderHeight * .24f), MutedInk, FitLabel(modeText, textWidth, .90f));
         if (ImGui.IsItemHovered())
             Tooltip(configuration.FloatingControlLocked ? $"{Title} {VersionLabel}\n{rotation.Status}\n位置與大小已鎖定。" :
                 $"{Title} {VersionLabel}\n{rotation.Status}\n拖曳標題可移動；可拖曳右下角縮放。");
         DrawHeaderMenu();
 
         ImGui.SameLine(0, layout.Gap);
-        DrawCommandGroup(layout, glass);
+        DrawCommandGroup(layout, glass, command);
     }
 
-    private void DrawCommandGroup(XaiverFloatingLayout layout, bool glass)
+    private void DrawCommandGroup(XaiverFloatingLayout layout, bool glass, float commandWidth)
     {
         var scale = layout.Scale;
         var start = ImGui.GetCursorScreenPos();
         var draw = ImGui.GetWindowDrawList();
-        var min = start + new Vector2(0, 4 * scale);
-        var max = start + new Vector2(layout.CommandGroupWidth, layout.HeaderHeight - 4 * scale);
+        var inset = layout.ExpandedCommandInset;
+        var min = start + new Vector2(0, inset);
+        var max = start + new Vector2(3 * commandWidth, layout.HeaderHeight - inset);
         var radius = (max.Y - min.Y) * .5f;
         draw.AddRectFilled(min, max, Palette(glass ? 0x6C281A2Au : 0xEF281A2Au,
             glasswork.Look.SecondaryBackground, glass ? .45f : .94f), radius);
@@ -233,11 +239,11 @@ internal sealed class FloatingControlWindow : Window
             if (i > 0)
             {
                 ImGui.SameLine(0, 0);
-                var x = start.X + i * layout.ActionWidth;
+                var x = start.X + i * commandWidth;
                 draw.AddLine(new Vector2(x, min.Y + 6 * scale), new Vector2(x, max.Y - 6 * scale), SoftGold, scale);
             }
 
-            var size = new Vector2(layout.ActionWidth, layout.HeaderHeight);
+            var size = new Vector2(commandWidth, layout.HeaderHeight);
             var at = ImGui.GetCursorScreenPos();
             ImGui.PushID(i);
             var clicked = ImGui.InvisibleButton("##FloatingCommand", size);
@@ -250,7 +256,7 @@ internal sealed class FloatingControlWindow : Window
                     Palette(0x8848384Bu, glasswork.Look.TertiaryBackground, .85f), 6 * scale);
                 Tooltip(i == 0 ? "設定（右鍵可鎖定位置）" : i == 1 ? "縮小" : "關閉懸浮窗");
             }
-            var ink = hovered ? Ink : MutedInk;
+            var ink = Ink;
             if (i == 0)
             {
                 DrawGear(center, scale, ink);
@@ -259,16 +265,16 @@ internal sealed class FloatingControlWindow : Window
             }
             else if (i == 1)
             {
-                draw.AddLine(center - new Vector2(5 * scale, 2 * scale), center + new Vector2(0, 3 * scale), ink, 1.5f * scale);
-                draw.AddLine(center + new Vector2(0, 3 * scale), center + new Vector2(5 * scale, -2 * scale), ink, 1.5f * scale);
+                draw.AddTriangleFilled(center + new Vector2(-5 * scale, -2.5f * scale),
+                    center + new Vector2(5 * scale, -2.5f * scale), center + new Vector2(0, 3.5f * scale), ink);
                 if (clicked) SetCollapsed(true, layout);
             }
             else
             {
-                var offset = new Vector2(4.5f * scale);
+                var offset = new Vector2(6 * scale);
                 var other = new Vector2(offset.X, -offset.Y);
-                draw.AddLine(center - offset, center + offset, ink, 1.5f * scale);
-                draw.AddLine(center - other, center + other, ink, 1.5f * scale);
+                draw.AddLine(center - offset, center + offset, ink, 2.1f * scale);
+                draw.AddLine(center - other, center + other, ink, 2.1f * scale);
                 if (clicked) hide();
             }
         }
@@ -277,14 +283,13 @@ internal sealed class FloatingControlWindow : Window
     private static void DrawGear(Vector2 center, float scale, uint ink)
     {
         var draw = ImGui.GetWindowDrawList();
-        draw.AddCircle(center, 5 * scale, ink, 20, 1.4f * scale);
+        draw.AddCircle(center, 5.6f * scale, ink, 24, 3.2f * scale);
         for (var i = 0; i < 8; i++)
         {
             var angle = i * MathF.PI / 4;
             var ray = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * scale;
-            draw.AddLine(center + ray * 5.2f, center + ray * 7.2f, ink, 1.5f * scale);
+            draw.AddLine(center + ray * 5.8f, center + ray * 8.5f, ink, 3.4f * scale);
         }
-        draw.AddCircleFilled(center, 1.5f * scale, ink);
     }
 
     private void DrawCollapseToggle(XaiverFloatingLayout layout, bool glass, bool collapsed)
@@ -349,7 +354,7 @@ internal sealed class FloatingControlWindow : Window
             DrawCentered("X", center, Lavender);
     }
 
-    private void DrawModes(XaiverFloatingLayout layout, bool glass, float width)
+    private void DrawModes(XaiverFloatingLayout layout, bool glass, float width, bool expanded = false)
     {
         var scale = layout.Scale;
         var draw = ImGui.GetWindowDrawList();
@@ -394,13 +399,18 @@ internal sealed class FloatingControlWindow : Window
                 else if (ImGui.IsItemFocused()) Outline(pillMin, pillMax, Lavender, height * .5f);
             }
             var center = (min + max) * .5f;
-            if (mode == XaiverFloatingMode.Off && cellWidth >= ImGui.CalcTextSize(Modes[i]).X + 24 * scale)
+            var color = highlight ? Ink : MutedInk;
+            var labelScale = FitLabel(Modes[i], cellWidth - 8 * scale, expanded ? 1.08f : 1);
+            var textWidth = ImGui.CalcTextSize(Modes[i]).X * labelScale;
+            var powerScale = (expanded ? 1.22f : 1) * scale;
+            var iconWidth = 12 * powerScale;
+            var gap = 6 * scale;
+            if (mode == XaiverFloatingMode.Off && cellWidth >= textWidth + iconWidth + gap + 8 * scale)
             {
-                var textWidth = ImGui.CalcTextSize(Modes[i]).X;
-                DrawPower(center - new Vector2(textWidth * .5f + 2 * scale, 0), scale, highlight ? Ink : MutedInk);
-                center.X += 9 * scale;
+                DrawPower(center - new Vector2((textWidth + gap) * .5f, 0), powerScale, color);
+                center.X += (iconWidth + gap) * .5f;
             }
-            DrawCentered(Modes[i], center, highlight ? Ink : MutedInk);
+            DrawCentered(Modes[i], center, color, labelScale);
             if (ImGui.IsItemHovered())
             {
                 var help = mode switch

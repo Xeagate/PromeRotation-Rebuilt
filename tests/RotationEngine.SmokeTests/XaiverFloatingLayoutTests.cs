@@ -17,14 +17,20 @@ internal static class XaiverFloatingLayoutTests
             MathF.Abs(scaled.Minimum.Y - open.Minimum.Y * 1.5f) > .01f)
             throw new Exception("The floating panel must fit both complete rows, including invisible hit height and DPI.");
 
-        var brand = open.AvailableBrandWidth(300);
-        var wider = open.AvailableBrandWidth(480);
+        var (brand, command) = open.ExpandedHeader(300);
+        var (wider, wideCommand) = open.ExpandedHeader(480);
+        var (scaledBrand, scaledCommand) = scaled.ExpandedHeader(450);
         var compactAvailable = compact.Minimum.X - 20;
         var compactRail = compact.AvailableCompactRailWidth(compactAvailable);
         var compactRailScaled = compactScaled.AvailableCompactRailWidth(compactScaled.Minimum.X - 30);
         var compactOccupied = compactRail + compact.CompactIconWidth + 2 * compact.ActionWidth + 3 * compact.Gap;
-        if (brand < 168 || wider - brand != 180 || brand + open.CommandGroupWidth + open.Gap != 300 ||
-            open.CommandGroupWidth != 3 * open.ActionWidth ||
+        if (brand < 168 || wider <= brand || wideCommand < command ||
+            MathF.Abs(brand + 3 * command + open.Gap - 300) > .01f ||
+            MathF.Abs(3 * command / 300 - .36f) > .01f ||
+            MathF.Abs(scaledBrand - brand * 1.5f) > .01f ||
+            MathF.Abs(scaledCommand - command * 1.5f) > .01f ||
+            open.ExpandedArtworkSide <= 28 || open.ExpandedArtworkSide + 2 * open.ExpandedCommandInset > open.HeaderHeight ||
+            open.RailHeight < 43 ||
             compactRail < 210 || compactOccupied != compactAvailable ||
             MathF.Abs(compactRailScaled - 1.5f * compactRail) > .01f ||
             MathF.Abs(compactScaled.ActionWidth - 1.5f * compact.ActionWidth) > .01f ||

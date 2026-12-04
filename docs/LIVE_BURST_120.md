@@ -103,3 +103,8 @@
 - 90 電遇到下一招預計 +20 時，會在一般時段把女王提到下一個合法插技位，不再要求預測能在爆發前回滿。90 電遇到 +10 則不是溢出。偶數爆發前 12 秒以及野火就緒／生效時，先讓加電招蓄到 100，再派滿電女王；已經 100 又遇到確定加電則直接優先派。
 - 估算下一個 GCD 時會錨定實際武器技剩餘時間，檢查空氣錨、迴轉飛鋸及掘進機的獨立冷卻能否及時結束。技能停用、女王已在場及遊戲原生限制仍會阻止施放。
 - 對照 [The Balance](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/#generalized-battery-usage) 的開場／偶數窗口、[RSR](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs#L572-L622) 的下一個 GCD 防溢出，以及 [PromeRotation 生態的 MirukuACR-TC](https://github.com/MilkVio/MirukuACR-TC/blob/3a4f9299474e658e6a80b67cfb11036b9bca789e/MilkVio/DPS/Machinist/Action/OffGcd/%E6%9C%BA%E5%99%A8%E4%BA%BAOffGcd.cs) 的 90 電判斷。三者不是完全相同的固定時間表。
+
+## 0.1.59 補充
+
+- **防溢出優先，沒有爆發例外**：如果下一個技能會讓電量超過 100（例如 90 +20 或 100 +10），在之前的合法插技位優先派出女王；剛好 100（例如 90 +10）不是溢出。維持非溢出情況下的 120 秒對齊。女王在場、技能關閉或原生插技限制仍須遵守。
+- 懸浮窗展開版依參考圖調整：左側大圖示，旁邊上下排列插件名稱和「目前」模式；右側同一個長膠囊內排列設定、縮小、關閉；下方三等分膠囊全寬。保留主題、液態玻璃和縮小版操作。
