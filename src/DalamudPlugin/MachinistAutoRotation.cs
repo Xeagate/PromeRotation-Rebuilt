@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Dalamud.Game;
-using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -36,8 +35,11 @@ internal sealed class MachinistAutoRotation
     private readonly Dictionary<string, uint> skills = new(StringComparer.Ordinal);
     private ulong targetId;
     private long nextAttempt;
-    private bool usedWeave;
+    private int weavesUsed;
+    private float lastRemaining;
+    private bool shortAcceptedCycle;
     private long wildfirePendingUntil;
+    private long wildfireObservedUntil;
     private long bioblasterPendingUntil;
     private long reassemblePendingUntil;
     private long barrelPendingUntil;
@@ -45,17 +47,12 @@ internal sealed class MachinistAutoRotation
     public bool AreaMode { get; private set; }
 
     public bool IsRunning => targetId != 0;
+    public bool KeepTargetForWildfire => Environment.TickCount64 < Math.Max(wildfireObservedUntil, wildfirePendingUntil);
     public string BurstStatus { get; private set; } = "";
     public string Status { get; private set; } = "關閉";
 
-    public void Start(bool areaMode)
+    public void Start(bool areaMode, IBattleNpc target)
     {
-        if (GetCombatTarget() is not { } target)
-        {
-            Stop("請以機工士進入 PvE 戰鬥並選取敵方目標。");
-            return;
-        }
-
         try
         {
             skills.Clear();
@@ -91,8 +88,11 @@ internal sealed class MachinistAutoRotation
 
             targetId = target.GameObjectId;
             nextAttempt = 0;
-            usedWeave = false;
+            weavesUsed = 0;
+            lastRemaining = 0;
+            shortAcceptedCycle = false;
             wildfirePendingUntil = 0;
+            wildfireObservedUntil = 0;
             bioblasterPendingUntil = 0;
             reassemblePendingUntil = 0;
             barrelPendingUntil = 0;
@@ -114,14 +114,17 @@ internal sealed class MachinistAutoRotation
         Status = reason;
     }
 
-    public unsafe void Update()
+    public unsafe void Update(IPlayerCharacter player, IBattleNpc target)
     {
         if (!IsRunning)
             return;
-        if (GetCombatTarget() is not { } target || target.GameObjectId != targetId)
+        if (target.GameObjectId != targetId)
         {
-            Stop("戰鬥狀態、職業或目標已變更，自動循環已停止。");
-            return;
+            targetId = target.GameObjectId;
+            // Never carry a pending per-target debuff across a manual or automatic change.
+            wildfirePendingUntil = 0;
+            wildfireObservedUntil = 0;
+            bioblasterPendingUntil = 0;
         }
 
         var now = Environment.TickCount64;
@@ -139,14 +142,14 @@ internal sealed class MachinistAutoRotation
         var adjustedSplit = manager->GetAdjustedActionId(split);
         if (adjustedSplit != split && adjustedSplit != skills["Heated Split Shot"])
             return;
-        if (Plugin.ObjectTable.LocalPlayer is not { } player)
-            return;
         var level = player.Level;
         var freeHypercharge = ReadOwnStatus(player, player.EntityId, HyperchargedStatus) > 0;
         var fullMetalReady = ReadOwnStatus(player, player.EntityId, FullMetalMachinistStatus) > 0 &&
             ResolveAction(manager, "Barrel Stabilizer", "Full Metal Field", FullMetalFieldRow) != 0;
         var reassembled = ReadOwnStatus(player, player.EntityId, ReassembledStatus) > 0;
         var wildfireRemaining = ReadOwnStatus(target, player.EntityId, WildfireStatus);
+        wildfireObservedUntil = wildfireRemaining is > 0 and <= 15
+            ? now + (long)(wildfireRemaining * 1000) : 0;
         var wildfire = XaiverBurstWindow.Forecast(AreaMode || level < 45
             ? null : ReadEnabledRecast(manager, "Wildfire"), wildfireRemaining);
         var partyBuffSeconds = 0f;
@@ -164,14 +167,26 @@ internal sealed class MachinistAutoRotation
             BurstStatus += $" 團隊增益最長剩 {partyBuffSeconds:F1} 秒。";
         if (manager->IsRecastTimerActive(ActionType.Action, adjustedSplit))
         {
-            var remaining = manager->GetRecastTime(ActionType.Action, adjustedSplit) -
-                manager->GetRecastTimeElapsed(ActionType.Action, adjustedSplit);
-            if (!usedWeave && float.IsFinite(remaining) && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds)
-                usedWeave = TryWeave(manager, gauge, level, remaining, now,
-                    wildfireRemaining, freeHypercharge, fullMetalReady, reassembled, wildfire, partyBuffSeconds);
+            var cycle = manager->GetRecastTime(ActionType.Action, adjustedSplit);
+            var elapsed = manager->GetRecastTimeElapsed(ActionType.Action, adjustedSplit);
+            var remaining = cycle - elapsed;
+            if (float.IsFinite(elapsed) && elapsed <= 0.25f && remaining > lastRemaining + 0.5f)
+                weavesUsed = 0;
+            lastRemaining = remaining;
+            // Keep the cap for the final Heat Blast/Blazing Shot even after the status itself expires.
+            var shortCycle = gauge.IsOverheated || shortAcceptedCycle || XaiverWeaveBudget.IsShortCycle(cycle);
+            if (XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortCycle, manager->AnimationLock) &&
+                TryWeave(manager, gauge, level, remaining, now, wildfireRemaining, freeHypercharge,
+                    fullMetalReady, reassembled, wildfire, partyBuffSeconds, shortCycle))
+            {
+                weavesUsed++;
+                nextAttempt = now + XaiverWeaveBudget.RetryMilliseconds;
+            }
             return;
         }
-        usedWeave = false;
+        weavesUsed = 0;
+        lastRemaining = 0;
+        shortAcceptedCycle = gauge.IsOverheated && level >= 35;
 
         if (gauge.IsOverheated && level >= 35)
         {
@@ -226,7 +241,7 @@ internal sealed class MachinistAutoRotation
 
     private unsafe bool TryWeave(ActionManager* manager, MCHGauge gauge, int level,
         float remaining, long now, float wildfireRemaining, bool freeHypercharge, bool fullMetalReady, bool reassembled,
-        XaiverBurstForecast wildfire, float partyBuffSeconds)
+        XaiverBurstForecast wildfire, float partyBuffSeconds, bool shortCycle)
     {
         var barrelRecast = ReadEnabledRecast(manager, "Barrel Stabilizer");
         var fullMetalEnabled = skills.TryGetValue("Full Metal Field", out var fullMetalRow) && Plugin.AllowsSkill(fullMetalRow);
@@ -259,6 +274,12 @@ internal sealed class MachinistAutoRotation
                     canOpenWildfire, preparingFullMetal || waitingForBarrel, preserveForBurst))
         {
             case XaiverMachinistBurstDecision.HoldWeave:
+                // Reserve the later slot for Wildfire. An earlier charge is useful only if both can fit.
+                if (!shortCycle && weavesUsed == 0 && now >= wildfirePendingUntil &&
+                    canWildfire && (canHypercharge || canOpenWildfire) && remaining > 1.4f &&
+                    XaiverWeaveBudget.CanFitTwo(remaining))
+                    return (level >= 15 && TryDamageCharge(manager, level, wildfire, partyBuffSeconds, "Gauss Round", "Double Check")) ||
+                           (level >= 50 && TryDamageCharge(manager, level, wildfire, partyBuffSeconds, "Ricochet", "Checkmate"));
                 return false;
             case XaiverMachinistBurstDecision.ApplyWildfire:
                 if (!TryUse(manager, "Wildfire", "Wildfire", targetId))
@@ -430,14 +451,4 @@ internal sealed class MachinistAutoRotation
         return 0;
     }
 
-    private static IBattleNpc? GetCombatTarget()
-    {
-        if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP ||
-            !Plugin.Condition[ConditionFlag.InCombat] ||
-            Plugin.ObjectTable.LocalPlayer is not { ClassJob.RowId: 31, CurrentHp: > 0 })
-            return null;
-
-        return Plugin.TargetManager.Target is IBattleNpc { IsTargetable: true, CurrentHp: > 0 } target
-            ? target : null;
-    }
 }

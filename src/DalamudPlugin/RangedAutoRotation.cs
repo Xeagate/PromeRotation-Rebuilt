@@ -1,5 +1,7 @@
 using System;
+using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using PromeRotation.Rebuilt.Engine;
 
 namespace Xaiver.Dalamud;
 
@@ -7,7 +9,7 @@ internal sealed class RangedAutoRotation
 {
     private readonly RangedLivePreview policy = new();
     private long nextAttempt;
-    private bool usedWeave;
+    private int weavesUsed;
     private float lastRemaining;
     public string Status { get; private set; } = "關閉";
 
@@ -19,7 +21,7 @@ internal sealed class RangedAutoRotation
             return false;
         }
         nextAttempt = 0;
-        usedWeave = false;
+        weavesUsed = 0;
         lastRemaining = 0;
         Status = "已啟動遠敏自動循環（預覽）。";
         return true;
@@ -27,7 +29,7 @@ internal sealed class RangedAutoRotation
 
     public void Stop(string reason) => Status = reason;
 
-    public unsafe void Update(bool area)
+    public unsafe void Update(bool area, IBattleNpc target)
     {
         var now = Environment.TickCount64;
         if (now < nextAttempt)
@@ -37,21 +39,25 @@ internal sealed class RangedAutoRotation
         if (m == null || m->ActionQueued || !float.IsFinite(m->AnimationLock) || m->AnimationLock > 0)
             return;
 
-        policy.Refresh(area, automatic: true);
+        policy.Refresh(area, automatic: true, explicitTarget: target);
         if (policy.GcdWindow || policy.GcdRemaining > lastRemaining + 0.15f)
-            usedWeave = false;
+            weavesUsed = 0;
         lastRemaining = policy.GcdRemaining;
         if (policy.GcdAction is { } gcd && Submit(m, gcd)) return;
-        if (!usedWeave && policy.OffGcdAction is { } weave && Submit(m, weave)) usedWeave = true;
+        if (!policy.GcdWindow && policy.OffGcdAction is { } weave &&
+            XaiverWeaveBudget.CanWeave(weavesUsed, policy.GcdRemaining,
+                shortGcd: policy.ShortGcd, animationLock: m->AnimationLock) && Submit(m, weave, weave: true))
+            weavesUsed++;
     }
 
-    private unsafe bool Submit(ActionManager* manager, RangedLivePreview.Candidate action)
+    private unsafe bool Submit(ActionManager* manager, RangedLivePreview.Candidate action, bool weave = false)
     {
         if (!Plugin.AllowsSkill(action.Row) || (action.Charged && manager->GetCurrentCharges(action.Row) == 0) ||
             manager->GetActionStatus(ActionType.Action, action.Row, action.Target, !action.Charged) != 0 ||
             !manager->UseAction(ActionType.Action, action.Row, action.Target))
             return false;
-        nextAttempt = Environment.TickCount64 + 600;
+        nextAttempt = Environment.TickCount64 + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
+        if (!weave) weavesUsed = 0;
         Plugin.Trace.Accepted(action.Row, action.Name, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";
         return true;

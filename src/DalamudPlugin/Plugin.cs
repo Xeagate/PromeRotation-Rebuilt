@@ -60,6 +60,10 @@ public sealed class Plugin : IDalamudPlugin
 
     private static Configuration? skillConfiguration;
 
+    internal static XaiverTargetPriority AutoTargetPriority =>
+        skillConfiguration?.AutomaticTargetPriority is (XaiverTargetPriority.HighestHp or XaiverTargetPriority.LowestHp or
+            XaiverTargetPriority.HighestHpPercent or XaiverTargetPriority.LowestHpPercent) && skillConfiguration is { } config
+            ? config.AutomaticTargetPriority : XaiverTargetPriority.HighestHp;
     internal static bool AllowsSkill(uint row, uint adjusted = 0) => XaiverSkillSwitches.Allows(
         skillConfiguration?.DisabledSkillsByJob, ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0, row, adjusted);
 
@@ -297,12 +301,13 @@ public sealed class Plugin : IDalamudPlugin
             autoRotation.Stop("已隱藏最後一個控制視窗，自動循環已停止。");
     }
 
-    private void StartRotation()
+    private void StartRotation() => StartRotation(false);
+
+    private void StartRotation(bool automatic)
     {
         if (!controlWindow.IsOpen && !floatingControl.IsOpen)
             statusWindow.IsOpen = true;
-        if (!autoRotation.IsRunning)
-            autoRotation.Start(Configuration.AreaFor(ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0));
+        autoRotation.Start(Configuration.AreaFor(ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0), automatic);
     }
 
     private void ToggleMainUi() => statusWindow.Toggle();

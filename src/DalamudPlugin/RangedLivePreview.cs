@@ -27,13 +27,14 @@ internal sealed class RangedLivePreview
     internal Candidate? OffGcdAction { get; set; }
     internal bool GcdWindow { get; private set; }
     internal float GcdRemaining { get; private set; }
+    internal bool ShortGcd { get; private set; }
 
     public string Gauge { get; private set; } = "";
     public string Gcd { get; private set; } = "—";
     public string OffGcd { get; private set; } = "—";
     private (uint Job, ulong Target, bool Area) identity;
 
-    public unsafe void Refresh(bool area, bool automatic = false)
+    public unsafe void Refresh(bool area, bool automatic = false, IBattleNpc? explicitTarget = null)
     {
         if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP ||
             Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } player ||
@@ -44,7 +45,7 @@ internal sealed class RangedLivePreview
         }
 
         if (!Plugin.Condition[ConditionFlag.InCombat] ||
-            Plugin.TargetManager.Target is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy)
+            (automatic ? explicitTarget : Plugin.TargetManager.Target) is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy)
         {
             Clear("請進入 PvE 戰鬥並選取存活的目標。");
             return;
@@ -115,9 +116,10 @@ internal sealed class RangedLivePreview
             if (HasOwnStatus(3863) && TryReadyProc(manager, actions, target, "Radiant Finale", "Radiant Encore") is { } encore)
                 labels[XaiverBardAction.RadiantEncore] = encore;
         }
-        var (gcd, weave, remaining) = GetWindow(manager, actions, "Heavy Shot", "Burst Shot");
+        var (gcd, weave, remaining, shortGcd) = GetWindow(manager, actions, "Heavy Shot", "Burst Shot");
         GcdWindow = gcd;
         GcdRemaining = remaining;
+        ShortGcd = shortGcd;
         var chargedRow = Resolve(manager, actions, "Bloodletter", "Heartbreak Shot");
         var maxCharges = chargedRow != 0 ? ActionManager.GetMaxCharges(chargedRow, level) : 0;
         var atChargeCap = maxCharges > 0 && manager->GetCurrentCharges(chargedRow) >= maxCharges;
@@ -270,9 +272,10 @@ internal sealed class RangedLivePreview
             _ => 0,
         };
 
-        var (gcd, weave, remaining) = GetWindow(manager, actions, "Cascade");
+        var (gcd, weave, remaining, shortGcd) = GetWindow(manager, actions, "Cascade");
         GcdWindow = gcd;
         GcdRemaining = remaining;
+        ShortGcd = shortGcd;
         // Technical Step can be used without already being in burst. Resource spending follows
         // the player's observed Technical Finish (1822) or Devilment (1825), not a ready dance.
         var burst = technicalActive || devilmentActive;
@@ -405,19 +408,20 @@ internal sealed class RangedLivePreview
         return float.IsFinite(remaining) && remaining > 0 && remaining <= window;
     }
 
-    private static unsafe (bool Gcd, bool Weave, float Remaining) GetWindow(
+    private static unsafe (bool Gcd, bool Weave, float Remaining, bool Short) GetWindow(
         ActionManager* manager, Dictionary<string, uint> actions, params string[] names)
     {
         if (manager->ActionQueued || !float.IsFinite(manager->AnimationLock) || manager->AnimationLock > 0)
-            return (false, false, 0);
+            return (false, false, 0, true);
         var reference = Resolve(manager, actions, names);
         if (reference == 0)
-            return (false, false, 0);
+            return (false, false, 0, true);
         if (!manager->IsRecastTimerActive(ActionType.Action, reference))
-            return (true, false, 0);
-        var remaining = manager->GetRecastTime(ActionType.Action, reference) -
-                        manager->GetRecastTimeElapsed(ActionType.Action, reference);
-        return (false, float.IsFinite(remaining) && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds, remaining);
+            return (true, false, 0, true);
+        var cycle = manager->GetRecastTime(ActionType.Action, reference);
+        var remaining = cycle - manager->GetRecastTimeElapsed(ActionType.Action, reference);
+        return (false, XaiverWeaveBudget.CanWeave(0, remaining, false, manager->AnimationLock),
+            remaining, XaiverWeaveBudget.IsShortCycle(cycle));
     }
 
     private static unsafe Candidate? FindVerifiedStep(ActionManager* manager, uint rowId, string name)
@@ -455,6 +459,7 @@ internal sealed class RangedLivePreview
         OffGcdAction = null;
         GcdWindow = false;
         GcdRemaining = 0;
+        ShortGcd = true;
     }
 
     private void SetActions(Candidate gcd, Candidate off)

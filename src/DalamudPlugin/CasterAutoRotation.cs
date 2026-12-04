@@ -47,8 +47,9 @@ internal sealed class CasterAutoRotation
     private Vector3 lastPosition;
     private long movingUntil, nextAttempt, emboldenReadySince, garudaHoldStartedAt;
     private long petAbsentSince, lastCarbuncleAt;
-    private bool usedWeave;
-    private float lastRemaining;
+    private int weavesUsed, localGcdRecastMilliseconds;
+    private bool localGcdPending;
+    private float lastGcdElapsed;
     public string Status { get; private set; } = "關閉";
 
     public bool Start(uint selectedJob, bool areaMode)
@@ -71,7 +72,7 @@ internal sealed class CasterAutoRotation
             return false;
         }
         job = selectedJob; area = areaMode; seenPosition = false;
-        movingUntil = 0; nextAttempt = 0; emboldenReadySince = 0; garudaHoldStartedAt = 0; petAbsentSince = 0; lastCarbuncleAt = 0; usedWeave = false; lastRemaining = 0;
+        movingUntil = 0; nextAttempt = 0; emboldenReadySince = 0; garudaHoldStartedAt = 0; petAbsentSince = 0; lastCarbuncleAt = 0; weavesUsed = 0; lastGcdElapsed = 0; localGcdRecastMilliseconds = 0; localGcdPending = false;
         Status = "已啟動法系自動循環（預覽）。";
         return true;
     }
@@ -101,11 +102,19 @@ internal sealed class CasterAutoRotation
         var enemy = target.GameObjectId;
         var gcdReference = rows[Allowed[job][0]];
         var gcd = !m->IsRecastTimerActive(ActionType.Action, gcdReference);
-        var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, gcdReference) - m->GetRecastTimeElapsed(ActionType.Action, gcdReference);
-        if (!float.IsFinite(remaining)) return;
-        if (gcd || remaining > lastRemaining + 0.15f) usedWeave = false;
-        lastRemaining = remaining;
-        var weave = !gcd && !usedWeave && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds;
+        var recast = gcd ? 0f : m->GetRecastTime(ActionType.Action, gcdReference);
+        var elapsed = gcd ? 0f : m->GetRecastTimeElapsed(ActionType.Action, gcdReference);
+        if (!float.IsFinite(recast) || !float.IsFinite(elapsed) || elapsed < 0) return;
+        var remaining = recast - elapsed;
+        if (gcd || localGcdPending || elapsed + 0.15f < lastGcdElapsed)
+        {
+            weavesUsed = 0;
+            if (gcd || !localGcdPending) localGcdRecastMilliseconds = 0;
+            localGcdPending = false;
+        }
+        lastGcdElapsed = elapsed;
+        var shortGcd = recast < 2.2f || localGcdRecastMilliseconds is > 0 and < 2200;
+        var weave = !gcd && XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortGcd, m->AnimationLock);
         if (!gcd && !weave) return;
 
         float OwnTime(uint status) => actor.StatusList.FirstOrDefault(s => s.SourceId == actor.EntityId &&
@@ -353,9 +362,14 @@ internal sealed class CasterAutoRotation
         }
 
         if (!choice.Valid || !Plugin.AllowsSkill(choice.Row) || !m->UseAction(ActionType.Action, choice.Row, choice.Target)) return;
-        nextAttempt = now + 600;
+        nextAttempt = now + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
         if (choice.Name == "Summon Carbuncle") lastCarbuncleAt = now;
-        if (weave) usedWeave = true;
+        if (weave) weavesUsed++;
+        else
+        {
+            localGcdRecastMilliseconds = ActionManager.GetAdjustedRecastTime(ActionType.Action, choice.Row);
+            localGcdPending = true;
+        }
         Plugin.Trace.Accepted(choice.Row, choice.Name, now);
         Status = $"已送出：{UiZhTw.Label(choice.Name)}";
     }

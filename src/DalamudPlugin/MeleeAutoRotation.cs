@@ -48,7 +48,7 @@ internal sealed class MeleeAutoRotation
     private uint job;
     private bool area;
     private long nextAttempt;
-    private bool usedWeave;
+    private int weavesUsed;
     private float lastRemaining;
     private string? lastWeaponskill;
     private XaiverMudraProgress mudra;
@@ -58,6 +58,7 @@ internal sealed class MeleeAutoRotation
     private ulong suitonBurstTarget;
     private long suitonBurstUntil;
     private bool awaitingSuitonStatus;
+    internal bool KeepTargetForMudra => mudra != XaiverMudraProgress.Inactive;
     internal bool IsHalted { get; private set; }
     public string Status { get; private set; } = "關閉";
 
@@ -98,7 +99,7 @@ internal sealed class MeleeAutoRotation
         job = selectedJob;
         area = areaMode;
         nextAttempt = 0;
-        usedWeave = false;
+        weavesUsed = 0;
         lastRemaining = 0;
         lastWeaponskill = null;
         mudra = XaiverMudraProgress.Inactive;
@@ -238,9 +239,12 @@ internal sealed class MeleeAutoRotation
         bool gcd = !m->IsRecastTimerActive(ActionType.Action, referenceId);
         var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, referenceId) - m->GetRecastTimeElapsed(ActionType.Action, referenceId);
         if (!float.IsFinite(remaining)) return;
-        if (gcd || remaining > lastRemaining + 0.15f) usedWeave = false;
+        if (gcd || remaining > lastRemaining + 0.15f) weavesUsed = 0;
         lastRemaining = remaining;
-        bool weave = !gcd && !usedWeave && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds;
+        // These transformation GCDs can run shorter than the ordinary melee clock.
+        bool shortGcd = job == 39 && Plugin.JobGauges.Get<RPRGauge>().EnshroudedTimeRemaining > 0 ||
+            job == 41 && Plugin.JobGauges.Get<VPRGauge>().AnguineTribute > 0;
+        bool weave = !gcd && XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortGcd, m->AnimationLock);
         if (!gcd && !weave) return;
 
         ActionChoice action = default;
@@ -589,9 +593,14 @@ internal sealed class MeleeAutoRotation
             };
             action = fallback;
         }
-        if (action.IsValid && Submit(m, action, 600))
+        // Jump-style attacks need extra headroom rather than assuming the normal weave lock.
+        float actionLock = action.Name is "Jump" or "High Jump" ? 0.85f : 0.65f;
+        if (action.IsValid && (!weave || XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortGcd,
+                m->AnimationLock, actionLock)) &&
+            Submit(m, action, weave ? XaiverWeaveBudget.RetryMilliseconds : 600))
         {
-            if (weave) usedWeave = true;
+            if (weave) weavesUsed++;
+            else if (gcd) weavesUsed = 0;
             if (gcd) lastWeaponskill = action.Name;
             if (job == 30 && action.Name is ("Trick Attack" or "Kunai's Bane")) ClearSuitonBurst();
         }

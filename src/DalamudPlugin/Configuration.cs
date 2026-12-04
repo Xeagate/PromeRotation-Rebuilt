@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Dalamud.Configuration;
+using PromeRotation.Rebuilt.Engine;
 
 namespace Xaiver.Dalamud;
 
@@ -50,6 +51,8 @@ public sealed class Configuration : IPluginConfiguration
         AreaModeByJob[job] = area;
         Save();
     }
+
+    public XaiverTargetPriority AutomaticTargetPriority { get; set; } = XaiverTargetPriority.HighestHp;
 
     public bool FloatingControlVisible { get; set; }
     public bool FloatingControlCollapsed { get; set; }

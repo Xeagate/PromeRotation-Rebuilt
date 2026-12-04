@@ -50,10 +50,12 @@ internal sealed class HealerAutoRotation
     };
     private readonly Dictionary<string,uint> rows = new(StringComparer.Ordinal);
     private uint job;
-    private bool area, seenPosition, usedWeave;
+    private bool area, seenPosition;
     private Vector3 lastPosition;
     private long movingUntil, nextAttempt, sageEukrasiaPendingUntil;
-    private float lastRemaining;
+    private int weavesUsed, localGcdRecastMilliseconds;
+    private bool localGcdPending;
+    private float lastGcdElapsed;
     private ulong cardTarget;
     private long cardRequestUntil;
     private long cardDrawPendingUntil;
@@ -90,8 +92,8 @@ internal sealed class HealerAutoRotation
             Status = "無法驗證治療職業的起手技能，未啟動。";
             return false;
         }
-        job = selectedJob; area = areaMode; seenPosition = false; usedWeave = false;
-        movingUntil = nextAttempt = sageEukrasiaPendingUntil = 0; lastRemaining = 0;
+        job = selectedJob; area = areaMode; seenPosition = false; weavesUsed = 0;
+        movingUntil = nextAttempt = sageEukrasiaPendingUntil = 0; lastGcdElapsed = 0; localGcdRecastMilliseconds = 0; localGcdPending = false;
         CancelCardRequest();
         cardDrawPendingUntil = 0;
         Status = "已啟動治療優先循環（預覽）。";
@@ -172,12 +174,19 @@ internal sealed class HealerAutoRotation
         var stationary = now >= movingUntil;
         var row = rows[Allowed[job][0]];
         var gcd = !manager->IsRecastTimerActive(ActionType.Action, row);
-        var remain = gcd ? 0 : manager->GetRecastTime(ActionType.Action, row) -
-                             manager->GetRecastTimeElapsed(ActionType.Action, row);
-        if (!float.IsFinite(remain)) return;
-        if (gcd || remain > lastRemaining + 0.15f) usedWeave = false;
-        lastRemaining = remain;
-        var weave = !gcd && !usedWeave && remain >= XaiverMachinistLivePolicy.MinimumWeaveSeconds;
+        var recast = gcd ? 0f : manager->GetRecastTime(ActionType.Action, row);
+        var elapsed = gcd ? 0f : manager->GetRecastTimeElapsed(ActionType.Action, row);
+        if (!float.IsFinite(recast) || !float.IsFinite(elapsed) || elapsed < 0) return;
+        var remain = recast - elapsed;
+        if (gcd || localGcdPending || elapsed + 0.15f < lastGcdElapsed)
+        {
+            weavesUsed = 0;
+            if (gcd || !localGcdPending) localGcdRecastMilliseconds = 0;
+            localGcdPending = false;
+        }
+        lastGcdElapsed = elapsed;
+        var shortGcd = recast < 2.2f || localGcdRecastMilliseconds is > 0 and < 2200;
+        var weave = !gcd && XaiverWeaveBudget.CanWeave(weavesUsed, remain, shortGcd, manager->AnimationLock);
         if (!gcd && !weave) return;
 
         var need = GetNeed(actor);
@@ -245,7 +254,7 @@ internal sealed class HealerAutoRotation
             });
 
         if (!action.Valid || !Plugin.AllowsSkill(action.Row) || !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
-        nextAttempt = now + 600;
+        nextAttempt = now + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
         if (job == 40)
         {
             if (action.Name == "Eukrasia")
@@ -260,7 +269,12 @@ internal sealed class HealerAutoRotation
             else if (action.Name is "Astral Draw" or "Umbral Draw")
                 cardDrawPendingUntil = now + 2_000;
         }
-        if (weave) usedWeave = true;
+        if (weave) weavesUsed++;
+        else
+        {
+            localGcdRecastMilliseconds = ActionManager.GetAdjustedRecastTime(ActionType.Action, action.Row);
+            localGcdPending = true;
+        }
         Plugin.Trace.Accepted(action.Row, action.Name, now);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";
 

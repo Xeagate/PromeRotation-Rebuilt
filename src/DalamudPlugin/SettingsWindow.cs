@@ -5,11 +5,13 @@ using Glasswork.Backend;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using Glasswork.Dalamud;
+using PromeRotation.Rebuilt.Engine;
 
 namespace Xaiver.Dalamud;
 
 internal sealed class SettingsWindow : Window
 {
+    private static readonly string[] TargetPriorities = ["血量最高", "血量最低", "生命％最高", "生命％最低"];
     private static readonly string[] NativeVariants = ["原版", "日間", "夜間"];
     private static readonly (uint Rgb, string Label)[] AccentChoices =
     [
@@ -59,7 +61,16 @@ internal sealed class SettingsWindow : Window
         ImGui.Separator();
         ImGui.TextUnformatted("Xaiver 內建循環");
         ImGui.TextWrapped("預設使用 XaiverRotation 自行實作的內建循環，不含第三方 ACR 原始碼或程式。");
-        ImGui.TextWrapped("請選取 PvE 敵對目標，再從「總覽」或「小型控制」啟動循環。");
+        ImGui.TextUnformatted("自動模式的選目標條件");
+        var priority = (int)configuration.AutomaticTargetPriority - 1;
+        if (priority is < 0 or > 3) priority = 0;
+        ImGui.SetNextItemWidth(-1);
+        if (Gw.Segmented(ref priority, TargetPriorities))
+        {
+            configuration.AutomaticTargetPriority = (XaiverTargetPriority)(priority + 1);
+            configuration.Save();
+        }
+        ImGui.TextWrapped("自動只選已交戰的 PvE 敵人，不主動開怪。手動會依你自行切換的敵方目標執行循環。");
         if (ImGui.Button("查看快捷列巨集")) OpenShortcuts?.Invoke();
     }
 

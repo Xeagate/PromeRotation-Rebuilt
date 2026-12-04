@@ -14,6 +14,10 @@ internal static class XaiverPveTarget
     private static bool classificationUnavailable;
 
     internal static bool TryObserve(out XaiverAutoRun run, out IPlayerCharacter? actor, out IBattleNpc? target)
+        => TryObserve(XaiverTargetPriority.Manual, 0, out run, out actor, out target);
+
+    internal static bool TryObserve(XaiverTargetPriority priority, ulong previousTarget,
+        out XaiverAutoRun run, out IPlayerCharacter? actor, out IBattleNpc? target)
     {
         run = default;
         actor = null;
@@ -23,12 +27,7 @@ internal static class XaiverPveTarget
         var inCombat = Plugin.Condition[ConditionFlag.InCombat];
         if (!loggedIn || pvp || !inCombat ||
             Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } player ||
-            Plugin.TargetManager.Target is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy)
-            return false;
-
-        var flagged = (enemy.StatusFlags & StatusFlags.Hostile) != 0;
-        var classified = !flagged && IsNativeEnemy(enemy);
-        if (!XaiverPveTargetPolicy.Allows(loggedIn, pvp, inCombat, true, true, flagged, classified))
+            XaiverTargetSelector.Select(player, priority, previousTarget) is not { } enemy)
             return false;
 
         run = new(player.ClassJob.RowId, player.GameObjectId, enemy.GameObjectId, Plugin.ClientState.TerritoryType);
@@ -36,6 +35,18 @@ internal static class XaiverPveTarget
         actor = player;
         target = enemy;
         return true;
+    }
+
+    internal static bool IsAttackable(IBattleNpc enemy)
+    {
+        var flags = enemy.StatusFlags;
+        if ((flags & (StatusFlags.PartyMember | StatusFlags.AllianceMember | StatusFlags.Friend)) != 0)
+            return false;
+        var flagged = (flags & StatusFlags.Hostile) != 0;
+        var classified = !flagged && IsNativeEnemy(enemy);
+        return XaiverPveTargetPolicy.Allows(Plugin.ClientState.IsLoggedIn, Plugin.ClientState.IsPvP,
+            Plugin.Condition[ConditionFlag.InCombat], Plugin.ObjectTable.LocalPlayer is { CurrentHp: > 0 },
+            enemy.CurrentHp > 0 && enemy.IsTargetable, flagged, classified);
     }
 
     private static unsafe bool IsNativeEnemy(IBattleNpc target)

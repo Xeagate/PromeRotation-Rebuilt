@@ -39,7 +39,7 @@ internal sealed class TankAutoRotation
     private XaiverTankJob job;
     private bool area;
     private long nextAttempt;
-    private bool usedWeave;
+    private int weavesUsed;
     private float lastRemaining;
     public string Status { get; private set; } = "關閉";
 
@@ -77,7 +77,7 @@ internal sealed class TankAutoRotation
         }
         area = areaMode;
         nextAttempt = 0;
-        usedWeave = false;
+        weavesUsed = 0;
         lastRemaining = 0;
         Status = area ? "已啟動坦克群怪模式（預覽）。" : "已啟動坦克單體模式（預覽）。";
         return true;
@@ -114,14 +114,15 @@ internal sealed class TankAutoRotation
             return;
         }
         bool gcd = !m->IsRecastTimerActive(ActionType.Action, gcdReference);
-        var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, gcdReference) -
-                              m->GetRecastTimeElapsed(ActionType.Action, gcdReference);
+        var cycle = gcd ? 0 : m->GetRecastTime(ActionType.Action, gcdReference);
+        var elapsed = gcd ? 0 : m->GetRecastTimeElapsed(ActionType.Action, gcdReference);
+        var remaining = cycle - elapsed;
         if (!float.IsFinite(remaining))
             return;
-        if (gcd || remaining > lastRemaining + 0.15f)
-            usedWeave = false;
+        if (gcd || (elapsed <= 0.25f && remaining > lastRemaining + 0.5f))
+            weavesUsed = 0;
         lastRemaining = remaining;
-        var weave = !gcd && !usedWeave && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds;
+        var weave = !gcd && XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortGcd: XaiverWeaveBudget.IsShortCycle(cycle), animationLock: m->AnimationLock);
         if (!gcd && !weave)
             return;
 
@@ -289,15 +290,15 @@ internal sealed class TankAutoRotation
             else if (!Submit(m, action))
                 Status = "遊戲未接受技能，請檢查目標距離與目前狀態。";
         }
-        if (weave && choices.TryGetValue(plan.OffGcd, out var off) && Submit(m, off)) usedWeave = true;
+        if (weave && choices.TryGetValue(plan.OffGcd, out var off) && Submit(m, off, weave: true)) weavesUsed++;
     }
 
     private unsafe bool TryOffGcd(ActionManager* manager, params ResolvedAction[] actions)
     {
         foreach (var action in actions)
-            if (action.IsValid && Submit(manager, action))
+            if (action.IsValid && Submit(manager, action, weave: true))
             {
-                usedWeave = true;
+                weavesUsed++;
                 return true;
             }
         return false;
@@ -328,11 +329,12 @@ internal sealed class TankAutoRotation
         return action with { Target = target };
     }
 
-    private unsafe bool Submit(ActionManager* manager, ResolvedAction action)
+    private unsafe bool Submit(ActionManager* manager, ResolvedAction action, bool weave = false)
     {
         if (!action.IsValid || !Plugin.AllowsSkill(action.Id) || !manager->UseAction(ActionType.Action, action.Id, action.Target))
             return false;
-        nextAttempt = Environment.TickCount64 + 600;
+        nextAttempt = Environment.TickCount64 + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
+        if (!weave) weavesUsed = 0;
         Plugin.Trace.Accepted(action.Id, action.Name, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";
         return true;
