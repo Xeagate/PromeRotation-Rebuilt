@@ -28,5 +28,40 @@ internal static class XaiverCasterLivePolicyTests
             XaiverCasterLivePolicy.CanSpendSubtractivePalette(100, true, true, false) ||
             XaiverCasterLivePolicy.CanSpendSubtractivePalette(100, true, false, true))
             throw new Exception("Palette must respect the free proc and not overwrite unspent resources.");
+        if (!XaiverCasterLivePolicy.ShouldPrepareManafication(true, false, false, false, false, false, true) ||
+            XaiverCasterLivePolicy.ShouldPrepareManafication(true, false, true, false, false, false, true) ||
+            XaiverCasterLivePolicy.ShouldPrepareManafication(true, false, false, true, false, false, true) ||
+            XaiverCasterLivePolicy.ShouldPrepareManafication(true, true, false, false, true, false, true) ||
+            XaiverCasterLivePolicy.ShouldPrepareManafication(true, false, false, false, false, true, true) ||
+            !XaiverCasterLivePolicy.ShouldPrepareManafication(false, true, false, false, false, true, true))
+            throw new Exception("Manafication must prepare or extend burst without canceling a combo or wasting a proc.");
+        if (!XaiverCasterLivePolicy.ShouldHoldRedEmbolden(0, false, false, false) ||
+            XaiverCasterLivePolicy.ShouldHoldRedEmbolden(6000, false, false, false) ||
+            XaiverCasterLivePolicy.ShouldHoldRedEmbolden(100, true, false, false) ||
+            XaiverCasterLivePolicy.ShouldHoldRedEmbolden(100, false, true, false) ||
+            XaiverCasterLivePolicy.ShouldHoldRedEmbolden(100, false, false, true) ||
+            XaiverCasterLivePolicy.ShouldSpendPrefulgence(6.1f, false) ||
+            !XaiverCasterLivePolicy.ShouldSpendPrefulgence(6f, false) ||
+            !XaiverCasterLivePolicy.ShouldSpendPrefulgence(20f, true) ||
+            XaiverCasterLivePolicy.ShouldSpendPrefulgence(0, true))
+            throw new Exception("Do not hold a ready burst or finisher indefinitely.");
+        if (!XaiverCasterLivePolicy.CanDrawPictoMotif(true, false, false) ||
+            XaiverCasterLivePolicy.CanDrawPictoMotif(true, true, false) ||
+            XaiverCasterLivePolicy.CanDrawPictoMotif(true, false, true) ||
+            XaiverCasterLivePolicy.CanDrawPictoMotif(false, false, false) ||
+            !XaiverCasterLivePolicy.ShouldHoldSummonForSlipstream(8, 1000) ||
+            XaiverCasterLivePolicy.ShouldHoldSummonForSlipstream(8, 2500) ||
+            XaiverCasterLivePolicy.ShouldHoldSummonForSlipstream(3.5f, 0))
+            throw new Exception("Do not redraw during PCT burst or indefinitely protect expired Summoner favor.");
+        if (XaiverCasterLivePolicy.CanRecoverCarbuncle(999, long.MaxValue) ||
+            XaiverCasterLivePolicy.CanRecoverCarbuncle(1000, 5999) ||
+            !XaiverCasterLivePolicy.CanRecoverCarbuncle(1000, 6000))
+            throw new Exception("Only recover a persistently absent pet, with a repeat backoff.");
+        if (!XaiverCasterLivePolicy.CanBridgeBlackFlareStar(1600, 0, 3) ||
+            XaiverCasterLivePolicy.CanBridgeBlackFlareStar(2400, 3, 3) ||
+            XaiverCasterLivePolicy.CanBridgeBlackFlareStar(1600, 0, 5) ||
+            XaiverCasterLivePolicy.CanBridgeBlackFlareStar(799, 0, 3) ||
+            XaiverCasterLivePolicy.CanBridgeBlackFlareStar(1600, 0, 2))
+            throw new Exception("Flare should bridge to six Soul only when Fire IVs cannot afford to do so.");
     }
 }

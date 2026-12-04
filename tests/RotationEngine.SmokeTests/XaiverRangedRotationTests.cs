@@ -117,6 +117,57 @@ internal static class XaiverRangedRotationTests
                 throw new Exception("DNC mishandled Tillana's Esprit gain at the overcap boundary.");
         }
 
+        var awaitingDevilment = new XaiverDancerTiming(DevilmentExpected: true);
+        var afterDevilment = awaitingDevilment with { DevilmentExpected = false };
+        foreach (var (timing, expected) in new[]
+        {
+            (awaitingDevilment, XaiverDancerAction.StarfallDance),
+            (afterDevilment, XaiverDancerAction.Tillana)
+        })
+        {
+            if (XaiverRangedRotation.EvaluateDancer(true, true, false, true, false,
+                    true, 20, 0, false, XaiverDancerAction.None, dancerReady, timing: timing).Gcd != expected)
+                throw new Exception("DNC did not hold Tillana for expected Devilment and release it after.");
+        }
+        var urgent = afterDevilment with { ProcSeconds = new Dictionary<XaiverDancerAction, double>
+        {
+            [XaiverDancerAction.LastDance] = 2.2,
+            [XaiverDancerAction.StarfallDance] = 10,
+        } };
+        if (XaiverRangedRotation.EvaluateDancer(true, true, false, true, false,
+                true, 80, 0, false, XaiverDancerAction.None, dancerReady, timing: urgent).Gcd != XaiverDancerAction.LastDance)
+            throw new Exception("DNC let an expiring usable proc lose to generic Esprit spending.");
+        var flourishOnly = new HashSet<XaiverDancerAction> { XaiverDancerAction.Flourish };
+        if (XaiverRangedRotation.EvaluateDancer(true, true, false, false, true,
+                true, 0, 0, false, XaiverDancerAction.None, flourishOnly,
+                timing: new(FlourishWouldOverwrite: true)).OffGcd != XaiverDancerAction.None ||
+            XaiverRangedRotation.EvaluateDancer(true, true, false, false, true,
+                true, 0, 0, false, XaiverDancerAction.None, flourishOnly,
+                timing: new()).OffGcd != XaiverDancerAction.Flourish)
+            throw new Exception("DNC either overwrote a Flourish proc or never released Flourish.");
+
+        var bardSetup = new HashSet<XaiverBardAction>
+        {
+            XaiverBardAction.RadiantFinale, XaiverBardAction.Barrage, XaiverBardAction.SingleCharge
+        };
+        var heldFinale = new XaiverBardMaintenance(SongRemainingSeconds: 10, BattleVoiceExpected: true);
+        foreach (var (state, expected) in new[]
+        {
+            (heldFinale, XaiverBardAction.SingleCharge),
+            (heldFinale with { BattleVoiceActive = true }, XaiverBardAction.RadiantFinale),
+            (heldFinale with { BattleVoiceExpected = false }, XaiverBardAction.RadiantFinale),
+        })
+        {
+            if (XaiverRangedRotation.EvaluateBard(true, true, false, false, true,
+                    false, 20, 0, true, bardSetup, state).OffGcd != expected)
+                throw new Exception("Bard did not sequence Finale/Barrage around expected Battle Voice.");
+        }
+        bardSetup.Add(XaiverBardAction.WanderersMinuet);
+        if (XaiverRangedRotation.EvaluateBard(true, true, false, false, true,
+                false, 20, 0, true, bardSetup, heldFinale with { NextSong = XaiverBardAction.WanderersMinuet })
+                .OffGcd != XaiverBardAction.WanderersMinuet)
+            throw new Exception("Bard ignored the policy-selected early song transition.");
+
         dancerReady.Remove(XaiverDancerAction.Tillana);
         foreach (var followUp in new[] { XaiverDancerAction.StarfallDance, XaiverDancerAction.LastDance, XaiverDancerAction.FinishingMove })
         {

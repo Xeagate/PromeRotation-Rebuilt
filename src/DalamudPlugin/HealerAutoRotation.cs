@@ -16,14 +16,22 @@ namespace Xaiver.Dalamud;
 internal sealed class HealerAutoRotation
 {
     private const ulong Self = 0xE000_0000;
+    private const uint ChainStratagemStatus = 1221;
+    private const uint ImpactImminentStatus = 3882;
+    private static readonly uint[] WhiteMageDots = [143, 144, 1871]; // Aero, Aero II, Dia
+    private static readonly uint[] ScholarDots = [179, 189, 1895]; // Bio, Bio II, Biolysis
+    private static readonly uint[] AstrologianDots = [838, 843, 1881]; // Combust tiers
     private static readonly Dictionary<uint,string[]> Allowed = new()
     {
         [24] = ["Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Holy","Holy III","Cure","Cure II","Medica","Medica II","Medica III",
-            "Afflatus Solace","Afflatus Rapture","Afflatus Misery","Tetragrammaton","Assize","Presence of Mind","Glare IV","Lucid Dreaming"],
+            "Afflatus Solace","Afflatus Rapture","Afflatus Misery","Tetragrammaton","Assize","Presence of Mind","Glare IV",
+            "Aero","Aero II","Dia","Lucid Dreaming"],
         [28] = ["Ruin","Broil","Broil II","Broil III","Broil IV","Ruin II","Art of War","Art of War II",
-            "Physick","Adloquium","Succor","Concitation","Lustrate","Indomitability","Aetherflow","Energy Drain","Lucid Dreaming"],
+            "Physick","Adloquium","Succor","Concitation","Lustrate","Indomitability","Aetherflow","Energy Drain",
+            "Chain Stratagem","Baneful Impaction","Bio","Bio II","Biolysis","Lucid Dreaming"],
         [33] = ["Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic","Gravity","Gravity II","Benefic","Benefic II",
-            "Helios","Essential Dignity","Celestial Opposition","Lightspeed","Divination","Oracle","Lucid Dreaming"],
+            "Helios","Essential Dignity","Celestial Opposition","Lightspeed","Divination","Oracle",
+            "Combust","Combust II","Combust III","Lucid Dreaming"],
         [40] = ["Dosis","Dosis II","Dosis III","Toxikon","Toxikon II","Dyskrasia","Dyskrasia II","Phlegma","Phlegma II","Phlegma III",
             "Diagnosis","Prognosis","Druochole","Ixochole","Rhizomata","Psyche","Lucid Dreaming"],
     };
@@ -117,6 +125,17 @@ internal sealed class HealerAutoRotation
         Spell Ready(string name, ulong target, params string[] upgrades) => Resolve(manager, target, name, upgrades, stationary);
         Spell First(params Spell[] xs) => xs.FirstOrDefault(x => x.Valid);
         Spell Enemy(string name, params string[] upgrades) => canDamage ? Ready(name,to,upgrades) : default;
+        Spell MaintainDot(uint[] statuses, string root, params string[] upgrades)
+        {
+            // HP is a conservative near-death heuristic, not an estimate of encounter duration.
+            if (area || !canDamage || enemy.MaxHp == 0 || (double)enemy.CurrentHp / enemy.MaxHp < 0.30)
+                return default;
+            foreach (var s in enemy.StatusList)
+                if (s.SourceId == actor.EntityId && Array.IndexOf(statuses, s.StatusId) >= 0 &&
+                    (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 2.5f))
+                    return default;
+            return Enemy(root, upgrades);
+        }
         Spell Center(string name, params string[] upgrades) => Ready(name,Self,upgrades);
         Spell TouchEnemy(string name, params string[] upgrades) => close ? Center(name,upgrades) : default;
 
@@ -138,11 +157,14 @@ internal sealed class HealerAutoRotation
             action = job switch
             {
                 24 => First(Plugin.JobGauges.Get<WHMGauge>().BloodLily >= 3 ? Enemy("Afflatus Misery") : default,
-                    Enemy("Glare IV"), area ? TouchEnemy("Holy","Holy III") : default,
+                    Enemy("Glare IV"), MaintainDot(WhiteMageDots, "Aero","Aero II","Dia"),
+                    area ? TouchEnemy("Holy","Holy III") : default,
                     Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Glare IV")),
-                28 => First(area ? TouchEnemy("Art of War","Art of War II") : default, Enemy("Ruin","Broil","Broil II","Broil III","Broil IV"),
+                28 => First(MaintainDot(ScholarDots, "Bio","Bio II","Biolysis"),
+                    area ? TouchEnemy("Art of War","Art of War II") : default, Enemy("Ruin","Broil","Broil II","Broil III","Broil IV"),
                     Enemy("Ruin II")),
-                33 => First(area ? Enemy("Gravity","Gravity II") : default, Enemy("Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic")),
+                33 => First(MaintainDot(AstrologianDots, "Combust","Combust II","Combust III"),
+                    area ? Enemy("Gravity","Gravity II") : default, Enemy("Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic")),
                 _ => First(distance <= 6 ? Enemy("Phlegma","Phlegma II","Phlegma III") : default,
                     area ? TouchEnemy("Dyskrasia","Dyskrasia II") : default, Enemy("Dosis","Dosis II","Dosis III"),
                     Plugin.JobGauges.Get<SGEGauge>().Addersting > 0 ? Enemy("Toxikon","Toxikon II") : default),
@@ -152,9 +174,7 @@ internal sealed class HealerAutoRotation
             action = First(actor.CurrentMp < 7500 ? Center("Lucid Dreaming") : default, job switch
             {
                 24 => First(Center("Presence of Mind"), close ? Center("Assize") : default),
-                28 when Plugin.JobGauges.Get<SCHGauge>().Aetherflow == 0 => Center("Aetherflow"),
-                // Keep one stack available for emergency healing; this branch has no current healing demand.
-                28 when Plugin.JobGauges.Get<SCHGauge>().Aetherflow > 1 => Enemy("Energy Drain"),
+                28 => ChooseScholarDamageWeave(),
                 33 => First(Enemy("Oracle"), Center("Divination")),
                 40 when Plugin.JobGauges.Get<SGEGauge>().Addersgall == 0 => Center("Rhizomata"),
                 40 => Enemy("Psyche"),
@@ -187,6 +207,20 @@ internal sealed class HealerAutoRotation
                 return flow > 0 ? First(group ? Center("Indomitability") : default, Ready("Lustrate",t)) : Center("Aetherflow");
             return group ? First(Center("Succor","Concitation"), Ready("Adloquium",t), Ready("Physick",t))
                 : First(Ready("Adloquium",t), Ready("Physick",t));
+        }
+        Spell ChooseScholarDamageWeave()
+        {
+            var flow = Plugin.JobGauges.Get<SCHGauge>().Aetherflow;
+            bool Active(float duration) => float.IsFinite(duration) && duration > 0;
+            var awaitingImpact = actor.StatusList.Any(s => s.SourceId == actor.EntityId &&
+                s.StatusId == ImpactImminentStatus && Active(s.RemainingTime));
+            var alreadyChained = enemy.StatusList.Any(s =>
+                s.StatusId == ChainStratagemStatus && Active(s.RemainingTime));
+            return First(awaitingImpact ? Enemy("Baneful Impaction") : default,
+                !alreadyChained ? Enemy("Chain Stratagem") : default,
+                flow == 0 ? Center("Aetherflow") : default,
+                // Reserve one stack for healing even when Energy Drain is otherwise ready.
+                flow > 1 ? Enemy("Energy Drain") : default);
         }
         Spell ChooseAstrologian(ulong t, bool group)
         {

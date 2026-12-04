@@ -1,0 +1,37 @@
+import unittest
+from pathlib import Path
+
+
+PLUGIN = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin"
+
+
+class TankHealerBurstWiringTests(unittest.TestCase):
+    def test_paladin_tracks_observed_buff_and_preserves_disabled_fallback(self):
+        source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
+        self.assertIn('fightOrFlight != 0 && Plugin.AllowsSkill(fightOrFlight)', source)
+        self.assertIn(
+            '!alignMagicBurst || Own(FightOrFlightStatus) ? Ready("Requiescat", singleTarget, "Imperator")',
+            source,
+        )
+
+    def test_dark_knight_requires_scorn_and_gcd(self):
+        source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
+        self.assertIn('gcd && Own(ScornStatus) && Submit(m, Ready("Disesteem", singleTarget))', source)
+
+    def test_scholar_burst_respects_heal_priority_and_applied_status(self):
+        source = (PLUGIN / "HealerAutoRotation.cs").read_text(encoding="utf-8")
+        self.assertLess(source.index("if (need.Target != 0)"), source.index("28 => ChooseScholarDamageWeave()"))
+        self.assertIn("s.StatusId == ImpactImminentStatus && Active(s.RemainingTime)", source)
+        self.assertIn('awaitingImpact ? Enemy("Baneful Impaction")', source)
+        self.assertIn('!alreadyChained ? Enemy("Chain Stratagem")', source)
+        self.assertIn('flow > 1 ? Enemy("Energy Drain")', source)
+
+    def test_healer_dots_only_in_single_target_damage_gcd_branch(self):
+        source = (PLUGIN / "HealerAutoRotation.cs").read_text(encoding="utf-8")
+        damage = source[source.index("else if (gcd)"):source.index("action = First(actor.CurrentMp")]
+        for family in ("WhiteMageDots", "ScholarDots", "AstrologianDots"):
+            self.assertIn(f"MaintainDot({family},", damage)
+        self.assertIn("if (area || !canDamage || enemy.MaxHp == 0", source)
+        self.assertIn("s.SourceId == actor.EntityId && Array.IndexOf(statuses, s.StatusId) >= 0", source)
+        self.assertIn("!float.IsFinite(s.RemainingTime) || s.RemainingTime > 2.5f", source)
+        self.assertIn("return Enemy(root, upgrades)", source)

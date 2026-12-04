@@ -26,7 +26,7 @@ internal sealed class MeleeAutoRotation
         [22] = ["True Thrust","Raiden Thrust","Vorpal Thrust","Lance Barrage","Full Thrust","Heavens' Thrust","Disembowel","Spiral Blow",
             "Chaos Thrust","Chaotic Spring","Fang and Claw","Wheeling Thrust","Drakesbane",
             "Doom Spike","Draconian Fury","Sonic Thrust","Coerthan Torment","Lance Charge","Battle Litany","Geirskogul","Nastrond",
-            "Mirage Dive","Wyrmwind Thrust","Jump","High Jump","Rise of the Dragon","Starcross"],
+            "Mirage Dive","Wyrmwind Thrust","Jump","High Jump","Rise of the Dragon","Starcross","Life Surge"],
         [30] = ["Spinning Edge","Gust Slash","Aeolian Edge","Armor Crush","Death Blossom","Hakke Mujinsatsu","Ten","Chi","Ninjutsu",
             "Fuma Shuriken","Raiton","Katon","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi","Fleeting Raiju"],
         [34] = ["Hakaze","Gyofu","Jinpu","Shifu","Gekko","Kasha","Yukikaze","Fuga","Fuko","Mangetsu","Oka",
@@ -50,6 +50,7 @@ internal sealed class MeleeAutoRotation
     private long nextAttempt;
     private bool usedWeave;
     private float lastRemaining;
+    private string? lastWeaponskill;
     private XaiverMudraProgress mudra;
     private long mudraStart;
     internal bool IsHalted { get; private set; }
@@ -84,6 +85,7 @@ internal sealed class MeleeAutoRotation
         nextAttempt = 0;
         usedWeave = false;
         lastRemaining = 0;
+        lastWeaponskill = null;
         mudra = XaiverMudraProgress.Inactive;
         IsHalted = false;
         Status = "已啟動近戰自動循環（預覽）。";
@@ -117,6 +119,15 @@ internal sealed class MeleeAutoRotation
         }
         bool Known(string name) => rows.ContainsKey(name) &&
             (!unlockLevels.TryGetValue(name, out var unlock) || unlock <= actor.Level);
+        bool Enabled(string name) => Known(name) && rows.TryGetValue(name, out var enabledId) &&
+            Plugin.AllowsSkill(enabledId);
+        float? CooldownLeft(string name)
+        {
+            if (!Enabled(name) || !rows.TryGetValue(name, out var id) || !m->IsRecastTimerActive(ActionType.Action, id))
+                return null;
+            var left = m->GetRecastTime(ActionType.Action, id) - m->GetRecastTimeElapsed(ActionType.Action, id);
+            return float.IsFinite(left) && left > 0 ? left : null;
+        }
         bool Prev(params string[] names) => m->Combo.Timer > 0 &&
             names.Any(n => rows.TryGetValue(n, out var id) && id == m->Combo.Action);
         ActionChoice Target(string action, params string[] upgrades) => Ready(m, enemy, action, upgrades);
@@ -199,12 +210,18 @@ internal sealed class MeleeAutoRotation
                             Remaining(2513) > 0 ? Opo() :
                             Remaining(109) > 0 ? Coeurl() : Remaining(108) > 0 ? Raptor() : Opo());
                 }
-                else action = First(Around("Riddle of Fire"), Around("Brotherhood"),
-                    !perfectBalance && Known("Masterful Blitz") && monk.BeastChakra1 == BeastChakra.None
-                        ? Around("Perfect Balance") : default,
-                    Around("Riddle of Wind"),
-                    monk.Chakra >= 5 ? First(area ? Target("Howling Fist","Enlightenment") : default,
-                        Target("Steel Peak","The Forbidden Chakra")) : default);
+                else
+                {
+                    bool afterOpo = lastWeaponskill is "Bootshine" or "Leaping Opo" or "Dragon Kick" or
+                        "Arm of the Destroyer" or "Shadow of the Destroyer";
+                    var balance = afterOpo && !perfectBalance && Enabled("Masterful Blitz") &&
+                        monk.BeastChakra1 == BeastChakra.None ? Around("Perfect Balance") : default;
+                    bool prepareBalance = CooldownLeft("Riddle of Fire") is > 0 and <= 6f;
+                    action = First(prepareBalance ? balance : default, Around("Riddle of Fire"), Around("Brotherhood"),
+                        balance, Around("Riddle of Wind"),
+                        monk.Chakra >= 5 ? First(area ? Target("Howling Fist","Enlightenment") : default,
+                            Target("Steel Peak","The Forbidden Chakra")) : default);
+                }
                 break;
 
             case 22: // Dragoon: Power Surge route, positional combo branches and melee-safe weaves.
@@ -225,9 +242,18 @@ internal sealed class MeleeAutoRotation
                               Target("Vorpal Thrust","Lance Barrage");
                     else action = Target(firstName,"Raiden Thrust");
                 }
-                else action = First(Around("Lance Charge"), Around("Battle Litany"), Target("Geirskogul","Nastrond"),
-                    dragoon.FirstmindsFocusCount >= 2 ? Target("Wyrmwind Thrust") : default,
-                    Target("Mirage Dive"), Target("Starcross"), Target("Rise of the Dragon"), Target("Jump","High Jump"));
+                else
+                {
+                    bool finisherNext = area && Known("Doom Spike")
+                        ? Prev("Sonic Thrust") && Enabled("Coerthan Torment")
+                        : Prev("Vorpal Thrust","Lance Barrage") && Enabled("Full Thrust") ||
+                          Prev("Fang and Claw","Wheeling Thrust") && Enabled("Drakesbane");
+                    action = First(XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(CooldownLeft("Battle Litany"))
+                            ? Around("Lance Charge") : default,
+                        Around("Battle Litany"), finisherNext ? Around("Life Surge") : default,
+                        Target("Geirskogul","Nastrond"), dragoon.FirstmindsFocusCount >= 2 ? Target("Wyrmwind Thrust") : default,
+                        Target("Mirage Dive"), Target("Starcross"), Target("Rise of the Dragon"), Target("Jump","High Jump"));
+                }
                 break;
 
             case 30: // Ninja: never guess a mudra or take over a manually started one.
@@ -271,6 +297,11 @@ internal sealed class MeleeAutoRotation
 
             case 34: // Samurai: keep Sen progression and only request named Iaijutsu results.
                 var sam = Plugin.JobGauges.Get<SAMGauge>();
+                var fugetsu = Remaining(1298);
+                var fuka = Remaining(1299);
+                var samAoeFinisher = XaiverMeleeLivePolicy.SamuraiAoeFinisher(fugetsu, fuka, sam.HasGetsu, sam.HasKa);
+                ActionChoice SamAoeFinisher() => First(Around(samAoeFinisher),
+                    Around(samAoeFinisher == "Oka" ? "Mangetsu" : "Oka"));
                 if (gcd)
                 {
                     action = First(Target("Tsubame-gaeshi","Kaeshi: Setsugekka","Tendo Kaeshi Setsugekka"),
@@ -284,25 +315,26 @@ internal sealed class MeleeAutoRotation
                         Resolve(m,"Iaijutsu",["Higanbana"]).Name == "Higanbana")
                         action = Target("Iaijutsu","Higanbana");
                     if (!action.IsValid && Remaining(1233) > 0)
-                        action = area ? First(!sam.HasGetsu ? Around("Mangetsu") : default,
-                            !sam.HasKa ? Around("Oka") : default, Around("Mangetsu")) :
-                            First(!sam.HasGetsu ? Target("Gekko") : default, !sam.HasKa ? Target("Kasha") : default,
+                        action = area ? SamAoeFinisher() :
+                            First(fugetsu == 0 ? Target("Gekko") : default, fuka == 0 ? Target("Kasha") : default,
+                                !sam.HasGetsu ? Target("Gekko") : default, !sam.HasKa ? Target("Kasha") : default,
                                 !sam.HasSetsu ? Target("Yukikaze") : default);
                     if (!action.IsValid)
                     {
                         if (area && Known("Fuga"))
                             action = Prev("Fuga","Fuko") && Known("Mangetsu")
-                                ? Around(!sam.HasKa && Known("Oka") ? "Oka" : "Mangetsu")
+                                ? SamAoeFinisher()
                                 : First(Target("Fuga"), Around("Fuga","Fuko"));
                         else if (Prev("Jinpu") && Known("Gekko")) action = Target("Gekko");
                         else if (Prev("Shifu") && Known("Kasha")) action = Target("Kasha");
                         else if (Prev("Hakaze","Gyofu"))
-                            action = First(!sam.HasGetsu ? Target("Jinpu") : default,
+                            action = First(fugetsu == 0 ? Target("Jinpu") : default, fuka == 0 ? Target("Shifu") : default,
+                                !sam.HasGetsu ? Target("Jinpu") : default,
                                 !sam.HasKa ? Target("Shifu") : default, !sam.HasSetsu ? Target("Yukikaze") : default, Target("Jinpu"));
                         else action = Target(firstName,"Gyofu");
                     }
                 }
-                else action = First(Target("Shoha"), sam.Kenki >= 50 ? Target("Zanshin") : default,
+                else action = First(sam.Kenki >= 50 ? Target("Zanshin") : default, Target("Shoha"),
                     sam.Kenki <= 50 ? Around("Ikishoten") : default,
                     Remaining(1233) == 0 ? Around("Meikyo Shisui") : default, sam.Kenki >= 25
                     ? First(!area ? Target("Hissatsu: Senei") : default, Target("Hissatsu: Guren"),
@@ -311,6 +343,9 @@ internal sealed class MeleeAutoRotation
 
             case 39: // Reaper: own Death's Design and observed Soul/Shroud states.
                 var reaper = Plugin.JobGauges.Get<RPRGauge>();
+                var design = Remaining(2586, true);
+                var designCanRefresh = Enabled("Shadow of Death") || (area && Enabled("Whorl of Death"));
+                var hasSoulFinisher = Remaining(2587) > 0 || Remaining(3858) > 0;
                 if (gcd)
                 {
                     if (reaper.EnshroudedTimeRemaining > 0)
@@ -320,14 +355,15 @@ internal sealed class MeleeAutoRotation
                             Target("Gibbet","Void Reaping"), Target("Gallows","Cross Reaping"));
                     else
                     {
-                        if (Remaining(2587) > 0 || Remaining(3858) > 0)
+                        if (hasSoulFinisher)
                         {
                             action = First(area ? Target("Guillotine","Executioner's Guillotine") : default,
                                 Remaining(2589) > 0 ? Target("Gallows","Executioner's Gallows") : default,
                                 Target("Gibbet","Executioner's Gibbet"), Target("Gallows","Executioner's Gallows"));
                             if (!action.IsValid) return; // Other weaponskills erase the outstanding stack.
                         }
-                        if (!action.IsValid && Remaining(2586,true) < 6)
+                        if (!action.IsValid && design < (reaper.Shroud >= 50 || Remaining(3905) > 0
+                                ? XaiverMeleeLivePolicy.ReaperDesignFloorSeconds : 6f))
                             action = First(Area("Whorl of Death"), Target("Shadow of Death"));
                         if (!action.IsValid)
                             action = First(Target("Perfectio"), Target("Plentiful Harvest"));
@@ -343,14 +379,21 @@ internal sealed class MeleeAutoRotation
                 else action = First(reaper.EnshroudedTimeRemaining > 0 ? Target("Sacrificium") : default,
                     reaper.VoidShroud >= 2 ? First(area ? Target("Grim Swathe","Lemure's Scythe") : default,
                         Target("Blood Stalk","Lemure's Slice")) : default,
-                    Around("Arcane Circle"), reaper.Shroud >= 50 && reaper.EnshroudedTimeRemaining == 0 ? Around("Enshroud") : default,
-                    reaper.Soul >= 50 && reaper.EnshroudedTimeRemaining == 0 && Remaining(2587) == 0 && Remaining(3858) == 0
+                    design > 0 || !designCanRefresh ? Around("Arcane Circle") : default,
+                    reaper.EnshroudedTimeRemaining == 0 && XaiverMeleeLivePolicy.CanStartReaperEnshroud(reaper.Shroud,
+                        Remaining(3905), CooldownLeft("Arcane Circle"), Remaining(2599), designCanRefresh ? design : null,
+                        hasSoulFinisher, Enabled("Perfectio") && Remaining(3860) > 0) ? Around("Enshroud") : default,
+                    reaper.Soul >= 50 && reaper.EnshroudedTimeRemaining == 0 && !hasSoulFinisher
                         ? First(Target("Gluttony"), area ? Target("Grim Swathe") :
                             Target("Blood Stalk","Unveiled Gibbet","Unveiled Gallows")) : default);
                 break;
 
             case 41: // Viper: follow only known client-adjusted branches.
                 var viper = Plugin.JobGauges.Get<VPRGauge>();
+                var hunters = Remaining(3668);
+                var swift = Remaining(3669);
+                var hunterRoute = area && Known("Steel Maw") ? "Hunter's Bite" : "Hunter's Sting";
+                var swiftRoute = area && Known("Reaving Maw") ? "Swiftskin's Bite" : "Swiftskin's Sting";
                 if (gcd)
                 {
                     if (viper.AnguineTribute > 0)
@@ -368,7 +411,9 @@ internal sealed class MeleeAutoRotation
                         }
                         if (action.Name != expected) return;
                     }
-                    if (!action.IsValid && (viper.SerpentOffering >= 50 || Remaining(3671) > 0))
+                    if (!action.IsValid && XaiverMeleeLivePolicy.CanStartViperReawaken(viper.SerpentOffering,
+                        Remaining(3671), CooldownLeft("Serpent's Ire"), Enabled(hunterRoute) ? hunters : null,
+                        Enabled(swiftRoute) ? swift : null))
                         action = Around("Reawaken");
                     var coilCap = actor.Level >= 88 ? 3 : 2;
                     if (!action.IsValid && viper.RattlingCoilStacks >= coilCap) action = Target("Uncoiled Fury");
@@ -399,8 +444,8 @@ internal sealed class MeleeAutoRotation
                             : Target("Reaving Fangs","Swiftskin's Sting","Flanksting Strike","Flanksbane Fang","Hindsting Strike","Hindsbane Fang");
                         var aCombo = a.IsValid && a.Name is not ("Steel Fangs" or "Steel Maw");
                         var bCombo = b.IsValid && b.Name is not ("Reaving Fangs" or "Reaving Maw");
-                        if (aCombo && bCombo && b.Name is ("Swiftskin's Sting" or "Swiftskin's Bite") &&
-                            Remaining(3669) < 6) action = b;
+                        if (aCombo && bCombo && b.Name == swiftRoute && a.Name == hunterRoute &&
+                            swift < XaiverMeleeLivePolicy.ViperBuffFloorSeconds && swift <= hunters) action = b;
                         else if (aCombo) action = a;
                         else if (bCombo) action = b;
                         else if (Remaining(3772) > 0 || Prev("Steel Fangs","Steel Maw")) action = First(b, a);
@@ -436,7 +481,11 @@ internal sealed class MeleeAutoRotation
             };
             action = fallback;
         }
-        if (action.IsValid && Submit(m, action, 600) && weave) usedWeave = true;
+        if (action.IsValid && Submit(m, action, 600))
+        {
+            if (weave) usedWeave = true;
+            else if (gcd) lastWeaponskill = action.Name;
+        }
     }
 
     private unsafe ActionChoice Resolve(ActionManager* m, string baseName, string[] upgrades)

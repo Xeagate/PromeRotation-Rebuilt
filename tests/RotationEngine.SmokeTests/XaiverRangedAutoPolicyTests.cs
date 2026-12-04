@@ -17,5 +17,14 @@ internal static class XaiverRangedAutoPolicyTests
             XaiverRangedAutoPolicy.NextSong("ArmysPaeonLastPlayed", all) != XaiverBardAction.WanderersMinuet ||
             XaiverRangedAutoPolicy.NextSong("WanderersMinuetLastPlayed", new HashSet<XaiverBardAction>()) != XaiverBardAction.None)
             throw new Exception("Song order or unavailable-song handling regressed.");
+        if (XaiverRangedAutoPolicy.SongTransition("WanderersMinuet", "WanderersMinuetLastPlayed", 3, all) != XaiverBardAction.MagesBallad ||
+            XaiverRangedAutoPolicy.SongTransition("MagesBallad", "MagesBalladLastPlayed", 2, all) != XaiverBardAction.ArmysPaeon ||
+            XaiverRangedAutoPolicy.SongTransition("ArmysPaeon", "ArmysPaeonLastPlayed", 12, all) != XaiverBardAction.WanderersMinuet ||
+            XaiverRangedAutoPolicy.SongTransition("ArmysPaeon", "ArmysPaeonLastPlayed", 12.01, all) != XaiverBardAction.None)
+            throw new Exception("Bard did not observe song-specific early transition timing.");
+        var fallback = new HashSet<XaiverBardAction> { XaiverBardAction.ArmysPaeon };
+        if (XaiverRangedAutoPolicy.SongTransition("WanderersMinuet", "WanderersMinuetLastPlayed", 1, fallback) != XaiverBardAction.None ||
+            XaiverRangedAutoPolicy.SongTransition("None", "WanderersMinuetLastPlayed", 0, fallback) != XaiverBardAction.ArmysPaeon)
+            throw new Exception("Bard opportunistically changed a live song or lost the expired-song fallback.");
     }
 }

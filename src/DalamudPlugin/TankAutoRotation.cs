@@ -16,6 +16,8 @@ namespace Xaiver.Dalamud;
 internal sealed class TankAutoRotation
 {
     private const ulong Self = 0xE000_0000;
+    private const uint FightOrFlightStatus = 76;
+    private const uint ScornStatus = 3837;
     private static readonly string[] Swords =
         ["Fast Blade","Riot Blade","Rage of Halone","Royal Authority","Total Eclipse","Prominence",
          "Holy Spirit","Holy Circle","Confiteor","Blade of Faith","Blade of Truth","Blade of Valor",
@@ -27,7 +29,7 @@ internal sealed class TankAutoRotation
     private static readonly string[] Greatswords =
         ["Hard Slash","Syphon Strike","Souleater","Unleash","Stalwart Soul","Bloodspiller","Quietus","Scarlet Delirium",
          "Comeuppance","Torcleaver","Impalement","Flood of Darkness","Flood of Shadow","Edge of Darkness","Edge of Shadow",
-         "Blood Weapon","Delirium","Carve and Spit","Abyssal Drain","Living Shadow"];
+         "Blood Weapon","Delirium","Carve and Spit","Abyssal Drain","Living Shadow","Disesteem"];
     private static readonly string[] Gunblades =
         ["Keen Edge","Brutal Shell","Solid Barrel","Demon Slice","Demon Slaughter","Burst Strike","Fated Circle",
          "Gnashing Fang","Savage Claw","Wicked Talon","Double Down","Continuation","Jugular Rip","Abdomen Tear",
@@ -166,8 +168,11 @@ internal sealed class TankAutoRotation
                     Add(XaiverTankIntent.HolySpirit, "Holy Spirit", singleTarget);
                     Add(XaiverTankIntent.HolyCircle, "Holy Circle", Self);
                 }
+                var fightOrFlight = rows.GetValueOrDefault("Fight or Flight");
+                var alignMagicBurst = fightOrFlight != 0 && Plugin.AllowsSkill(fightOrFlight);
                 if (weave && TryOffGcd(m, Ready("Fight or Flight", Self),
-                    Ready("Requiescat", singleTarget, "Imperator"), Ready("Circle of Scorn", Self),
+                    !alignMagicBurst || Own(FightOrFlightStatus) ? Ready("Requiescat", singleTarget, "Imperator") : default,
+                    Ready("Circle of Scorn", Self),
                     Ready("Spirits Within", singleTarget, "Expiacion"))) return;
                 break;
 
@@ -203,6 +208,7 @@ internal sealed class TankAutoRotation
                 single = Prior("Syphon Strike") ? Ready("Souleater", singleTarget) :
                     Prior("Hard Slash") && Known("Syphon Strike") ? Ready("Syphon Strike", singleTarget) : Ready(first, singleTarget);
                 group = Prior("Unleash") && Known("Stalwart Soul") ? Ready("Stalwart Soul", Self) : Ready("Unleash", Self);
+                if (gcd && Own(ScornStatus) && Submit(m, Ready("Disesteem", singleTarget))) return;
                 Add(XaiverTankIntent.Bloodspiller, "Bloodspiller", singleTarget, "Scarlet Delirium", "Comeuppance", "Torcleaver");
                 Add(XaiverTankIntent.Quietus, "Quietus", Self, "Impalement");
                 Add(XaiverTankIntent.Edge, "Edge of Darkness", singleTarget, "Edge of Shadow");

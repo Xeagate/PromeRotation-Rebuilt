@@ -13,28 +13,33 @@ public static class XaiverMachinistLivePolicy
 {
     public const float MinimumWeaveSeconds = 0.9f;
     private const float LatestBurstLeadSeconds = 1.4f;
-    private const float MinWildfireFollowUpSeconds = 7f;
 
     public static XaiverMachinistBurstDecision SelectBurstWeave(
         bool areaMode, int level, int heat, bool overheated, float gcdRemaining,
         bool wildfireReady, bool hyperchargeReady, bool wildfirePending, float ownWildfireRemaining,
-        bool freeHypercharge = false, bool fullMetalBurstReady = false)
+        bool freeHypercharge = false, bool fullMetalBurstReady = false,
+        bool preparingFullMetal = false, bool holdForObservedWindow = false)
     {
         if (!float.IsFinite(gcdRemaining) || gcdRemaining < MinimumWeaveSeconds ||
             !float.IsFinite(ownWildfireRemaining) || ownWildfireRemaining < 0 ||
             level is < 1 or > 100 || heat is < 0 or > 100)
             return XaiverMachinistBurstDecision.HoldWeave;
 
-        if (areaMode || level < 45 || overheated || (heat < 50 && !freeHypercharge))
+        if (areaMode || level < 45 || overheated)
+            return XaiverMachinistBurstDecision.ContinueNormalWeave;
+        if (preparingFullMetal || (heat < 50 && !freeHypercharge))
             return XaiverMachinistBurstDecision.ContinueNormalWeave;
 
         // Do not rely on a queued/submitted cast. The live adapter must observe our debuff.
         if (wildfirePending && ownWildfireRemaining == 0)
             return XaiverMachinistBurstDecision.HoldWeave;
         if (ownWildfireRemaining > 0)
-            return hyperchargeReady && ownWildfireRemaining >= MinWildfireFollowUpSeconds
+            return hyperchargeReady && XaiverBurstWindow.DamageSlots(ownWildfireRemaining, gcdRemaining, 1.5f) >= 4
                 ? XaiverMachinistBurstDecision.ActivateHypercharge
                 : XaiverMachinistBurstDecision.ContinueNormalWeave;
+
+        if (holdForObservedWindow)
+            return XaiverMachinistBurstDecision.ContinueNormalWeave;
 
         if (wildfireReady && (hyperchargeReady || fullMetalBurstReady))
             return gcdRemaining <= LatestBurstLeadSeconds
@@ -54,6 +59,21 @@ public static class XaiverMachinistLivePolicy
 
     public static bool CanPrepareTool(int level, bool overheated, bool reassembled, bool pending, bool toolReady) =>
         level >= 10 && !overheated && !reassembled && !pending && toolReady;
+
+    public static bool ShouldPrepareFullMetal(XaiverBurstForecast wildfire, int level, bool areaMode,
+        bool barrelEnabled, bool fullMetalReady, bool overheated, bool freeHypercharge, float? barrelRecast) =>
+        !areaMode && level >= 100 && barrelEnabled && !fullMetalReady && !overheated && !freeHypercharge &&
+        wildfire.IsPreparing && barrelRecast is float recast && float.IsFinite(recast) &&
+        recast is >= 0 and <= 4.5f &&
+        wildfire.SecondsToWindow is float start && recast <= start + 2.5f;
+
+    public static bool ShouldDeployRobot(XaiverBurstForecast wildfire, int battery, int expectedGain,
+        bool areaMode, bool urgentWindow) =>
+        battery is >= 50 and <= 100 && expectedGain is >= 0 and <= 20 &&
+        (battery == 100 || battery + expectedGain > 100 ||
+         (areaMode && battery >= 80) ||
+         (!areaMode && (urgentWindow || wildfire.Phase == XaiverBurstPhase.Active) && battery >= 80) ||
+         (!areaMode && !wildfire.IsPreparing && wildfire.Phase != XaiverBurstPhase.Active && battery >= 90));
 
     public static bool PreferAreaOverheat(bool areaMode, int level) => areaMode && level >= 52;
     public static bool PreferAreaFiller(bool areaMode, int level) => areaMode && level >= 18;

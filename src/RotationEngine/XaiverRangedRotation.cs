@@ -18,7 +18,12 @@ public enum XaiverDancerAction
 
 public sealed record XaiverBardMaintenance(
     double? OwnPoisonSeconds = null, double? OwnWindSeconds = null, bool TargetWillLiveForDots = false,
-    double? SongRemainingSeconds = null, XaiverBardAction NextSong = XaiverBardAction.None);
+    double? SongRemainingSeconds = null, XaiverBardAction NextSong = XaiverBardAction.None,
+    bool BattleVoiceExpected = false, bool BattleVoiceActive = false);
+
+public sealed record XaiverDancerTiming(
+    bool DevilmentExpected = false, bool FlourishWouldOverwrite = false,
+    IReadOnlyDictionary<XaiverDancerAction, double>? ProcSeconds = null);
 
 public sealed record XaiverRangedPlan<TAction>(TAction Gcd, TAction OffGcd) where TAction : struct, Enum;
 
@@ -73,18 +78,21 @@ public static class XaiverRangedRotation
             if ((repertoire == 3 || (repertoire is 1 or 2 && maintenance?.SongRemainingSeconds is > 0 and <= 3)) &&
                 ready.Contains(XaiverBardAction.PitchPerfect))
                 offGcd = XaiverBardAction.PitchPerfect;
-            else if (maintenance is { SongRemainingSeconds: 0, NextSong: not XaiverBardAction.None } &&
+            else if (maintenance is { SongRemainingSeconds: not null, NextSong: not XaiverBardAction.None } &&
                      ready.Contains(maintenance.NextSong))
                 offGcd = maintenance.NextSong;
             else if (ready.Contains(XaiverBardAction.RagingStrikes))
                 offGcd = XaiverBardAction.RagingStrikes;
             else if (ready.Contains(XaiverBardAction.BattleVoice))
                 offGcd = XaiverBardAction.BattleVoice;
-            else if (ready.Contains(XaiverBardAction.RadiantFinale))
-                offGcd = XaiverBardAction.RadiantFinale;
-            else if (ready.Contains(XaiverBardAction.Barrage))
-                offGcd = XaiverBardAction.Barrage;
-            else if (sharedChargesAtCap || burstWindow)
+            else if (maintenance is not { BattleVoiceExpected: true, BattleVoiceActive: false })
+            {
+                if (ready.Contains(XaiverBardAction.RadiantFinale))
+                    offGcd = XaiverBardAction.RadiantFinale;
+                else if (ready.Contains(XaiverBardAction.Barrage))
+                    offGcd = XaiverBardAction.Barrage;
+            }
+            if (offGcd == XaiverBardAction.None && (sharedChargesAtCap || burstWindow))
                 offGcd = SelectMode(ready, areaMode, XaiverBardAction.AreaCharge, XaiverBardAction.SingleCharge);
         }
         return new(gcd, offGcd);
@@ -93,7 +101,8 @@ public static class XaiverRangedRotation
     public static XaiverRangedPlan<XaiverDancerAction> EvaluateDancer(
         bool inCombat, bool hasTarget, bool areaMode, bool gcdReady, bool canWeave,
         bool burstWindow, int esprit, int feathers, bool dancing,
-        XaiverDancerAction danceProgress, IReadOnlySet<XaiverDancerAction> ready, bool? allowTechnicalStep = null)
+        XaiverDancerAction danceProgress, IReadOnlySet<XaiverDancerAction> ready, bool? allowTechnicalStep = null,
+        XaiverDancerTiming? timing = null)
     {
         ArgumentNullException.ThrowIfNull(ready);
         ArgumentOutOfRangeException.ThrowIfNegative(esprit);
@@ -113,13 +122,17 @@ public static class XaiverRangedRotation
         var gcd = XaiverDancerAction.None;
         if (gcdReady)
         {
-            if ((allowTechnicalStep ?? burstWindow) && ready.Contains(XaiverDancerAction.TechnicalStep))
+            var mayUseTillana = timing?.DevilmentExpected != true;
+            var expiring = ExpiringDancerProc(ready, timing?.ProcSeconds, esprit, areaMode, mayUseTillana);
+            if (expiring != XaiverDancerAction.None)
+                gcd = expiring;
+            else if ((allowTechnicalStep ?? burstWindow) && ready.Contains(XaiverDancerAction.TechnicalStep))
                 gcd = XaiverDancerAction.TechnicalStep;
             else if (esprit >= 50 && ready.Contains(XaiverDancerAction.DanceOfTheDawn))
                 gcd = XaiverDancerAction.DanceOfTheDawn;
-            else if (esprit <= 50 && ready.Contains(XaiverDancerAction.Tillana))
+            else if (mayUseTillana && esprit <= 50 && ready.Contains(XaiverDancerAction.Tillana))
                 gcd = XaiverDancerAction.Tillana;
-            else if (esprit >= 50 && ready.Contains(XaiverDancerAction.Tillana) && ready.Contains(XaiverDancerAction.SaberDance))
+            else if (mayUseTillana && esprit > 50 && ready.Contains(XaiverDancerAction.Tillana) && ready.Contains(XaiverDancerAction.SaberDance))
                 gcd = XaiverDancerAction.SaberDance;
             else if (esprit >= (burstWindow ? 50 : 80) && ready.Contains(XaiverDancerAction.SaberDance))
                 gcd = XaiverDancerAction.SaberDance;
@@ -145,12 +158,40 @@ public static class XaiverRangedRotation
                 offGcd = XaiverDancerAction.FanDanceIII;
             else if (ready.Contains(XaiverDancerAction.FanDanceIV))
                 offGcd = XaiverDancerAction.FanDanceIV;
-            else if (ready.Contains(XaiverDancerAction.Flourish))
+            else if (timing?.FlourishWouldOverwrite != true && ready.Contains(XaiverDancerAction.Flourish))
                 offGcd = XaiverDancerAction.Flourish;
             else if (feathers == 4 || (burstWindow && feathers > 0))
                 offGcd = SelectMode(ready, areaMode, XaiverDancerAction.FanDanceII, XaiverDancerAction.FanDance);
         }
         return new(gcd, offGcd);
+    }
+
+    private static XaiverDancerAction ExpiringDancerProc(IReadOnlySet<XaiverDancerAction> ready,
+        IReadOnlyDictionary<XaiverDancerAction, double>? procSeconds, int esprit, bool area, bool mayUseTillana)
+    {
+        if (procSeconds is null) return XaiverDancerAction.None;
+        var next = XaiverDancerAction.None;
+        var shortest = 3d;
+        Consider(XaiverDancerAction.DanceOfTheDawn, esprit >= 50);
+        Consider(XaiverDancerAction.StarfallDance);
+        Consider(XaiverDancerAction.LastDance);
+        Consider(XaiverDancerAction.FinishingMove);
+        Consider(XaiverDancerAction.Tillana, mayUseTillana && esprit <= 50);
+        var proc = area && ready.Contains(XaiverDancerAction.AreaProc)
+            ? XaiverDancerAction.AreaProc : XaiverDancerAction.SingleProc;
+        Consider(proc, !area || proc == XaiverDancerAction.AreaProc || !ready.Contains(XaiverDancerAction.AreaCombo));
+        return next;
+
+        void Consider(XaiverDancerAction action, bool allowed = true)
+        {
+            if (allowed && ready.Contains(action) && procSeconds.TryGetValue(action, out var seconds) &&
+                double.IsFinite(seconds) && seconds > 0 && seconds <= shortest &&
+                (next == XaiverDancerAction.None || seconds < shortest))
+            {
+                shortest = seconds;
+                next = action;
+            }
+        }
     }
 
     private static XaiverBardAction SelectDot(IReadOnlySet<XaiverBardAction> ready, double poison, double wind)

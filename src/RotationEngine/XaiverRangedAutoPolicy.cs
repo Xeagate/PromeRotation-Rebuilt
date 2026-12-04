@@ -9,6 +9,23 @@ public static class XaiverRangedAutoPolicy
         _ => false,
     };
 
+    // Early changes require the expected next song, not an opportunistic replacement. Preserve
+    // the current song when a cooldown, skill setting, or level sync rules out that transition.
+    public static XaiverBardAction SongTransition(string currentSong, string lastSong, double remaining,
+        IReadOnlySet<XaiverBardAction> ready)
+    {
+        if (!double.IsFinite(remaining) || remaining < 0) return XaiverBardAction.None;
+        if (remaining == 0) return NextSong(lastSong, ready);
+        var next = currentSong switch
+        {
+            "WanderersMinuet" when remaining <= 3 => XaiverBardAction.MagesBallad,
+            "MagesBallad" when remaining <= 3 => XaiverBardAction.ArmysPaeon,
+            "ArmysPaeon" when remaining <= 12 => XaiverBardAction.WanderersMinuet,
+            _ => XaiverBardAction.None,
+        };
+        return next != XaiverBardAction.None && ready.Contains(next) ? next : XaiverBardAction.None;
+    }
+
     public static XaiverBardAction NextSong(string lastSong, IReadOnlySet<XaiverBardAction> ready)
     {
         var order = lastSong switch

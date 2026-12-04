@@ -26,6 +26,37 @@ internal static class XaiverMeleeLivePolicyTests
         if (!XaiverMeleeLivePolicy.CanGainNinkiFromMug(60) || XaiverMeleeLivePolicy.CanGainNinkiFromMug(61))
             throw new Exception("NIN must reserve 40 gauge for Mug/Dokumori without overcapping.");
 
+        if (XaiverMeleeLivePolicy.CanStartViperReawaken(50, 0, 8, 30, 30) ||
+            !XaiverMeleeLivePolicy.CanStartViperReawaken(50, 0, 8.1f, 30, 30) ||
+            !XaiverMeleeLivePolicy.CanStartViperReawaken(50, 0, null, 30, 30) ||
+            !XaiverMeleeLivePolicy.CanStartViperReawaken(100, 0, 5, 30, 30) ||
+            XaiverMeleeLivePolicy.CanStartViperReawaken(50, 0, null, 9, 30) ||
+            !XaiverMeleeLivePolicy.CanStartViperReawaken(0, 3, 5, 2, 2) ||
+            !XaiverMeleeLivePolicy.CanStartViperReawaken(50, 0, null, null, null) ||
+            XaiverMeleeLivePolicy.CanStartViperReawaken(49, 0, null, 30, 30))
+            throw new Exception("VPR must respect live buff coverage, actual Ire cooldown, and free/overcap spends.");
+
+        if (XaiverMeleeLivePolicy.CanStartReaperEnshroud(50, 0, 8, 0, 30, false, false) ||
+            !XaiverMeleeLivePolicy.CanStartReaperEnshroud(50, 0, 8.1f, 0, 30, false, false) ||
+            !XaiverMeleeLivePolicy.CanStartReaperEnshroud(50, 0, 3, 10, 30, false, false) ||
+            !XaiverMeleeLivePolicy.CanStartReaperEnshroud(0, 4, 5, 0, 30, false, false) ||
+            !XaiverMeleeLivePolicy.CanStartReaperEnshroud(100, 0, 3, 0, 30, false, false) ||
+            !XaiverMeleeLivePolicy.CanStartReaperEnshroud(50, 0, null, 0, null, false, false) ||
+            XaiverMeleeLivePolicy.CanStartReaperEnshroud(100, 0, null, 0, 8, false, false) ||
+            XaiverMeleeLivePolicy.CanStartReaperEnshroud(100, 0, null, 10, 30, true, false) ||
+            XaiverMeleeLivePolicy.CanStartReaperEnshroud(100, 0, null, 10, 30, false, true))
+            throw new Exception("RPR must reserve shroud only for a known imminent window and not cancel existing procs.");
+
+        if (XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(6) ||
+            !XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(6.1f) ||
+            !XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(null))
+            throw new Exception("DRG must hold Lance Charge briefly only for a known near-ready Litany.");
+
+        if (XaiverMeleeLivePolicy.SamuraiAoeFinisher(0, 30, true, false) != "Mangetsu" ||
+            XaiverMeleeLivePolicy.SamuraiAoeFinisher(30, 0, false, true) != "Oka" ||
+            XaiverMeleeLivePolicy.SamuraiAoeFinisher(30, 20, false, true) != "Mangetsu")
+            throw new Exception("SAM AoE must maintain Fugetsu/Fuka before selecting a missing Sen.");
+
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)
             if (XaiverMeleeLivePolicy.ViperTributeAction(90, 4 - i) != generations[i] ||

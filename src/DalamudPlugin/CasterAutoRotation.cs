@@ -27,7 +27,7 @@ internal sealed class CasterAutoRotation
             "Ruby Ruin","Ruby Ruin II","Ruby Ruin III","Ruby Rite","Topaz Ruin","Topaz Ruin II","Topaz Ruin III","Topaz Rite",
             "Emerald Ruin","Emerald Ruin II","Emerald Ruin III","Emerald Rite","Ruby Outburst","Ruby Disaster","Ruby Catastrophe",
             "Topaz Outburst","Topaz Disaster","Topaz Catastrophe","Emerald Outburst","Emerald Disaster","Emerald Catastrophe",
-            "Energy Drain","Energy Siphon","Fester","Necrotize","Painflare","Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut","Searing Light","Searing Flash","Astral Flow","Deathflare","Sunflare","Mountain Buster","Slipstream"],
+            "Energy Drain","Energy Siphon","Fester","Necrotize","Painflare","Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut","Searing Light","Searing Flash","Summon Carbuncle","Astral Flow","Deathflare","Sunflare","Mountain Buster","Slipstream"],
         [35] = ["Jolt","Jolt II","Jolt III","Verthunder","Verthunder III","Veraero","Veraero III","Verfire","Verstone",
             "Scatter","Impact","Verthunder II","Veraero II","Riposte","Enchanted Riposte","Zwerchhau","Enchanted Zwerchhau",
             "Redoublement","Enchanted Redoublement","Moulinet","Enchanted Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois",
@@ -45,7 +45,8 @@ internal sealed class CasterAutoRotation
     private bool area;
     private bool seenPosition;
     private Vector3 lastPosition;
-    private long movingUntil, nextAttempt;
+    private long movingUntil, nextAttempt, emboldenReadySince, garudaHoldStartedAt;
+    private long petAbsentSince, lastCarbuncleAt;
     private bool usedWeave;
     private float lastRemaining;
     public string Status { get; private set; } = "關閉";
@@ -70,7 +71,7 @@ internal sealed class CasterAutoRotation
             return false;
         }
         job = selectedJob; area = areaMode; seenPosition = false;
-        movingUntil = 0; nextAttempt = 0; usedWeave = false; lastRemaining = 0;
+        movingUntil = 0; nextAttempt = 0; emboldenReadySince = 0; garudaHoldStartedAt = 0; petAbsentSince = 0; lastCarbuncleAt = 0; usedWeave = false; lastRemaining = 0;
         Status = "已啟動法系自動循環（預覽）。";
         return true;
     }
@@ -107,7 +108,15 @@ internal sealed class CasterAutoRotation
         var weave = !gcd && !usedWeave && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds;
         if (!gcd && !weave) return;
 
-        bool Own(uint status) => actor.StatusList.Any(s => s.SourceId == actor.EntityId && s.StatusId == status && s.RemainingTime > 0);
+        float OwnTime(uint status) => actor.StatusList.FirstOrDefault(s => s.SourceId == actor.EntityId &&
+            s.StatusId == status && float.IsFinite(s.RemainingTime) && s.RemainingTime > 0)?.RemainingTime ?? 0;
+        bool Own(uint status) => OwnTime(status) > 0;
+        bool IsAdjusted(string root, params string[] alternatives)
+        {
+            if (!rows.TryGetValue(root, out var row)) return false;
+            var adjusted = m->GetAdjustedActionId(row);
+            return alternatives.Any(name => rows.TryGetValue(name, out var candidate) && adjusted == candidate);
+        }
         Spell To(string a, params string[] f) => Ready(m, enemy, a, stationary, f);
         Spell Around(string a, params string[] f) => Ready(m, Self, a, stationary, f);
         Spell First(params Spell[] xs) => xs.FirstOrDefault(s => s.Valid);
@@ -140,7 +149,9 @@ internal sealed class CasterAutoRotation
                         if (mp >= 800)
                             choice = area
                                 ? First(To("Flare"), To("Fire II","High Fire II"))
-                                : First(mp <= 1900 ? To("Despair") : default, To("Fire IV"), To("Fire","Paradox"));
+                                : First(XaiverCasterLivePolicy.CanBridgeBlackFlareStar(mp, black.UmbralHearts, black.AstralSoulStacks)
+                                        ? To("Flare") : default,
+                                    mp <= 1900 ? To("Despair") : default, To("Fire IV"), To("Fire","Paradox"));
                         if (!choice.Valid)
                             choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"), polyglot);
                     }
@@ -160,10 +171,26 @@ internal sealed class CasterAutoRotation
 
             case 27:
                 var summoner = Plugin.JobGauges.Get<SMNGauge>();
+                var garudaFavor = OwnTime(2725);
+                var pendingSlipstream = garudaFavor > 0 && summoner.AttunementCount == 0 &&
+                    IsAdjusted("Astral Flow","Slipstream") && rows.TryGetValue("Slipstream", out var slipstreamRow) &&
+                    Plugin.AllowsSkill(slipstreamRow);
+                if (!pendingSlipstream) garudaHoldStartedAt = 0;
+                else if (garudaHoldStartedAt == 0) garudaHoldStartedAt = now;
+                var waitForSlipstream = pendingSlipstream &&
+                    XaiverCasterLivePolicy.ShouldHoldSummonForSlipstream(garudaFavor, now - garudaHoldStartedAt);
+                var petAbsent = Plugin.BuddyList.PetBuddy is null && summoner.SummonTimerRemaining == 0 &&
+                    summoner.AttunementTimerRemaining == 0 && summoner.AttunementCount == 0 &&
+                    garudaFavor == 0 && !Own(2724);
+                if (!petAbsent) petAbsentSince = 0;
+                else if (petAbsentSince == 0) petAbsentSince = now;
                 if (gcd)
                 {
+                    if (petAbsent && XaiverCasterLivePolicy.CanRecoverCarbuncle(now - petAbsentSince,
+                        lastCarbuncleAt == 0 ? long.MaxValue : now - lastCarbuncleAt))
+                        choice = Around("Summon Carbuncle");
                     var slipstream = To("Astral Flow","Slipstream");
-                    if (slipstream.Name == "Slipstream") choice = slipstream;
+                    if (!choice.Valid && slipstream.Name == "Slipstream") choice = slipstream;
                     if (!choice.Valid && summoner.SummonTimerRemaining > 0)
                         choice = Mode(To("Outburst","Tri-disaster","Astral Flare","Brand of Purgatory","Umbral Flare"),
                             To("Ruin","Ruin II","Ruin III","Astral Impulse","Fountain of Fire","Umbral Impulse"));
@@ -175,16 +202,18 @@ internal sealed class CasterAutoRotation
                     if (!choice.Valid && summoner.SummonTimerRemaining == 0 && summoner.AttunementCount == 0)
                         choice = First(Around("Aethercharge","Dreadwyrm Trance"),
                             To("Aethercharge","Summon Bahamut","Summon Solar Bahamut","Summon Phoenix"),
-                            summoner.IsTitanReady ? To("Summon Topaz","Summon Titan","Summon Titan II") : default,
-                            summoner.IsGarudaReady ? To("Summon Emerald","Summon Garuda","Summon Garuda II") : default,
-                            summoner.IsIfritReady ? To("Summon Ruby","Summon Ifrit","Summon Ifrit II") : default);
+                            !waitForSlipstream && summoner.IsTitanReady ? To("Summon Topaz","Summon Titan","Summon Titan II") : default,
+                            !waitForSlipstream && summoner.IsGarudaReady ? To("Summon Emerald","Summon Garuda","Summon Garuda II") : default,
+                            !waitForSlipstream && summoner.IsIfritReady ? To("Summon Ruby","Summon Ifrit","Summon Ifrit II") : default);
                     if (!choice.Valid) choice = First(To("Ruin IV"), Mode(To("Outburst","Tri-disaster"), To("Ruin","Ruin II","Ruin III")));
                 }
                 else
                 {
                     var astral = To("Astral Flow","Deathflare","Sunflare","Mountain Buster");
                     if (astral.Name is not ("Deathflare" or "Sunflare" or "Mountain Buster")) astral = default;
-                    choice = First(astral, summoner.SummonTimerRemaining > 0 ? Around("Searing Light") : default,
+                    var damageDemi = IsAdjusted("Astral Flow","Deathflare","Sunflare");
+                    choice = First(damageDemi ? Around("Searing Light") : default, astral,
+                        summoner.SummonTimerRemaining > 0 ? Around("Searing Light") : default,
                         summoner.SummonTimerRemaining > 0 ? To("Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut") : default,
                         Own(3873) ? To("Searing Flash") : default,
                         summoner.HasAetherflowStacks ? Mode(To("Painflare"),To("Fester","Necrotize")) : Mode(To("Energy Siphon"),To("Energy Drain")));
@@ -193,6 +222,9 @@ internal sealed class CasterAutoRotation
 
             case 35:
                 var red = Plugin.JobGauges.Get<RDMGauge>();
+                var previous = m->Combo.Timer > 0 ? m->Combo.Action : 0;
+                bool Prev(string key) => rows.TryGetValue(key, out var row) && row == previous;
+                var swordplay = Own(3875);
                 if (gcd)
                 {
                     var blackMana = XaiverCasterLivePolicy.PreferBlackMana(red.WhiteMana, red.BlackMana);
@@ -203,9 +235,6 @@ internal sealed class CasterAutoRotation
                         red.ManaStacks == 3 ? (blackMana ? To("Verflare") : To("Verholy")) : default);
                     if (!choice.Valid)
                     {
-                        var previous = m->Combo.Timer > 0 ? m->Combo.Action : 0;
-                        bool Prev(string key) => rows.TryGetValue(key, out var row) && row == previous;
-                        var swordplay = Own(3875);
                         var meleeRange = swordplay ? 25 : 3;
                         if (targetDistance <= 8 && (Prev("Enchanted Moulinet") || Prev("Enchanted Moulinet Deux")))
                             choice = To("Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois");
@@ -231,10 +260,35 @@ internal sealed class CasterAutoRotation
                             choice = First(blackMana ? To("Verfire") : To("Verstone"), grand);
                     }
                 }
-                else choice = First(Around("Embolden"),
-                    Own(3876) ? To("Vice of Thorns") : default, Own(3878) ? To("Prefulgence") : default,
-                    !Own(1249) && !Own(1238) && !Own(3877) ? Around("Acceleration") : default,
-                    To("Fleche"), To("Contre Sixte"));
+                else
+                {
+                    var embolden = Around("Embolden");
+                    if (!embolden.Valid) emboldenReadySince = 0;
+                    else if (emboldenReadySince == 0) emboldenReadySince = now;
+                    var insideEmbolden = Own(1239);
+                    var prefulgenceTime = OwnTime(3878);
+                    var comboInProgress = red.ManaStacks > 0 ||
+                        Prev("Enchanted Riposte") || Prev("Enchanted Zwerchhau") ||
+                        Prev("Enchanted Moulinet") || Prev("Enchanted Moulinet Deux") ||
+                        IsAdjusted("Jolt","Scorch","Resolution") || IsAdjusted("Scatter","Scorch","Resolution") ||
+                        IsAdjusted("Scorch","Resolution");
+                    var paidComboReady = XaiverCasterLivePolicy.CanBeginRedMelee(red.WhiteMana, red.BlackMana, targetDistance, area);
+                    var swordplayRange = targetDistance <= (area ? 8 : 25);
+                    var prepareManafication = actor.Level >= 60 &&
+                        XaiverCasterLivePolicy.ShouldPrepareManafication(embolden.Valid, insideEmbolden, comboInProgress,
+                            swordplay, prefulgenceTime > 0, paidComboReady, swordplayRange);
+                    var holdEmbolden = actor.Level >= 60 &&
+                        XaiverCasterLivePolicy.ShouldHoldRedEmbolden(now - emboldenReadySince, comboInProgress,
+                            paidComboReady, swordplay && swordplayRange);
+                    var prefulgence = To("Manafication","Prefulgence");
+                    if (prefulgence.Name != "Prefulgence") prefulgence = To("Prefulgence");
+                    choice = First(prepareManafication ? Around("Manafication") : default,
+                        !holdEmbolden ? embolden : default,
+                        XaiverCasterLivePolicy.ShouldSpendPrefulgence(prefulgenceTime, insideEmbolden) ? prefulgence : default,
+                        Own(3876) ? To("Vice of Thorns") : default,
+                        !comboInProgress && !swordplay && !Own(1249) && !Own(1238) && !Own(3877) ? Around("Acceleration") : default,
+                        To("Fleche"), To("Contre Sixte"));
+                }
                 break;
 
             case 42:
@@ -246,7 +300,7 @@ internal sealed class CasterAutoRotation
                         rainbow = default;
                     choice = First(To("Star Prism"), rainbow, To("Hammer Stamp","Hammer Brush","Polishing Hammer"),
                         painter.Paint >= 5 || !stationary ? First(To("Comet in Black"),To("Holy in White")) : To("Comet in Black"));
-                    if (!choice.Valid && stationary)
+                    if (!choice.Valid && XaiverCasterLivePolicy.CanDrawPictoMotif(stationary, Own(3685), Own(3688)))
                         choice = First(!painter.WeaponMotifDrawn ? Around("Weapon Motif","Hammer Motif") : default,
                             !painter.LandscapeMotifDrawn ? Around("Landscape Motif","Starry Sky Motif") : default,
                             !painter.CreatureMotifDrawn ? Around("Creature Motif","Pom Motif","Wing Motif","Claw Motif","Maw Motif") : default);
@@ -267,6 +321,7 @@ internal sealed class CasterAutoRotation
 
         if (!choice.Valid || !Plugin.AllowsSkill(choice.Row) || !m->UseAction(ActionType.Action, choice.Row, choice.Target)) return;
         nextAttempt = now + 600;
+        if (choice.Name == "Summon Carbuncle") lastCarbuncleAt = now;
         if (weave) usedWeave = true;
         Plugin.Trace.Accepted(choice.Row, choice.Name, now);
         Status = $"已送出：{UiZhTw.Label(choice.Name)}";

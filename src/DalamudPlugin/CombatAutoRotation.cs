@@ -20,7 +20,7 @@ internal sealed class CombatAutoRotation
     public bool IsRunning => session.IsValid;
     public bool AreaMode => area;
     public uint ActiveJob => session.Job;
-    public string Status => IsRunning ? (session.Job == 31 ? machinist.Status : session.Job is 23 or 38 ? ranged.Status : XaiverRoleLab.Find(session.Job).Role == "Melee" ? melee.Status : XaiverRoleLab.Find(session.Job).Role == "Caster" ? caster.Status : XaiverRoleLab.Find(session.Job).Role == "Healer" ? healer.Status : tank.Status) : status;
+    public string Status => IsRunning ? (session.Job == 31 ? (string.IsNullOrEmpty(machinist.BurstStatus) ? machinist.Status : $"{machinist.Status} {machinist.BurstStatus}") : session.Job is 23 or 38 ? ranged.Status : XaiverRoleLab.Find(session.Job).Role == "Melee" ? melee.Status : XaiverRoleLab.Find(session.Job).Role == "Caster" ? caster.Status : XaiverRoleLab.Find(session.Job).Role == "Healer" ? healer.Status : tank.Status) : status;
 
     internal static string? StartBlockedReason(out XaiverAutoRun candidate)
     {

@@ -122,16 +122,20 @@ internal sealed class RangedLivePreview
         var maxCharges = chargedRow != 0 ? ActionManager.GetMaxCharges(chargedRow, level) : 0;
         var atChargeCap = maxCharges > 0 && manager->GetCurrentCharges(chargedRow) >= maxCharges;
         var ready = new HashSet<XaiverBardAction>(labels.Keys);
-        var nextSong = automatic && seconds == 0
-            ? XaiverRangedAutoPolicy.NextSong(gauge.LastSong.ToString(), ready) : XaiverBardAction.None;
+        var nextSong = automatic
+            ? XaiverRangedAutoPolicy.SongTransition(gauge.Song.ToString(), gauge.LastSong.ToString(), seconds, ready)
+            : XaiverBardAction.None;
         // HP is an explicit preview heuristic, not an estimate of encounter lifetime.
         var allowDots = automatic && enemy.MaxHp != 0 && (double)enemy.CurrentHp / enemy.MaxHp >= 0.3 &&
             rowsHaveBothBites();
-        var burst = HasOwnStatus(125) || HasOwnStatus(141) || HasOwnStatus(2722);
+        var voiceActive = HasOwnStatus(141);
+        var voiceExpected = automatic && level >= 50 && (ready.Contains(XaiverBardAction.BattleVoice) ||
+            CoolingReadyWithin(manager, actions, "Battle Voice", 12));
+        var burst = HasOwnStatus(125) || voiceActive || HasOwnStatus(2722);
         var plan = XaiverRangedRotation.EvaluateBard(true, true, area, gcd, weave, burst,
             gauge.SoulVoice, gauge.Repertoire, atChargeCap, ready,
             new XaiverBardMaintenance(allowDots ? OwnSeconds(124, 1200) : null, allowDots ? OwnSeconds(129, 1201) : null,
-                allowDots, seconds, nextSong));
+                allowDots, seconds, nextSong, voiceExpected, voiceActive));
         var selectedOff = labels.GetValueOrDefault(plan.OffGcd);
         if (automatic && weave && selectedOff.Row == 0)
             selectedOff = TryReady(manager, actions, target, false, "Empyreal Arrow") ?? TryReady(manager, actions, target, false, "Sidewinder") ?? default;
@@ -202,8 +206,18 @@ internal sealed class RangedLivePreview
             previous != 0 && previous == actions.GetValueOrDefault("Cascade") ? ["Fountain", "Cascade"] : ["Cascade"]);
         Add(XaiverDancerAction.AreaCombo, NoExplicitTarget,
             previous != 0 && previous == actions.GetValueOrDefault("Windmill") ? ["Bladeshower", "Windmill"] : ["Windmill"]);
-        Add(XaiverDancerAction.SingleProc, target, "Fountainfall", "Reverse Cascade");
-        Add(XaiverDancerAction.AreaProc, NoExplicitTarget, "Bloodshower", "Rising Windmill");
+        var symmetry = ActiveProcSeconds(2693, 3017);
+        var flow = ActiveProcSeconds(2694, 3018);
+        if (symmetry is > 0 && (flow == 0 || symmetry < flow))
+        {
+            Add(XaiverDancerAction.SingleProc, target, "Reverse Cascade", "Fountainfall");
+            Add(XaiverDancerAction.AreaProc, NoExplicitTarget, "Rising Windmill", "Bloodshower");
+        }
+        else
+        {
+            Add(XaiverDancerAction.SingleProc, target, "Fountainfall", "Reverse Cascade");
+            Add(XaiverDancerAction.AreaProc, NoExplicitTarget, "Bloodshower", "Rising Windmill");
+        }
         Add(XaiverDancerAction.SaberDance, target, "Saber Dance", "Dance of the Dawn");
         if (labels.GetValueOrDefault(XaiverDancerAction.SaberDance).Name == "Dance of the Dawn")
         {
@@ -224,28 +238,58 @@ internal sealed class RangedLivePreview
         Add(XaiverDancerAction.FanDanceIII, target, "Fan Dance III");
         Add(XaiverDancerAction.FanDanceIV, target, "Fan Dance IV");
 
-        bool HasOwnStatus(uint status) => Plugin.ObjectTable.LocalPlayer is { } dancer &&
-            dancer.StatusList.Any(s => s.SourceId == dancer.EntityId && s.StatusId == status && s.RemainingTime > 0);
+        var technicalActive = ActiveProcSeconds(1822) > 0;
+        var devilmentActive = ActiveProcSeconds(1825) > 0;
+        var devilmentExpected = false;
+        var overwritesFlourish = false;
         if (automatic)
         {
-            // At levels with Technical Finish, place Devilment after the observed finish.
-            if (Plugin.ObjectTable.LocalPlayer is { } local && (local.Level < 70 || HasOwnStatus(1822) ||
+            // Do not wait for Devilment if its skill is disabled, unavailable at this level, or
+            // plausibly out of sync. Expect only a ready or imminently ready weave after Technical.
+            if (Plugin.ObjectTable.LocalPlayer is { } local && (local.Level < 70 || technicalActive ||
                 !XaiverSkillPanel.DanceSequenceEnabled(true) ||
                 (actions.TryGetValue("Technical Step", out var step) && !Plugin.AllowsSkill(step))))
                 Add(XaiverDancerAction.Devilment, NoExplicitTarget, "Devilment");
-            if (!HasOwnStatus(3017) && !HasOwnStatus(3018) && !HasOwnStatus(1820) && !HasOwnStatus(2699))
-                Add(XaiverDancerAction.Flourish, NoExplicitTarget, "Flourish");
+            devilmentExpected = technicalActive && !devilmentActive &&
+                (labels.ContainsKey(XaiverDancerAction.Devilment) || CoolingReadyWithin(manager, actions, "Devilment", 2.5f));
+            overwritesFlourish = ActiveProcSeconds(3017, 3018, 1820, 2699, 3868) > 0;
+            Add(XaiverDancerAction.Flourish, NoExplicitTarget, "Flourish");
         }
+
+        double ActiveProcSeconds(params uint[] statuses) =>
+            Plugin.ObjectTable.LocalPlayer is { } dancer
+                ? dancer.StatusList.Where(s => s.SourceId == dancer.EntityId && statuses.Contains(s.StatusId) &&
+                        float.IsFinite(s.RemainingTime) && s.RemainingTime > 0)
+                    .Select(s => (double)s.RemainingTime).DefaultIfEmpty(0).Min()
+                : 0;
+
+        double SelectedProcSeconds(XaiverDancerAction kind) => labels.GetValueOrDefault(kind).Name switch
+        {
+            "Reverse Cascade" or "Rising Windmill" => symmetry,
+            "Fountainfall" or "Bloodshower" => flow,
+            _ => 0,
+        };
 
         var (gcd, weave, remaining) = GetWindow(manager, actions, "Cascade");
         GcdWindow = gcd;
         GcdRemaining = remaining;
         // Technical Step can be used without already being in burst. Resource spending follows
         // the player's observed Technical Finish (1822) or Devilment (1825), not a ready dance.
-        var burst = HasOwnStatus(1822) || HasOwnStatus(1825);
+        var burst = technicalActive || devilmentActive;
+        var procSeconds = gcd ? new Dictionary<XaiverDancerAction, double>
+        {
+            [XaiverDancerAction.SingleProc] = SelectedProcSeconds(XaiverDancerAction.SingleProc),
+            [XaiverDancerAction.AreaProc] = SelectedProcSeconds(XaiverDancerAction.AreaProc),
+            [XaiverDancerAction.Tillana] = ActiveProcSeconds(2698),
+            [XaiverDancerAction.StarfallDance] = ActiveProcSeconds(2700),
+            [XaiverDancerAction.LastDance] = ActiveProcSeconds(3867),
+            [XaiverDancerAction.FinishingMove] = ActiveProcSeconds(3868),
+            [XaiverDancerAction.DanceOfTheDawn] = ActiveProcSeconds(3869),
+        } : null;
         var plan = XaiverRangedRotation.EvaluateDancer(true, true, area, gcd, weave, burst,
             gauge.Esprit, gauge.Feathers, false, XaiverDancerAction.None,
-            new HashSet<XaiverDancerAction>(labels.Keys), allowTechnicalStep: automatic);
+            new HashSet<XaiverDancerAction>(labels.Keys), allowTechnicalStep: automatic,
+            timing: new(devilmentExpected, overwritesFlourish, procSeconds));
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         void Add(XaiverDancerAction kind, ulong onTarget, params string[] names)
@@ -348,6 +392,17 @@ internal sealed class RangedLivePreview
             }
         }
         return null;
+    }
+
+    private static unsafe bool CoolingReadyWithin(ActionManager* manager, Dictionary<string, uint> actions,
+        string name, float window)
+    {
+        if (!actions.TryGetValue(name, out var row) || !Plugin.AllowsSkill(row) ||
+            manager->GetAdjustedActionId(row) != row || !manager->IsRecastTimerActive(ActionType.Action, row))
+            return false;
+        var remaining = manager->GetRecastTime(ActionType.Action, row) -
+                        manager->GetRecastTimeElapsed(ActionType.Action, row);
+        return float.IsFinite(remaining) && remaining > 0 && remaining <= window;
     }
 
     private static unsafe (bool Gcd, bool Weave, float Remaining) GetWindow(

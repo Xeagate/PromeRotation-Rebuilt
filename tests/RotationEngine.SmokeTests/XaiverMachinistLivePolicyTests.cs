@@ -8,9 +8,10 @@ internal static class XaiverMachinistLivePolicyTests
     {
         static XaiverMachinistBurstDecision Step(float gcd = 1.2f, bool area = false, int level = 100,
             int heat = 50, bool overheated = false, bool wildfire = true, bool hypercharge = true,
-            bool pending = false, float debuff = 0, bool free = false, bool fullMetal = false) =>
+            bool pending = false, float debuff = 0, bool free = false, bool fullMetal = false,
+            bool preparing = false, bool holdHeat = false) =>
             XaiverMachinistLivePolicy.SelectBurstWeave(area, level, heat, overheated, gcd,
-                wildfire, hypercharge, pending, debuff, free, fullMetal);
+                wildfire, hypercharge, pending, debuff, free, fullMetal, preparing, holdHeat);
 
         static void Expect(XaiverMachinistBurstDecision actual, XaiverMachinistBurstDecision expected, string name)
         {
@@ -25,7 +26,7 @@ internal static class XaiverMachinistLivePolicyTests
         Expect(Step(wildfire: false, pending: true), XaiverMachinistBurstDecision.HoldWeave, "do not assume action landed");
         Expect(Step(wildfire: false, pending: false), XaiverMachinistBurstDecision.ContinueNormalWeave, "resume after confirmation timeout");
         Expect(Step(wildfire: false, pending: true, debuff: 7), XaiverMachinistBurstDecision.ActivateHypercharge, "observed Wildfire follow-up");
-        Expect(Step(debuff: 6.99f), XaiverMachinistBurstDecision.ContinueNormalWeave, "no paired follow-up on short debuff");
+        Expect(Step(debuff: 5.8f), XaiverMachinistBurstDecision.ContinueNormalWeave, "no paired follow-up on short debuff");
         Expect(Step(overheated: true, debuff: 8), XaiverMachinistBurstDecision.ContinueNormalWeave, "do not restart Overheat");
         Expect(Step(heat: 49), XaiverMachinistBurstDecision.ContinueNormalWeave, "insufficient Heat");
         Expect(Step(hypercharge: false), XaiverMachinistBurstDecision.ContinueNormalWeave, "Hypercharge unavailable");
@@ -56,6 +57,35 @@ internal static class XaiverMachinistLivePolicyTests
             XaiverMachinistLivePolicy.CanPrepareTool(100, false, false, true, true) ||
             XaiverMachinistLivePolicy.CanPrepareTool(100, false, false, false, false))
             throw new Exception("MCH live Barrel, Full Metal Field or Reassemble gate regressed.");
+
+        Expect(Step(heat: 75, preparing: true), XaiverMachinistBurstDecision.ContinueNormalWeave,
+            "ready Heat must not open Wildfire ahead of confirmed Full Metal setup");
+        Expect(Step(heat: 75, holdHeat: true), XaiverMachinistBurstDecision.ContinueNormalWeave,
+            "near-window Heat remains available");
+        var firstPull = XaiverBurstWindow.Forecast(0, 0);
+        var drifted = XaiverBurstWindow.Forecast(5.2f, 0);
+        var ongoing = XaiverBurstWindow.Forecast(118, 8);
+        var invalid = XaiverBurstWindow.Forecast(float.NaN, 0);
+        if (firstPull.Phase != XaiverBurstPhase.Ready ||
+            drifted.Phase != XaiverBurstPhase.Preparing || drifted.SecondsToWindow != 5.2f ||
+            ongoing.Phase != XaiverBurstPhase.Active || ongoing.ActiveSeconds != 8 ||
+            invalid.Phase != XaiverBurstPhase.Unknown ||
+            XaiverBurstWindow.Forecast(114, float.PositiveInfinity).Phase != XaiverBurstPhase.Building ||
+            XaiverBurstWindow.DamageSlots(7.6f, 1.2f, 1.5f) != 5 ||
+            XaiverBurstWindow.DamageSlots(7.2f, 1.2f, 1.5f) != 4 ||
+            XaiverBurstWindow.DamageSlots(0.1f, 0.2f, 1.5f) != 0 ||
+            XaiverBurstWindow.DamageSlots(8, 1, float.NaN) != 0 ||
+            !XaiverBurstWindow.ShouldReserveCharge(XaiverBurstWindow.Forecast(4, 0), 1, 2, 5) ||
+            XaiverBurstWindow.ShouldReserveCharge(XaiverBurstWindow.Forecast(4, 0), 1, 2, 3) ||
+            XaiverBurstWindow.ShouldReserveCharge(invalid, 1, 2, 7) ||
+            !XaiverMachinistLivePolicy.ShouldPrepareFullMetal(firstPull, 100, false, true, false, false, false, 2) ||
+            XaiverMachinistLivePolicy.ShouldPrepareFullMetal(firstPull, 100, false, false, false, false, false, 2) ||
+            XaiverMachinistLivePolicy.ShouldPrepareFullMetal(firstPull, 100, false, true, false, false, false, 4.6f) ||
+            XaiverMachinistLivePolicy.ShouldPrepareFullMetal(firstPull, 99, false, true, false, false, false, 0) ||
+            !XaiverMachinistLivePolicy.ShouldDeployRobot(drifted, 90, 20, false, false) ||
+            XaiverMachinistLivePolicy.ShouldDeployRobot(drifted, 80, 10, false, false) ||
+            !XaiverMachinistLivePolicy.ShouldDeployRobot(ongoing, 80, 0, false, false))
+            throw new Exception("Live burst estimation, bounded wait or Battery projection regressed.");
 
         if (XaiverMachinistLivePolicy.PreferAreaFiller(true, 17) ||
             !XaiverMachinistLivePolicy.PreferAreaFiller(true, 18) ||
