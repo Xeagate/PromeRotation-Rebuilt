@@ -1,9 +1,9 @@
 namespace PromeRotation.Rebuilt.Engine;
 
-public enum XaiverMudraProgress { Inactive, AwaitingFirst, AwaitingSecond, AwaitingSingle }
+public enum XaiverMudraProgress { Inactive, AwaitingFirst, AwaitingSecond, AwaitingSingle, AwaitingThird }
 public enum XaiverMudraDecision { Wait, EnterTen, EnterChi, Cast, Reject, EnterJin }
 
-public enum XaiverMudraRoute { Fuma, Raiton, Katon, Hyosho, Goka }
+public enum XaiverMudraRoute { Fuma, Raiton, Katon, Hyosho, Goka, Suiton }
 
 public static class XaiverMeleeLivePolicy
 {
@@ -71,10 +71,21 @@ public static class XaiverMeleeLivePolicy
     public static string? MudraSecond(XaiverMudraRoute route) => route switch
     {
         XaiverMudraRoute.Fuma => null,
-        XaiverMudraRoute.Raiton => "Chi",
+        XaiverMudraRoute.Raiton or XaiverMudraRoute.Suiton => "Chi",
         XaiverMudraRoute.Hyosho => "Jin",
         _ => "Ten",
     };
+
+    public static string? MudraThird(XaiverMudraRoute route) =>
+        route == XaiverMudraRoute.Suiton ? "Jin" : null;
+
+    public static bool CanBeginSuiton(bool routeEnabled, bool strikeEnabled, bool hasShadowWalker,
+        bool hasKassatsu, bool strikeRecastActive, float? strikeRecastLeft) =>
+        routeEnabled && strikeEnabled && !hasShadowWalker && !hasKassatsu &&
+        (!strikeRecastActive || strikeRecastLeft is > 0 and <= 6f);
+
+    public static bool CanFinishSuitonBurst(bool strikeEnabled, bool sameTarget, bool hasShadowWalker) =>
+        strikeEnabled && sameTarget && hasShadowWalker;
 
     public static string MudraResult(XaiverMudraRoute route) => route switch
     {
@@ -82,6 +93,7 @@ public static class XaiverMeleeLivePolicy
         XaiverMudraRoute.Raiton => "Raiton",
         XaiverMudraRoute.Katon => "Katon",
         XaiverMudraRoute.Hyosho => "Hyosho Ranryu",
+        XaiverMudraRoute.Suiton => "Suiton",
         _ => "Goka Mekkyaku",
     };
 
@@ -109,8 +121,14 @@ public static class XaiverMeleeLivePolicy
                 "Jin" => XaiverMudraDecision.EnterJin,
                 _ => XaiverMudraDecision.Reject,
             },
-            XaiverMudraProgress.AwaitingSecond when observed == MudraResult(route) && route != XaiverMudraRoute.Fuma
+            XaiverMudraProgress.AwaitingSecond when route == XaiverMudraRoute.Suiton && observed == "Raiton"
+                => XaiverMudraDecision.EnterJin,
+            XaiverMudraProgress.AwaitingSecond when observed == MudraResult(route) &&
+                route is not (XaiverMudraRoute.Fuma or XaiverMudraRoute.Suiton) => XaiverMudraDecision.Cast,
+            XaiverMudraProgress.AwaitingThird when route == XaiverMudraRoute.Suiton && observed == "Suiton"
                 => XaiverMudraDecision.Cast,
+            XaiverMudraProgress.AwaitingThird when route == XaiverMudraRoute.Suiton && observed == "Raiton"
+                => XaiverMudraDecision.Wait,
             XaiverMudraProgress.AwaitingFirst when observed == "Ninjutsu" => XaiverMudraDecision.Wait,
             XaiverMudraProgress.AwaitingSecond when observed == "Fuma Shuriken" => XaiverMudraDecision.Wait,
             XaiverMudraProgress.Inactive => XaiverMudraDecision.Wait,

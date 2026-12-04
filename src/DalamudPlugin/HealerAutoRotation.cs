@@ -27,6 +27,12 @@ internal sealed class HealerAutoRotation
         [24293] = "Eukrasian Dosis", [24308] = "Eukrasian Dosis II", [24314] = "Eukrasian Dosis III",
         [37032] = "Eukrasian Dyskrasia", [37034] = "Eukrasian Prognosis II"
     };
+    private static readonly Dictionary<uint,string> AstrologianCardRows = new()
+    {
+        [37017] = "Astral Draw", [37018] = "Umbral Draw", [37019] = "Play I", [37020] = "Play II",
+        [37021] = "Play III", [37022] = "Minor Arcana", [37023] = "The Balance", [37026] = "The Spear",
+        [7444] = "Lord of Crowns", [7445] = "Lady of Crowns"
+    };
     private static readonly uint[] AstrologianDots = [838, 843, 1881]; // Combust tiers
     private static readonly Dictionary<uint,string[]> Allowed = new()
     {
@@ -48,6 +54,9 @@ internal sealed class HealerAutoRotation
     private Vector3 lastPosition;
     private long movingUntil, nextAttempt, sageEukrasiaPendingUntil;
     private float lastRemaining;
+    private ulong cardTarget;
+    private long cardRequestUntil;
+    private long cardDrawPendingUntil;
     public string Status { get; private set; } = "關閉";
 
     public bool Start(uint selectedJob, bool areaMode)
@@ -67,6 +76,11 @@ internal sealed class HealerAutoRotation
                 rows.TryAdd(name, row.RowId);
                 continue;
             }
+            if (selectedJob == 33 && AstrologianCardRows.TryGetValue(row.RowId, out var cardName) && name == cardName)
+            {
+                rows.TryAdd(name, row.RowId);
+                continue;
+            }
             if (name != "Lucid Dreaming" && row.ClassJob.RowId != selectedJob && row.ClassJob.RowId != baseJob) continue;
             if (allowed.Contains(name) && !rows.TryAdd(name,row.RowId)) duplicates.Add(name);
         }
@@ -78,11 +92,50 @@ internal sealed class HealerAutoRotation
         }
         job = selectedJob; area = areaMode; seenPosition = false; usedWeave = false;
         movingUntil = nextAttempt = sageEukrasiaPendingUntil = 0; lastRemaining = 0;
+        CancelCardRequest();
+        cardDrawPendingUntil = 0;
         Status = "已啟動治療優先循環（預覽）。";
         return true;
     }
 
-    public void Stop(string reason) => Status = reason;
+    public void Stop(string reason)
+    {
+        CancelCardRequest();
+        cardDrawPendingUntil = 0;
+        Status = reason;
+    }
+
+    internal void RequestAstrologianCard()
+    {
+        if (job != 33) return;
+        CancelCardRequest();
+        if (Plugin.TargetManager.FocusTarget is not IPlayerCharacter { IsTargetable: true, CurrentHp: > 0 } ally ||
+            !IsCardPartyMember(ally.GameObjectId))
+        {
+            Status = "占星發牌：請先把存活的隊友設為焦點目標。";
+            return;
+        }
+
+        cardTarget = ally.GameObjectId;
+        cardRequestUntil = Environment.TickCount64 + 7_500;
+        Status = "已排入一次發牌，等候安全的插技時機。";
+    }
+
+    private void CancelCardRequest()
+    {
+        cardTarget = 0;
+        cardRequestUntil = 0;
+    }
+
+    private static bool IsCardPartyMember(ulong objectId)
+    {
+        if (objectId == 0) return false;
+        for (var i = 0; i < Math.Min(Plugin.PartyList.Length, 8); i++)
+            if (Plugin.PartyList[i]?.GameObject is IPlayerCharacter player &&
+                player.GameObjectId == objectId && (player.StatusFlags & StatusFlags.Hostile) == 0)
+                return true;
+        return false;
+    }
 
     private static XaiverHealingNeed GetNeed(IPlayerCharacter actor)
     {
@@ -185,7 +238,7 @@ internal sealed class HealerAutoRotation
             {
                 24 => First(Center("Presence of Mind"), close ? Center("Assize") : default),
                 28 => ChooseScholarDamageWeave(),
-                33 => First(Enemy("Oracle"), Center("Divination")),
+                33 => ChooseAstrologianDamageWeave(),
                 40 when Plugin.JobGauges.Get<SGEGauge>().Addersgall == 0 => Center("Rhizomata"),
                 40 => Enemy("Psyche"),
                 _ => default,
@@ -199,6 +252,13 @@ internal sealed class HealerAutoRotation
                 sageEukrasiaPendingUntil = now + 4_000;
             else if (action.Name.StartsWith("Eukrasian ", StringComparison.Ordinal))
                 sageEukrasiaPendingUntil = 0;
+        }
+        if (job == 33)
+        {
+            if (action.Name is "The Balance" or "The Spear")
+                CancelCardRequest();
+            else if (action.Name is "Astral Draw" or "Umbral Draw")
+                cardDrawPendingUntil = now + 2_000;
         }
         if (weave) usedWeave = true;
         Plugin.Trace.Accepted(action.Row, action.Name, now);
@@ -239,6 +299,48 @@ internal sealed class HealerAutoRotation
                 // Reserve one stack for healing even when Energy Drain is otherwise ready.
                 flow > 1 ? Enemy("Energy Drain") : default);
         }
+        Spell ChooseAstrologianDamageWeave()
+        {
+            var divination = actor.StatusList.Any(s => s.SourceId == actor.EntityId && s.StatusId == 1878 &&
+                float.IsFinite(s.RemainingTime) && s.RemainingTime > 1);
+            var partyBuff = Center("Divination");
+            if (partyBuff.Valid) return partyBuff;
+
+            if (cardTarget != 0)
+            {
+                if (now >= cardRequestUntil || Plugin.TargetManager.FocusTarget is not
+                        IPlayerCharacter { IsTargetable: true, CurrentHp: > 0 } ally ||
+                    ally.GameObjectId != cardTarget || !IsCardPartyMember(cardTarget))
+                    CancelCardRequest();
+                else
+                {
+                    var card = Ready("Play I", cardTarget, "The Balance", "The Spear");
+                    if (card.Name is "The Balance" or "The Spear")
+                    {
+                        var activeId = card.Name == "The Balance" ? 829u : 832u;
+                        if (!ally.StatusList.Any(s => s.StatusId == activeId &&
+                            (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 0)))
+                            return card;
+                    }
+                    // A requested draw never overwrites utility cards or a held Minor Arcana.
+                    if (now >= cardDrawPendingUntil && CardSlotEmpty("Play I") &&
+                        CardSlotEmpty("Play II") && CardSlotEmpty("Play III") && CardSlotEmpty("Minor Arcana"))
+                    {
+                        var draw = Center("Astral Draw", "Umbral Draw");
+                        if (draw.Valid) return draw;
+                    }
+                }
+            }
+
+            var oracle = Enemy("Oracle");
+            if (oracle.Valid || !divination) return oracle;
+            var crown = Enemy("Minor Arcana", "Lord of Crowns");
+            return crown.Name is "Lord of Crowns" ? crown : default;
+        }
+
+        bool CardSlotEmpty(string slot) => rows.TryGetValue(slot, out var parent) &&
+            manager->GetAdjustedActionId(parent) == parent;
+
         Spell ChooseAstrologian(ulong t, bool group)
         {
             if (!gcd) return First(group ? Center("Celestial Opposition") : default, Ready("Essential Dignity",t), Center("Lightspeed"));

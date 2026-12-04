@@ -102,6 +102,12 @@ internal sealed class CombatAutoRotation
         session = candidate;
     }
 
+    public void RequestAstrologianCard()
+    {
+        if (IsRunning && session.Job == 33)
+            healer.RequestAstrologianCard();
+    }
+
     public void Stop(string reason = "關閉")
     {
         session = default;

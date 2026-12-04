@@ -28,7 +28,7 @@ internal sealed class MeleeAutoRotation
             "Doom Spike","Draconian Fury","Sonic Thrust","Coerthan Torment","Lance Charge","Battle Litany","Geirskogul","Nastrond",
             "Mirage Dive","Wyrmwind Thrust","Jump","High Jump","Rise of the Dragon","Starcross","Life Surge"],
         [30] = ["Spinning Edge","Gust Slash","Aeolian Edge","Armor Crush","Death Blossom","Hakke Mujinsatsu","Ten","Chi","Jin","Kassatsu","Ninjutsu",
-            "Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi","Fleeting Raiju"],
+            "Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Suiton","Trick Attack","Kunai's Bane","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi","Fleeting Raiju"],
         [34] = ["Hakaze","Gyofu","Jinpu","Shifu","Gekko","Kasha","Yukikaze","Fuga","Fuko","Mangetsu","Oka",
             "Iaijutsu","Higanbana","Tenka Goken","Midare Setsugekka","Tendo Goken","Tendo Setsugekka",
             "Tsubame-gaeshi","Kaeshi: Goken","Kaeshi: Setsugekka","Tendo Kaeshi Goken","Tendo Kaeshi Setsugekka",
@@ -54,6 +54,10 @@ internal sealed class MeleeAutoRotation
     private XaiverMudraProgress mudra;
     private XaiverMudraRoute mudraRoute;
     private long mudraStart;
+    private ulong mudraTarget;
+    private ulong suitonBurstTarget;
+    private long suitonBurstUntil;
+    private bool awaitingSuitonStatus;
     internal bool IsHalted { get; private set; }
     public string Status { get; private set; } = "關閉";
 
@@ -78,6 +82,9 @@ internal sealed class MeleeAutoRotation
                 if (selectedJob == 30 && name == "Fuma Shuriken" && a.RowId != 2265) continue;
                 if (selectedJob == 30 && name == "Katon" && a.RowId != 2266) continue;
                 if (selectedJob == 30 && name == "Raiton" && a.RowId != 2267) continue;
+                if (selectedJob == 30 && name == "Suiton" && a.RowId != 2271) continue;
+                if (selectedJob == 30 && name == "Trick Attack" && a.RowId != 2258) continue;
+                if (selectedJob == 30 && name == "Kunai's Bane" && a.RowId != 36958) continue;
                 if (rows.TryAdd(name, a.RowId)) unlockLevels[name] = a.ClassJobLevel;
                 else ambiguous.Add(name);
             }
@@ -95,12 +102,28 @@ internal sealed class MeleeAutoRotation
         lastRemaining = 0;
         lastWeaponskill = null;
         mudra = XaiverMudraProgress.Inactive;
+        mudraTarget = 0;
+        ClearSuitonBurst();
         IsHalted = false;
         Status = "已啟動近戰自動循環（預覽）。";
         return true;
     }
 
-    public void Stop(string reason) { Status = reason; mudra = XaiverMudraProgress.Inactive; IsHalted = false; }
+    public void Stop(string reason)
+    {
+        Status = reason;
+        mudra = XaiverMudraProgress.Inactive;
+        mudraTarget = 0;
+        ClearSuitonBurst();
+        IsHalted = false;
+    }
+
+    private void ClearSuitonBurst()
+    {
+        suitonBurstTarget = 0;
+        suitonBurstUntil = 0;
+        awaitingSuitonStatus = false;
+    }
 
     public unsafe void Update(IPlayerCharacter actor, IBattleNpc target)
     {
@@ -153,15 +176,33 @@ internal sealed class MeleeAutoRotation
 
         if (job == 30 && mudra != XaiverMudraProgress.Inactive)
         {
+            if (mudraTarget != enemy)
+            {
+                Status = "結印期間目標已變更，循環已停止。";
+                IsHalted = true;
+                return;
+            }
             if (now - mudraStart > 4500)
             {
                 Status = "未確認結印狀態，循環已停止。";
                 IsHalted = true;
                 return;
             }
-            var jutsu = Resolve(m, "Ninjutsu", ["Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Rabbit Medium"]);
-            if (!jutsu.IsValid) return;
-            var step = XaiverMeleeLivePolicy.NextMudra(mudra, mudraRoute, jutsu.Name);
+            if (!Enabled("Ninjutsu") || !Enabled(XaiverMeleeLivePolicy.MudraResult(mudraRoute)) ||
+                (mudraRoute == XaiverMudraRoute.Suiton && !Resolve(m, "Trick Attack", ["Kunai's Bane"]).IsValid))
+            {
+                Status = "結印所需技能已停用，循環已停止。";
+                IsHalted = true;
+                return;
+            }
+            // Observe interim forms without submitting them, even when the player has disabled
+            // those damage spells (for example Raiton while building Suiton).
+            var jutsuRoot = rows["Ninjutsu"];
+            var jutsuId = m->GetAdjustedActionId(jutsuRoot);
+            var jutsuName = new[] { "Ninjutsu","Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Suiton","Rabbit Medium" }
+                .FirstOrDefault(name => rows.TryGetValue(name, out var id) && id == jutsuId);
+            if (jutsuName is null) return;
+            var step = XaiverMeleeLivePolicy.NextMudra(mudra, mudraRoute, jutsuName);
             if (step == XaiverMudraDecision.Reject)
             {
                 Status = "結印狀態與預期不符，循環已停止。";
@@ -173,12 +214,22 @@ internal sealed class MeleeAutoRotation
                     step == XaiverMudraDecision.EnterChi ? "Chi" : "Jin");
                 if (input.IsValid && m->GetActionStatus(ActionType.Action, input.Id, Self, false) == 0 &&
                     Submit(m, input with { Target = Self }, 480))
-                    mudra = XaiverMudraProgress.AwaitingSecond;
+                    mudra = mudra == XaiverMudraProgress.AwaitingSecond
+                        ? XaiverMudraProgress.AwaitingThird : XaiverMudraProgress.AwaitingSecond;
             }
-            else if (step == XaiverMudraDecision.Cast &&
-                     m->GetActionStatus(ActionType.Action, jutsu.Id, enemy) == 0 &&
-                     Submit(m, jutsu with { Target = enemy }, 650))
+            else if (step == XaiverMudraDecision.Cast && Plugin.AllowsSkill(jutsuRoot, jutsuId) &&
+                     m->GetActionStatus(ActionType.Action, jutsuId, enemy) == 0 &&
+                     Submit(m, new(jutsuId, enemy, jutsuName), 650))
+            {
+                if (mudraRoute == XaiverMudraRoute.Suiton)
+                {
+                    suitonBurstTarget = enemy;
+                    suitonBurstUntil = now + 3500;
+                    awaitingSuitonStatus = true;
+                }
                 mudra = XaiverMudraProgress.Inactive;
+                mudraTarget = 0;
+            }
             return;
         }
 
@@ -280,17 +331,41 @@ internal sealed class MeleeAutoRotation
                 bool CanBeginRoute(XaiverMudraRoute route)
                 {
                     var second = XaiverMeleeLivePolicy.MudraSecond(route);
-                    return Enabled(XaiverMeleeLivePolicy.MudraStarter(route)) &&
+                    var third = XaiverMeleeLivePolicy.MudraThird(route);
+                    return Enabled("Ninjutsu") && Enabled(XaiverMeleeLivePolicy.MudraStarter(route)) &&
                         (second is null || Enabled(second)) &&
+                        (third is null || Enabled(third)) &&
                         Enabled(XaiverMeleeLivePolicy.MudraResult(route));
                 }
                 bool kassatsuActive = Remaining(497) > 0;
                 bool kassatsuRouteEnabled = CanBeginRoute(kassatsuRoute);
+                var shadowWalker = Remaining(3848);
+                if (suitonBurstTarget != 0)
+                {
+                    if (enemy != suitonBurstTarget || now >= suitonBurstUntil)
+                        ClearSuitonBurst();
+                    else if (awaitingSuitonStatus && shadowWalker > 0)
+                    {
+                        suitonBurstUntil = now + (long)(shadowWalker * 1000);
+                        awaitingSuitonStatus = false;
+                    }
+                    else if (!awaitingSuitonStatus && shadowWalker <= 0)
+                        ClearSuitonBurst();
+                }
+                var trick = Resolve(m, "Trick Attack", ["Kunai's Bane"]);
+                bool trickRecastActive = trick.IsValid && m->IsRecastTimerActive(ActionType.Action, trick.Id);
+                float? trickLeft = trickRecastActive
+                    ? m->GetRecastTime(ActionType.Action, trick.Id) - m->GetRecastTimeElapsed(ActionType.Action, trick.Id)
+                    : null;
+                bool setupSuiton = suitonBurstTarget == 0 && XaiverMeleeLivePolicy.CanBeginSuiton(
+                    CanBeginRoute(XaiverMudraRoute.Suiton), trick.IsValid, shadowWalker > 0, kassatsuActive,
+                    trickRecastActive, trickLeft);
                 if (gcd)
                 {
-                    action = kassatsuActive && kassatsuRouteEnabled ? default :
+                    action = setupSuiton || kassatsuActive && kassatsuRouteEnabled ? default :
                         First(Target("Fleeting Raiju"), Target("Phantom Kamaitachi"));
                     var route = kassatsuActive && kassatsuRouteEnabled ? kassatsuRoute :
+                        setupSuiton ? XaiverMudraRoute.Suiton :
                         !Known("Chi") ? XaiverMudraRoute.Fuma : area ? XaiverMudraRoute.Katon : XaiverMudraRoute.Raiton;
                     bool powered = route is XaiverMudraRoute.Goka or XaiverMudraRoute.Hyosho;
                     var starter = XaiverMeleeLivePolicy.MudraStarter(route);
@@ -304,6 +379,7 @@ internal sealed class MeleeAutoRotation
                         mudraRoute = route;
                         mudra = route == XaiverMudraRoute.Fuma ? XaiverMudraProgress.AwaitingSingle : XaiverMudraProgress.AwaitingFirst;
                         mudraStart = now;
+                        mudraTarget = enemy;
                         return;
                     }
                     if (!action.IsValid)
@@ -318,7 +394,10 @@ internal sealed class MeleeAutoRotation
                     var ninkiSpend = ninja.Ninki >= 50 ? First(Around("Bunshin"),
                         !area ? Target("Bhavacakra","Zesho Meppo") : default,
                         Target("Hellfrog Medium","Deathfrog Medium")) : default;
-                    action = First(XaiverMeleeLivePolicy.CanGainNinkiFromMug(ninja.Ninki) ? Target("Mug","Dokumori") : ninkiSpend,
+                    action = First(XaiverMeleeLivePolicy.CanFinishSuitonBurst(trick.IsValid,
+                            suitonBurstTarget == enemy, shadowWalker > 0)
+                            ? Target("Trick Attack","Kunai's Bane") : default,
+                        XaiverMeleeLivePolicy.CanGainNinkiFromMug(ninja.Ninki) ? Target("Mug","Dokumori") : ninkiSpend,
                         !kassatsuActive && kassatsuRouteEnabled ? Around("Kassatsu") : default,
                         Target("Assassinate","Dream Within a Dream"), ninkiSpend);
                 }
@@ -513,7 +592,8 @@ internal sealed class MeleeAutoRotation
         if (action.IsValid && Submit(m, action, 600))
         {
             if (weave) usedWeave = true;
-            else if (gcd) lastWeaponskill = action.Name;
+            if (gcd) lastWeaponskill = action.Name;
+            if (job == 30 && action.Name is ("Trick Attack" or "Kunai's Bane")) ClearSuitonBurst();
         }
     }
 

@@ -81,6 +81,36 @@ internal static class XaiverMeleeLivePolicyTests
             XaiverMeleeLivePolicy.IsVerifiedMudraId("Ten", 0))
             throw new Exception("Mudra substitutions are limited to the verified same-name PvE rows.");
 
+        const XaiverMudraRoute suiton = XaiverMudraRoute.Suiton;
+        if (XaiverMeleeLivePolicy.MudraStarter(suiton) != "Ten" ||
+            XaiverMeleeLivePolicy.MudraSecond(suiton) != "Chi" ||
+            XaiverMeleeLivePolicy.MudraThird(suiton) != "Jin" ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingFirst, suiton, "Fuma Shuriken") != XaiverMudraDecision.EnterChi ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingSecond, suiton, "Fuma Shuriken") != XaiverMudraDecision.Wait ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingSecond, suiton, "Raiton") != XaiverMudraDecision.EnterJin ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingSecond, suiton, "Suiton") != XaiverMudraDecision.Reject ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingThird, suiton, "Raiton") != XaiverMudraDecision.Wait ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingThird, suiton, "Suiton") != XaiverMudraDecision.Cast ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingThird, suiton, "Rabbit Medium") != XaiverMudraDecision.Reject ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingThird, suiton, "Katon") != XaiverMudraDecision.Reject)
+            throw new Exception("Suiton must confirm Ten, Chi and Jin through native Fuma, Raiton and Suiton.");
+
+        if (!XaiverMeleeLivePolicy.CanBeginSuiton(true, true, false, false, false, null) ||
+            !XaiverMeleeLivePolicy.CanBeginSuiton(true, true, false, false, true, 6) ||
+            XaiverMeleeLivePolicy.CanBeginSuiton(true, true, false, false, true, 6.1f) ||
+            XaiverMeleeLivePolicy.CanBeginSuiton(true, true, false, false, true, null) ||
+            XaiverMeleeLivePolicy.CanBeginSuiton(true, false, false, false, false, null) ||
+            XaiverMeleeLivePolicy.CanBeginSuiton(false, true, false, false, false, null) ||
+            XaiverMeleeLivePolicy.CanBeginSuiton(true, true, true, false, false, null) ||
+            XaiverMeleeLivePolicy.CanBeginSuiton(true, true, false, true, false, null))
+            throw new Exception("Suiton must not start outside an available burst or with disabled or conflicting actions.");
+
+        if (!XaiverMeleeLivePolicy.CanFinishSuitonBurst(true, true, true) ||
+            XaiverMeleeLivePolicy.CanFinishSuitonBurst(true, false, true) ||
+            XaiverMeleeLivePolicy.CanFinishSuitonBurst(true, true, false) ||
+            XaiverMeleeLivePolicy.CanFinishSuitonBurst(false, true, true))
+            throw new Exception("Trick Attack/Kunai must wait for the same target and observed Shadow Walker.");
+
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)
             if (XaiverMeleeLivePolicy.ViperTributeAction(90, 4 - i) != generations[i] ||
