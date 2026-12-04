@@ -17,6 +17,12 @@ internal sealed class StatusWindow : Window
     private readonly GlassworkHost glasswork;
     private readonly RangedLivePreview rangedPreview = new();
     private bool rangedPreviewArea;
+    private uint labJob = 21;
+    private bool roleCombat = true, roleTarget = true, roleArea, roleBurst = true;
+    private bool roleGcd = true, roleWeave = true, roleReady = true, roleNeedsHealing = true;
+    private int roleResource = -1;
+
+    internal System.Action? OpenControl { get; set; }
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
     private int diagnosticFeathers = 2;
     private bool diagnosticDancing;
@@ -49,6 +55,8 @@ internal sealed class StatusWindow : Window
     {
         var rounding = ImGui.GetStyle().WindowRounding;
         glasswork.DrawWindowBackground(rounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
+        if (ImGui.Button("Compact Control"))
+            OpenControl?.Invoke();
         if (!ImGui.BeginTabBar("XaiverWorkspace"))
             return;
 
@@ -62,6 +70,11 @@ internal sealed class StatusWindow : Window
             DrawRotationLab();
             ImGui.EndTabItem();
         }
+        if (ImGui.BeginTabItem("Job Lab"))
+        {
+            DrawJobLab();
+            ImGui.EndTabItem();
+        }
         if (ImGui.BeginTabItem("Diagnostics"))
         {
             DrawDiagnostics();
@@ -72,6 +85,24 @@ internal sealed class StatusWindow : Window
 
     private void DrawCombat()
     {
+        if (Plugin.ClientState.IsPvP)
+        {
+            ImGui.TextUnformatted("Live features are disabled in PvP.");
+            return;
+        }
+        var liveJob = XaiverRoleLab.Find(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0);
+        if (liveJob.Capability is XaiverJobCapability.Offline)
+        {
+            ImGui.TextUnformatted($"{liveJob.Code} · Offline preview only");
+            ImGui.TextWrapped("No live recommendations or action submission for this job. Open Job Lab to try a sample scenario.");
+            return;
+        }
+        if (liveJob.Capability is XaiverJobCapability.Unsupported)
+        {
+            ImGui.TextUnformatted("No supported live job selected.");
+            ImGui.TextWrapped("You can still open Job Lab and the offline Rotation Lab.");
+            return;
+        }
         if (!Plugin.ClientState.IsPvP && Plugin.ClientState.IsLoggedIn &&
             Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId is 23 or 38)
         {
@@ -110,7 +141,7 @@ internal sealed class StatusWindow : Window
         }
         ImGui.TextWrapped(autoRotation.Status);
         ImGui.TextWrapped("Hotbar macros: /xaiver start, /xaiver stop, /xaiver toggle.");
-        ImGui.TextWrapped("Closing this window stops automatic rotation.");
+        ImGui.TextWrapped("Closing both the workspace and Compact Control stops automatic rotation.");
         ImGui.Separator();
         var client = Plugin.ClientState;
         ImGui.TextUnformatted($"Client login: {(client.IsLoggedIn ? "Connected" : "Not logged in")}");
@@ -181,6 +212,66 @@ internal sealed class StatusWindow : Window
             }
         }
 
+    }
+
+    private void DrawJobLab()
+    {
+        if (ImGui.BeginCombo("Job", XaiverRoleLab.Find(labJob).Code))
+        {
+            foreach (var entry in XaiverRoleLab.Jobs)
+            {
+                var mode = entry.Capability switch
+                {
+                    XaiverJobCapability.ManualStart => "manual start",
+                    XaiverJobCapability.ReadOnly => "read-only live",
+                    _ => "offline only",
+                };
+                if (ImGui.Selectable($"{entry.Code} · {entry.Role} · {mode}", entry.Row == labJob) && entry.Row != labJob)
+                {
+                    labJob = entry.Row;
+                    roleResource = -1;
+                }
+            }
+            ImGui.EndCombo();
+        }
+
+        var job = XaiverRoleLab.Find(labJob);
+        if (job.Capability != XaiverJobCapability.Offline)
+        {
+            ImGui.TextWrapped(job.Code == "MCH"
+                ? "Machinist has its own offline Rotation Lab. Open Combat for live controls."
+                : "Open Combat on the selected job for live read-only guidance.");
+            return;
+        }
+
+        ImGui.TextWrapped("Offline fixtures only. All gauges, readiness and party HP below are simulated. Nothing is sent to the game.");
+        ImGui.Checkbox("In combat", ref roleCombat);
+        ImGui.SameLine();
+        ImGui.Checkbox("Enemy target", ref roleTarget);
+        ImGui.SameLine();
+        ImGui.Checkbox("AoE", ref roleArea);
+        ImGui.Checkbox("Burst window", ref roleBurst);
+        ImGui.SameLine();
+        ImGui.Checkbox("GCD ready", ref roleGcd);
+        ImGui.SameLine();
+        ImGui.Checkbox("Weave available", ref roleWeave);
+        ImGui.Checkbox("Supply sample action readiness", ref roleReady);
+        if (job.Role == "Healer")
+            ImGui.Checkbox("One party member needs healing", ref roleNeedsHealing);
+        ImGui.InputInt("Resource (-1 = preset)", ref roleResource);
+        try
+        {
+            var plan = XaiverRoleLab.EvaluateJob(labJob,
+                new(roleCombat, roleTarget, roleArea, roleBurst, roleGcd, roleWeave, roleReady,
+                    roleNeedsHealing, roleResource));
+            ImGui.TextWrapped(plan.Scenario);
+            ImGui.BulletText($"GCD: {plan.Gcd}");
+            ImGui.BulletText($"oGCD: {plan.OffGcd}");
+        }
+        catch (System.ArgumentOutOfRangeException ex)
+        {
+            ImGui.TextWrapped(ex.Message);
+        }
     }
 
     private void DrawDiagnostics()

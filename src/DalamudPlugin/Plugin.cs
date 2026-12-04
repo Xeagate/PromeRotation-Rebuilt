@@ -47,6 +47,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly GlassworkHost glasswork;
     private readonly StatusWindow statusWindow;
     private readonly SettingsWindow settingsWindow;
+    private readonly ControlWindow controlWindow;
     private readonly MachinistAutoRotation autoRotation = new();
 
     public Plugin()
@@ -55,12 +56,15 @@ public sealed class Plugin : IDalamudPlugin
         glasswork = new GlassworkHost(PluginInterface, Log);
         statusWindow = new StatusWindow(Configuration, autoRotation, glasswork);
         settingsWindow = new SettingsWindow(Configuration, glasswork);
+        controlWindow = new ControlWindow(Configuration, autoRotation, glasswork, () => statusWindow.IsOpen = true);
+        statusWindow.OpenControl = () => controlWindow.IsOpen = true;
+        windowSystem.AddWindow(controlWindow);
         windowSystem.AddWindow(statusWindow);
         windowSystem.AddWindow(settingsWindow);
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open XaiverRotation. Use /xaiver settings for appearance, or /xaiver start, stop, and toggle for rotation."
+            HelpMessage = "Open XaiverRotation. Use /xaiver control for the compact panel, /xaiver settings for appearance, and /xaiver toggle for quick start/stop."
         });
 
         PluginInterface.UiBuilder.Draw += DrawWindows;
@@ -87,7 +91,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void DrawWindows()
     {
-        if (!statusWindow.IsOpen && !settingsWindow.IsOpen)
+        if (!statusWindow.IsOpen && !settingsWindow.IsOpen && !controlWindow.IsOpen)
             return;
 
         var look = settingsWindow.SelectedLook;
@@ -131,9 +135,9 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (!autoRotation.IsRunning)
             return;
-        if (!statusWindow.IsOpen)
+        if (!statusWindow.IsOpen && !controlWindow.IsOpen)
         {
-            autoRotation.Stop("Stopped when the Xaiver window closed.");
+            autoRotation.Stop("Stopped when both Xaiver control windows closed.");
             return;
         }
         try
@@ -151,6 +155,9 @@ public sealed class Plugin : IDalamudPlugin
     {
         switch (arguments.Trim().ToLowerInvariant())
         {
+            case "control":
+                controlWindow.Toggle();
+                break;
             case "settings":
                 settingsWindow.IsOpen = true;
                 break;
@@ -174,7 +181,8 @@ public sealed class Plugin : IDalamudPlugin
 
     private void StartRotation()
     {
-        statusWindow.IsOpen = true;
+        if (!controlWindow.IsOpen)
+            statusWindow.IsOpen = true;
         if (!autoRotation.IsRunning)
             autoRotation.Start(Configuration.MachinistAreaMode);
     }

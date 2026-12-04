@@ -1,6 +1,6 @@
 # XaiverRotation Dalamud API 15 preview
 
-XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Bard and Dancer show live read-only suggestions in Combat. Neither can submit game actions; other jobs remain offline/prototype. Installing and using third-party plugins remains subject to the game's rules.
+XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Bard and Dancer show live read-only suggestions in Combat. Neither can submit game actions. The other 18 jobs have offline Job Lab scenarios. Installing and using third-party plugins remains subject to the game's rules.
 
 ## Install once and get updates through Dalamud
 
@@ -28,6 +28,12 @@ These steps are for a local distribution, not an official plugin repository subm
 - `/xaiver start`, `/xaiver stop`, and `/xaiver toggle` can be used from hotbar macros. The existing stop-on-window-close, target change, loss of combat, or job change behavior remains.
 - **Single target (default):** reserves a late weave for Wildfire when Wildfire and Hypercharge are available and at least 50 Heat is observed. Pairs Hypercharge only after observing the player's Wildfire on the selected target with enough time remaining. There is no automatic Detonator request and no claim of six landed hits. When the paired burst is unavailable, the ordinary resource policy remains.
 - **Group mode:** enable the Combat checkbox before starting and choose a target in a group. Uses Scattergun/Spread Shot, Auto Crossbow during Overheat when available, and Bioblaster without overwriting a confirmed own DoT on the selected target. Chain Saw/Excavator remains a priority. If an AoE action is not usable, the existing single-target lane remains available. This mode neither auto-counts nearby enemies nor retargets for the player.
+
+## Compact Control and Job Lab
+
+- **Compact Control** can be opened from the workspace or with `/xaiver control`. It shows the current job, combat state and capability. Only Machinist offers Start/Stop. It shares the existing `/xaiver toggle` state; closing both control surfaces stops Machinist rotation.
+- **Job Lab** shows all 21 jobs and clearly distinguishes manual-start Machinist, read-only Bard/Dancer, and the 18 offline jobs. For tanks, healers, melee and casters you can select a job, simulate action readiness, GCD/oGCD windows, single/multi-target and burst, and adjust a primary resource. Healers can switch a synthetic party HP sample. This does not read game state or send actions for those jobs.
+- This control layout takes inspiration from RotationSolverReborn's separation between its compact control and status/configuration views, without bundling its assets or code. The underlying offline policy work is from this repository's PRs #37–#40.
 
 ## Appearance
 
