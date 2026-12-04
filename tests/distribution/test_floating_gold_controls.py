@@ -42,3 +42,17 @@ class FloatingGoldControls(unittest.TestCase):
         self.assertNotIn("VersionLabel", compact)
         self.assertNotIn('Pill("設定##Settings"', compact)
         self.assertIn("var railTop = collapsed ? top", src)
+
+
+    def test_expanded_panel_labels_current_mode_and_has_three_joined_commands(self):
+        src = (Path(__file__).parents[2] / "src/DalamudPlugin/FloatingControlWindow.cs").read_text()
+        header = src.split("private void DrawExpandedHeader(", 1)[1].split("private void DrawCommandGroup(", 1)[0]
+        commands = src.split("private void DrawCommandGroup(", 1)[1].split("private static void DrawGear(", 1)[0]
+        self.assertIn("DrawLeft(Title,", header)
+        self.assertIn('var modeText = "目前：" + mode;', header)
+        self.assertIn("DrawCommandGroup(layout, glass)", header)
+        self.assertIn("layout.CommandGroupWidth", commands)
+        self.assertIn("if (clicked) openSettings();", commands)
+        self.assertIn("if (clicked) SetCollapsed(true, layout);", commands)
+        self.assertIn("if (clicked) hide();", commands)
+        self.assertNotIn("Ornament(", src)

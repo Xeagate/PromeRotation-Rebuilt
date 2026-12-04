@@ -11,25 +11,26 @@ public readonly record struct XaiverFloatingLayout(
         float headerHeight, float segmentHeight, float minimumHit)
     {
         scale = float.IsFinite(scale) ? Math.Clamp(scale, .5f, 3f) : 1;
-        var gap = 7 * scale;
+        var gap = 5 * scale;
         var header = Math.Max(headerHeight, minimumHit) * scale;
-        var segments = Math.Max(segmentHeight, minimumHit) * scale;
-        var edge = 12 * scale;
-        var minWidth = (collapsed ? 365 : 352) * scale + 2 * paddingX;
+        var segments = Math.Max(segmentHeight, minimumHit * .75f) * scale;
+        var edge = 3 * scale;
+        var minWidth = (collapsed ? 352 : 300) * scale + 2 * paddingX;
         if (collapsed)
             header = segments = Math.Max(header, segments);
         var minHeight = 2 * paddingY + 2 * edge + header + (collapsed ? 0 : segments + gap);
         var min = new Vector2(minWidth, minHeight);
         var max = new Vector2(720 * scale, collapsed ? minHeight : Math.Max(205 * scale, minHeight));
-        var initial = new Vector2(Math.Max(minWidth, (collapsed ? 397 : 420) * scale),
-            collapsed ? minHeight : Math.Max(146 * scale, minHeight));
+        var initial = new Vector2(Math.Max(minWidth, (collapsed ? 380 : 345) * scale),
+            collapsed ? minHeight : Math.Max(112 * scale, minHeight));
         return new(scale, gap, header, segments, edge, 48 * scale, min, max, initial);
     }
 
-    public float AvailableBrandWidth(float available, float settings, float action) =>
-        Math.Max(1, available - settings - 2 * action - 3 * Gap);
+    public float ActionWidth => 39 * Scale;
+    public float CommandGroupWidth => 3 * ActionWidth;
+    public float AvailableBrandWidth(float available) =>
+        Math.Max(1, available - CommandGroupWidth - Gap);
 
-    public float ActionWidth => 41 * Scale;
     public float ModeRailInset => 4 * Scale;
 
     public float AvailableCompactRailWidth(float available) =>

@@ -17,18 +17,19 @@ internal static class XaiverFloatingLayoutTests
             MathF.Abs(scaled.Minimum.Y - open.Minimum.Y * 1.5f) > .01f)
             throw new Exception("The floating panel must fit both complete rows, including invisible hit height and DPI.");
 
-        var brand = open.AvailableBrandWidth(352, 57, 41);
-        var wider = open.AvailableBrandWidth(532, 57, 41);
+        var brand = open.AvailableBrandWidth(300);
+        var wider = open.AvailableBrandWidth(480);
         var compactAvailable = compact.Minimum.X - 20;
         var compactRail = compact.AvailableCompactRailWidth(compactAvailable);
         var compactRailScaled = compactScaled.AvailableCompactRailWidth(compactScaled.Minimum.X - 30);
         var compactOccupied = compactRail + compact.CompactIconWidth + 2 * compact.ActionWidth + 3 * compact.Gap;
-        if (brand < 190 || wider - brand != 180 || brand + 57 + 82 + 3 * open.Gap > 352 ||
-            compactRail < 210 || compactOccupied != compactAvailable || compact.ActionWidth != 41 ||
+        if (brand < 168 || wider - brand != 180 || brand + open.CommandGroupWidth + open.Gap != 300 ||
+            open.CommandGroupWidth != 3 * open.ActionWidth ||
+            compactRail < 210 || compactOccupied != compactAvailable ||
             MathF.Abs(compactRailScaled - 1.5f * compactRail) > .01f ||
             MathF.Abs(compactScaled.ActionWidth - 1.5f * compact.ActionWidth) > .01f ||
             compact.RailHeight != compact.HeaderHeight)
-            throw new Exception("The icon, mode rail, expand and lock must share one row without clipping at minimum size or high DPI.");
+            throw new Exception("The title and joined command group, and the compact one-row controls, must fit at minimum size and high DPI.");
 
         const float padding = 10;
         var headerBottom = padding + open.EdgeClearance + open.HeaderHeight;
