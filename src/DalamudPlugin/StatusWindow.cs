@@ -18,7 +18,7 @@ internal sealed class StatusWindow : Window
     private readonly CombatAutoRotation autoRotation;
     private readonly GlassworkHost glasswork;
     private static readonly string BrandIconPath = Path.Combine(
-        Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? AppContext.BaseDirectory, "images", "icon.png");
+        Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? AppContext.BaseDirectory, "XaiverRotation-Icon.png");
     private readonly XaiverSkillPanel skillPanel = new();
     private readonly RangedLivePreview rangedPreview = new();
     private bool rangedPreviewArea;
