@@ -10,6 +10,7 @@ internal sealed class CombatAutoRotation
     private readonly RangedAutoRotation ranged = new();
     private readonly MeleeAutoRotation melee = new();
     private readonly CasterAutoRotation caster = new();
+    private readonly HealerAutoRotation healer = new();
     private XaiverAutoRun session;
     private bool area;
     private string status = "關閉";
@@ -17,7 +18,7 @@ internal sealed class CombatAutoRotation
     public bool IsRunning => session.IsValid;
     public bool AreaMode => area;
     public uint ActiveJob => session.Job;
-    public string Status => IsRunning ? (session.Job == 31 ? machinist.Status : session.Job is 23 or 38 ? ranged.Status : XaiverRoleLab.Find(session.Job).Role == "Melee" ? melee.Status : XaiverRoleLab.Find(session.Job).Role == "Caster" ? caster.Status : tank.Status) : status;
+    public string Status => IsRunning ? (session.Job == 31 ? machinist.Status : session.Job is 23 or 38 ? ranged.Status : XaiverRoleLab.Find(session.Job).Role == "Melee" ? melee.Status : XaiverRoleLab.Find(session.Job).Role == "Caster" ? caster.Status : XaiverRoleLab.Find(session.Job).Role == "Healer" ? healer.Status : tank.Status) : status;
 
     public void Start(bool areaMode)
     {
@@ -69,6 +70,14 @@ internal sealed class CombatAutoRotation
                 return;
             }
         }
+        else if (XaiverRoleLab.Find(candidate.Job).Role == "Healer")
+        {
+            if (!healer.Start(candidate.Job, areaMode))
+            {
+                status = healer.Status;
+                return;
+            }
+        }
         else if (!tank.Start(candidate.Job, areaMode))
         {
             status = tank.Status;
@@ -85,6 +94,7 @@ internal sealed class CombatAutoRotation
         ranged.Stop(reason);
         melee.Stop(reason);
         caster.Stop(reason);
+        healer.Stop(reason);
         status = reason;
     }
 
@@ -118,6 +128,10 @@ internal sealed class CombatAutoRotation
         else if (XaiverRoleLab.Find(session.Job).Role == "Caster")
         {
             caster.Update(actor!, target!);
+        }
+        else if (XaiverRoleLab.Find(session.Job).Role == "Healer")
+        {
+            healer.Update(actor!, target!);
         }
         else
         {

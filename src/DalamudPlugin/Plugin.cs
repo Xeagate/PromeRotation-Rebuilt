@@ -48,6 +48,9 @@ public sealed class Plugin : IDalamudPlugin
     internal static IFramework Framework { get; private set; } = null!;
 
     [PluginService]
+    internal static IPartyList PartyList { get; private set; } = null!;
+
+    [PluginService]
     internal static ITextureProvider Textures { get; private set; } = null!;
 
     internal static XaiverActionTrace Trace { get; } = new();

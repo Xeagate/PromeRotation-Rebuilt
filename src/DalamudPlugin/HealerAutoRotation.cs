@@ -1,0 +1,212 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Game;
+using Dalamud.Game.ClientState.JobGauge.Types;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using PromeRotation.Rebuilt.Engine;
+using GameAction = Lumina.Excel.Sheets.Action;
+
+namespace Xaiver.Dalamud;
+
+internal sealed class HealerAutoRotation
+{
+    private const ulong Self = 0xE000_0000;
+    private static readonly Dictionary<uint,string[]> Allowed = new()
+    {
+        [24] = ["Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Holy","Holy III","Cure","Cure II","Medica",
+            "Afflatus Solace","Afflatus Rapture","Afflatus Misery","Tetragrammaton","Assize","Presence of Mind","Lucid Dreaming"],
+        [28] = ["Ruin","Broil","Broil II","Broil III","Broil IV","Ruin II","Art of War","Art of War II",
+            "Physick","Adloquium","Succor","Concitation","Lustrate","Indomitability","Aetherflow","Energy Drain","Lucid Dreaming"],
+        [33] = ["Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic","Gravity","Gravity II","Benefic","Benefic II",
+            "Helios","Essential Dignity","Celestial Opposition","Lightspeed","Lucid Dreaming"],
+        [40] = ["Dosis","Dosis II","Dosis III","Toxikon","Toxikon II","Dyskrasia","Dyskrasia II","Phlegma","Phlegma II","Phlegma III",
+            "Diagnosis","Prognosis","Druochole","Ixochole","Rhizomata","Lucid Dreaming"],
+    };
+    private readonly Dictionary<string,uint> rows = new(StringComparer.Ordinal);
+    private uint job;
+    private bool area, seenPosition, usedWeave;
+    private Vector3 lastPosition;
+    private long movingUntil, nextAttempt;
+    private float lastRemaining;
+    public string Status { get; private set; } = "關閉";
+
+    public bool Start(uint selectedJob, bool areaMode)
+    {
+        if (!Allowed.TryGetValue(selectedJob, out var names)) return false;
+        rows.Clear();
+        var baseJob = selectedJob == 24 ? 6u : selectedJob == 28 ? 26u : selectedJob;
+        var allowed = names.ToHashSet(StringComparer.Ordinal);
+        var duplicates = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+        {
+            // Lucid Dreaming is a healer role action outside the job row; its live status checks unlock.
+            if (row.IsPvP) continue;
+            var name = row.Name.ToString();
+            if (name != "Lucid Dreaming" && row.ClassJob.RowId != selectedJob && row.ClassJob.RowId != baseJob) continue;
+            if (allowed.Contains(name) && !rows.TryAdd(name,row.RowId)) duplicates.Add(name);
+        }
+        foreach (var duplicate in duplicates) rows.Remove(duplicate);
+        if (!rows.ContainsKey(names[0]))
+        {
+            Status = "無法驗證治療職業的起手技能，未啟動。";
+            return false;
+        }
+        job = selectedJob; area = areaMode; seenPosition = false; usedWeave = false;
+        movingUntil = nextAttempt = 0; lastRemaining = 0;
+        Status = "已啟動治療優先循環（預覽）。";
+        return true;
+    }
+
+    public void Stop(string reason) => Status = reason;
+
+    private static XaiverHealingNeed GetNeed(IPlayerCharacter actor)
+    {
+        var samples = new List<XaiverHealerAlly>(8);
+        Add(actor);
+        for (var i = 0; i < Math.Min(Plugin.PartyList.Length, 8); i++)
+        {
+            if (Plugin.PartyList[i]?.GameObject is IPlayerCharacter ally && ally.GameObjectId != actor.GameObjectId &&
+                (ally.StatusFlags & StatusFlags.Hostile) == 0)
+                Add(ally);
+        }
+        return XaiverHealerLivePolicy.Observe(samples);
+
+        void Add(IPlayerCharacter player)
+        {
+            if (!player.IsTargetable || player.CurrentHp == 0) return;
+            var distance = Vector3.Distance(actor.Position, player.Position);
+            samples.Add(new(player.GameObjectId, player.CurrentHp, player.MaxHp, distance));
+        }
+    }
+
+    public unsafe void Update(IPlayerCharacter actor, IBattleNpc enemy)
+    {
+        var now = Environment.TickCount64;
+        var pos = actor.Position;
+        var delta = Vector3.DistanceSquared(pos, lastPosition);
+        if (!seenPosition || !float.IsFinite(delta) || delta > 0.004f) movingUntil = now + 280;
+        seenPosition = true; lastPosition = pos;
+        if (now < nextAttempt) return;
+        nextAttempt = now + 100;
+        var manager = ActionManager.Instance();
+        if (manager == null || manager->ActionQueued || !float.IsFinite(manager->AnimationLock) ||
+            manager->AnimationLock > 0 || (actor.StatusFlags & StatusFlags.IsCasting) != 0) return;
+        var stationary = now >= movingUntil;
+        var row = rows[Allowed[job][0]];
+        var gcd = !manager->IsRecastTimerActive(ActionType.Action, row);
+        var remain = gcd ? 0 : manager->GetRecastTime(ActionType.Action, row) -
+                             manager->GetRecastTimeElapsed(ActionType.Action, row);
+        if (!float.IsFinite(remain)) return;
+        if (gcd || remain > lastRemaining + 0.15f) usedWeave = false;
+        lastRemaining = remain;
+        var weave = !gcd && !usedWeave && remain >= XaiverMachinistLivePolicy.MinimumWeaveSeconds;
+        if (!gcd && !weave) return;
+
+        var need = GetNeed(actor);
+        var to = enemy.GameObjectId;
+        var distance = Vector2.Distance(new(pos.X,pos.Z), new(enemy.Position.X,enemy.Position.Z)) -
+                       Math.Max(0, enemy.HitboxRadius);
+        if (!float.IsFinite(distance)) return;
+        var canDamage = distance <= 25;
+        var close = distance <= 7;
+        Spell Ready(string name, ulong target, params string[] upgrades) => Resolve(manager, target, name, upgrades, stationary);
+        Spell First(params Spell[] xs) => xs.FirstOrDefault(x => x.Valid);
+        Spell Enemy(string name, params string[] upgrades) => canDamage ? Ready(name,to,upgrades) : default;
+        Spell Center(string name, params string[] upgrades) => Ready(name,Self,upgrades);
+        Spell TouchEnemy(string name, params string[] upgrades) => close ? Center(name,upgrades) : default;
+
+        var action = default(Spell);
+        if (need.Target != 0)
+        {
+            var t = need.Target;
+            action = job switch
+            {
+                24 => ChooseWhiteMage(t, need.Group),
+                28 => ChooseScholar(t, need.Group),
+                33 => ChooseAstrologian(t, need.Group),
+                _ => ChooseSage(t, need.Group),
+            };
+            // Do not spend a damage GCD while a party member still needs healing.
+        }
+        else if (gcd)
+        {
+            action = job switch
+            {
+                24 => First(Plugin.JobGauges.Get<WHMGauge>().BloodLily >= 3 ? Enemy("Afflatus Misery") : default,
+                    area ? TouchEnemy("Holy","Holy III") : default, Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III")),
+                28 => First(area ? TouchEnemy("Art of War","Art of War II") : default, Enemy("Ruin","Broil","Broil II","Broil III","Broil IV"),
+                    Enemy("Ruin II")),
+                33 => First(area ? Enemy("Gravity","Gravity II") : default, Enemy("Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic")),
+                _ => First(distance <= 6 ? Enemy("Phlegma","Phlegma II","Phlegma III") : default,
+                    area ? TouchEnemy("Dyskrasia","Dyskrasia II") : default, Enemy("Dosis","Dosis II","Dosis III"),
+                    Plugin.JobGauges.Get<SGEGauge>().Addersting > 0 ? Enemy("Toxikon","Toxikon II") : default),
+            };
+        }
+        else if (actor.CurrentMp < 7500)
+            action = Center("Lucid Dreaming");
+        else
+            action = job switch
+            {
+                24 => First(Center("Presence of Mind"), close ? Center("Assize") : default),
+                28 when Plugin.JobGauges.Get<SCHGauge>().Aetherflow == 0 => Center("Aetherflow"),
+                40 when Plugin.JobGauges.Get<SGEGauge>().Addersgall == 0 => Center("Rhizomata"),
+                _ => default,
+            };
+
+        if (!action.Valid || !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
+        nextAttempt = now + 600;
+        if (weave) usedWeave = true;
+        Plugin.Trace.Accepted(action.Row, action.Name, now);
+        Status = $"已送出：{UiZhTw.Label(action.Name)}";
+
+        Spell ChooseWhiteMage(ulong t, bool group)
+        {
+            var lilies = Plugin.JobGauges.Get<WHMGauge>().Lily;
+            if (!gcd)
+                return First(group ? Center("Assize") : default, Ready("Tetragrammaton",t));
+            return group
+                ? First(lilies > 0 ? Center("Afflatus Rapture") : default, Center("Medica"))
+                : First(lilies > 0 ? Ready("Afflatus Solace",t) : default, Ready("Cure II",t), Ready("Cure",t));
+        }
+        Spell ChooseScholar(ulong t, bool group)
+        {
+            var flow = Plugin.JobGauges.Get<SCHGauge>().Aetherflow;
+            if (!gcd)
+                return flow > 0 ? First(group ? Center("Indomitability") : default, Ready("Lustrate",t)) : Center("Aetherflow");
+            return group ? First(Center("Succor","Concitation"), Ready("Adloquium",t), Ready("Physick",t))
+                : First(Ready("Adloquium",t), Ready("Physick",t));
+        }
+        Spell ChooseAstrologian(ulong t, bool group)
+        {
+            if (!gcd) return First(group ? Center("Celestial Opposition") : default, Ready("Essential Dignity",t), Center("Lightspeed"));
+            return group ? First(Center("Helios"), Ready("Benefic II",t), Ready("Benefic",t))
+                : First(Ready("Benefic II",t), Ready("Benefic",t));
+        }
+        Spell ChooseSage(ulong t, bool group)
+        {
+            var sage = Plugin.JobGauges.Get<SGEGauge>();
+            if (!gcd) return sage.Addersgall > 0
+                ? First(group ? Center("Ixochole") : default, Ready("Druochole",t))
+                : Center("Rhizomata");
+            // A manually armed Eukrasia state is not consumed by this preview.
+            if (sage.Eukrasia) return default;
+            return group ? First(Center("Prognosis"), Ready("Diagnosis",t)) : Ready("Diagnosis",t);
+        }
+    }
+
+    private unsafe Spell Resolve(ActionManager* m, ulong target, string key, string[] upgrades, bool stationary)
+    {
+        if (!rows.TryGetValue(key, out var baseRow)) return default;
+        var adjusted = m->GetAdjustedActionId(baseRow);
+        var name = adjusted == baseRow ? key : upgrades.FirstOrDefault(a => rows.TryGetValue(a, out var r) && adjusted == r);
+        if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action, adjusted),stationary) ||
+            m->GetActionStatus(ActionType.Action, adjusted, target) != 0) return default;
+        return new(adjusted,target,name);
+    }
+    private readonly record struct Spell(uint Row, ulong Target, string Name) { public bool Valid => Row != 0; }
+}

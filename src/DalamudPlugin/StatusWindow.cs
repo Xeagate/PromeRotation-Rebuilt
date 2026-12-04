@@ -253,6 +253,8 @@ internal sealed class StatusWindow : Window
             ImGui.TextWrapped("近戰輸出循環預覽；不走位、不放位移技能、不自動換目標。");
         if (liveJob.Role == "Caster")
             ImGui.TextWrapped("法系輸出循環預覽；移動時不強行讀條，不會用位移技能。");
+        if (liveJob.Role == "Healer")
+            ImGui.TextWrapped("治療循環預覽；優先照顧範圍內的低血量隊員，不自動復活、選卡或拉人。群怪設定只影響輸出。");
         ImGui.TextDisabled("國際服實戰與時序仍待驗收。");
         ImGui.Separator();
         var client = Plugin.ClientState;

@@ -26,8 +26,8 @@ This repository is an independently implemented offline prototype with:
 - Validated timeline JSON loading, deterministic start/end occurrence orchestration, ordered multiple action/status/GCD simulation bindings per timeline event, per-boundary state-diff traces, and JSON/CSV exports for both scenario timelines and full simulation-state reports.
 - Independent 2D geometry contracts (circle, rectangle, donut, cone and polygon), static safe-zone scoring, constant-velocity moving-circle prediction, future safe-zone preview, static A* grid routing, and discrete time-expanded A* routing with continuous relative-motion collision checks, constant-velocity hazards and piecewise-linear waypoint trajectories.
 - Browser timeline editor with lanes, zoom, pan, drag/resize, keyboard controls, undo/redo and strict JSON import/export validation.
-- A standalone Dalamud API 15 preview with opt-in Machinist PvE rotation. Use `/xaiver toggle` or the Combat tab; the default is single-target with a target-scoped Wildfire/Hypercharge sequence. Group mode is selected explicitly before starting and enables AoE priorities. It is not an automatic nearby-target counter.
-- Bard and Dancer have limited live, read-only guidance; the remaining 18 jobs have interactive offline Job Lab scenarios. For supported control and status use `/xaiver control`. No separate ACR host, upstream plugin, credentials, or repository is required to load this package into Dalamud. **Global client loading, actual cast timing, and combat behavior are pending in-game acceptance.**
+- A standalone Dalamud API 15 preview with opt-in PvE rotation support for all 21 standard battle jobs. Use `/xaiver toggle` or the workspace controls. The default is single target; group mode is selected explicitly. No limited job is included.
+- A searchable Traditional Chinese workspace with a compact control, display-only skill HUD, and offline Job Lab. **Global client execution, tuning, and real encounters are still pending in-game acceptance.**
 
 ## Build and test
 
