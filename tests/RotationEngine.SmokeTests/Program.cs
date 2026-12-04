@@ -16,6 +16,7 @@ XaiverMeleeRotationTests.Run();
 XaiverRoleLabTests.Run();
 XaiverAutoRunTests.Run();
 XaiverFloatingControlStateTests.Run();
+XaiverFloatingLayoutTests.Run();
 XaiverTargetRankingTests.Run();
 XaiverWeaveBudgetTests.Run();
 XaiverPveTargetPolicyTests.Run();

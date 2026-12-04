@@ -28,9 +28,11 @@ internal sealed class FloatingControlWindow : Window
         this.startRotation = startRotation;
         this.openSettings = openSettings;
         this.hide = hide;
-        ApplySize(1);
-        SizeCondition = ImGuiCond.Always;
-        Flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoMove |
+        var initial = Measure(configuration.FloatingControlCollapsed, 1, new Vector2(10));
+        ApplyConstraints(initial);
+        Size = SavedSize(initial, configuration.FloatingControlCollapsed);
+        SizeCondition = ImGuiCond.Once;
+        Flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoMove |
                 ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoBackground;
     }
 
@@ -40,15 +42,18 @@ internal sealed class FloatingControlWindow : Window
             XaiverWindowSurface.DrawGlass(glasswork, 0.87f);
 
         var collapsed = configuration.FloatingControlCollapsed;
-        var scale = glasswork.Scale;
-        ApplySize(scale);
-        DrawHeader(collapsed, scale);
+        var layout = Measure(collapsed, glasswork.Scale, ImGui.GetStyle().WindowPadding);
+        ApplyConstraints(layout);
+        if (!ImGui.IsMouseDown(ImGuiMouseButton.Left) && !collapsed)
+            SaveExpandedSize(layout);
+        DrawHeader(collapsed, layout);
         if (collapsed || !IsOpen || configuration.FloatingControlCollapsed)
             return;
 
         var requested = (int)(!rotation.IsRunning ? XaiverFloatingMode.Off :
             rotation.AutomaticTargeting ? XaiverFloatingMode.Auto : XaiverFloatingMode.Manual);
-        ImGui.SetNextItemWidth(-1);
+        ImGui.SetCursorPosY(ImGui.GetCursorPosY() + layout.Gap);
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         if (Gw.Segmented(ref requested, Modes))
         {
             var selected = (XaiverFloatingMode)requested;
@@ -63,49 +68,81 @@ internal sealed class FloatingControlWindow : Window
         }
     }
 
-    private void DrawHeader(bool collapsed, float scale)
+    private void DrawHeader(bool collapsed, XaiverFloatingLayout layout)
     {
         var native = Plugin.UsesNativeGlass;
-        const float fallbackHeight = 26f;
+        var scale = layout.Scale;
+        const float fallbackHeight = 27f;
         var side = (native ? glasswork.Look.ControlHeightSmall : fallbackHeight) * scale;
+        var actionWidth = 34 * scale;
+        var settingsWidth = collapsed ? 0 : 54 * scale;
+        var available = ImGui.GetContentRegionAvail().X;
+        var title = layout.AvailableTitleWidth(available, side, settingsWidth, actionWidth, collapsed);
+
+        var iconPosition = ImGui.GetCursorScreenPos() + new Vector2(0, (layout.HeaderHeight - side) * 0.5f);
+        ImGui.Dummy(new Vector2(side, layout.HeaderHeight));
         if (Plugin.Textures.GetFromManifestResource(typeof(Plugin).Assembly, Plugin.BrandArtworkResource)
                 .TryGetWrap(out var icon, out _))
-            ImGui.Image(icon.Handle, new Vector2(side));
-        else
-            ImGui.Dummy(new Vector2(side));
-        ImGui.SameLine();
+            ImGui.GetWindowDrawList().AddImage(icon.Handle, iconPosition, iconPosition + new Vector2(side), Vector2.Zero, Vector2.One, 0xFFFFFFFFu);
+        ImGui.SameLine(0, layout.Gap);
 
-        HeaderButton(Title + "##Move", 120);
+        HeaderButton(Title + "##Move", title);
         if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left))
             ImGui.SetWindowPos(ImGui.GetWindowPos() + ImGui.GetIO().MouseDelta);
         if (ImGui.IsItemHovered())
-            Tooltip(rotation.Status);
+            Tooltip($"{rotation.Status}\n拖曳標題可移動；拖曳右下角可縮放。");
 
         if (!collapsed)
         {
-            ImGui.SameLine();
-            if (HeaderButton("設定##Settings", 58)) openSettings();
+            ImGui.SameLine(0, layout.Gap);
+            if (HeaderButton("設定##Settings", settingsWidth)) openSettings();
         }
 
-        ImGui.SameLine();
-        if (HeaderButton(collapsed ? ">##CollapseToggle" : "v##CollapseToggle", 42))
+        ImGui.SameLine(0, layout.Gap);
+        if (HeaderButton(collapsed ? "+##CollapseToggle" : "−##CollapseToggle", actionWidth))
         {
+            if (!collapsed) SaveExpandedSize(layout);
             configuration.FloatingControlCollapsed = !collapsed;
             configuration.Save();
-            ApplySize(scale);
+            var next = Measure(!collapsed, layout.Scale, ImGui.GetStyle().WindowPadding);
+            ApplyConstraints(next);
+            ImGui.SetWindowSize(SavedSize(next, !collapsed), ImGuiCond.Always);
         }
         if (ImGui.IsItemHovered()) Tooltip(collapsed ? "展開" : "縮小");
-        ImGui.SameLine();
-        if (HeaderButton("×##Close", 42)) hide();
+        ImGui.SameLine(0, layout.Gap);
+        if (HeaderButton("×##Close", actionWidth)) hide();
         if (ImGui.IsItemHovered()) Tooltip("關閉懸浮窗");
 
         bool HeaderButton(string label, float width) => native
-            ? Gw.Button(label, ButtonStyle.Glass, ButtonSize.Small, width: width)
-            : ImGui.Button(label, new Vector2(width, fallbackHeight) * scale);
+            ? Gw.Button(label, ButtonStyle.Glass, ButtonSize.Small, width: width / scale)
+            : ImGui.Button(label, new Vector2(width, layout.HeaderHeight));
     }
 
-    private void ApplySize(float scale) => Size = (configuration.FloatingControlCollapsed
-        ? new Vector2(278, 46) : new Vector2(346, 88)) * scale;
+    private XaiverFloatingLayout Measure(bool collapsed, float scale, Vector2 padding)
+    {
+        var look = glasswork.Look;
+        return XaiverFloatingLayout.Measure(collapsed, scale, padding.X, padding.Y,
+            Plugin.UsesNativeGlass ? look.ControlHeightSmall : 27, look.ControlHeight, look.MinHit);
+    }
+
+    private void ApplyConstraints(XaiverFloatingLayout layout) =>
+        SizeConstraints = new WindowSizeConstraints { MinimumSize = layout.Minimum, MaximumSize = layout.Maximum };
+
+    private Vector2 SavedSize(XaiverFloatingLayout layout, bool collapsed) =>
+        collapsed ? layout.Default : layout.Clamp(new Vector2(
+            configuration.FloatingExpandedWidth * layout.Scale, configuration.FloatingExpandedHeight * layout.Scale));
+
+    private void SaveExpandedSize(XaiverFloatingLayout layout)
+    {
+        var pixels = layout.Clamp(ImGui.GetWindowSize());
+        var size = pixels / layout.Scale;
+        if (Math.Abs(configuration.FloatingExpandedWidth - size.X) < 1 &&
+            Math.Abs(configuration.FloatingExpandedHeight - size.Y) < 1)
+            return;
+        configuration.FloatingExpandedWidth = size.X;
+        configuration.FloatingExpandedHeight = size.Y;
+        configuration.Save();
+    }
 
     private static void Tooltip(string text)
     {

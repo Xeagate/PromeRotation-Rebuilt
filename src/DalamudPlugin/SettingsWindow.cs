@@ -87,7 +87,7 @@ internal sealed class SettingsWindow : Window
         ImGui.TextUnformatted("戰鬥懸浮窗");
         var floating = configuration.FloatingControlVisible;
         if (ImGui.Checkbox("顯示懸浮窗", ref floating)) SetFloating?.Invoke(floating);
-        ImGui.TextWrapped("可拖動狀態文字移動懸浮窗；關閉最後一個控制視窗會停止循環。");
+        ImGui.TextWrapped("拖曳懸浮窗標題可移動；拖曳右下角可縮放。縮小後再展開會恢復原本尺寸。");
         ImGui.Separator();
         ImGui.TextUnformatted("介面主題");
         if (native)
