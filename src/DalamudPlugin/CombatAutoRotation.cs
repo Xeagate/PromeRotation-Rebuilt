@@ -9,6 +9,7 @@ internal sealed class CombatAutoRotation
     private readonly TankAutoRotation tank = new();
     private readonly RangedAutoRotation ranged = new();
     private readonly MeleeAutoRotation melee = new();
+    private readonly CasterAutoRotation caster = new();
     private XaiverAutoRun session;
     private bool area;
     private string status = "關閉";
@@ -16,7 +17,7 @@ internal sealed class CombatAutoRotation
     public bool IsRunning => session.IsValid;
     public bool AreaMode => area;
     public uint ActiveJob => session.Job;
-    public string Status => IsRunning ? (session.Job == 31 ? machinist.Status : session.Job is 23 or 38 ? ranged.Status : XaiverRoleLab.Find(session.Job).Role == "Melee" ? melee.Status : tank.Status) : status;
+    public string Status => IsRunning ? (session.Job == 31 ? machinist.Status : session.Job is 23 or 38 ? ranged.Status : XaiverRoleLab.Find(session.Job).Role == "Melee" ? melee.Status : XaiverRoleLab.Find(session.Job).Role == "Caster" ? caster.Status : tank.Status) : status;
 
     public void Start(bool areaMode)
     {
@@ -59,6 +60,14 @@ internal sealed class CombatAutoRotation
                 return;
             }
         }
+        else if (XaiverRoleLab.Find(candidate.Job).Role == "Caster")
+        {
+            if (!caster.Start(candidate.Job, areaMode))
+            {
+                status = caster.Status;
+                return;
+            }
+        }
         else if (!tank.Start(candidate.Job, areaMode))
         {
             status = tank.Status;
@@ -74,6 +83,7 @@ internal sealed class CombatAutoRotation
         tank.Stop(reason);
         ranged.Stop(reason);
         melee.Stop(reason);
+        caster.Stop(reason);
         status = reason;
     }
 
@@ -103,6 +113,10 @@ internal sealed class CombatAutoRotation
         {
             melee.Update(actor!, target!);
             if (melee.IsHalted) Stop(melee.Status);
+        }
+        else if (XaiverRoleLab.Find(session.Job).Role == "Caster")
+        {
+            caster.Update(actor!, target!);
         }
         else
         {

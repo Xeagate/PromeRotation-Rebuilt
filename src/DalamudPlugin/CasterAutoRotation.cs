@@ -1,0 +1,250 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Game;
+using Dalamud.Game.ClientState.JobGauge.Types;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using PromeRotation.Rebuilt.Engine;
+using GameAction = Lumina.Excel.Sheets.Action;
+
+namespace Xaiver.Dalamud;
+
+internal sealed class CasterAutoRotation
+{
+    private const ulong Self = 0xE000_0000;
+    private static readonly Dictionary<uint, string[]> Allowed = new()
+    {
+        [25] = ["Fire","Fire III","Fire IV","High Fire II","Fire II","Blizzard","Blizzard III","Blizzard IV","Blizzard II","High Blizzard II",
+            "Freeze","Despair","Flare","Flare Star","Foul","Xenoglossy","Paradox","Transpose","Amplifier","Ley Lines","Triplecast"],
+        [27] = ["Ruin","Ruin II","Ruin III","Ruin IV","Outburst","Tri-disaster","Aethercharge","Dreadwyrm Trance",
+            "Summon Bahamut","Summon Phoenix","Summon Solar Bahamut","Astral Impulse","Astral Flare","Fountain of Fire","Brand of Purgatory",
+            "Umbral Impulse","Umbral Flare","Summon Ruby","Summon Ifrit","Summon Ifrit II","Summon Topaz","Summon Titan","Summon Titan II",
+            "Summon Emerald","Summon Garuda","Summon Garuda II","Gemshine","Precious Brilliance",
+            "Ruby Ruin","Ruby Ruin II","Ruby Ruin III","Ruby Rite","Topaz Ruin","Topaz Ruin II","Topaz Ruin III","Topaz Rite",
+            "Emerald Ruin","Emerald Ruin II","Emerald Ruin III","Emerald Rite","Ruby Outburst","Ruby Disaster","Ruby Catastrophe",
+            "Topaz Outburst","Topaz Disaster","Topaz Catastrophe","Emerald Outburst","Emerald Disaster","Emerald Catastrophe",
+            "Energy Drain","Energy Siphon","Fester","Necrotize","Painflare","Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut"],
+        [35] = ["Jolt","Jolt II","Jolt III","Verthunder","Verthunder III","Veraero","Veraero III","Verfire","Verstone",
+            "Scatter","Impact","Verthunder II","Veraero II","Riposte","Enchanted Riposte","Zwerchhau","Enchanted Zwerchhau",
+            "Redoublement","Enchanted Redoublement","Moulinet","Enchanted Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois",
+            "Verholy","Verflare","Scorch","Resolution","Acceleration","Embolden","Manafication","Fleche","Contre Sixte"],
+        [42] = ["Fire in Red","Aero in Green","Water in Blue","Fire II in Red","Aero II in Green","Water II in Blue",
+            "Blizzard in Cyan","Stone in Yellow","Thunder in Magenta","Blizzard II in Cyan","Stone II in Yellow","Thunder II in Magenta",
+            "Holy in White","Comet in Black","Subtractive Palette","Creature Motif","Pom Motif","Wing Motif","Claw Motif","Maw Motif",
+            "Weapon Motif","Hammer Motif","Landscape Motif","Starry Sky Motif",
+            "Living Muse","Pom Muse","Wing Muse","Clawed Muse","Fanged Muse",
+            "Steel Muse","Striking Muse","Scenic Muse","Starry Muse","Mog of the Ages","Retribution of the Madeen",
+            "Hammer Stamp","Hammer Brush","Polishing Hammer","Star Prism","Rainbow Drip"],
+    };
+    private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
+    private uint job;
+    private bool area;
+    private bool seenPosition;
+    private Vector3 lastPosition;
+    private long movingUntil, nextAttempt;
+    private bool usedWeave;
+    private float lastRemaining;
+    public string Status { get; private set; } = "關閉";
+
+    public bool Start(uint selectedJob, bool areaMode)
+    {
+        if (!Allowed.TryGetValue(selectedJob, out var names)) return false;
+        rows.Clear();
+        var baseJob = selectedJob == 25 ? 7u : selectedJob == 27 ? 26u : selectedJob;
+        var allowed = names.ToHashSet(StringComparer.Ordinal);
+        var duplicates = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+            if (!row.IsPvP && (row.ClassJob.RowId == selectedJob || row.ClassJob.RowId == baseJob))
+            {
+                var name = row.Name.ToString();
+                if (allowed.Contains(name) && !rows.TryAdd(name, row.RowId)) duplicates.Add(name);
+            }
+        foreach (var duplicate in duplicates) rows.Remove(duplicate);
+        if (!rows.ContainsKey(names[0]))
+        {
+            Status = "無法驗證法系職業的起手技能，未啟動。";
+            return false;
+        }
+        job = selectedJob; area = areaMode; seenPosition = false;
+        movingUntil = 0; nextAttempt = 0; usedWeave = false; lastRemaining = 0;
+        Status = "已啟動法系自動循環（預覽）。";
+        return true;
+    }
+
+    public void Stop(string reason) => Status = reason;
+
+    public unsafe void Update(IPlayerCharacter actor, IBattleNpc target)
+    {
+        var now = Environment.TickCount64;
+        var position = actor.Position;
+        var delta = Vector3.DistanceSquared(position, lastPosition);
+        if (!seenPosition || !float.IsFinite(delta) || delta > 0.004f)
+            movingUntil = now + 280;
+        lastPosition = position;
+        seenPosition = true;
+
+        if (now < nextAttempt) return;
+        nextAttempt = now + 100;
+        var m = ActionManager.Instance();
+        if (m == null || m->ActionQueued || !float.IsFinite(m->AnimationLock) || m->AnimationLock > 0 ||
+            (actor.StatusFlags & StatusFlags.IsCasting) != 0)
+            return;
+        var targetDistance = Vector2.Distance(new(position.X, position.Z), new(target.Position.X, target.Position.Z)) -
+                             Math.Max(0, target.HitboxRadius);
+        if (!float.IsFinite(targetDistance) || targetDistance > 25) return;
+        var stationary = now >= movingUntil;
+        var enemy = target.GameObjectId;
+        var gcdReference = rows[Allowed[job][0]];
+        var gcd = !m->IsRecastTimerActive(ActionType.Action, gcdReference);
+        var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, gcdReference) - m->GetRecastTimeElapsed(ActionType.Action, gcdReference);
+        if (!float.IsFinite(remaining)) return;
+        if (gcd || remaining > lastRemaining + 0.15f) usedWeave = false;
+        lastRemaining = remaining;
+        var weave = !gcd && !usedWeave && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds;
+        if (!gcd && !weave) return;
+
+        bool Own(uint status) => actor.StatusList.Any(s => s.SourceId == actor.EntityId && s.StatusId == status && s.RemainingTime > 0);
+        Spell To(string a, params string[] f) => Ready(m, enemy, a, stationary, f);
+        Spell Around(string a, params string[] f) => Ready(m, Self, a, stationary, f);
+        Spell First(params Spell[] xs) => xs.FirstOrDefault(s => s.Valid);
+        Spell Mode(Spell aoe, Spell single) => area && aoe.Valid ? aoe : single;
+        var mp = (int)actor.CurrentMp;
+        if (mp is < 0 or > 10000) return;
+        var choice = default(Spell);
+
+        switch (job)
+        {
+            case 25:
+                var black = Plugin.JobGauges.Get<BLMGauge>();
+                var cap = actor.Level >= 98 ? 3 : actor.Level >= 80 ? 2 : 1;
+                if (gcd)
+                {
+                    var polyglot = black.PolyglotStacks > 0 ? Mode(To("Foul"), To("Xenoglossy")) : default;
+                    if (polyglot.Valid && (!stationary || black.PolyglotStacks >= cap))
+                        choice = polyglot;
+                    else if (black.InAstralFire)
+                    {
+                        if (black.AstralSoulStacks >= 6) choice = To("Flare Star");
+                        if (!choice.Valid && mp >= 800)
+                            choice = area
+                                ? First(black.UmbralHearts > 0 ? To("Flare") : default, To("Fire II","High Fire II"))
+                                : First(mp <= 1900 ? To("Despair") : default, To("Fire IV"), To("Fire","Paradox"));
+                        if (!choice.Valid)
+                            choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"), polyglot);
+                    }
+                    else if (black.InUmbralIce)
+                    {
+                        if (black.UmbralHearts < 3)
+                            choice = area ? To("Freeze") : To("Blizzard IV");
+                        if (!choice.Valid)
+                            choice = First(area ? To("Fire II","High Fire II") : To("Fire III"), polyglot, To("Blizzard"));
+                    }
+                    else choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"), To("Blizzard"), To("Fire"));
+                }
+                else choice = First(!stationary ? Around("Triplecast") : default,
+                    black.PolyglotStacks < cap && black.IsEnochianActive ? Around("Amplifier") : default, Around("Ley Lines"));
+                break;
+
+            case 27:
+                var summoner = Plugin.JobGauges.Get<SMNGauge>();
+                if (gcd)
+                {
+                    if (summoner.SummonTimerRemaining > 0)
+                        choice = Mode(To("Outburst","Tri-disaster","Astral Flare","Brand of Purgatory","Umbral Flare"),
+                            To("Ruin","Ruin II","Ruin III","Astral Impulse","Fountain of Fire","Umbral Impulse"));
+                    if (!choice.Valid && summoner.AttunementCount > 0)
+                        choice = Mode(To("Precious Brilliance","Ruby Outburst","Ruby Disaster","Ruby Catastrophe","Topaz Outburst",
+                            "Topaz Disaster","Topaz Catastrophe","Emerald Outburst","Emerald Disaster","Emerald Catastrophe"),
+                            To("Gemshine","Ruby Ruin","Ruby Ruin II","Ruby Ruin III","Ruby Rite","Topaz Ruin","Topaz Ruin II",
+                            "Topaz Ruin III","Topaz Rite","Emerald Ruin","Emerald Ruin II","Emerald Ruin III","Emerald Rite"));
+                    if (!choice.Valid && summoner.SummonTimerRemaining == 0 && summoner.AttunementCount == 0)
+                        choice = First(Around("Aethercharge","Dreadwyrm Trance","Summon Bahamut","Summon Solar Bahamut","Summon Phoenix"),
+                            summoner.IsTitanReady ? To("Summon Topaz","Summon Titan","Summon Titan II") : default,
+                            summoner.IsGarudaReady ? To("Summon Emerald","Summon Garuda","Summon Garuda II") : default,
+                            summoner.IsIfritReady ? To("Summon Ruby","Summon Ifrit","Summon Ifrit II") : default);
+                    if (!choice.Valid) choice = First(To("Ruin IV"), Mode(To("Outburst","Tri-disaster"), To("Ruin","Ruin II","Ruin III")));
+                }
+                else choice = First(summoner.SummonTimerRemaining > 0 ? To("Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut") : default,
+                    summoner.HasAetherflowStacks ? Mode(To("Painflare"),To("Fester","Necrotize")) : Mode(To("Energy Siphon"),To("Energy Drain")));
+                break;
+
+            case 35:
+                var red = Plugin.JobGauges.Get<RDMGauge>();
+                if (gcd)
+                {
+                    var blackMana = XaiverCasterLivePolicy.PreferBlackMana(red.WhiteMana, red.BlackMana);
+                    // Verholy grants White Mana; Verflare grants Black Mana.
+                    choice = First(To("Scorch","Resolution"),
+                        red.ManaStacks == 3 ? (blackMana ? To("Verflare") : To("Verholy")) : default);
+                    if (!choice.Valid && targetDistance <= 3)
+                    {
+                        var previous = m->Combo.Timer > 0 ? m->Combo.Action : 0;
+                        bool Prev(string key) => rows.TryGetValue(key, out var row) && row == previous;
+                        if (area && red.ManaStacks is 1 or 2)
+                            choice = Around("Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois");
+                        else if (Prev("Enchanted Zwerchhau")) choice = To("Redoublement","Enchanted Redoublement");
+                        else if (Prev("Enchanted Riposte")) choice = To("Zwerchhau","Enchanted Zwerchhau");
+                        else if (XaiverCasterLivePolicy.CanBeginRedMelee(red.WhiteMana, red.BlackMana, targetDistance))
+                            choice = area ? Around("Moulinet","Enchanted Moulinet") : To("Riposte","Enchanted Riposte");
+                    }
+                    if (!choice.Valid)
+                    {
+                        var instant = Own(1249) || Own(167) || Own(1238);
+                        if (area)
+                            choice = instant ? To("Scatter","Impact") : First(blackMana ? To("Verthunder II") : To("Veraero II"), To("Scatter","Impact"));
+                        else if (instant)
+                            choice = blackMana ? To("Verthunder","Verthunder III") : To("Veraero","Veraero III");
+                        if (!choice.Valid)
+                            choice = First(blackMana ? To("Verfire") : To("Verstone"), To("Jolt","Jolt II","Jolt III"));
+                    }
+                }
+                else choice = First(Around("Embolden"), !Own(1249) ? Around("Acceleration") : default, To("Fleche"), To("Contre Sixte"));
+                break;
+
+            case 42:
+                var painter = Plugin.JobGauges.Get<PCTGauge>();
+                if (gcd)
+                {
+                    choice = First(To("Star Prism"), To("Hammer Stamp","Hammer Brush","Polishing Hammer"),
+                        painter.Paint >= 5 || !stationary ? First(To("Comet in Black"),Around("Holy in White")) : To("Comet in Black"));
+                    if (!choice.Valid && stationary)
+                        choice = First(!painter.WeaponMotifDrawn ? Around("Weapon Motif","Hammer Motif") : default,
+                            !painter.LandscapeMotifDrawn ? Around("Landscape Motif","Starry Sky Motif") : default,
+                            !painter.CreatureMotifDrawn ? Around("Creature Motif","Pom Motif","Wing Motif","Claw Motif","Maw Motif") : default);
+                    if (!choice.Valid)
+                        choice = Mode(First(To("Blizzard II in Cyan","Stone II in Yellow","Thunder II in Magenta"),
+                            To("Fire II in Red","Aero II in Green","Water II in Blue")),
+                            First(To("Blizzard in Cyan","Stone in Yellow","Thunder in Magenta"),To("Fire in Red","Aero in Green","Water in Blue")));
+                }
+                else choice = First(painter.LandscapeMotifDrawn ? Around("Scenic Muse","Starry Muse") : default,
+                    painter.WeaponMotifDrawn ? Around("Steel Muse","Striking Muse") : default,
+                    painter.CreatureMotifDrawn ? To("Living Muse","Pom Muse","Wing Muse","Clawed Muse","Fanged Muse") : default,
+                    painter.MooglePortraitReady ? To("Mog of the Ages") : default,
+                    painter.MadeenPortraitReady ? To("Retribution of the Madeen") : default,
+                    painter.PalleteGauge >= 50 ? Around("Subtractive Palette") : default);
+                break;
+        }
+
+        if (!choice.Valid || !m->UseAction(ActionType.Action, choice.Row, choice.Target)) return;
+        nextAttempt = now + 600;
+        if (weave) usedWeave = true;
+        Status = $"已送出：{UiZhTw.Label(choice.Name)}";
+    }
+
+    private unsafe Spell Ready(ActionManager* m, ulong target, string baseName, bool stationary, string[] upgrades)
+    {
+        if (!rows.TryGetValue(baseName, out var row)) return default;
+        var adjusted = m->GetAdjustedActionId(row);
+        var name = adjusted == row ? baseName : upgrades.FirstOrDefault(x => rows.TryGetValue(x,out var id) && adjusted == id);
+        if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action,adjusted), stationary) ||
+            m->GetActionStatus(ActionType.Action, adjusted, target) != 0)
+            return default;
+        return new(adjusted, target, name);
+    }
+
+    private readonly record struct Spell(uint Row, ulong Target, string Name) { public bool Valid => Row != 0; }
+}

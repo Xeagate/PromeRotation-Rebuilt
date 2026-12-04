@@ -123,6 +123,8 @@ internal sealed class StatusWindow : Window
             ImGui.TextWrapped("遠敏輸出循環預覽；不指定舞伴、不移動、不切換目標。");
         if (liveJob.Role == "Melee")
             ImGui.TextWrapped("近戰輸出循環預覽；不走位、不放位移技能、不自動換目標。");
+        if (liveJob.Role == "Caster")
+            ImGui.TextWrapped("法系輸出循環預覽；移動時不強行讀條，不會用位移技能。");
         if (!autoRotation.IsRunning)
         {
             var areaMode = configuration.AreaFor(liveJob.Row);

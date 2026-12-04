@@ -1,6 +1,6 @@
 # XaiverRotation Dalamud API 15 preview
 
-XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Machinist, four tanks, Bard, Dancer and six melee jobs have opt-in PvE action-submission previews. The other eight jobs still use offline Job Lab scenarios. Installing and using third-party plugins remains subject to the game's rules.
+XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Machinist, four tanks, Bard, Dancer and six melee jobs and four casters have opt-in PvE action-submission previews. The four healers still use offline Job Lab scenarios. Installing and using third-party plugins remains subject to the game's rules.
 
 ## Install once and get updates through Dalamud
 
@@ -35,8 +35,8 @@ These steps are for a local distribution, not an official plugin repository subm
 
 ## Compact Control and Job Lab
 
-- **Compact Control** can be opened from the workspace or with `/xaiver control`. It shows the current job, combat state and capability. Machinist, four tanks, Bard, Dancer and six melee jobs offer Start/Stop. It shares the existing `/xaiver toggle` state; closing both control surfaces stops automatic rotation.
-- **Job Lab** shows all 21 jobs and clearly distinguishes manual-start Machinist, tanks, Bard/Dancer and melee, and the eight offline-only jobs. Tanks retain their offline scenarios too. For tanks, healers, melee and casters you can select a job, simulate action readiness, GCD/oGCD windows, single/multi-target and burst, and adjust a primary resource. Healers can switch a synthetic party HP sample. This does not read game state or send actions for those jobs.
+- **Compact Control** can be opened from the workspace or with `/xaiver control`. It shows the current job, combat state and capability. Machinist, four tanks, Bard, Dancer and six melee jobs and four casters offer Start/Stop. It shares the existing `/xaiver toggle` state; closing both control surfaces stops automatic rotation.
+- **Job Lab** shows all 21 jobs and clearly distinguishes manual-start Machinist, tanks, Bard/Dancer and melee, and the four offline-only healer jobs. Tanks retain their offline scenarios too. For tanks, healers, melee and casters you can select a job, simulate action readiness, GCD/oGCD windows, single/multi-target and burst, and adjust a primary resource. Healers can switch a synthetic party HP sample. This does not read game state or send actions for those jobs.
 - This control layout takes inspiration from RotationSolverReborn's separation between its compact control and status/configuration views, without bundling its assets or code. The underlying offline policy work is from this repository's PRs #37–#40.
 
 ## Tank execution preview
@@ -47,7 +47,11 @@ This is a first DPS-oriented tank preview: ST/area combos, representative gauge 
 
 ## Melee execution preview
 
-The six melee jobs now use the same explicit PvE controller. Only approved, game-ready actions are requested. No positionals are handled by moving the player, no gap-closers are submitted, and no targets are switched. Viper uses known client-adjusted combo/generation actions, and the Ninja helper only submits a two-mudra Raiton or Katon sequence if the observed client state matches each step; it halts on unrecognised or stale sequences. Opener optimisation, positional strategy and real Global behaviour are still pending. Healers and casters remain offline-only.
+The six melee jobs now use the same explicit PvE controller. Only approved, game-ready actions are requested. No positionals are handled by moving the player, no gap-closers are submitted, and no targets are switched. Viper uses known client-adjusted combo/generation actions, and the Ninja helper only submits a two-mudra Raiton or Katon sequence if the observed client state matches each step; it halts on unrecognised or stale sequences. Opener optimisation, positional strategy and real Global behaviour are still pending. Healers remain offline-only.
+
+## Caster execution preview
+
+Black Mage, Summoner, Red Mage and Pictomancer can now be armed in PvE on an explicitly selected hostile target. The native adapter checks the adjusted cast time and a sampled movement state before requesting hard casts. It selects Black Mage phase transitions, Summoner's observed summon/attunement lanes (summon Carbuncle manually), Red Mage elemental balance and in-range melee, and Pictomancer motif/paint choices. It does not automate movement, resurrection, positioning or encounter timing. Full rotations and actual Global behavior remain pending.
 
 ## Appearance
 

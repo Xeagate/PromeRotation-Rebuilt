@@ -37,10 +37,10 @@ public static class XaiverRoleLab
         new(23, "BRD", "Physical ranged", XaiverJobCapability.ManualStart),
         new(31, "MCH", "Physical ranged", XaiverJobCapability.ManualStart),
         new(38, "DNC", "Physical ranged", XaiverJobCapability.ManualStart),
-        new(25, "BLM", "Caster", XaiverJobCapability.Offline),
-        new(27, "SMN", "Caster", XaiverJobCapability.Offline),
-        new(35, "RDM", "Caster", XaiverJobCapability.Offline),
-        new(42, "PCT", "Caster", XaiverJobCapability.Offline),
+        new(25, "BLM", "Caster", XaiverJobCapability.ManualStart),
+        new(27, "SMN", "Caster", XaiverJobCapability.ManualStart),
+        new(35, "RDM", "Caster", XaiverJobCapability.ManualStart),
+        new(42, "PCT", "Caster", XaiverJobCapability.ManualStart),
     ]);
 
     public static bool CanSimulate(XaiverJobEntry entry) => entry.Role is "Tank" or "Healer" or "Caster" or "Melee";
