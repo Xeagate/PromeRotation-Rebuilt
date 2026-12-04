@@ -34,6 +34,6 @@ internal sealed class SettingsWindow : Window
             configuration.Save();
         }
 
-        ImGui.TextWrapped("An offline MCH semantic prototype exists; live host registration is not implemented. This setting only changes the information shown in XaiverRotation's read-only status window; it does not enable game control or automation.");
+        ImGui.TextWrapped("Start or stop the Machinist automatic rotation from the Combat tab.");
     }
 }

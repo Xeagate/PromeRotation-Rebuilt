@@ -12,6 +12,7 @@ namespace Xaiver.Dalamud;
 internal sealed class StatusWindow : Window
 {
     private readonly Configuration configuration;
+    private readonly MachinistAutoRotation autoRotation;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
     private int diagnosticFeathers = 2;
     private bool diagnosticDancing;
@@ -30,9 +31,10 @@ internal sealed class StatusWindow : Window
     private XaiverSemanticRotationEvaluation? preview;
     private readonly XaiverAcrRegistry acrRegistry = new();
 
-    public StatusWindow(Configuration configuration) : base("XaiverRotation###XaiverRotation — Read-only Preview")
+    public StatusWindow(Configuration configuration, MachinistAutoRotation autoRotation) : base("XaiverRotation###XaiverRotation — Read-only Preview")
     {
         this.configuration = configuration;
+        this.autoRotation = autoRotation;
         Size = new Vector2(560, 460);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
@@ -62,6 +64,19 @@ internal sealed class StatusWindow : Window
 
     private void DrawCombat()
     {
+        ImGui.TextUnformatted("Machinist automatic rotation · single target");
+        if (autoRotation.IsRunning)
+        {
+            if (ImGui.Button("Stop automatic rotation"))
+                autoRotation.Stop();
+        }
+        else if (ImGui.Button("Start on current target"))
+        {
+            autoRotation.Start();
+        }
+        ImGui.TextWrapped(autoRotation.Status);
+        ImGui.TextWrapped("Close this window or enter /xaiver stop to stop.");
+        ImGui.Separator();
         var client = Plugin.ClientState;
         ImGui.TextUnformatted($"Client login: {(client.IsLoggedIn ? "Connected" : "Not logged in")}");
         if (client.IsLoggedIn)
@@ -137,7 +152,6 @@ internal sealed class StatusWindow : Window
     {
         ImGui.BulletText($"Engine contract: {typeof(CombatSnapshot).FullName}");
         ImGui.BulletText($"Default rotation provider: {configuration.DefaultRotationProvider}");
-        ImGui.BulletText("Provider mode: built-in XaiverRotation provider selected; read-only preview only");
 
         if (configuration.ShowAdvancedDiagnostics)
         {
@@ -148,7 +162,7 @@ internal sealed class StatusWindow : Window
             ImGui.BulletText($"Production-ready profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Available)} / {acrRegistry.Jobs.Count}");
             ImGui.BulletText("Offline diagnostic coverage: 21 jobs; MCH semantic prototype only");
             ImGui.BulletText("ACR host registration: not enabled");
-            ImGui.BulletText("Action submission: disabled");
+            ImGui.BulletText($"MCH action submission: {(autoRotation.IsRunning ? "Active" : "Off")}");
             ImGui.BulletText("Movement commands: disabled");
         }
         else
@@ -218,6 +232,5 @@ internal sealed class StatusWindow : Window
         }
 
         ImGui.Spacing();
-        ImGui.TextWrapped("This build uses public Dalamud services for read-only observations. It does not directly access memory, intercept packets, submit actions, or automate combat. Skill readiness and live decision integration remain unverified.");
     }
 }

@@ -34,43 +34,79 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static ITargetManager TargetManager { get; private set; } = null!;
 
+    [PluginService]
+    internal static IDataManager DataManager { get; private set; } = null!;
+
+    [PluginService]
+    internal static IFramework Framework { get; private set; } = null!;
+
     public Configuration Configuration { get; }
     private readonly WindowSystem windowSystem = new("XaiverRotation");
     private readonly StatusWindow statusWindow;
     private readonly SettingsWindow settingsWindow;
+    private readonly MachinistAutoRotation autoRotation = new();
 
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-        statusWindow = new StatusWindow(Configuration);
+        statusWindow = new StatusWindow(Configuration, autoRotation);
         settingsWindow = new SettingsWindow(Configuration);
         windowSystem.AddWindow(statusWindow);
         windowSystem.AddWindow(settingsWindow);
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open the XaiverRotation read-only status window."
+            HelpMessage = "Open XaiverRotation. Use /xaiver stop to stop automatic rotation."
         });
 
         PluginInterface.UiBuilder.Draw += windowSystem.Draw;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleSettingsUi;
+        Framework.Update += OnFrameworkUpdate;
 
-        Log.Information("XaiverRotation API 15 read-only shell loaded.");
+        Log.Information("XaiverRotation API 15 loaded.");
     }
 
     public void Dispose()
     {
+        Framework.Update -= OnFrameworkUpdate;
+        autoRotation.Stop();
         PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleSettingsUi;
         CommandManager.RemoveHandler(CommandName);
         windowSystem.RemoveAllWindows();
 
-        Log.Information("XaiverRotation API 15 read-only shell unloaded.");
+        Log.Information("XaiverRotation API 15 unloaded.");
     }
 
-    private void OnCommand(string command, string arguments) => ToggleMainUi();
+    private void OnFrameworkUpdate(IFramework framework)
+    {
+        if (!autoRotation.IsRunning)
+            return;
+        if (!statusWindow.IsOpen)
+        {
+            autoRotation.Stop("Stopped when the Xaiver window closed.");
+            return;
+        }
+        try
+        {
+            autoRotation.Update();
+        }
+        catch (System.Exception ex)
+        {
+            autoRotation.Stop("Stopped after an execution error.");
+            Log.Error(ex, "Machinist automatic rotation stopped.");
+        }
+    }
+
+    private void OnCommand(string command, string arguments)
+    {
+        if (string.Equals(arguments.Trim(), "stop", System.StringComparison.OrdinalIgnoreCase))
+            autoRotation.Stop();
+        else
+            ToggleMainUi();
+    }
 
     private void ToggleMainUi() => statusWindow.Toggle();
 
