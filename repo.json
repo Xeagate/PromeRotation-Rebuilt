@@ -3,7 +3,7 @@
     "Author": "Xeagate",
     "Name": "XaiverRotation",
     "InternalName": "XaiverRotation",
-    "AssemblyVersion": "0.1.9.0",
+    "AssemblyVersion": "0.1.10.0",
     "Description": "Includes an optional single-target and group Machinist automatic rotation for PvE, read-only Bard and Dancer guidance, and a separate offline rotation lab. Preview: Global in-game acceptance is pending.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverRotation",
@@ -18,12 +18,12 @@
     "LoadSync": false,
     "CanUnloadAsync": false,
     "LoadPriority": 0,
-    "Punchline": "Machinist combat workspace for Dalamud API 15.",
+    "Punchline": "Xaiver combat control and job lab for Dalamud API 15.",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.9.0/XaiverRotation.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.9.0/XaiverRotation.zip",
-    "LastUpdate": 1796383798
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.10.0/XaiverRotation.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.10.0/XaiverRotation.zip",
+    "LastUpdate": 1796384231
   }
 ]
