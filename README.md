@@ -1,80 +1,33 @@
 # XaiverRotation
 
-Independent **XaiverRotation** Dalamud API 15 plugin, offline rotation engine, and timeline tooling.
+《Final Fantasy XIV》的繁體中文 Dalamud API 15 插件。包含 21 個標準戰鬥職業的 PvE 循環預覽、技能開關、戰鬥控制面板，以及可離線使用的測試與時間軸工具。限職與 PvP 不在支援範圍內；國際服遊戲內驗收尚未完成。
 
-> Not affiliated with or endorsed by PromeRotation maintainers or Square Enix. This project does not include upstream source, proprietary binaries, game packet decoders, custom injection, or anti-cheat bypasses. The opt-in Machinist preview submits in-game actions; the offline test bench does not.
+## 遊戲內安裝與更新
 
-## Try the MCH decision test bench
+**把這個網址貼到 Dalamud 的自訂插件來源：**
 
-A new interactive, offline test bench is available for inspecting Xaiver's current Machinist decision policy:
-
-- Windows launcher: double-click [scripts/start-mch-testbench.cmd](scripts/start-mch-testbench.cmd)
-- Or run from the repository root: `dotnet run --project tools/MchTestBench`
-- Requires the .NET 10 SDK.
-- Includes single-target, 3+ target AoE, Overheat continuation, and custom-state scenarios.
-- Prints GCD intent, up to two oGCD candidates, Reassemble target, and decision reasons.
-
-This test bench calls the repository's C# `XaiverMachinistPlanner` directly; it is not a separate mock implementation. It is an offline semantic test only: it does not connect to FFXIV, read game memory, resolve live action IDs, register an ACR, or submit actions.
-
-## Status
-
-This repository is an independently implemented offline prototype with:
-- Host-neutral C# rotation resolver pipeline and explainable decision traces, with a read-only snapshot-source boundary that validates snapshot shape and freshness. A shared final readiness gate checks unlock/usability, cooldowns, remaining charges and GCD windows before accepting an action.
-- Strict, versioned JSON profile documents with regression-gated registration; the included profile example uses synthetic IDs only.
-- Independent Xaiver ACR foundation: canonical 21-job catalog, duplicate-safe resolver registry, validated combat snapshots (HP, range, resources and job gauge), deterministic synthetic fixtures, priority rules for combat/status/toggle/action/GCD/resource predicates, per-rule explainable evaluation traces, a deterministic scenario runner for profile regression suites, and profile registration gated by passing scenarios (Prototype status only). Job rotations remain explicitly unimplemented until independently specified and tested.
-- Deterministic simulation clock, event queue, sequential action-charge recovery, GCD readiness and refresh-safe status expiry.
-- Validated timeline JSON loading, deterministic start/end occurrence orchestration, ordered multiple action/status/GCD simulation bindings per timeline event, per-boundary state-diff traces, and JSON/CSV exports for both scenario timelines and full simulation-state reports.
-- Independent 2D geometry contracts (circle, rectangle, donut, cone and polygon), static safe-zone scoring, constant-velocity moving-circle prediction, future safe-zone preview, static A* grid routing, and discrete time-expanded A* routing with continuous relative-motion collision checks, constant-velocity hazards and piecewise-linear waypoint trajectories.
-- Browser timeline editor with lanes, zoom, pan, drag/resize, keyboard controls, undo/redo and strict JSON import/export validation.
-- A standalone Dalamud API 15 preview with opt-in PvE rotation support for all 21 standard battle jobs. Use `/xaiver toggle` or the workspace controls. The default is single target; group mode is selected explicitly. No limited job is included.
-- A searchable Traditional Chinese workspace with a compact control, display-only skill HUD, and offline Job Lab. **Global client execution, tuning, and real encounters are still pending in-game acceptance.**
-
-## Build and test
-
-Requires .NET 10 SDK and Node.js 20+. Building the Dalamud shell additionally requires the Dalamud API 15 development files; see [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md).
-
-On Windows, run the verification script from the repository root:
-
-```powershell
-.\\scripts\\verify.ps1
+```text
+https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json
 ```
 
-Or run the checks directly:
+1. 在遊戲內輸入 `/xlsettings`，進入「實驗性」的「自訂插件來源」，新增上面的網址後儲存。
+2. 輸入 `/xlplugins`，搜尋 **XaiverRotation** 並安裝。
+3. 之後從同一個畫面更新即可，不需要重複添加來源或手動覆蓋 ZIP。
 
-```powershell
-dotnet run --project tests/RotationEngine.SmokeTests
-node --test web/tests/*.test.mjs
-```
+[插件來源 JSON](https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json) · [目前發布版本與 CI 紀錄](https://github.com/Xeagate/XaiverRotation/blob/plugin-dist/latest.json) · [安裝與建置說明](docs/DALAMUD_PLUGIN.md)
 
-Start the local timeline editor on Windows by double-clicking `scripts/start-timeline.cmd` (opens the browser automatically), or run the PowerShell launcher:
+## 基本操作
 
-```powershell
-.\\scripts\\start-timeline.ps1
-```
+- `/xaiver`：開啟主介面。選好 PvE 敵對目標，再使用 `/xaiver toggle` 手動啟停循環。
+- **技能**：選職業後，點選圖示可逐項控制是否允許自動施放，不影響手動操作。更改目前職業時，循環會先停止。
+- `/xaiver hud`：顯示技能 HUD，不會單獨啟動循環。
+- **顯示 → 外觀**：調整 Glasswork 配色。
 
-Or run `node web/server.mjs` directly. Then open `http://127.0.0.1:4173`.
+## 離線工具與開發
 
-## Structure
+- **機工士決策實驗室**：在 Windows 執行 [start-mch-testbench.cmd](scripts/start-mch-testbench.cmd)，或執行 `dotnet run --project tools/MchTestBench`。支援單體、群怪、過熱與自訂測試情境。
+- **本機時間軸編輯器**：執行 [start-timeline.cmd](scripts/start-timeline.cmd)，或執行 `node web/server.mjs` 後開啟 [本機編輯器](http://127.0.0.1:4173)。
+- **建置與回歸**：使用 .NET 10 SDK，並依[插件建置說明](docs/DALAMUD_PLUGIN.md)準備 Dalamud API 15。Windows 可執行 `.\scripts\verify.ps1`。
+- **開發文件**：[架構](docs/ARCHITECTURE.md)、[職業規則 JSON 格式](docs/XAIVER_PROFILE_FORMAT.md)、[路線圖](docs/ROADMAP.md)、[專案驗證紀錄](https://github.com/Xeagate/XaiverRotation/actions)。
 
-- `src/RotationEngine`: immutable snapshots, resolver pipeline and trace.
-- `src/Simulation`: deterministic event queue, virtual clock and combat-state primitives.
-- `src/Spatial`: geometry, safe-zone scoring and offline path preview.
-- `src/Extensions`: strict extension-manifest metadata validation plus local artifact SHA-256 and caller-defined license-allow-list verification; no assembly loading.
-- `src/DalamudPlugin`: read-only Xaiver Dalamud API 15 plugin shell and status UI.
-- `tools/MchTestBench`: interactive offline MCH decision test bench.
-- `web`: local timeline editor.
-- `schemas`: versioned JSON contracts.
-- `docs`: architecture, roadmap, authentication, provenance policy, [profile format](docs/XAIVER_PROFILE_FORMAT.md), [Dalamud plugin notes](docs/DALAMUD_PLUGIN.md), [API15 compatibility audit](docs/PROMEROTATION_API15_COMPATIBILITY.md), [official ACR workflow mapping](docs/PROMEROTATION_ACR_WORKFLOW.md), [official project alignment](docs/PROMEROTATION_OFFICIAL_ALIGNMENT.md) and [MirukuACR research/integration decision](docs/MIRUKU_ACR_REVIEW.md).
-
-## Authentication and privacy
-
-Xaiver does not require its own activation code, license key, OTP, or account login. Core features are local-first. Host/platform permissions remain respected. See [Authentication Policy](docs/AUTHENTICATION_POLICY.md).
-
-## Safety and scope
-
-- Clean-room implementation; no unlicensed source, binaries, fixtures or assets copied.
-- No game-memory access, packet interception, injection, anti-cheat evasion or unattended gameplay automation.
-- Spatial and route features are offline previews only; they do not issue movement commands.
-- Live host integration is intentionally not included until SDK terms, host permissions and game rules are reviewed.
-
-Original code is licensed under MIT. This does not relicense upstream or third-party material. See `docs/UPSTREAM_REVIEW.md`.
+本專案不是 Square Enix 或其他插件作者的官方作品。CI 通過代表建置和離線回歸通過，不代表國際服實測完成。專案原創程式碼採 MIT 授權；第三方素材與依賴仍依各自授權。

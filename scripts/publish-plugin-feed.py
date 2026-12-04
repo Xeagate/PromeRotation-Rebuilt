@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import shutil
+import struct
 import time
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -15,7 +16,7 @@ def version_tuple(value):
     return tuple(map(int, value.split(".")))
 
 
-def stage_package(archive, dist, source_commit, run_id, repository="Xeagate/XaiverRotation"):
+def stage_package(archive, dist, source_commit, run_id, repository="Xeagate/XaiverRotation", *, icon=None):
     if repository != "Xeagate/XaiverRotation":
         raise ValueError("Publishing is restricted to the XaiverRotation repository")
     if not re.fullmatch(r"[0-9a-f]{40}", source_commit) or not re.fullmatch(r"[0-9]+", run_id):
@@ -49,7 +50,17 @@ def stage_package(archive, dist, source_commit, run_id, repository="Xeagate/Xaiv
     destination = dist / relative
     if destination.exists():
         raise ValueError("An immutable versioned ZIP is already present")
-    url = f"https://raw.githubusercontent.com/{repository}/plugin-dist/{relative.as_posix()}"
+    prefix = f"https://raw.githubusercontent.com/{repository}/plugin-dist"
+    url = f"{prefix}/{relative.as_posix()}"
+    icon_bytes = None
+    if icon is not None:
+        icon_bytes = icon.read_bytes()
+        if (
+            len(icon_bytes) < 33
+            or icon_bytes[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
+            or struct.unpack(">II", icon_bytes[16:24]) != (512, 512)
+        ):
+            raise ValueError("The installer icon must be a 512 × 512 PNG")
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     index = [{
         **manifest,
@@ -61,7 +72,14 @@ def stage_package(archive, dist, source_commit, run_id, repository="Xeagate/Xaiv
     proof = {"version": version, "sourceCommit": source_commit,
              "workflowRun": f"https://github.com/{repository}/actions/runs/{run_id}", "sha256": digest}
 
+    if icon_bytes is not None:
+        icon_relative = relative.with_name("icon.png")
+        index[0]["IconUrl"] = f"{prefix}/{icon_relative.as_posix()}"
+        proof["iconSha256"] = hashlib.sha256(icon_bytes).hexdigest()
+
     destination.parent.mkdir(parents=True, exist_ok=True)
+    if icon_bytes is not None:
+        (dist / icon_relative).write_bytes(icon_bytes)
     shutil.copyfile(archive, destination)
     for name, data in (("repo.json", index), ("latest.json", proof)):
         (dist / name).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -74,8 +92,9 @@ def main():
     parser.add_argument("--dist", type=Path, required=True)
     parser.add_argument("--commit", required=True)
     parser.add_argument("--run", required=True)
+    parser.add_argument("--icon", type=Path, required=True)
     args = parser.parse_args()
-    changed = stage_package(args.archive, args.dist, args.commit, args.run)
+    changed = stage_package(args.archive, args.dist, args.commit, args.run, icon=args.icon)
     print("Preview staged for publish." if changed else "No new assembly version; feed left unchanged.")
 
 

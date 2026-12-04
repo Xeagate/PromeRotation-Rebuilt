@@ -127,7 +127,8 @@ jobs:
           python3 -m unittest discover -s source/tests/distribution
           python3 source/scripts/publish-plugin-feed.py \
             --archive build/XaiverRotation/latest.zip \
-            --dist distribution --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID"
+            --dist distribution --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID" \
+            --icon source/assets/xaiver-icon.png
       - name: Publish package and index together
         working-directory: distribution
         run: |

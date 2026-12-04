@@ -47,6 +47,27 @@ class PreviewDistribution(unittest.TestCase):
         self.assertEqual(proof["sha256"], hashlib.sha256(out.read_bytes()).hexdigest())
         self.assertFalse(self.stage())
 
+    def test_publish_icon_alongside_the_versioned_package(self):
+        self.package()
+        icon = SCRIPT.parent.parent / "assets" / "xaiver-icon.png"
+        self.assertTrue(feed.stage_package(self.archive, self.dist, "a" * 40, "123", icon=icon))
+        index, = json.loads(self.index.read_text())
+        out = self.dist / "packages" / "0.1.7.0" / "icon.png"
+        self.assertEqual(out.read_bytes(), icon.read_bytes())
+        self.assertEqual(index["IconUrl"], index["DownloadLinkInstall"].rsplit("/", 1)[0] + "/icon.png")
+        proof = json.loads((self.dist / "latest.json").read_text())
+        self.assertEqual(proof["iconSha256"], hashlib.sha256(out.read_bytes()).hexdigest())
+
+    def test_bad_icon_does_not_change_the_feed(self):
+        self.package()
+        original = self.index.read_bytes()
+        invalid = self.root / "not-an-icon.png"
+        invalid.write_bytes(b"Not a real icon")
+        with self.assertRaises(ValueError):
+            feed.stage_package(self.archive, self.dist, "a" * 40, "123", icon=invalid)
+        self.assertEqual(self.index.read_bytes(), original)
+        self.assertFalse((self.dist / "packages").exists())
+
     def test_never_downgrade(self):
         self.package(version="0.1.5.9")
         self.assertFalse(self.stage())
