@@ -54,6 +54,7 @@ internal sealed class MeleeAutoRotation
     private string? lastWeaponskill;
     private uint lastWeaponskillId;
     private long lastWeaponskillAt;
+    private ulong dragoonLastWeaponskillTarget;
     private XaiverMudraProgress mudra;
     private XaiverMudraRoute mudraRoute;
     private long mudraStart;
@@ -63,6 +64,7 @@ internal sealed class MeleeAutoRotation
     private bool awaitingSuitonStatus;
     private ulong tcjTarget;
     private long tcjPendingUntil;
+    private long kassatsuPendingUntil;
     private uint tcjLastSubmitted;
     private bool tcjArea;
     internal bool KeepTargetForMudra => mudra != XaiverMudraProgress.Inactive || tcjTarget != 0;
@@ -123,10 +125,12 @@ internal sealed class MeleeAutoRotation
         lastWeaponskill = null;
         lastWeaponskillId = 0;
         lastWeaponskillAt = 0;
+        dragoonLastWeaponskillTarget = 0;
         mudra = XaiverMudraProgress.Inactive;
         mudraTarget = 0;
         ClearSuitonBurst();
         ClearTenChiJin();
+        kassatsuPendingUntil = 0;
         IsHalted = false;
         Status = "已啟動近戰自動循環（預覽）。";
         return true;
@@ -139,6 +143,7 @@ internal sealed class MeleeAutoRotation
         mudraTarget = 0;
         ClearSuitonBurst();
         ClearTenChiJin();
+        kassatsuPendingUntil = 0;
         IsHalted = false;
     }
 
@@ -176,7 +181,10 @@ internal sealed class MeleeAutoRotation
         var now = Environment.TickCount64;
         if (now < nextAttempt)
             return;
-        nextAttempt = now + 100;
+        var viperTiming = job == 41;
+        var reaperTiming = job == 39;
+        nextAttempt = now + (viperTiming ? XaiverViperTiming.CandidatePollMilliseconds : 100);
+        if (reaperTiming) nextAttempt = now + 24;
         var m = ActionManager.Instance();
         if (m == null || m->ActionQueued || !float.IsFinite(m->AnimationLock) || m->AnimationLock > 0 ||
             (actor.StatusFlags & StatusFlags.IsCasting) != 0)
@@ -185,7 +193,7 @@ internal sealed class MeleeAutoRotation
                        Math.Max(0, target.HitboxRadius);
         if (!float.IsFinite(distance)) return;
         var near = distance <= (area ? 5 : 3.5f);
-        if (!near && job != 30) return;
+        if (!near && job != 30 && !(reaperTiming && distance <= 25)) return;
         var enemy = target.GameObjectId;
         var source = actor.EntityId;
         float Remaining(uint id, bool onTarget = false)
@@ -261,7 +269,8 @@ internal sealed class MeleeAutoRotation
 
         if (job == 30 && mudra != XaiverMudraProgress.Inactive)
         {
-            if (!near && mudraTarget == enemy && now - mudraStart <= 4500) return;
+            if (distance > XaiverNinjaTenChiJin.MaxTargetDistance && mudraTarget == enemy && now - mudraStart <= 4500)
+                return;
             if (mudraTarget != enemy)
             {
                 Status = "結印期間目標已變更，循環已停止。";
@@ -324,8 +333,10 @@ internal sealed class MeleeAutoRotation
         bool gcd = !m->IsRecastTimerActive(ActionType.Action, referenceId);
         var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, referenceId) - m->GetRecastTimeElapsed(ActionType.Action, referenceId);
         if (!float.IsFinite(remaining)) return;
-        if (lastWeaponskillId != 0 && now - lastWeaponskillAt <= 4000 &&
-            XaiverMeleeLivePolicy.HasMeleeSpecialRecast(job, lastWeaponskill) &&
+        bool recentWeaponskill = lastWeaponskillId != 0 && now - lastWeaponskillAt <= 4000;
+        float? viperMeasuredCycle = null;
+        var reaperObservedCycle = reaperTiming && !gcd ? m->GetRecastTime(ActionType.Action, referenceId) : float.NaN;
+        if (recentWeaponskill && XaiverMeleeLivePolicy.HasMeleeSpecialRecast(job, lastWeaponskill) &&
             m->IsRecastTimerActive(ActionType.Action, lastWeaponskillId))
         {
             var time = m->GetRecastTime(ActionType.Action, lastWeaponskillId);
@@ -336,13 +347,17 @@ internal sealed class MeleeAutoRotation
                 // isn't a free weaponskill during a special Reaping/Generation recast.
                 gcd = false;
                 remaining = Math.Max(remaining, extra);
+                if (viperTiming) viperMeasuredCycle = time;
+                if (reaperTiming) reaperObservedCycle = time;
             }
         }
         if (gcd || remaining > lastRemaining + 0.15f) weavesUsed = 0;
         lastRemaining = remaining;
         // These transformation GCDs can run shorter than the ordinary melee clock.
-        bool shortGcd = job == 39 && Plugin.JobGauges.Get<RPRGauge>().EnshroudedTimeRemaining > 0 ||
-            job == 41 && Plugin.JobGauges.Get<VPRGauge>().AnguineTribute > 0;
+        bool shortGcd = reaperTiming && XaiverReaperPolicy.UseSingleWeave(reaperObservedCycle,
+                recentWeaponskill ? lastWeaponskill : null) ||
+            viperTiming && XaiverViperTiming.UseSingleWeave(Plugin.JobGauges.Get<VPRGauge>().AnguineTribute,
+                recentWeaponskill ? lastWeaponskill : null, viperMeasuredCycle);
         bool weave = !gcd && XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortGcd, m->AnimationLock);
         if (!gcd && !weave) return;
 
@@ -364,8 +379,15 @@ internal sealed class MeleeAutoRotation
                     Target("Snap Punch","Pouncing Coeurl"));
                 if (gcd)
                 {
-                    action = First(Target("Masterful Blitz","Celestial Revolution","Tornado Kick","Phantom Rush"),
-                        Around("Masterful Blitz","Elixir Field","Elixir Burst","Flint Strike","Rising Phoenix"));
+                    var blitz = Resolve(m, "Masterful Blitz",
+                        ["Celestial Revolution","Tornado Kick","Phantom Rush","Elixir Field","Elixir Burst","Flint Strike","Rising Phoenix"]);
+                    var blitzShape = XaiverMeleeFinisherTargets.ForBlitz(blitz.Name);
+                    if (blitz.IsValid && blitzShape != XaiverMeleeFinisherTarget.None)
+                    {
+                        var on = blitzShape == XaiverMeleeFinisherTarget.Self ? Self : enemy;
+                        if (m->GetActionStatus(ActionType.Action, blitz.Id, on) == 0)
+                            action = blitz with { Target = on };
+                    }
                     if (!action.IsValid && perfectBalance && Known("Masterful Blitz"))
                     {
                         bool HasBeast(BeastChakra kind) =>
@@ -416,35 +438,48 @@ internal sealed class MeleeAutoRotation
 
                 ActionChoice DragoonAction(string name, params string[] upgrades) =>
                     gcd ? Target(name, upgrades) : Resolve(m, name, upgrades);
-                ActionChoice DragoonFinish(string parent)
+                ActionChoice DragoonFinishMorph(string parent)
                 {
-                    // Both eligible positional rows morph to the same adjustment; the positional combo
-                    // remains the independent check for clients that expose a directly usable row.
+                    if (!Known("Drakesbane")) return default;
                     var adjusted = DragoonAction(parent, "Drakesbane");
-                    if (adjusted.Name == "Drakesbane") return adjusted;
-                    return DragoonAction("Drakesbane");
+                    return adjusted.Name == "Drakesbane" ? adjusted : default;
                 }
 
-                var nextDragoonGcd = default(ActionChoice);
-                if (area)
-                    nextDragoonGcd = First(Prev("Sonic Thrust") ? DragoonAction("Coerthan Torment") : default,
-                        Prev("Doom Spike", "Draconian Fury") ? DragoonAction("Sonic Thrust") : default,
-                        DragoonAction("Doom Spike", "Draconian Fury"));
-                if (!nextDragoonGcd.IsValid)
+                // Either positional button can prove the exact native finisher, even if Combo.Action
+                // still describes a preceding route step. Never infer Drakesbane from level alone.
+                var alreadyFinished = lastWeaponskill == "Drakesbane" &&
+                    enemy == dragoonLastWeaponskillTarget && now - lastWeaponskillAt is >= 0 and <= 4000;
+                var dragoonFinisher = alreadyFinished ? default :
+                    First(DragoonFinishMorph("Fang and Claw"), DragoonFinishMorph("Wheeling Thrust"));
+                if (!alreadyFinished && !dragoonFinisher.IsValid && Known("Drakesbane") &&
+                    XaiverDragoonPolicy.MayCheckDirectDrakesbane(
+                        m->Combo.Timer > 0,
+                        Prev("Fang and Claw") && Enabled("Fang and Claw") ||
+                            Prev("Wheeling Thrust") && Enabled("Wheeling Thrust"),
+                        lastWeaponskill, now - lastWeaponskillAt, enemy == dragoonLastWeaponskillTarget,
+                        Prev("Full Thrust","Heavens' Thrust") && Enabled("Fang and Claw"),
+                        Prev("Chaos Thrust","Chaotic Spring") && Enabled("Wheeling Thrust")))
                 {
-                    var started = Prev("True Thrust", "Raiden Thrust");
-                    nextDragoonGcd = First(
-                        Prev("Fang and Claw") ? DragoonFinish("Fang and Claw") : default,
-                        Prev("Wheeling Thrust") ? DragoonFinish("Wheeling Thrust") : default,
-                        Prev("Full Thrust", "Heavens' Thrust") ? DragoonAction("Fang and Claw") : default,
-                        Prev("Chaos Thrust", "Chaotic Spring") ? DragoonAction("Wheeling Thrust") : default,
-                        Prev("Disembowel", "Spiral Blow") ? DragoonAction("Chaos Thrust", "Chaotic Spring") : default,
-                        Prev("Vorpal Thrust", "Lance Barrage") ? DragoonAction("Full Thrust", "Heavens' Thrust") : default,
-                        started && powerRoute ? DragoonAction("Disembowel", "Spiral Blow") : default,
-                        started ? DragoonAction("Vorpal Thrust", "Lance Barrage") : default,
-                        started && !powerRoute ? DragoonAction("Disembowel", "Spiral Blow") : default,
-                        DragoonAction(firstName, "Raiden Thrust"));
+                    var direct = DragoonAction("Drakesbane");
+                    if (direct.Name == "Drakesbane" && (gcd ||
+                        m->GetActionStatus(ActionType.Action, direct.Id, enemy, false) == 0))
+                        dragoonFinisher = direct;
                 }
+
+                var started = Prev("True Thrust", "Raiden Thrust");
+                var nextDragoonGcd = First(
+                    dragoonFinisher,
+                    Prev("Full Thrust", "Heavens' Thrust") ? DragoonAction("Fang and Claw") : default,
+                    Prev("Chaos Thrust", "Chaotic Spring") ? DragoonAction("Wheeling Thrust") : default,
+                    Prev("Disembowel", "Spiral Blow") ? DragoonAction("Chaos Thrust", "Chaotic Spring") : default,
+                    Prev("Vorpal Thrust", "Lance Barrage") ? DragoonAction("Full Thrust", "Heavens' Thrust") : default,
+                    Prev("Sonic Thrust") ? DragoonAction("Coerthan Torment") : default,
+                    Prev("Doom Spike", "Draconian Fury") ? DragoonAction("Sonic Thrust") : default,
+                    started && powerRoute ? DragoonAction("Disembowel", "Spiral Blow") : default,
+                    started ? DragoonAction("Vorpal Thrust", "Lance Barrage") : default,
+                    started && !powerRoute ? DragoonAction("Disembowel", "Spiral Blow") : default,
+                    area ? DragoonAction("Doom Spike", "Draconian Fury") : default,
+                    DragoonAction(firstName, "Raiden Thrust"));
 
                 if (gcd)
                     action = nextDragoonGcd;
@@ -488,7 +523,9 @@ internal sealed class MeleeAutoRotation
                 var ninja = Plugin.JobGauges.Get<NINGauge>();
                 bool manualMudra = Remaining(496) > 0;
                 if (manualMudra) return;
-                var kassatsuRoute = area ? XaiverMudraRoute.Goka : XaiverMudraRoute.Hyosho;
+                var kassatsuRoute = actor.Level >= 76
+                    ? area ? XaiverMudraRoute.Goka : XaiverMudraRoute.Hyosho
+                    : area ? XaiverMudraRoute.Katon : XaiverMudraRoute.Raiton;
                 bool CanBeginRoute(XaiverMudraRoute route)
                 {
                     var second = XaiverMeleeLivePolicy.MudraSecond(route);
@@ -499,7 +536,14 @@ internal sealed class MeleeAutoRotation
                         Enabled(XaiverMeleeLivePolicy.MudraResult(route));
                 }
                 bool kassatsuActive = Remaining(497) > 0;
+                if (kassatsuActive) kassatsuPendingUntil = 0;
+                var kassatsuPending = now < kassatsuPendingUntil;
                 bool kassatsuRouteEnabled = CanBeginRoute(kassatsuRoute);
+                var kassatsuCanAutoStart = kassatsuRouteEnabled && Enabled("Kassatsu");
+                var kassatsu = !kassatsuActive && !kassatsuPending && kassatsuCanAutoStart &&
+                    distance <= XaiverNinjaTenChiJin.MaxTargetDistance ? Around("Kassatsu") : default;
+                var holdTcjForKassatsu = XaiverNinjaTenChiJin.HoldForKassatsu(
+                    kassatsuCanAutoStart, kassatsu.IsValid, kassatsuPending, kassatsuActive, CooldownLeft("Kassatsu"));
                 var shadowWalker = Remaining(3848);
                 if (suitonBurstTarget != 0)
                 {
@@ -526,7 +570,7 @@ internal sealed class MeleeAutoRotation
                 var useTcjArea = area && distance <= XaiverNinjaTenChiJin.DotonDistance &&
                     Remaining(XaiverNinjaTenChiJin.DotonStatus) <= 0 && CanTenChiJinRoute(true);
                 selectedTcjArea = useTcjArea;
-                var startTcj = weave && (useTcjArea || CanTenChiJinRoute(false)) &&
+                var startTcj = weave && !holdTcjForKassatsu && (useTcjArea || CanTenChiJinRoute(false)) &&
                     XaiverNinjaTenChiJin.CanStart(actor.Level, manualMudra, kassatsuActive, area,
                         trick.IsValid && (CanBeginRoute(XaiverMudraRoute.Suiton) || shadowWalker > 0),
                         distance, ninjaBurst, trickLeft)
@@ -535,25 +579,26 @@ internal sealed class MeleeAutoRotation
                     Remaining(XaiverNinjaTenChiJin.FinishStatus) > 0
                     ? Target("Ten Chi Jin","Tenri Jindo") : default;
                 if (finishTcj.Name != "Tenri Jindo") finishTcj = default;
-                if (!near)
+                if (!near && (!gcd || distance > XaiverNinjaTenChiJin.MaxTargetDistance))
                 {
-                    action = First(finishTcj, startTcj);
+                    action = First(finishTcj, kassatsu, startTcj);
                     break;
                 }
                 if (gcd)
                 {
-                    action = setupSuiton || kassatsuActive && kassatsuRouteEnabled ? default :
+                    action = !near || setupSuiton || kassatsuActive && kassatsuRouteEnabled ? default :
                         First(Target("Fleeting Raiju"), Target("Phantom Kamaitachi"));
                     var route = kassatsuActive && kassatsuRouteEnabled ? kassatsuRoute :
                         setupSuiton ? XaiverMudraRoute.Suiton :
                         !Known("Chi") ? XaiverMudraRoute.Fuma : area ? XaiverMudraRoute.Katon : XaiverMudraRoute.Raiton;
-                    bool powered = route is XaiverMudraRoute.Goka or XaiverMudraRoute.Hyosho;
+                    bool powered = kassatsuActive && route == kassatsuRoute && kassatsuRouteEnabled;
                     var starter = XaiverMeleeLivePolicy.MudraStarter(route);
                     var input = MudraInput(starter);
                     var jutsu = Resolve(m, "Ninjutsu", []);
                     bool holdMudraForStrike = XaiverMeleeLivePolicy.HoldNinjaMudraForStrike(
                         trick.IsValid, suitonBurstTarget == 0 || suitonBurstTarget == enemy, shadowWalker, trickRecastActive);
-                    if (!action.IsValid && !holdMudraForStrike && (!kassatsuActive || powered || actor.Level < 76) &&
+                    var holdPlainMudraForKassatsu = kassatsuPending || (!setupSuiton && kassatsu.IsValid);
+                    if (!action.IsValid && !holdMudraForStrike && !holdPlainMudraForKassatsu && (!kassatsuActive || powered) &&
                         CanBeginRoute(route) && jutsu.IsValid && input.IsValid &&
                         (powered || (rows.TryGetValue(starter, out var root) && m->GetCurrentCharges(root) != 0)) &&
                         m->GetActionStatus(ActionType.Action, input.Id, Self, false) == 0 && Submit(m, input, 480))
@@ -564,7 +609,7 @@ internal sealed class MeleeAutoRotation
                         mudraTarget = enemy;
                         return;
                     }
-                    if (!action.IsValid)
+                    if (!action.IsValid && near)
                         action = area && Known("Death Blossom")
                             ? Prev("Death Blossom") && Known("Hakke Mujinsatsu") ? Around("Hakke Mujinsatsu") : Around("Death Blossom")
                             : Prev("Gust Slash") && Known("Aeolian Edge")
@@ -589,8 +634,7 @@ internal sealed class MeleeAutoRotation
                     action = First(canLead ? dokumori : default, trickReady,
                         finishTcj, meisui,
                         XaiverMeleeLivePolicy.CanGainNinkiFromMug(ninja.Ninki) ? dokumori : ninkiSpend,
-                        startTcj,
-                        !kassatsuActive && kassatsuRouteEnabled ? Around("Kassatsu") : default,
+                        kassatsu, startTcj,
                         Target("Assassinate","Dream Within a Dream"), ninkiSpend);
                 }
                 break;
@@ -605,9 +649,16 @@ internal sealed class MeleeAutoRotation
                 if (gcd)
                 {
                     var ogi = Target("Ogi Namikiri","Kaeshi: Namikiri");
-                    action = First(Target("Tsubame-gaeshi","Kaeshi: Setsugekka","Tendo Kaeshi Setsugekka"),
-                        Around("Tsubame-gaeshi","Kaeshi: Goken","Tendo Kaeshi Goken"),
-                        ogi.Name == "Kaeshi: Namikiri" ? ogi : default);
+                    var kaeshi = Resolve(m, "Tsubame-gaeshi",
+                        ["Kaeshi: Setsugekka","Tendo Kaeshi Setsugekka","Kaeshi: Goken","Tendo Kaeshi Goken"]);
+                    var kaeshiShape = XaiverMeleeFinisherTargets.ForKaeshi(kaeshi.Name);
+                    if (kaeshi.IsValid && kaeshiShape != XaiverMeleeFinisherTarget.None)
+                    {
+                        var on = kaeshiShape == XaiverMeleeFinisherTarget.Self ? Self : enemy;
+                        if (m->GetActionStatus(ActionType.Action, kaeshi.Id, on) == 0)
+                            action = kaeshi with { Target = on };
+                    }
+                    if (!action.IsValid && ogi.Name == "Kaeshi: Namikiri") action = ogi;
                     var sen = (sam.HasGetsu ? 1 : 0) + (sam.HasKa ? 1 : 0) + (sam.HasSetsu ? 1 : 0);
                     if (!action.IsValid && XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(sen, area, Remaining(1228,true),
                             Enabled("Jinpu") || (Enabled("Meikyo Shisui") && Enabled("Gekko")) ? fugetsu : null,
@@ -653,69 +704,131 @@ internal sealed class MeleeAutoRotation
                 }
                 break;
 
-            case 39: // Reaper: own Death's Design and observed Soul/Shroud states.
+            case 39: // Reaper: follow true native transformations and retain pending GCD finishers.
                 var reaper = Plugin.JobGauges.Get<RPRGauge>();
-                var design = Remaining(2586, true);
+                var design = Remaining(XaiverReaperPolicy.DeathsDesign, true);
                 var designCanRefresh = Enabled("Shadow of Death") || (area && Enabled("Whorl of Death"));
-                var hasSoulFinisher = Remaining(2587) > 0 || Remaining(3858) > 0;
+                var soulReaver = Remaining(XaiverReaperPolicy.SoulReaver) > 0;
+                var executioner = Remaining(XaiverReaperPolicy.Executioner) > 0;
+                var hasSoulFinisher = soulReaver || executioner;
+                var enshroudSeconds = Math.Max(reaper.EnshroudedTimeRemaining / 1000f, Remaining(XaiverReaperPolicy.Enshrouded));
+                var enshrouded = enshroudSeconds > 0;
+                var idealHost = Remaining(XaiverReaperPolicy.IdealHost);
+                var occulta = Remaining(XaiverReaperPolicy.PerfectioOcculta) > 0;
+                var parata = Remaining(XaiverReaperPolicy.PerfectioParata);
+                var sacrifice = Remaining(XaiverReaperPolicy.ImmortalSacrifice) > 0;
+                var bloodsown = Remaining(XaiverReaperPolicy.BloodsownCircle) > 0;
+                ActionChoice Morph(string root, string expected)
+                {
+                    var candidate = Target(root, expected);
+                    return candidate.Name == expected ? candidate : default;
+                }
+                bool ReaperFamilyEnabled(string root, string alternative) =>
+                    Enabled(root) && Enabled(alternative);
+                var perfectioEnabled = ReaperFamilyEnabled("Communio", "Perfectio");
+                var pendingPerfectio = perfectioEnabled && parata > 0;
+                var pendingOcculta = perfectioEnabled && occulta;
+
                 if (gcd)
                 {
-                    if (reaper.EnshroudedTimeRemaining > 0)
+                    var refresh = near ? First(Area("Whorl of Death"), Target("Shadow of Death")) : default;
+                    if (enshrouded)
                     {
-                        if (reaper.LemureShroud == 1 && Enabled("Communio"))
+                        // A buff can appear a frame before the native gauge; don't start a non-shroud GCD.
+                        if (reaper.LemureShroud == 0) return;
+                        if (reaper.LemureShroud == 1)
                         {
                             action = Target("Communio");
-                            if (!action.IsValid) return; // Don't trade the enabled finisher for another Reaping.
+                            if (action.IsValid) break;
+                            if (XaiverReaperPolicy.PreserveLastLemure(Enabled("Communio"), enshroudSeconds))
+                            {
+                                // Refreshing Design is legal in Enshroud and does not spend Lemure Shroud.
+                                if (design <= 2.5f && refresh.IsValid) { action = refresh; break; }
+                                return;
+                            }
                         }
-                        else
-                            action = First(area ? Target("Guillotine","Grim Reaping") : default,
-                                Remaining(2591) > 0 ? Target("Gallows","Cross Reaping") : default,
-                                Target("Gibbet","Void Reaping"), Target("Gallows","Cross Reaping"));
-                    }
-                    else
-                    {
-                        if (hasSoulFinisher)
+                        if (design <= 1.5f && refresh.IsValid && reaper.LemureShroud > 1)
                         {
-                            action = First(area ? Target("Guillotine","Executioner's Guillotine") : default,
-                                Remaining(2589) > 0 ? Target("Gallows","Executioner's Gallows") : default,
-                                Target("Gibbet","Executioner's Gibbet"), Target("Gallows","Executioner's Gallows"));
-                            if (!action.IsValid) return; // Other weaponskills erase the outstanding stack.
+                            action = refresh;
+                            break;
                         }
-                        if (!action.IsValid && design < (reaper.Shroud >= 50 || Remaining(3905) > 0
-                                ? XaiverMeleeLivePolicy.ReaperDesignFloorSeconds : 6f))
-                            action = First(Area("Whorl of Death"), Target("Shadow of Death"));
-                        if (!action.IsValid)
-                            action = First(Target("Perfectio"), Target("Plentiful Harvest"));
-                        if (!action.IsValid && reaper.Soul <= 50)
-                            action = First(Area("Soul Scythe"), Target("Soul Slice"));
-                        if (!action.IsValid)
-                            action = area && Known("Spinning Scythe")
-                                ? Prev("Spinning Scythe") && Known("Nightmare Scythe") ? Around("Nightmare Scythe") : Around("Spinning Scythe")
-                                : Prev("Waxing Slice") && Known("Infernal Slice") ? Target("Infernal Slice") :
-                                  Prev("Slice") && Known("Waxing Slice") ? Target("Waxing Slice") : Target(firstName);
+                        var cross = near ? Morph("Gallows", "Cross Reaping") : default;
+                        var voidReap = near ? Morph("Gibbet", "Void Reaping") : default;
+                        action = First(area && near ? Morph("Guillotine", "Grim Reaping") : default,
+                            Remaining(XaiverReaperPolicy.EnhancedCrossReaping) > 0 ? cross : default,
+                            Remaining(XaiverReaperPolicy.EnhancedVoidReaping) > 0 ? voidReap : default,
+                            voidReap, cross);
+                        if (!action.IsValid) return;
+                        break;
                     }
+
+                    if (hasSoulFinisher)
+                    {
+                        var gibbet = executioner ? "Executioner's Gibbet" : "Gibbet";
+                        var gallows = executioner ? "Executioner's Gallows" : "Gallows";
+                        var guillotine = executioner ? "Executioner's Guillotine" : "Guillotine";
+                        action = First(area && near ? Morph("Guillotine", guillotine) : default,
+                            near && Remaining(XaiverReaperPolicy.EnhancedGallows) > 0 ? Morph("Gallows", gallows) : default,
+                            near && Remaining(XaiverReaperPolicy.EnhancedGibbet) > 0 ? Morph("Gibbet", gibbet) : default,
+                            near ? Morph("Gibbet", gibbet) : default, near ? Morph("Gallows", gallows) : default);
+                        if (action.IsValid) break;
+                        // If a committed button is temporarily unavailable wait for the native gate,
+                        // but do not halt the whole rotation for 30 seconds when every route is disabled.
+                        if (ReaperFamilyEnabled("Gibbet", gibbet) || ReaperFamilyEnabled("Gallows", gallows) ||
+                            (area && ReaperFamilyEnabled("Guillotine", guillotine))) return;
+                    }
+
+                    var perfectio = !hasSoulFinisher && pendingPerfectio ? Morph("Communio", "Perfectio") : default;
+                    var harvest = !hasSoulFinisher && distance <= 15 &&
+                        XaiverReaperPolicy.MayHarvest(sacrifice, bloodsown, idealHost > 0, pendingOcculta, pendingPerfectio)
+                        ? Target("Plentiful Harvest") : default;
+                    action = First(XaiverReaperPolicy.IsExpiring(parata) ? perfectio : default,
+                        design < (reaper.Shroud >= 50 || idealHost > 0 ? XaiverMeleeLivePolicy.ReaperDesignFloorSeconds : 6f)
+                            ? refresh : default, perfectio, harvest);
+                    if (!action.IsValid && near && reaper.Soul <= 50)
+                        action = First(Area("Soul Scythe"), Target("Soul Slice"));
+                    if (!action.IsValid && near)
+                        action = area && Known("Spinning Scythe")
+                            ? Prev("Spinning Scythe") && Known("Nightmare Scythe") ? Around("Nightmare Scythe") : Around("Spinning Scythe")
+                            : Prev("Waxing Slice") && Known("Infernal Slice") ? Target("Infernal Slice") :
+                              Prev("Slice") && Known("Waxing Slice") ? Target("Waxing Slice") : Target(firstName);
                 }
                 else
                 {
+                    if (enshrouded)
+                    {
+                        var voidSpender = near && reaper.VoidShroud >= 2 ? First(
+                            area ? Morph("Grim Swathe", "Lemure's Scythe") : default,
+                            Morph("Blood Stalk", "Lemure's Slice")) : default;
+                        var sacrificium = Remaining(XaiverReaperPolicy.Oblatio) > 0 ? Morph("Gluttony", "Sacrificium") : default;
+                        action = reaper.LemureShroud == 1 ? First(voidSpender, sacrificium) : First(sacrificium, voidSpender);
+                        if (action.IsValid || !near) break;
+                    }
+                    if (!near) break;
                     bool HasBuilderCharge(string name) => Enabled(name) && rows.TryGetValue(name, out var id) &&
                         m->GetCurrentCharges(id) > 0;
                     bool openerBuilder = lastWeaponskill is "Shadow of Death" or "Whorl of Death";
                     var arcane = XaiverMeleeLivePolicy.CanUseReaperArcaneCircle(design, designCanRefresh, openerBuilder,
                         reaper.Soul, HasBuilderCharge("Soul Slice") || (area && HasBuilderCharge("Soul Scythe")))
                         ? Around("Arcane Circle") : default;
-                    var soulFiller = XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(reaper.Soul,
-                        CooldownLeft("Gluttony"), Enabled("Gluttony"))
+                    var holdForHarvest = XaiverReaperPolicy.HoldForHarvest(Enabled("Plentiful Harvest") && !pendingOcculta && !pendingPerfectio,
+                        sacrifice, bloodsown, idealHost > 0);
+                    var canReap = ReaperFamilyEnabled("Gibbet", "Void Reaping") || ReaperFamilyEnabled("Gallows", "Cross Reaping") ||
+                        (area && ReaperFamilyEnabled("Guillotine", "Grim Reaping"));
+                    var canStartSoul = Enabled("Gibbet") || Enabled("Gallows") || (area && Enabled("Guillotine"));
+                    var canStartGluttony = actor.Level < 96 ? canStartSoul :
+                        ReaperFamilyEnabled("Gibbet", "Executioner's Gibbet") || ReaperFamilyEnabled("Gallows", "Executioner's Gallows") ||
+                        (area && ReaperFamilyEnabled("Guillotine", "Executioner's Guillotine"));
+                    var soulFiller = canStartSoul && XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(reaper.Soul,
+                        CooldownLeft("Gluttony"), Enabled("Gluttony") && canStartGluttony)
                         ? First(area ? Target("Grim Swathe") : default,
-                            Target("Blood Stalk","Unveiled Gibbet","Unveiled Gallows")) : default;
-                    action = First(reaper.EnshroudedTimeRemaining > 0 ? Target("Sacrificium") : default,
-                        reaper.VoidShroud >= 2 ? First(area ? Target("Grim Swathe","Lemure's Scythe") : default,
-                            Target("Blood Stalk","Lemure's Slice")) : default,
-                        arcane,
-                        reaper.EnshroudedTimeRemaining == 0 && XaiverMeleeLivePolicy.CanStartReaperEnshroud(reaper.Shroud,
-                            Remaining(3905), CooldownLeft("Arcane Circle"), Remaining(2599), designCanRefresh ? design : null,
-                            hasSoulFinisher, Enabled("Perfectio") && Remaining(3860) > 0) ? Around("Enshroud") : default,
-                        reaper.Soul >= 50 && reaper.EnshroudedTimeRemaining == 0 && !hasSoulFinisher
-                            ? First(Target("Gluttony"), soulFiller) : default);
+                            Target("Blood Stalk", "Unveiled Gibbet", "Unveiled Gallows")) : default;
+                    action = First(arcane,
+                        !enshrouded && canReap && !holdForHarvest && XaiverMeleeLivePolicy.CanStartReaperEnshroud(reaper.Shroud,
+                            idealHost, CooldownLeft("Arcane Circle"), Remaining(XaiverReaperPolicy.ArcaneCircle), designCanRefresh ? design : null,
+                            hasSoulFinisher, pendingPerfectio) ? Around("Enshroud") : default,
+                        !enshrouded && reaper.Soul >= 50 && !hasSoulFinisher && !pendingPerfectio && !(holdForHarvest && !bloodsown)
+                            ? First(canStartGluttony ? Target("Gluttony") : default, soulFiller) : default);
                 }
                 break;
 
@@ -738,15 +851,18 @@ internal sealed class MeleeAutoRotation
                     {
                         var expected = XaiverMeleeLivePolicy.ViperTributeAction(actor.Level, viper.AnguineTribute);
                         if (expected is null) return;
-                        if (expected == "Ouroboros")
-                            action = Target("Reawaken", expected);
-                        else
+                        if (!rows.TryGetValue(expected, out var expectedId)) return;
+                        var roots = XaiverViperTiming.GenerationRoots(expected);
+                        ActionChoice ConfirmGeneration(string? root)
                         {
-                            var roots = new[] { "Steel Fangs","Reaving Fangs","Hunter's Coil","Swiftskin's Coil",
-                                "Steel Maw","Reaving Maw","Hunter's Den","Swiftskin's Den" };
-                            action = roots.Select(root => Target(root, expected))
-                                .FirstOrDefault(candidate => candidate.IsValid && candidate.Name == expected);
+                            if (root is null || !rows.TryGetValue(root, out var row) ||
+                                m->GetAdjustedActionId(row) != expectedId ||
+                                !Plugin.AllowsSkill(row, expectedId) ||
+                                m->GetActionStatus(ActionType.Action, expectedId, enemy) != 0) return default;
+                            return new(expectedId, enemy, expected);
                         }
+                        action = ConfirmGeneration(roots.Primary);
+                        if (!action.IsValid) action = ConfirmGeneration(roots.Alternate);
                         if (action.Name != expected) return;
                     }
                     var dread = viper.DreadCombo;
@@ -841,7 +957,8 @@ internal sealed class MeleeAutoRotation
         float actionLock = action.Name is "Jump" or "High Jump" ? 0.85f : 0.65f;
         if (action.IsValid && (!weave || XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortGcd,
                 m->AnimationLock, actionLock)) &&
-            Submit(m, action, weave ? XaiverWeaveBudget.RetryMilliseconds : 600))
+            Submit(m, action, viperTiming ? XaiverViperTiming.AfterAcceptedMilliseconds :
+                weave ? XaiverWeaveBudget.RetryMilliseconds : 600))
         {
             if (weave) weavesUsed++;
             else if (gcd) weavesUsed = 0;
@@ -850,7 +967,10 @@ internal sealed class MeleeAutoRotation
                 lastWeaponskill = action.Name;
                 lastWeaponskillId = action.Id;
                 lastWeaponskillAt = now;
+                if (job == 22) dragoonLastWeaponskillTarget = action.Target;
             }
+            if (job == 30 && action.Name == "Kassatsu")
+                kassatsuPendingUntil = now + 1100;
             if (job == 30 && action.Id == XaiverNinjaTenChiJin.ActionRow)
             {
                 tcjTarget = enemy;

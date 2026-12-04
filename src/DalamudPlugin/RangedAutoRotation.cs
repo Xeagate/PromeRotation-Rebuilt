@@ -11,6 +11,7 @@ internal sealed class RangedAutoRotation
     private long nextAttempt;
     private int weavesUsed;
     private float lastRemaining;
+    private bool acceptedShortDanceCycle;
     public string Status { get; private set; } = "關閉";
 
     public bool Start(uint job)
@@ -23,6 +24,7 @@ internal sealed class RangedAutoRotation
         nextAttempt = 0;
         weavesUsed = 0;
         lastRemaining = 0;
+        acceptedShortDanceCycle = false;
         Status = "已啟動遠敏自動循環（預覽）。";
         return true;
     }
@@ -46,7 +48,8 @@ internal sealed class RangedAutoRotation
         if (policy.GcdAction is { } gcd && Submit(m, gcd)) return;
         if (!policy.GcdWindow && policy.OffGcdAction is { } weave &&
             XaiverWeaveBudget.CanWeave(weavesUsed, policy.GcdRemaining,
-                shortGcd: policy.ShortGcd, animationLock: m->AnimationLock) && Submit(m, weave, weave: true))
+                shortGcd: policy.ShortGcd || acceptedShortDanceCycle,
+                animationLock: m->AnimationLock) && Submit(m, weave, weave: true))
             weavesUsed++;
     }
 
@@ -57,7 +60,11 @@ internal sealed class RangedAutoRotation
             !manager->UseAction(ActionType.Action, action.Row, action.Target))
             return false;
         nextAttempt = Environment.TickCount64 + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
-        if (!weave) weavesUsed = 0;
+        if (!weave)
+        {
+            weavesUsed = 0;
+            acceptedShortDanceCycle = XaiverRangedAutoPolicy.IsDancerShortDanceCycle(action.Row);
+        }
         Plugin.Trace.Accepted(action.Row, action.Name, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";
         return true;

@@ -1,0 +1,25 @@
+namespace PromeRotation.Rebuilt.Engine;
+
+/// <summary>Lower scheduling overhead without relaxing any native action gate.</summary>
+public static class XaiverViperTiming
+{
+    public const int CandidatePollMilliseconds = 25;
+    public const int AfterAcceptedMilliseconds = 90;
+
+    public static bool UseSingleWeave(int tribute, string? recentWeaponskill, float? measuredSpecialCycle) =>
+        tribute > 0 ||
+        recentWeaponskill is "First Generation" or "Second Generation" or "Third Generation" or "Fourth Generation" ||
+        measuredSpecialCycle is float cycle && float.IsFinite(cycle) && cycle > 0 && XaiverWeaveBudget.IsShortCycle(cycle);
+
+    // Parents confirmed by the official Viper guide. When Reawakened, AoE
+    // and single-target parent buttons both lead to the same targeted action.
+    public static (string? Primary, string? Alternate) GenerationRoots(string expected) => expected switch
+    {
+        "First Generation" => ("Steel Fangs", "Steel Maw"),
+        "Second Generation" => ("Reaving Fangs", "Reaving Maw"),
+        "Third Generation" => ("Hunter's Coil", "Hunter's Den"),
+        "Fourth Generation" => ("Swiftskin's Coil", "Swiftskin's Den"),
+        "Ouroboros" => ("Reawaken", null),
+        _ => (null, null),
+    };
+}

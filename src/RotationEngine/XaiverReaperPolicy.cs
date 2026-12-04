@@ -1,0 +1,38 @@
+namespace PromeRotation.Rebuilt.Engine;
+
+public static class XaiverReaperPolicy
+{
+    public const uint DeathsDesign = 2586;
+    public const uint SoulReaver = 2587;
+    public const uint EnhancedGibbet = 2588;
+    public const uint EnhancedGallows = 2589;
+    public const uint EnhancedVoidReaping = 2590;
+    public const uint EnhancedCrossReaping = 2591;
+    public const uint ImmortalSacrifice = 2592;
+    public const uint Enshrouded = 2593;
+    public const uint ArcaneCircle = 2599;
+    public const uint BloodsownCircle = 2601;
+    public const uint Oblatio = 3857;
+    public const uint Executioner = 3858;
+    public const uint PerfectioOcculta = 3859;
+    public const uint PerfectioParata = 3860;
+    public const uint IdealHost = 3905;
+
+    public static bool IsReaping(string? action) => action is "Void Reaping" or "Cross Reaping" or "Grim Reaping";
+
+    public static bool UseSingleWeave(float observedCycle, string? latestWeaponskill) =>
+        observedCycle is > 0 and <= 2.05f ||
+        !float.IsFinite(observedCycle) && IsReaping(latestWeaponskill);
+
+    public static bool MayHarvest(bool sacrifice, bool bloodsown, bool idealHost, bool occulta, bool parata) =>
+        sacrifice && !bloodsown && !idealHost && !occulta && !parata;
+
+    // A confirmed last-stack Communio is valuable, but an impossible cast must not freeze the player.
+    public static bool PreserveLastLemure(bool communioEnabled, float enshroudSeconds) =>
+        communioEnabled && enshroudSeconds > 1.6f;
+
+    public static bool IsExpiring(float seconds) => seconds is > 0 and <= 3;
+
+    public static bool HoldForHarvest(bool harvestEnabled, bool sacrifice, bool bloodsown, bool idealHost) =>
+        harvestEnabled && (sacrifice || bloodsown) && !idealHost;
+}

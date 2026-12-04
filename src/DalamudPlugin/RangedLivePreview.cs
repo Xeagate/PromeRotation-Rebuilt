@@ -130,7 +130,7 @@ internal sealed class RangedLivePreview
         var (gcd, weave, remaining, shortGcd) = GetWindow(manager, actions, "Heavy Shot", "Burst Shot");
         GcdWindow = gcd;
         GcdRemaining = remaining;
-        ShortGcd = shortGcd;
+        ShortGcd = shortGcd || XaiverRangedAutoPolicy.IsBardFullPaeonCycle(gauge.Song.ToString(), seconds, gauge.Repertoire);
         var chargedRow = Resolve(manager, actions, "Bloodletter", "Heartbreak Shot");
         var maxCharges = chargedRow != 0 ? ActionManager.GetMaxCharges(chargedRow, level) : 0;
         var atChargeCap = maxCharges > 0 && manager->GetCurrentCharges(chargedRow) >= maxCharges;

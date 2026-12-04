@@ -26,6 +26,15 @@ internal static class XaiverNinjaTenChiJinTests
             Tcj.Next(2259, 2261, 2263, true, 0) != 0)
             throw new Exception("Only follow the native single-target or AoE stage; unchanged slots must not cause a duplicate send.");
 
+        if (!Tcj.HoldForKassatsu(true, true, false, false, null) ||
+            !Tcj.HoldForKassatsu(true, false, true, false, 60) ||
+            !Tcj.HoldForKassatsu(false, false, false, true, 59) ||
+            !Tcj.HoldForKassatsu(true, false, false, false, 2.5f) ||
+            Tcj.HoldForKassatsu(true, false, false, false, 2.51f) ||
+            Tcj.HoldForKassatsu(false, false, false, false, 1) ||
+            Tcj.HoldForKassatsu(true, false, false, false, 59))
+            throw new Exception("Choose Kassatsu first, confirm its proc, complete its Ninjutsu, and don't hold TCJ for a disabled or far cooldown.");
+
         if (!Tcj.CanStart(100, false, false, false, true, 16, 9, 45) ||
             !Tcj.CanStart(70, false, false, true, true, 3, 0, null) ||
             Tcj.CanStart(69, false, false, true, true, 3, 0, null) ||

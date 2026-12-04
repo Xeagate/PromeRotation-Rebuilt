@@ -15,6 +15,16 @@ internal static class XaiverMeleeRotationTests
         var dragoon = monk with { Job = XaiverMeleeJob.Dragoon, PrimaryResource = 0 };
         Check(dragoon, XaiverMeleeIntent.AreaCombo, XaiverMeleeIntent.BattleLitany);
         Check(dragoon with { LifeOfTheDragon = true }, XaiverMeleeIntent.AreaCombo, XaiverMeleeIntent.Stardiver);
+        if (!XaiverDragoonPolicy.MayCheckDirectDrakesbane(true, true, null, 0, false, false, false) ||
+            !XaiverDragoonPolicy.MayCheckDirectDrakesbane(true, false, "Fang and Claw", 2500, true, true, false) ||
+            !XaiverDragoonPolicy.MayCheckDirectDrakesbane(true, false, "Wheeling Thrust", 4000, true, false, true) ||
+            XaiverDragoonPolicy.MayCheckDirectDrakesbane(true, false, "Wheeling Thrust", 2500, true, true, false) ||
+            XaiverDragoonPolicy.MayCheckDirectDrakesbane(true, false, "Fang and Claw", 4001, true, true, false) ||
+            XaiverDragoonPolicy.MayCheckDirectDrakesbane(true, false, "Fang and Claw", 2500, false, true, false) ||
+            XaiverDragoonPolicy.MayCheckDirectDrakesbane(false, true, "Fang and Claw", 1000, true, true, false) ||
+            XaiverDragoonPolicy.MayCheckDirectDrakesbane(true, false, "Drakesbane", 1000, true, true, false))
+            throw new Exception("DRG direct Drakesbane needs native combo or a fresh, compatible accepted positional.");
+
 
         var ninja = monk with { Job = XaiverMeleeJob.Ninja, PrimaryResource = 50 };
         Check(ninja, XaiverMeleeIntent.Ninjutsu, XaiverMeleeIntent.Bunshin);

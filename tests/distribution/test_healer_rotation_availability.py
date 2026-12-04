@@ -72,3 +72,14 @@ class HealerRotationAvailabilityTests(unittest.TestCase):
         self.assertIn('OwnLiveStatus(SacredSightStatus) ? Enemy("Glare IV")', SOURCE)
         self.assertIn('Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III")', SOURCE)
         self.assertNotIn('"Glare","Glare III","Glare IV"))', SOURCE)
+
+    def test_sage_held_eukrasia_can_use_only_non_morph_damage_fallbacks(self):
+        section = SOURCE.split('Spell ChooseSageDamage()', 1)[1].split('Spell ChooseSageDot(bool armed)', 1)[0]
+        self.assertIn('distance <= 6 ? Enemy("Phlegma","Phlegma II","Phlegma III")', section)
+        self.assertIn('sage.Addersting > 0 ? Enemy("Toxikon","Toxikon II")', section)
+        start = section.index('if (sage.Eukrasia)')
+        end = section.index('if (now < sageEukrasiaPendingUntil)', start)
+        held = section[start:end]
+        self.assertIn('now < sageEukrasiaPendingUntil ? ChooseSageDot(true) : default, phlegma, toxikon', held)
+        self.assertNotIn('Enemy("Dosis"', held)
+        self.assertNotIn('TouchEnemy(', held)

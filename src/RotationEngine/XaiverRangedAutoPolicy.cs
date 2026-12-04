@@ -16,6 +16,16 @@ public static class XaiverRangedAutoPolicy
         ("Standard Step", 16003, "Standard Finish") or ("Standard Step", 16192, "Double Standard Finish") or
         ("Technical Step", 16004, "Technical Finish") or ("Technical Step", 16196 or 33218, "Quadruple Technical Finish");
 
+    // These verified weapon skills impose a 1 / 1.5s shared cycle, rather than the
+    // nominal Cascade cycle. Keep one slot even if the sampled lookup reports normal recast.
+    public static bool IsDancerShortDanceCycle(uint acceptedActionRow) => acceptedActionRow is
+        15997 or 15998 or 15999 or 16000 or 16001 or 16002 or 16003 or 16004 or 16192 or 16196 or 33218;
+
+    // Four stacks in Army's Paeon can leave only a safe single weave even when a
+    // normally geared 2.50s set is still just above the generic 2.05s threshold.
+    public static bool IsBardFullPaeonCycle(string song, double remaining, int repertoire) =>
+        song == "ArmysPaeon" && double.IsFinite(remaining) && remaining > 0 && repertoire == 4;
+
     public static bool TargetInDanceFinishRange(float distanceToHitbox) =>
         float.IsFinite(distanceToHitbox) && distanceToHitbox <= 15;
 

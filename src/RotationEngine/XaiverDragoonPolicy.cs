@@ -21,6 +21,14 @@ public static class XaiverDragoonPolicy
         return surgeSeconds <= 4 * gcd + .5f || hasDot && ownDotSeconds <= 2 * gcd + .5f;
     }
 
+    public static bool MayCheckDirectDrakesbane(bool hasLiveCombo, bool nativePreviousPositional,
+        string? lastAcceptedGcd, long elapsedMilliseconds, bool sameTarget, bool comboStillShowsDamageRoute,
+        bool comboStillShowsBuffRoute) =>
+        hasLiveCombo && (nativePreviousPositional ||
+            sameTarget && elapsedMilliseconds is >= 0 and <= 4000 &&
+            (lastAcceptedGcd == "Fang and Claw" && comboStillShowsDamageRoute ||
+                lastAcceptedGcd == "Wheeling Thrust" && comboStillShowsBuffRoute));
+
     public static bool MayUseLifeSurge(string? nextWeaponskill, int level, bool alreadyActive) =>
         !alreadyActive && (nextWeaponskill is ("Full Thrust" or "Heavens' Thrust" or "Drakesbane" or "Coerthan Torment") ||
             level < 26 && nextWeaponskill == "Disembowel");

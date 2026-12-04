@@ -25,6 +25,27 @@ internal static class XaiverRangedAutoPolicyTests
             XaiverRangedAutoPolicy.TargetInDanceFinishRange(float.NaN) ||
             XaiverRangedAutoPolicy.TargetInDanceFinishRange(float.NegativeInfinity))
             throw new Exception("Dance finish needs a valid hitbox distance; being inside the hitbox still counts.");
+        if (!XaiverRangedAutoPolicy.IsBardFullPaeonCycle("ArmysPaeon", 26, 4) ||
+            XaiverRangedAutoPolicy.IsBardFullPaeonCycle("ArmysPaeon", 0, 4) ||
+            XaiverRangedAutoPolicy.IsBardFullPaeonCycle("ArmysPaeon", 26, 3) ||
+            XaiverRangedAutoPolicy.IsBardFullPaeonCycle("MagesBallad", 26, 4))
+            throw new Exception("Only observed full Army's Paeon stacks require the Bard short weave override.");
+        if (!XaiverRangedAutoPolicy.IsDancerShortDanceCycle(15998) ||
+            !XaiverRangedAutoPolicy.IsDancerShortDanceCycle(15999) ||
+            !XaiverRangedAutoPolicy.IsDancerShortDanceCycle(16192) ||
+            !XaiverRangedAutoPolicy.IsDancerShortDanceCycle(16196) ||
+            !XaiverRangedAutoPolicy.IsDancerShortDanceCycle(33218) ||
+            XaiverRangedAutoPolicy.IsDancerShortDanceCycle(15989) ||
+            XaiverRangedAutoPolicy.IsDancerShortDanceCycle(0))
+            throw new Exception("Dancer short-cycle tracking must follow only verified accepted dance rows.");
+        var dancerOneSlot = XaiverRangedAutoPolicy.IsDancerShortDanceCycle(16196);
+        var paeonOneSlot = XaiverRangedAutoPolicy.IsBardFullPaeonCycle("ArmysPaeon", 26, 4);
+        if (XaiverWeaveBudget.IsShortCycle(2.10f) ||
+            !XaiverWeaveBudget.CanWeave(0, 1.10f, dancerOneSlot) ||
+            XaiverWeaveBudget.CanWeave(1, 1.10f, dancerOneSlot) ||
+            XaiverWeaveBudget.CanWeave(1, 1.10f, paeonOneSlot) ||
+            !XaiverWeaveBudget.CanWeave(1, 1.10f, false))
+            throw new Exception("Observed short cycles must close the second slot without removing the first or normal cycles.");
         var all = new HashSet<XaiverBardAction> { XaiverBardAction.WanderersMinuet, XaiverBardAction.MagesBallad, XaiverBardAction.ArmysPaeon };
         if (XaiverRangedAutoPolicy.NextSong("WanderersMinuetLastPlayed", all) != XaiverBardAction.MagesBallad ||
             XaiverRangedAutoPolicy.NextSong("MagesBallad", all) != XaiverBardAction.ArmysPaeon ||

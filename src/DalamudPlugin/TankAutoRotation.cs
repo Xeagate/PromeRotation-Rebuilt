@@ -270,8 +270,8 @@ internal sealed class TankAutoRotation
                 if (weave && canBeginWarriorBurst && GetReady(m, Self, "Infuriate", true, []) is { IsValid: true } infuriate)
                 {
                     var max = ActionManager.GetMaxCharges(infuriate.Id, actor.Level);
-                    var charges = m->GetCurrentCharges(infuriate.Id);
-                    if (XaiverTankBurstPreparation.MaySpendInfuriate(gauge, (int)charges, max,
+                    var charges = ReadyChargeCount(m, infuriate);
+                    if (XaiverTankBurstPreparation.MaySpendInfuriate(gauge, charges, max,
                         Own(1897), free, Own(86), tempest > 0) && TryOffGcd(m, infuriate)) return;
                 }
                 // Primal Rend is a movement action and remains manual. Only accept its verified non-movement follow-up.
@@ -353,7 +353,7 @@ internal sealed class TankAutoRotation
 
                 var shadow = darksideSeconds > 0 ? GetReady(m, singleTarget, "Shadowbringer", true, []) : default;
                 if (shadow.IsValid && !XaiverDarkKnightPolicy.MaySpendShadowbringer(
-                    (int)m->GetCurrentCharges(shadow.Id), (int)ActionManager.GetMaxCharges(shadow.Id, actor.Level),
+                    ReadyChargeCount(m, shadow), (int)ActionManager.GetMaxCharges(shadow.Id, actor.Level),
                     darkBurst, shadowCooldown)) shadow = default;
                 var saltReady = near && Own(DarkKnightSaltedEarthStatus);
                 var saltFollowup = saltReady && actor.Level >= 86 ? Ready("Salt and Darkness", Self) : default;
@@ -488,12 +488,24 @@ internal sealed class TankAutoRotation
     private unsafe ResolvedAction GetReady(ActionManager* manager, ulong target, string name, bool charged, string[] upgrades)
     {
         var action = Resolve(manager, name, upgrades);
-        if (!action.IsValid ||
-            (charged ? manager->GetCurrentCharges(action.Id) == 0 : manager->IsRecastTimerActive(ActionType.Action, action.Id)) ||
-            manager->GetActionStatus(ActionType.Action, action.Id, target, !charged) != 0)
+        if (!action.IsValid)
+            return default;
+        var nativeReady = manager->GetActionStatus(ActionType.Action, action.Id, target) == 0;
+        if (charged)
+        {
+            // Standard native readiness already validates recast. An observed partial charge is
+            // the only alternate path, and the native check must still accept every other condition.
+            if (!nativeReady && (manager->GetCurrentCharges(action.Id) == 0 ||
+                manager->GetActionStatus(ActionType.Action, action.Id, target, false) != 0))
+                return default;
+        }
+        else if (!nativeReady || manager->IsRecastTimerActive(ActionType.Action, action.Id))
             return default;
         return action with { Target = target };
     }
+
+    private static unsafe int ReadyChargeCount(ActionManager* manager, ResolvedAction action) =>
+        action.IsValid ? Math.Max(1, (int)manager->GetCurrentCharges(action.Id)) : 0;
 
     private unsafe bool Submit(ActionManager* manager, ResolvedAction action, bool weave = false)
     {

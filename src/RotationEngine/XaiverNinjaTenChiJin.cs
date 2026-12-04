@@ -31,6 +31,10 @@ public static class XaiverNinjaTenChiJin
         _ => 0,
     };
 
+    public static bool HoldForKassatsu(bool routeEnabled, bool nativeReady, bool awaitingStatus,
+        bool statusActive, float? cooldown) =>
+        statusActive || awaitingStatus || routeEnabled && (nativeReady || cooldown is > 0 and <= 2.5f);
+
     public static bool CanStart(int level, bool mudraActive, bool kassatsu, bool area, bool canAlign,
         float targetDistance, float burstSeconds, float? strikeRecast) =>
         level >= 70 && !mudraActive && !kassatsu && float.IsFinite(targetDistance) &&

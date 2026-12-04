@@ -421,14 +421,17 @@ internal sealed class HealerAutoRotation
         Spell ChooseSageDamage()
         {
             var sage = Plugin.JobGauges.Get<SGEGauge>();
-            // Only consume an Eukrasia sent by this adapter. Do not spend a manually prepared state.
+            var phlegma = distance <= 6 ? Enemy("Phlegma","Phlegma II","Phlegma III") : default;
+            var toxikon = sage.Addersting > 0 ? Enemy("Toxikon","Toxikon II") : default;
+            // Only the verified transformed DoT can consume our own preparation. If the target
+            // moved, no longer needs a DoT, or the player has prepared Eukrasia manually, Phlegma
+            // and Toxikon are unchanged and can execute without spending the prepared spell.
             if (sage.Eukrasia)
-                return now < sageEukrasiaPendingUntil ? ChooseSageDot(true) : default;
-            if (now < sageEukrasiaPendingUntil) return default; // submitted does not mean the status is present
-            return First(ChooseSageDot(false),
-                distance <= 6 ? Enemy("Phlegma","Phlegma II","Phlegma III") : default,
-                area ? TouchEnemy(5, "Dyskrasia","Dyskrasia II") : default, Enemy("Dosis","Dosis II","Dosis III"),
-                sage.Addersting > 0 ? Enemy("Toxikon","Toxikon II") : default);
+                return First(now < sageEukrasiaPendingUntil ? ChooseSageDot(true) : default, phlegma, toxikon);
+            if (now < sageEukrasiaPendingUntil) return default; // submitted does not mean the state is present
+            return First(ChooseSageDot(false), phlegma,
+                area ? TouchEnemy(5, "Dyskrasia","Dyskrasia II") : default,
+                Enemy("Dosis","Dosis II","Dosis III"), toxikon);
         }
         Spell ChooseSageDot(bool armed)
         {

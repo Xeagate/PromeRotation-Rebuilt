@@ -60,6 +60,23 @@ internal static class XaiverMeleeLivePolicyTests
             !XaiverDragoonPolicy.ShouldSpendFocus(2, false, true, true) ||
             !XaiverDragoonPolicy.HasExpiringFollowup(2, 2.5f))
             throw new Exception("DRG must refresh the live DoT, protect Life Surge for the actual GCD, and avoid focus/proc waste.");
+        if (!XaiverReaperPolicy.MayHarvest(true, false, false, false, false) ||
+            XaiverReaperPolicy.MayHarvest(true, true, false, false, false) ||
+            XaiverReaperPolicy.MayHarvest(true, false, true, false, false) ||
+            XaiverReaperPolicy.MayHarvest(true, false, false, true, false) ||
+            XaiverReaperPolicy.MayHarvest(true, false, false, false, true) ||
+            !XaiverReaperPolicy.HoldForHarvest(true, false, true, false) ||
+            XaiverReaperPolicy.HoldForHarvest(false, true, true, false) ||
+            XaiverReaperPolicy.HoldForHarvest(true, true, true, true))
+            throw new Exception("RPR must not overlap Harvest with Bloodsown, Ideal Host or Perfectio staging.");
+        if (!XaiverReaperPolicy.UseSingleWeave(1.5f, "Cross Reaping") ||
+            XaiverReaperPolicy.UseSingleWeave(2.5f, "Cross Reaping") ||
+            !XaiverReaperPolicy.UseSingleWeave(float.NaN, "Grim Reaping") ||
+            XaiverReaperPolicy.UseSingleWeave(2.5f, "Communio") ||
+            !XaiverReaperPolicy.PreserveLastLemure(true, 6) ||
+            XaiverReaperPolicy.PreserveLastLemure(true, 1.5f) ||
+            XaiverReaperPolicy.PreserveLastLemure(false, 9))
+            throw new Exception("RPR should preserve the final Lemure without freezing and use the actual short GCD clock.");
         if (XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(6) ||
             !XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(6.1f) ||
             !XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(null))
@@ -250,6 +267,37 @@ internal static class XaiverMeleeLivePolicyTests
             XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(2, false, 0, 10, 10) ||
             XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(1, true, 0, 10, 10))
             throw new Exception("SAM should establish buffs before Higanbana without waiting on disabled routes.");
+
+        if (XaiverViperTiming.CandidatePollMilliseconds != 25 || XaiverViperTiming.AfterAcceptedMilliseconds != 90 ||
+            XaiverViperTiming.AfterAcceptedMilliseconds <= XaiverViperTiming.CandidatePollMilliseconds)
+            throw new Exception("VPR fast polling must retain a separate post-accept allowance for native confirmation.");
+        if (!XaiverViperTiming.UseSingleWeave(0, "Fourth Generation", null) ||
+            !XaiverViperTiming.UseSingleWeave(0, "Reawaken", 1.87f) ||
+            !XaiverViperTiming.UseSingleWeave(1, null, null) ||
+            XaiverViperTiming.UseSingleWeave(0, "Ouroboros", 2.55f) ||
+            XaiverViperTiming.UseSingleWeave(0, "Steel Fangs", null))
+            throw new Exception("VPR must keep the final short Generation weave capped when Tribute drops to zero.");
+        foreach (var (action, primary, alternate) in new (string, string?, string?)[]
+        {
+            ("First Generation", "Steel Fangs", "Steel Maw"),
+            ("Second Generation", "Reaving Fangs", "Reaving Maw"),
+            ("Third Generation", "Hunter's Coil", "Hunter's Den"),
+            ("Fourth Generation", "Swiftskin's Coil", "Swiftskin's Den"),
+            ("Ouroboros", "Reawaken", null), ("Reawaken", null, null),
+        })
+            if (XaiverViperTiming.GenerationRoots(action) != (primary, alternate))
+                throw new Exception("VPR should query only native parents for the expected generation.");
+
+        if (XaiverMeleeFinisherTargets.ForBlitz("Masterful Blitz") != XaiverMeleeFinisherTarget.None ||
+            XaiverMeleeFinisherTargets.ForBlitz("Elixir Field") != XaiverMeleeFinisherTarget.Self ||
+            XaiverMeleeFinisherTargets.ForBlitz("Rising Phoenix") != XaiverMeleeFinisherTarget.Self ||
+            XaiverMeleeFinisherTargets.ForBlitz("Phantom Rush") != XaiverMeleeFinisherTarget.Enemy ||
+            XaiverMeleeFinisherTargets.ForBlitz("Celestial Revolution") != XaiverMeleeFinisherTarget.Enemy ||
+            XaiverMeleeFinisherTargets.ForKaeshi("Tsubame-gaeshi") != XaiverMeleeFinisherTarget.None ||
+            XaiverMeleeFinisherTargets.ForKaeshi("Tendo Kaeshi Goken") != XaiverMeleeFinisherTarget.Self ||
+            XaiverMeleeFinisherTargets.ForKaeshi("Kaeshi: Setsugekka") != XaiverMeleeFinisherTarget.Enemy ||
+            XaiverMeleeFinisherTargets.ForKaeshi("Kaeshi: Namikiri") != XaiverMeleeFinisherTarget.None)
+            throw new Exception("MNK/SAM transformed buttons must use the actual variant's target, never a placeholder.");
 
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)

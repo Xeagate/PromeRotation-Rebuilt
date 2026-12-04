@@ -12,9 +12,21 @@ class DragoonLiveWiringTests(unittest.TestCase):
     def test_dot_and_both_positional_branches_follow_live_target_and_combo(self):
         self.assertIn("Remaining(XaiverDragoonPolicy.ChaoticSpring, onTarget: true)", self.block)
         self.assertIn("Remaining(XaiverDragoonPolicy.ChaosThrust, onTarget: true)", self.block)
-        self.assertIn('Prev("Fang and Claw") ? DragoonFinish("Fang and Claw")', self.block)
-        self.assertIn('Prev("Wheeling Thrust") ? DragoonFinish("Wheeling Thrust")', self.block)
-        self.assertIn('if (adjusted.Name == "Drakesbane") return adjusted;', self.block)
+        self.assertIn('First(DragoonFinishMorph("Fang and Claw"), DragoonFinishMorph("Wheeling Thrust"))', self.block)
+        self.assertIn('if (!Known("Drakesbane")) return default;', self.block)
+        self.assertIn('return adjusted.Name == "Drakesbane" ? adjusted : default;', self.block)
+        self.assertIn('var alreadyFinished = lastWeaponskill == "Drakesbane"', self.block)
+        history = self.block.split("XaiverDragoonPolicy.MayCheckDirectDrakesbane(", 1)[1].split("var started", 1)[0]
+        self.assertIn("m->Combo.Timer > 0", history)
+        self.assertIn("enemy == dragoonLastWeaponskillTarget", history)
+        self.assertIn("m->GetActionStatus(ActionType.Action, direct.Id, enemy, false) == 0", history)
+
+    def test_finish_existing_route_before_new_mode_starter(self):
+        candidate_order = self.block.split("var nextDragoonGcd = First(", 1)[1].split("if (gcd)", 1)[0]
+        aoe_spam = 'area ? DragoonAction("Doom Spike", "Draconian Fury")'
+        for continuation in ("dragoonFinisher,", 'Prev("Full Thrust",',
+                             'Prev("Chaos Thrust", "Chaotic Spring")', 'Prev("Sonic Thrust")'):
+            self.assertLess(candidate_order.index(continuation), candidate_order.index(aoe_spam))
 
     def test_weaves_use_actual_next_gcd_and_observed_native_procs(self):
         self.assertIn("MayUseLifeSurge(nextDragoonGcd.Name, actor.Level", self.block)
