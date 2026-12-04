@@ -173,6 +173,16 @@ internal static class XaiverMachinistLivePolicyTests
             !XaiverMachinistLivePolicy.ObservedNewWeaponCycle(1.7f, .62f) ||
             XaiverMachinistLivePolicy.ObservedNewWeaponCycle(.4f, .71f))
             throw new Exception("Native confirmation delays must not drop Exc, opener Queen, Full Metal ordering, or reset a current GCD.");
+        if (!XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(8.99f, null, null) ||
+            !XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(20, 8f, 12) ||
+            !XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(20, 10, 0) ||
+            XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(9, 9, 9) ||
+            XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(float.NaN, -1, null) ||
+            XaiverMachinistLivePolicy.DrillChargeRemaining(40, 12, 20) != 8 ||
+            XaiverMachinistLivePolicy.DrillChargeRemaining(40, 32, 20) != 8 ||
+            XaiverMachinistLivePolicy.DrillChargeRemaining(40, 25, 20) != 15 ||
+            XaiverMachinistLivePolicy.DrillChargeRemaining(40, 40, 20) != 0)
+            throw new Exception("Hypercharge must respect each enabled tool's actual sub-nine-second cooldown, including the next Drill charge.");
         var opener = XaiverMachinistLivePolicy.BeginOpener(100, false, 0, 0, 0);
         if (opener != XaiverMachinistOpener.AirAnchor ||
             XaiverMachinistLivePolicy.BeginOpener(100, false, 0, 0, 20, 39) != XaiverMachinistOpener.Drill ||

@@ -3,7 +3,7 @@ namespace PromeRotation.Rebuilt.Engine;
 public readonly record struct XaiverBatteryInputs(float? NextBurstSeconds, float GcdSeconds, float FirstGcdSeconds,
     float? AirAnchorReady, float? ChainSawReady, float? DrillReady, bool CanFollowWithExcavator,
     float ExcavatorProcSeconds, bool CanBuildCombo, int ComboStep, int Battery, int NextGain,
-    XaiverBatteryHeat Heat = default);
+    XaiverBatteryHeat Heat = default, int DrillCharges = -1);
 
 public readonly record struct XaiverBatteryHeat(bool Enabled, int Gauge, float ReadyAt, float FreeUntil,
     float OverheatUntil, int RemainingShots, bool Area);
@@ -143,7 +143,8 @@ public static class XaiverBatteryPlanner
     {
         private float air, saw, drill, expiringExcavator;
         private readonly bool hasExcavator, hasCombo;
-        private int combo, heat, shots;
+        private int combo, heat, shots, drillCharges;
+        private readonly bool chargedDrill;
         private float hyper, freeUntil, overheatUntil;
         private readonly bool canHypercharge, area;
 
@@ -151,7 +152,9 @@ public static class XaiverBatteryPlanner
         {
             air = ReadyAt(a.AirAnchorReady);
             saw = ReadyAt(a.ChainSawReady);
-            drill = ReadyAt(a.DrillReady);
+            chargedDrill = a.DrillCharges is >= 0 and <= 2;
+            drillCharges = chargedDrill ? a.DrillCharges : 0;
+            drill = chargedDrill && drillCharges == 2 ? float.PositiveInfinity : ReadyAt(a.DrillReady);
             hasExcavator = a.CanFollowWithExcavator;
             hasCombo = a.CanBuildCombo;
             expiringExcavator = hasExcavator && float.IsFinite(a.ExcavatorProcSeconds) &&
@@ -171,8 +174,16 @@ public static class XaiverBatteryPlanner
             interval = gcd;
             if (at >= overheatUntil) shots = 0;
             var prepareQueen = secondsToBurst is >= 0 and <= 12 && battery is >= 80 and < 100;
+            while (chargedDrill && drillCharges < 2 && at >= drill)
+            {
+                drillCharges++;
+                drill = drillCharges == 2 ? float.PositiveInfinity : drill + 20;
+            }
+            var holdForTool = XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(
+                chargedDrill && drillCharges == 2 ? 0 : Math.Max(0, drill - at),
+                Math.Max(0, air - at), Math.Max(0, saw - at));
             var free = freeUntil > at;
-            if (shots == 0 && canHypercharge && at >= hyper && !prepareQueen && (free || heat >= 50))
+            if (shots == 0 && canHypercharge && at >= hyper && !prepareQueen && !holdForTool && (free || heat >= 50))
             {
                 if (free) freeUntil = 0;
                 else heat -= 50;
@@ -207,7 +218,13 @@ public static class XaiverBatteryPlanner
                 if (hasExcavator) expiringExcavator = at + 30;
                 return 20;
             }
-            if (at >= drill)
+            if (chargedDrill && drillCharges > 0)
+            {
+                if (drillCharges == 2) drill = at + 20;
+                drillCharges--;
+                return 0;
+            }
+            if (!chargedDrill && at >= drill)
             {
                 drill = at + 20;
                 return 0;

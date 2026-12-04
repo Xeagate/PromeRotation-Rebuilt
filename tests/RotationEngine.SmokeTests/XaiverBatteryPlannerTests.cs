@@ -65,6 +65,12 @@ internal static class XaiverBatteryPlannerTests
             XaiverBatteryPlanner.Forecast(lastShot).HoldBattery != 100)
             throw new Exception("The first legal battery slot depends on remaining zero-Battery Overheat shots, not a flat delay.");
 
+        var toolDue = new XaiverBatteryInputs(11, 2.5f, 0, 3, null, null, false, 0, false, 0, 40, 0,
+            new(true, 50, 0, 0, 0, 0, false));
+        if (XaiverBatteryPlanner.Forecast(toolDue).HoldBattery != 60 ||
+            XaiverBatteryPlanner.Forecast(toolDue with { Heat = new(true, 50, 0, 0, 10, 5, false) }).HoldBattery != 40)
+            throw new Exception("The projected Hypercharge must wait for a near tool, without cancelling an already active Overheat.");
+
         var sustained = new XaiverBatteryInputs(120, 2.5f, 0, 0, 0, 0, true, 0, true, 0, 0, 0);
         var eight = XaiverBatteryPlanner.ForecastHorizon(sustained, 0);
         if (!eight.Known || eight.Windows != 8 || eight.FullWindows != 8 ||

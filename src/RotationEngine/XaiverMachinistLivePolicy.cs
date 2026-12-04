@@ -52,6 +52,20 @@ public static class XaiverMachinistLivePolicy
         return XaiverMachinistBurstDecision.ContinueNormalWeave;
     }
 
+    public const float HyperchargeToolGuardSeconds = 9f;
+
+    public static bool ShouldHoldHyperchargeForTools(float? drill, float? airAnchor, float? chainSaw) =>
+        ToolDue(drill) || ToolDue(airAnchor) || ToolDue(chainSaw);
+
+    public static bool ToolDue(float? remaining) =>
+        remaining is float seconds && float.IsFinite(seconds) && seconds is >= 0 and < HyperchargeToolGuardSeconds;
+
+    public static float? DrillChargeRemaining(float total, float elapsed, float chargeInterval) =>
+        float.IsFinite(total) && float.IsFinite(elapsed) && float.IsFinite(chargeInterval) &&
+        total > 0 && elapsed >= 0 && elapsed <= total && chargeInterval is > 0 and <= 30
+            ? Math.Min(total - elapsed, chargeInterval - elapsed % chargeInterval)
+            : null;
+
     public static bool CanSpendHeat(int level, int heat, bool overheated, bool freeHypercharge) =>
         level >= 35 && !overheated && heat is >= 0 and <= 100 && (heat >= 50 || freeHypercharge);
 

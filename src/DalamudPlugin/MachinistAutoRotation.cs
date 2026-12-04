@@ -251,11 +251,14 @@ internal sealed class MachinistAutoRotation
         nextBatteryGain = exactCombo ? 10 : EstimateNextBatteryGain(manager, level, gauge.IsOverheated, fullMetalNow || fullMetalPending,
             nextGcd, fillBeforeQueen);
         var delayHyperchargeForBattery = false;
+        var tools = ReadBatteryTools(manager, level);
+        var delayHyperchargeForTools = XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(
+            tools.Drill, tools.AirAnchor, tools.ChainSaw);
         var horizonDue = level >= 80 && now >= nextBatteryHorizonCheck;
         if (gauge.Battery >= 80 || horizonDue)
         {
             var input = ReadBatteryInputs(manager, player, gauge, level, robotWindow, gcdSeconds,
-                nextGcd, nextBatteryGain, freeHeatSeconds);
+                nextGcd, nextBatteryGain, freeHeatSeconds, tools);
             delayHyperchargeForBattery = !opening && !fullMetalNow && XaiverBatteryPlanner.ShouldDeferHypercharge(input);
             batteryPlan = gauge.Battery >= 80 ? XaiverBatteryPlanner.Forecast(input) : default;
             if (horizonDue)
@@ -304,6 +307,8 @@ internal sealed class MachinistAutoRotation
             if (batteryHorizon.Known && batteryHorizon.Windows > 0)
                 BurstStatus += $"・至16分預估滿電 {batteryHorizon.FullWindows}/{batteryHorizon.Windows} 輪";
         }
+        if (delayHyperchargeForTools && !gauge.IsOverheated && (freeHypercharge || gauge.Heat >= 50))
+            BurstStatus += "・超荷等待武器技";
         if (partyBuffSeconds > 0)
             BurstStatus += $" 團隊增益最長剩 {partyBuffSeconds:F1} 秒。";
         if (gcdActive)
@@ -326,7 +331,7 @@ internal sealed class MachinistAutoRotation
                     TryBestDamageCharge(manager, level, wildfire, partyBuffSeconds, true)) ||
                 (legalWeave && TryWeave(manager, gauge, level, remaining, now, wildfireRemaining, freeHypercharge,
                     fullMetalReady, reassembled, wildfire, partyBuffSeconds, shortCycle, freeHeatSeconds,
-                    robotWindow, opening, delayHyperchargeForBattery)))
+                    robotWindow, opening, delayHyperchargeForBattery, delayHyperchargeForTools)))
             {
                 weavesUsed++;
                 nextAttempt = now + XaiverWeaveBudget.RetryMilliseconds;
@@ -519,7 +524,7 @@ internal sealed class MachinistAutoRotation
     private unsafe bool TryWeave(ActionManager* manager, MCHGauge gauge, int level,
         float remaining, long now, float wildfireRemaining, bool freeHypercharge, bool fullMetalReady, bool reassembled,
         XaiverBurstForecast wildfire, float partyBuffSeconds, bool shortCycle, float freeHeatSeconds,
-        XaiverBurstForecast robotWindow, bool opening, bool delayHyperchargeForBattery)
+        XaiverBurstForecast robotWindow, bool opening, bool delayHyperchargeForBattery, bool delayHyperchargeForTools)
     {
         var preparingOpeningTools = openerStep != XaiverMachinistOpener.Done;
         if (openerStep == XaiverMachinistOpener.Drill)
@@ -547,10 +552,10 @@ internal sealed class MachinistAutoRotation
             return true;
         }
         var waitingForBarrel = fullMetalEnabled && now < barrelPendingUntil && !fullMetalReady;
-        var canOpenWildfire = level >= 100 && fullMetalReady && (freeHypercharge || gauge.Heat >= 50) && !reassembled;
+        var canOpenWildfire = !delayHyperchargeForTools && level >= 100 && fullMetalReady && (freeHypercharge || gauge.Heat >= 50) && !reassembled;
         var nextHeat = fullMetalReady || IsDamageToolReadyForNextGcd(manager, level) ? 0 : (AreaMode ? 10 : 5);
         var preserveForBurst = XaiverMachinistLivePolicy.ShouldReserveHypercharge(wildfire, gauge.Heat, freeHeatSeconds, nextHeat);
-        var canHypercharge = !delayHyperchargeForBattery && !preparingOpeningTools && !reassembled &&
+        var canHypercharge = !delayHyperchargeForTools && !delayHyperchargeForBattery && !preparingOpeningTools && !reassembled &&
             !fullMetalReady && !preserveForBurst && !waitingForBarrel &&
             (!preparingFullMetal || gauge.Heat >= 90) &&
             XaiverMachinistLivePolicy.CanSpendHeat(level, gauge.Heat, gauge.IsOverheated, freeHypercharge) &&
@@ -609,20 +614,37 @@ internal sealed class MachinistAutoRotation
         return TryBestDamageCharge(manager, level, wildfire, partyBuffSeconds, gauge.IsOverheated || shortAcceptedCycle);
     }
 
-    private unsafe XaiverBatteryInputs ReadBatteryInputs(ActionManager* manager, IPlayerCharacter player, MCHGauge gauge,
-        int level, XaiverBurstForecast window, float gcd, float nextGcd, int gain, float freeHeatSeconds)
+    private readonly record struct BatteryTools(float? AirAnchor, float? ChainSaw, float? Drill, int DrillCharges);
+
+    private unsafe BatteryTools ReadBatteryTools(ActionManager* manager, int level)
     {
-        bool EnabledFamily(string root, string upgraded, uint exact = 0) => ResolveAction(manager, root, upgraded, exact) != 0;
-        var air = skills.TryGetValue("Air Anchor", out var airRow) &&
-            EnabledFamily("Hot Shot", "Air Anchor", airRow) ? ReadWeaponToolRecast(manager, airRow) : null;
-        var chain = Plugin.AllowsSkill(ChainSawRow) ? ReadWeaponToolRecast(manager, ChainSawRow) : null;
-        var canExcavate = level >= 96 && chain.HasValue && skills.ContainsKey("Excavator") &&
-            Plugin.AllowsSkill(ChainSawRow, ExcavatorRow);
+        var air = level >= 76 && skills.TryGetValue("Air Anchor", out var airRow) &&
+            ResolveAction(manager, "Hot Shot", "Air Anchor", airRow) != 0
+                ? ReadWeaponToolRecast(manager, airRow) : null;
+        var chain = level >= 90 && skills.ContainsKey("Chain Saw") && Plugin.AllowsSkill(ChainSawRow)
+            ? ReadWeaponToolRecast(manager, ChainSawRow) : null;
         float? drill = null;
-        if (skills.TryGetValue("Drill", out var drillRow) && EnabledFamily("Drill", "Drill"))
-            drill = level >= 94
-                ? manager->GetCurrentCharges(drillRow) > 0 ? 0f : ReadEnabledRecast(manager, "Drill")
-                : ReadWeaponToolRecast(manager, drillRow);
+        var charges = -1;
+        if (level >= 58 && skills.TryGetValue("Drill", out var drillRow) &&
+            ResolveAction(manager, "Drill", "Drill", drillRow) != 0)
+        {
+            if (level >= 94)
+            {
+                charges = Math.Clamp((int)manager->GetCurrentCharges(drillRow), 0, 2);
+                var interval = ActionManager.GetAdjustedRecastTime(ActionType.Action, drillRow) / 1000f;
+                drill = charges == 2 ? 0 : ReadWeaponToolRecast(manager, drillRow, interval);
+            }
+            else drill = ReadWeaponToolRecast(manager, drillRow);
+        }
+        return new(air, chain, drill, charges);
+    }
+
+    private unsafe XaiverBatteryInputs ReadBatteryInputs(ActionManager* manager, IPlayerCharacter player, MCHGauge gauge,
+        int level, XaiverBurstForecast window, float gcd, float nextGcd, int gain, float freeHeatSeconds, BatteryTools tools)
+    {
+        bool EnabledFamily(string root, string upgraded) => ResolveAction(manager, root, upgraded, 0) != 0;
+        var canExcavate = level >= 96 && tools.ChainSaw.HasValue && skills.ContainsKey("Excavator") &&
+            Plugin.AllowsSkill(ChainSawRow, ExcavatorRow);
         var combo = 0;
         if (manager->Combo.Timer > 0)
         {
@@ -651,8 +673,8 @@ internal sealed class MachinistAutoRotation
         var hyper = level >= 35 ? ReadEnabledRecast(manager, "Hypercharge") : null;
         var heat = new XaiverBatteryHeat(hyper.HasValue, gauge.Heat, hyper ?? float.PositiveInfinity,
             freeHeatSeconds, overheatUntil, overheatShots, AreaMode);
-        return new(window.SecondsToWindow, gcd, nextGcd, air, chain, drill,
-            canExcavate, excavatorRemaining, canCombo, combo, gauge.Battery, gain, heat);
+        return new(window.SecondsToWindow, gcd, nextGcd, tools.AirAnchor, tools.ChainSaw, tools.Drill,
+            canExcavate, excavatorRemaining, canCombo, combo, gauge.Battery, gain, heat, tools.DrillCharges);
     }
 
     private unsafe bool TryDeployRobot(ActionManager* manager, MCHGauge gauge, int level, long now,
@@ -786,23 +808,26 @@ internal sealed class MachinistAutoRotation
         (manager->Combo.Action == skills["Slug Shot"] || manager->Combo.Action == skills["Heated Slug Shot"]) &&
         IsToolReady(manager, "Clean Shot", "Heated Clean Shot", secondsUntilGcd: secondsUntilGcd);
 
-    private unsafe float? ReadWeaponToolRecast(ActionManager* manager, uint row)
+    private unsafe float? ReadWeaponToolRecast(ActionManager* manager, uint row, float? chargeInterval = null)
     {
         // A tool can share the weaponskill clock and still have its own separate recast.
         // Do not pass the remaining shared GCD back as the tool's 40/60s cooldown.
         var gcdRow = manager->GetAdjustedActionId(skills["Split Shot"]);
         var gcdGroup = manager->GetRecastGroup((int)ActionType.Action, gcdRow);
         if (gcdGroup < 0) return null;
-        var primary = ReadGroup(manager, manager->GetRecastGroup((int)ActionType.Action, row), gcdGroup);
-        var extra = ReadGroup(manager, manager->GetAdditionalRecastGroup(ActionType.Action, row), gcdGroup);
+        var primary = ReadGroup(manager, manager->GetRecastGroup((int)ActionType.Action, row), gcdGroup, chargeInterval);
+        var extra = ReadGroup(manager, manager->GetAdditionalRecastGroup(ActionType.Action, row), gcdGroup, chargeInterval);
         return primary is float p && extra is float e ? Math.Max(p, e) : null;
 
-        static float? ReadGroup(ActionManager* manager, int group, int gcdGroup)
+        static float? ReadGroup(ActionManager* manager, int group, int gcdGroup, float? chargeInterval)
         {
             if (group < 0 || group == gcdGroup) return 0;
             var recast = manager->GetRecastGroupDetail(group);
             if (recast == null) return null;
             if (!recast->IsActive) return 0;
+            if (chargeInterval is float interval && XaiverMachinistLivePolicy.DrillChargeRemaining(
+                recast->Total, recast->Elapsed, interval) is float nextCharge)
+                return nextCharge;
             var remaining = recast->Total - recast->Elapsed;
             return float.IsFinite(remaining) && remaining >= 0 ? remaining : null;
         }

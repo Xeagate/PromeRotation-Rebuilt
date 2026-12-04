@@ -34,3 +34,11 @@ class MachinistQueenWindow(unittest.TestCase):
         self.assertIn("WaitForOpenerExcavator(openerStep", text)
         self.assertIn("ReadWeaponToolRecast(manager, ChainSawRow)", text)
         self.assertNotIn("shortCycle = gauge.IsOverheated ||", text)
+
+    def test_nine_second_tool_guard_covers_all_automatic_hypercharge_paths(self):
+        text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
+        self.assertIn("tools.Drill, tools.AirAnchor, tools.ChainSaw", text)
+        self.assertIn("var canHypercharge = !delayHyperchargeForTools && !delayHyperchargeForBattery", text)
+        self.assertIn("var canOpenWildfire = !delayHyperchargeForTools", text)
+        self.assertIn("gauge.IsOverheated, remaining, canWildfire, canHypercharge,", text)
+        self.assertIn('if (canHypercharge &&\n            TryUse(manager, "Hypercharge"', text)
