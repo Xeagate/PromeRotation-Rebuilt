@@ -195,22 +195,22 @@ internal sealed class StatusWindow : Window
             try
             {
                 ImGui.TableNextColumn();
-                ImGui.BeginDisabled(autoRotation.IsRunning);
+                ImGui.BeginDisabled(autoRotation.IsEnabled);
                 if (XaiverWindowSurface.ControlButton("啟動循環##DirectStart", primary: true))
                     autoRotation.Start(configuration.AreaFor(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0));
                 ImGui.EndDisabled();
                 ImGui.TableNextColumn();
-                ImGui.BeginDisabled(!autoRotation.IsRunning);
+                ImGui.BeginDisabled(!autoRotation.IsEnabled);
                 if (XaiverWindowSurface.ControlButton("停止循環##DirectStop"))
                     autoRotation.Stop();
                 ImGui.EndDisabled();
             }
             finally { ImGui.EndTable(); }
         }
-        var reason = CombatAutoRotation.StartBlockedReason(out _);
-        ImGui.TextWrapped(autoRotation.IsRunning ? autoRotation.Status :
+        var reason = CombatAutoRotation.StartBlockedReason();
+        ImGui.TextWrapped(autoRotation.IsEnabled ? autoRotation.Status :
             reason ?? "環境條件已通過，等待手動啟動。");
-        if (!autoRotation.IsRunning && autoRotation.Status != "關閉" && autoRotation.Status != reason)
+        if (!autoRotation.IsEnabled && autoRotation.Status != "關閉" && autoRotation.Status != reason)
             ImGui.TextWrapped($"上次執行結果：{autoRotation.Status}");
         ImGui.Separator();
         ImGui.TextUnformatted("複製巨集");
@@ -562,7 +562,7 @@ internal sealed class StatusWindow : Window
             ImGui.BulletText($"可正式使用的設定檔： {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Available)} / {acrRegistry.Jobs.Count}");
             ImGui.BulletText("離線診斷涵蓋 21 職業；各職業即時支援程度請見職業實驗室。");
             ImGui.BulletText("未啟用 ACR 主程式註冊");
-            ImGui.BulletText($"自動循環技能送出： {(autoRotation.IsRunning ? "啟用" : "關閉")}");
+            ImGui.BulletText($"循環： {(autoRotation.IsRunning ? "執行中" : autoRotation.IsEnabled ? "等待戰鬥或目標" : "關閉")}");
             ImGui.BulletText("移動指令：已停用");
         }
         else

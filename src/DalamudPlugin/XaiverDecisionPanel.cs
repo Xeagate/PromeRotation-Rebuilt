@@ -12,10 +12,10 @@ internal static class XaiverDecisionPanel
     internal static void Draw(CombatAutoRotation rotation)
     {
         ImGui.TextUnformatted("循環判定・即時快照");
-        var reason = CombatAutoRotation.StartBlockedReason(out _);
-        ImGui.TextWrapped(rotation.IsRunning ? rotation.Status :
+        var reason = CombatAutoRotation.StartBlockedReason();
+        ImGui.TextWrapped(rotation.IsEnabled ? rotation.Status :
             reason ?? "環境條件已通過，等待手動啟動。");
-        if (!rotation.IsRunning && rotation.Status != "關閉" && rotation.Status != reason)
+        if (!rotation.IsEnabled && rotation.Status != "關閉" && rotation.Status != reason)
             ImGui.TextWrapped($"上次執行結果：{rotation.Status}");
         ImGui.Separator();
         var columns = ImGui.GetContentRegionAvail().X >= 555 ? 2 : 1;
@@ -29,7 +29,7 @@ internal static class XaiverDecisionPanel
                 if (card.Visible)
                 {
                     ControlWidgets.Header(rotation);
-                    ImGui.BulletText($"循環啟動：{UiZhTw.YesNo(rotation.IsRunning)}");
+                    ImGui.BulletText($"模式已選擇：{UiZhTw.YesNo(rotation.IsEnabled)}；正在執行：{UiZhTw.YesNo(rotation.IsRunning)}");
                     ImGui.BulletText($"戰鬥中：{UiZhTw.YesNo(Plugin.Condition[ConditionFlag.InCombat])}");
                     var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
                     ImGui.BulletText($"已設定 PvE 預設：{UiZhTw.YesNo(Plugin.RotationEnabledFor(job))}");

@@ -1,4 +1,5 @@
 using PromeRotation.Rebuilt.Engine;
+
 namespace PromeRotation.Rebuilt.SmokeTests;
 
 internal static class XaiverFloatingControlStateTests
@@ -6,31 +7,21 @@ internal static class XaiverFloatingControlStateTests
     internal static void Run()
     {
         var ui = new XaiverFloatingControlState();
-        var running = false;
-        var valid = false;
-        var starts = 0;
-        var stops = 0;
-        void Start() { starts++; if (valid) running = true; }
-        void Stop() { stops++; running = false; }
-
-        ui.Select(XaiverFloatingMode.Auto, running, Start, Stop);
-        if (starts != 1 || ui.VisibleMode(running) != XaiverFloatingMode.Off)
-            throw new Exception("A blocked start must not display Auto.");
-        valid = true;
-        ui.Select(XaiverFloatingMode.Auto, running, Start, Stop);
-        if (starts != 2 || ui.VisibleMode(running) != XaiverFloatingMode.Auto)
-            throw new Exception("Auto must use the start callback and show the actual state.");
-        ui.Select(XaiverFloatingMode.Manual, running, Start, Stop);
-        if (stops != 1 || ui.VisibleMode(running) != XaiverFloatingMode.Manual)
-            throw new Exception("Manual must stop auto.");
-        ui.Select(XaiverFloatingMode.Off, running, Start, Stop);
-        if (starts != 2 || stops != 1 || ui.VisibleMode(running) != XaiverFloatingMode.Off)
-            throw new Exception("Off must not implicitly restart the cycle.");
-        running = true;
-        if (ui.VisibleMode(running) != XaiverFloatingMode.Auto)
-            throw new Exception("The floating window must reflect a start from another control.");
-        ui.Select(XaiverFloatingMode.Off, running, Start, Stop);
-        if (stops != 2 || ui.VisibleMode(running) != XaiverFloatingMode.Off)
-            throw new Exception("Off must stop a real running session.");
+        if (ui.IsEnabled || ui.Observe(true, true) != XaiverRotationPhase.Off)
+            throw new Exception("Off cannot activate even with a valid combat target.");
+        ui.Select(XaiverFloatingMode.Auto);
+        if (ui.Selected != XaiverFloatingMode.Auto || !ui.IsEnabled ||
+            ui.Observe(false, true) != XaiverRotationPhase.WaitingForCombat)
+            throw new Exception("Auto should preselect outside combat and must not cast outside combat.");
+        ui.Select(XaiverFloatingMode.Manual);
+        if (ui.Selected != XaiverFloatingMode.Manual || !ui.IsEnabled ||
+            ui.Observe(false, true) != XaiverRotationPhase.WaitingForCombat ||
+            ui.Observe(true, false) != XaiverRotationPhase.WaitingForTarget ||
+            ui.Observe(true, true) != XaiverRotationPhase.Active ||
+            ui.Observe(false, true) != XaiverRotationPhase.WaitingForCombat)
+            throw new Exception("Manual must arm, wait for the right target, and keep its selection between pulls.");
+        ui.Select(XaiverFloatingMode.Off);
+        if (ui.IsEnabled || ui.Observe(true, true) != XaiverRotationPhase.Off)
+            throw new Exception("Off must disarm a queued or active rotation.");
     }
 }

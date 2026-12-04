@@ -2,9 +2,9 @@ using System.Numerics;
 
 namespace PromeRotation.Rebuilt.Engine;
 
-/// <summary>Geometry for the two-row floating panel; visual pills may be shorter than their input hit areas.</summary>
+/// <summary>Geometry for the expanded two-row and compact one-row floating panel; visual pills may be shorter than their input hit areas.</summary>
 public readonly record struct XaiverFloatingLayout(
-    float Scale, float Gap, float HeaderHeight, float RailHeight, float EdgeClearance,
+    float Scale, float Gap, float HeaderHeight, float RailHeight, float EdgeClearance, float CompactIconWidth,
     Vector2 Minimum, Vector2 Maximum, Vector2 Default)
 {
     public static XaiverFloatingLayout Measure(bool collapsed, float scale, float paddingX, float paddingY,
@@ -16,16 +16,21 @@ public readonly record struct XaiverFloatingLayout(
         var segments = Math.Max(segmentHeight, minimumHit) * scale;
         var edge = 12 * scale;
         var minWidth = (collapsed ? 280 : 352) * scale + 2 * paddingX;
+        if (collapsed)
+            header = segments = Math.Max(header, segments);
         var minHeight = 2 * paddingY + 2 * edge + header + (collapsed ? 0 : segments + gap);
         var min = new Vector2(minWidth, minHeight);
         var max = new Vector2(720 * scale, collapsed ? minHeight : Math.Max(205 * scale, minHeight));
         var initial = new Vector2(Math.Max(minWidth, (collapsed ? 313 : 420) * scale),
             collapsed ? minHeight : Math.Max(146 * scale, minHeight));
-        return new(scale, gap, header, segments, edge, min, max, initial);
+        return new(scale, gap, header, segments, edge, 48 * scale, min, max, initial);
     }
 
-    public float AvailableTitleWidth(float available, float icon, float settings, float action, bool collapsed) =>
-        Math.Max(1, available - icon - settings - 2 * action - (collapsed ? 3 : 4) * Gap);
+    public float AvailableBrandWidth(float available, float settings, float action) =>
+        Math.Max(1, available - settings - 2 * action - 3 * Gap);
+
+    public float AvailableCompactRailWidth(float available) =>
+        Math.Max(1, available - CompactIconWidth - Gap);
 
     public float RailTop(float cursorY, float windowHeight, float paddingY) =>
         Math.Max(cursorY + Gap, windowHeight - paddingY - EdgeClearance - RailHeight);
@@ -39,9 +44,15 @@ public readonly record struct XaiverFloatingLayout(
 public struct XaiverFloatingDrag
 {
     private Vector2? offset;
+    private Vector2 initialMouse;
+    public bool WasDragged { get; private set; }
 
     public void Begin(Vector2 mouse, Vector2 window, bool locked)
-        => offset = !locked && IsFinite(mouse) && IsFinite(window) ? mouse - window : null;
+    {
+        initialMouse = mouse;
+        WasDragged = false;
+        offset = !locked && IsFinite(mouse) && IsFinite(window) ? mouse - window : null;
+    }
 
     public Vector2? Update(Vector2 mouse, bool held, bool locked)
     {
@@ -50,7 +61,13 @@ public struct XaiverFloatingDrag
             offset = null;
             return null;
         }
-        return offset is { } anchor && IsFinite(mouse) ? mouse - anchor : null;
+        if (offset is not { } anchor || !IsFinite(mouse)) return null;
+        if (!WasDragged)
+        {
+            if (Vector2.DistanceSquared(initialMouse, mouse) < 16) return null;
+            WasDragged = true;
+        }
+        return mouse - anchor;
     }
 
     private static bool IsFinite(Vector2 value) =>

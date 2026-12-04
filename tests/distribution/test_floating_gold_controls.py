@@ -8,6 +8,7 @@ class FloatingGoldControls(unittest.TestCase):
         self.assertIn("typeof(Plugin).Assembly.GetName().Version", src)
         self.assertIn("startRotation(mode == XaiverFloatingMode.Auto)", src)
         self.assertIn("rotation.Stop()", src)
+        self.assertIn("var selected = rotation.SelectedMode;", src)
         self.assertNotIn("v0.8.2a2", src)
 
     def test_position_lock_guards_both_drag_and_resize(self):
@@ -25,3 +26,14 @@ class FloatingGoldControls(unittest.TestCase):
         self.assertIn("glasswork.Glass.TryDraw(draw, shapes[..count], in glass)", src)
         self.assertIn("glasswork.Glass.TryDraw(draw, in rail, in glass)", src)
         self.assertIn("DrawFrame(layout, glasswork.Glass.CanRecord())", src)
+
+
+    def test_compact_row_uses_only_an_expandable_icon_and_mode_rail(self):
+        src = (Path(__file__).parents[2] / "src/DalamudPlugin/FloatingControlWindow.cs").read_text()
+        compact = src.split("private bool DrawCompactIcon(", 1)[1].split("private void DrawExpandedHeader(", 1)[0]
+        self.assertIn('Pill("##CompactExpand"', compact)
+        self.assertIn("SetCollapsed(false, layout)", compact)
+        self.assertIn("drag.WasDragged", compact)
+        self.assertNotIn("VersionLabel", compact)
+        self.assertNotIn('Pill("設定##Settings"', compact)
+        self.assertIn("var railTop = collapsed ? top", src)

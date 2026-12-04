@@ -24,25 +24,25 @@ internal static class ControlWidgets
     public static void DrawMode(CombatAutoRotation rotation, Configuration config)
     {
         var job = XaiverRoleLab.Find(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0);
-        var blocked = rotation.IsRunning ? null : CombatAutoRotation.StartBlockedReason(out _);
+        var blocked = rotation.IsEnabled ? null : CombatAutoRotation.StartBlockedReason();
         var mayStart = blocked is null;
         var configured = Plugin.ClientState.IsLoggedIn && !Plugin.ClientState.IsPvP &&
             job.Capability == XaiverJobCapability.ManualStart && config.RotationEnabledFor(job.Row);
-        var area = rotation.IsRunning ? rotation.AreaMode : config.AreaFor(job.Row);
-        ImGui.BeginDisabled(!configured || rotation.IsRunning);
+        var area = rotation.IsEnabled ? rotation.AreaMode : config.AreaFor(job.Row);
+        ImGui.BeginDisabled(!configured || rotation.IsEnabled);
         if (ImGui.RadioButton("單體", !area) && area) config.SetAreaFor(job.Row, false);
         ImGui.SameLine();
         if (ImGui.RadioButton("群怪", area) && !area) config.SetAreaFor(job.Row, true);
         ImGui.EndDisabled();
 
-        if (rotation.IsRunning)
+        if (rotation.IsEnabled)
         {
             if (XaiverWindowSurface.ControlButton("停止循環")) rotation.Stop();
         }
         else
         {
             ImGui.BeginDisabled(!mayStart);
-            if (XaiverWindowSurface.ControlButton("對目前目標啟動", primary: true)) rotation.Start(config.AreaFor(job.Row));
+            if (XaiverWindowSurface.ControlButton("啟用手動選敵", primary: true)) rotation.Start(config.AreaFor(job.Row));
             ImGui.EndDisabled();
             if (blocked is not null) ImGui.TextWrapped(blocked);
         }
@@ -56,7 +56,7 @@ internal static class ControlWidgets
         ImGui.TextUnformatted(jobName);
         ImGui.SameLine();
         ImGui.TextDisabled(Plugin.ClientState.IsPvP ? "PvP・已停用" :
-            rotation.IsRunning ? "循環啟用" : Plugin.Condition[ConditionFlag.InCombat] ? "戰鬥中・待啟動" : "非戰鬥中");
+            rotation.IsRunning ? "循環執行中" : rotation.IsEnabled ? "已選模式・待戰鬥或目標" : Plugin.Condition[ConditionFlag.InCombat] ? "戰鬥中・待啟動" : "非戰鬥中");
         ImGui.TextWrapped($"目標：{targetName}");
     }
 

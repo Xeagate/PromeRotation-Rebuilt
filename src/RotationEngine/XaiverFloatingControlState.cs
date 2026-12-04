@@ -1,37 +1,20 @@
 namespace PromeRotation.Rebuilt.Engine;
 
 public enum XaiverFloatingMode { Auto, Manual, Off }
+public enum XaiverRotationPhase { Off, WaitingForCombat, WaitingForTarget, Active }
 
-/// <summary>Manual and Off both stop auto. Auto is displayed only while a real session is active.</summary>
+/// <summary>Mode selection expresses intent; it does not send actions or pick a target by itself.</summary>
 public sealed class XaiverFloatingControlState
 {
-    private bool manualSelected;
+    public XaiverFloatingMode Selected { get; private set; } = XaiverFloatingMode.Off;
+    public bool IsEnabled => Selected is XaiverFloatingMode.Auto or XaiverFloatingMode.Manual;
 
-    public XaiverFloatingMode VisibleMode(bool running)
-    {
-        if (running)
-        {
-            manualSelected = false;
-            return XaiverFloatingMode.Auto;
-        }
-        return manualSelected ? XaiverFloatingMode.Manual : XaiverFloatingMode.Off;
-    }
+    public void Select(XaiverFloatingMode mode) =>
+        Selected = mode is XaiverFloatingMode.Auto or XaiverFloatingMode.Manual ? mode : XaiverFloatingMode.Off;
 
-    public void Select(XaiverFloatingMode requested, bool running, Action start, Action stop)
-    {
-        switch (requested)
-        {
-            case XaiverFloatingMode.Auto:
-                if (!running) start();
-                break;
-            case XaiverFloatingMode.Manual:
-                if (running) stop();
-                manualSelected = true;
-                break;
-            case XaiverFloatingMode.Off:
-                if (running) stop();
-                manualSelected = false;
-                break;
-        }
-    }
+    public XaiverRotationPhase Observe(bool inCombat, bool hasTarget) =>
+        !IsEnabled ? XaiverRotationPhase.Off :
+        !inCombat ? XaiverRotationPhase.WaitingForCombat :
+        !hasTarget ? XaiverRotationPhase.WaitingForTarget :
+        XaiverRotationPhase.Active;
 }

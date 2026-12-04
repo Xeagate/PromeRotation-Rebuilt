@@ -232,7 +232,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnFrameworkUpdate(IFramework framework)
     {
-        if (!autoRotation.IsRunning)
+        if (!autoRotation.IsEnabled)
             return;
         if (!statusWindow.IsOpen && !controlWindow.IsOpen && !floatingControl.IsOpen)
         {
@@ -279,7 +279,7 @@ public sealed class Plugin : IDalamudPlugin
                 autoRotation.RequestAstrologianCard();
                 break;
             case "toggle":
-                if (autoRotation.IsRunning)
+                if (autoRotation.IsEnabled)
                     autoRotation.Stop();
                 else
                     StartRotation();
@@ -298,7 +298,7 @@ public sealed class Plugin : IDalamudPlugin
             Configuration.FloatingControlVisible = visible;
             Configuration.Save();
         }
-        if (!visible && autoRotation.IsRunning && !statusWindow.IsOpen && !controlWindow.IsOpen)
+        if (!visible && autoRotation.IsEnabled && !statusWindow.IsOpen && !controlWindow.IsOpen)
             autoRotation.Stop("已隱藏最後一個控制視窗，自動循環已停止。");
     }
 

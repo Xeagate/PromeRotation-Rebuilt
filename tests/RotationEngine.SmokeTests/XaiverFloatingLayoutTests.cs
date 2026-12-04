@@ -16,13 +16,13 @@ internal static class XaiverFloatingLayoutTests
             MathF.Abs(scaled.Minimum.Y - open.Minimum.Y * 1.5f) > .01f)
             throw new Exception("The floating panel must fit both complete rows, including invisible hit height and DPI.");
 
-        var title = open.AvailableTitleWidth(352, 42, 57, 41, false);
-        var wider = open.AvailableTitleWidth(532, 42, 57, 41, false);
-        var collapsedTitle = compact.AvailableTitleWidth(280, 42, 0, 41, true);
-        if (title < 120 || collapsedTitle < 120 || wider - title != 180 ||
-            title + 42 + 57 + 82 + 4 * open.Gap > 352 ||
-            collapsedTitle + 42 + 82 + 3 * compact.Gap > 280)
-            throw new Exception("The title and version must fit alongside the logo, settings, collapse and lock.");
+        var brand = open.AvailableBrandWidth(352, 57, 41);
+        var wider = open.AvailableBrandWidth(532, 57, 41);
+        var compactRail = compact.AvailableCompactRailWidth(280);
+        if (brand < 190 || wider - brand != 180 || brand + 57 + 82 + 3 * open.Gap > 352 ||
+            compactRail < 210 || compactRail + compact.CompactIconWidth + compact.Gap != 280 ||
+            compact.RailHeight != compact.HeaderHeight)
+            throw new Exception("The integrated brand and the one-row icon+mode layout must fit at minimum widths.");
 
         const float padding = 10;
         var headerBottom = padding + open.EdgeClearance + open.HeaderHeight;
@@ -45,14 +45,14 @@ internal static class XaiverFloatingLayoutTests
         if (drag.Update(grab, held: true, locked: false) is not null)
             throw new Exception("An arbitrary press must not initiate floating-window dragging.");
         drag.Begin(grab, window, locked: false);
-        if (drag.Update(grab, held: true, locked: false) != window ||
-            drag.Update(new Vector2(480, 530), held: true, locked: false) != new Vector2(455, 500) ||
+        if (drag.Update(grab + new Vector2(1), held: true, locked: false) is not null || drag.WasDragged ||
+            drag.Update(new Vector2(480, 530), held: true, locked: false) != new Vector2(455, 500) || !drag.WasDragged ||
             drag.Update(new Vector2(float.NegativeInfinity), held: true, locked: false) is not null ||
-            drag.Update(grab, held: false, locked: false) is not null ||
+            drag.Update(grab, held: false, locked: false) is not null || !drag.WasDragged ||
             drag.Update(grab, held: true, locked: false) is not null)
             throw new Exception("Header drag must preserve its grab offset outside the item and end on release.");
         drag.Begin(grab, window, locked: false);
-        if (drag.Update(grab, held: true, locked: true) is not null ||
+        if (drag.WasDragged || drag.Update(grab, held: true, locked: true) is not null ||
             drag.Update(grab, held: true, locked: false) is not null)
             throw new Exception("Locking during a drag must cancel the active capture.");
         drag.Begin(grab, window, locked: true);

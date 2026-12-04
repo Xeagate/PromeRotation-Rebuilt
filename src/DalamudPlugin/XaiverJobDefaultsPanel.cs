@@ -74,7 +74,7 @@ internal sealed class XaiverJobDefaultsPanel
         ImGui.Spacing();
         ImGui.TextUnformatted("預設目標模式");
         var area = config.AreaFor(selected);
-        ImGui.BeginDisabled(!enabled || (rotation.IsRunning && rotation.ActiveJob == selected));
+        ImGui.BeginDisabled(!enabled || (rotation.IsEnabled && rotation.ActiveJob == selected));
         try
         {
             if (ImGui.BeginTable("##TargetMode", 2, ImGuiTableFlags.SizingStretchSame))

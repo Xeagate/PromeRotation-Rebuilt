@@ -1,6 +1,7 @@
 using System;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Game.ClientState.Objects.SubKinds;
 using PromeRotation.Rebuilt.Engine;
 
 namespace Xaiver.Dalamud;
@@ -19,62 +20,69 @@ internal sealed class CombatAutoRotation
     private bool waitingForTarget;
     private long nextAutoSelection;
     private IBattleNpc? activeEnemy;
-    public bool AutomaticTargeting { get; private set; }
+    private readonly XaiverFloatingControlState mode = new();
+    private (uint Job, ulong Actor, uint Territory) armed;
+    private long nextInitialTargetCheck;
+    public XaiverFloatingMode SelectedMode => mode.Selected;
+    public bool AutomaticTargeting => SelectedMode == XaiverFloatingMode.Auto;
+    public bool IsEnabled => mode.IsEnabled;
     private string status = "關閉";
 
     public bool IsRunning => session.IsValid;
     public bool AreaMode => area;
-    public uint ActiveJob => session.Job;
+    public uint ActiveJob => IsEnabled ? armed.Job : 0;
     public string Status => waitingForTarget ? "等待目前模式可攻擊的 PvE 目標。" : IsRunning ? (session.Job == 31 ? (string.IsNullOrEmpty(machinist.BurstStatus) ? machinist.Status : $"{machinist.Status} {machinist.BurstStatus}") : session.Job is 23 or 38 ? ranged.Status : XaiverRoleLab.Find(session.Job).Role == "Melee" ? melee.Status : XaiverRoleLab.Find(session.Job).Role == "Caster" ? caster.Status : XaiverRoleLab.Find(session.Job).Role == "Healer" ? healer.Status : tank.Status) : status;
 
-    internal static string? StartBlockedReason(out XaiverAutoRun candidate) =>
-        StartBlockedReason(false, out candidate, out _);
+    internal static string? StartBlockedReason() => ReadArmContext(out _);
 
-    private static string? StartBlockedReason(bool automatic, out XaiverAutoRun candidate, out IBattleNpc? target)
+    private static string? ReadArmContext(out IPlayerCharacter? actor)
     {
-        candidate = default;
-        target = null;
+        actor = null;
         if (!Plugin.ClientState.IsLoggedIn) return "尚未登入遊戲。";
         if (Plugin.ClientState.IsPvP) return "PvP 不支援自動循環。";
         if (Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } player)
             return "無法取得存活的玩家角色。";
         var job = player.ClassJob.RowId;
+        if (player.GameObjectId == 0 || Plugin.ClientState.TerritoryType == 0)
+            return "目前角色或區域資料不完整。";
         if (XaiverRoleLab.Find(job).Capability != XaiverJobCapability.ManualStart)
-            return "此職業尚未支援自動循環。";
+            return "此職業尚未支援循環。";
         if (!Plugin.RotationEnabledFor(job))
             return "此職業未設定 PvE 預設。";
-        if (!Plugin.Condition[ConditionFlag.InCombat]) return "尚未進入戰鬥。請先手動攻擊目標，再按啟動。";
-        target = XaiverTargetSelector.Select(player, automatic ? Plugin.AutoTargetPriority : XaiverTargetPriority.Manual, 0);
-        if (target == null) return automatic ? "找不到已交戰的敵方目標；請先手動開戰。" :
-            "請選取存活、可鎖定的敵方戰鬥目標。";
-        candidate = new(player.ClassJob.RowId, player.GameObjectId, target.GameObjectId, Plugin.ClientState.TerritoryType);
-        return candidate.IsValid ? null : "目前戰鬥資料不完整。";
+        actor = player;
+        return null;
     }
 
     public void Start(bool areaMode, bool automatic = false)
     {
-        if (IsRunning)
+        var reason = ReadArmContext(out var player);
+        if (reason is not null || player == null)
         {
-            AutomaticTargeting = automatic;
-            nextAutoSelection = 0;
-            return;
-        }
-        var reason = StartBlockedReason(automatic, out var candidate, out var current);
-        if (reason is not null || current == null)
-        {
-            status = reason ?? "找不到可攻擊的目標。";
+            Stop(reason ?? "目前角色資料不完整。");
             return;
         }
 
+        var context = (player.ClassJob.RowId, player.GameObjectId, Plugin.ClientState.TerritoryType);
+        if (IsEnabled && armed != context) ResetSession("已切換角色、職業或區域。");
+        armed = context;
+        mode.Select(automatic ? XaiverFloatingMode.Auto : XaiverFloatingMode.Manual);
+        if (!IsRunning) area = areaMode;
+        nextAutoSelection = 0;
+        nextInitialTargetCheck = 0;
+        if (!IsRunning) status = "模式已選擇；等待進入戰鬥。";
+        // Update is the only path to arm a job executor. A click never casts or initiates combat.
+    }
+
+    private bool ActivateSession(XaiverAutoRun candidate, IBattleNpc current)
+    {
         Plugin.Trace.Clear();
-        area = areaMode;
         if (candidate.Job == 31)
         {
-            machinist.Start(areaMode, current);
+            machinist.Start(area, current);
             if (!machinist.IsRunning)
             {
                 status = machinist.Status;
-                return;
+                return false;
             }
         }
         else if (candidate.Job is 23 or 38)
@@ -82,43 +90,43 @@ internal sealed class CombatAutoRotation
             if (!ranged.Start(candidate.Job))
             {
                 status = ranged.Status;
-                return;
+                return false;
             }
         }
         else if (XaiverRoleLab.Find(candidate.Job).Role == "Melee")
         {
-            if (!melee.Start(candidate.Job, areaMode))
+            if (!melee.Start(candidate.Job, area))
             {
                 status = melee.Status;
-                return;
+                return false;
             }
         }
         else if (XaiverRoleLab.Find(candidate.Job).Role == "Caster")
         {
-            if (!caster.Start(candidate.Job, areaMode))
+            if (!caster.Start(candidate.Job, area))
             {
                 status = caster.Status;
-                return;
+                return false;
             }
         }
         else if (XaiverRoleLab.Find(candidate.Job).Role == "Healer")
         {
-            if (!healer.Start(candidate.Job, areaMode))
+            if (!healer.Start(candidate.Job, area))
             {
                 status = healer.Status;
-                return;
+                return false;
             }
         }
-        else if (!tank.Start(candidate.Job, areaMode))
+        else if (!tank.Start(candidate.Job, area))
         {
             status = tank.Status;
-            return;
+            return false;
         }
         session = candidate;
-        AutomaticTargeting = automatic;
         activeEnemy = current;
         nextAutoSelection = 0;
         waitingForTarget = false;
+        return true;
     }
 
     public void RequestAstrologianCard()
@@ -129,11 +137,18 @@ internal sealed class CombatAutoRotation
 
     public void Stop(string reason = "關閉")
     {
+        mode.Select(XaiverFloatingMode.Off);
+        armed = default;
+        ResetSession(reason);
+    }
+
+    private void ResetSession(string reason)
+    {
         session = default;
         activeEnemy = null;
         nextAutoSelection = 0;
+        nextInitialTargetCheck = 0;
         waitingForTarget = false;
-        AutomaticTargeting = false;
         machinist.Stop(reason);
         tank.Stop(reason);
         ranged.Stop(reason);
@@ -145,23 +160,48 @@ internal sealed class CombatAutoRotation
 
     public void Update()
     {
-        if (!IsRunning)
+        if (!IsEnabled)
             return;
-        if (!Plugin.RotationEnabledFor(session.Job))
+        var blocked = ReadArmContext(out var actor);
+        if (blocked is not null || actor == null ||
+            (actor.ClassJob.RowId, actor.GameObjectId, Plugin.ClientState.TerritoryType) != armed)
         {
-            Stop("此職業的 PvE 預設已停用，自動循環已停止。");
+            Stop(blocked ?? "角色、職業或區域已變更，循環已關閉。");
             return;
         }
-        if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP || !Plugin.Condition[ConditionFlag.InCombat] ||
-            Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } actor ||
-            actor.GameObjectId != session.Actor || actor.ClassJob.RowId != session.Job ||
-            Plugin.ClientState.TerritoryType != session.Territory)
+
+        // A preselected mode never initiates combat. On combat end keep the user's selection
+        // but discard every previous target, card request, mudra and pending attack.
+        var inCombat = Plugin.Condition[ConditionFlag.InCombat];
+        if (mode.Observe(inCombat, false) == XaiverRotationPhase.WaitingForCombat)
         {
-            Stop("角色、區域或戰鬥狀態已變更，自動循環已停止。");
+            if (IsRunning) ResetSession("模式已選擇；等待進入戰鬥。");
+            waitingForTarget = false;
+            status = "模式已選擇；等待進入戰鬥。";
             return;
         }
 
         var now = Environment.TickCount64;
+        if (!IsRunning)
+        {
+            if (now < nextInitialTargetCheck) return;
+            nextInitialTargetCheck = now + 250;
+            var first = XaiverTargetSelector.Select(actor,
+                AutomaticTargeting ? Plugin.AutoTargetPriority : XaiverTargetPriority.Manual, 0);
+            if (first == null)
+            {
+                waitingForTarget = true;
+                return;
+            }
+
+            var next = new XaiverAutoRun(armed.Job, armed.Actor, first.GameObjectId, armed.Territory);
+            if (!next.IsValid || !ActivateSession(next, first))
+            {
+                Stop(next.IsValid ? status : "目前戰鬥目標資料不完整。");
+                return;
+            }
+        }
+
         if (!AutomaticTargeting)
             activeEnemy = XaiverTargetSelector.Select(actor, XaiverTargetPriority.Manual, session.Target);
         else if (now >= nextAutoSelection || activeEnemy is { CurrentHp: 0 })
