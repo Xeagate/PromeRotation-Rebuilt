@@ -1,3 +1,4 @@
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.IoC;
 using Dalamud.Plugin;
@@ -79,13 +80,39 @@ public sealed class Plugin : IDalamudPlugin
         if (!statusWindow.IsOpen && !settingsWindow.IsOpen)
             return;
 
+        var look = settingsWindow.SelectedLook;
+        if (glasswork.Look != look)
+            glasswork.Look = look;
+
         glasswork.BeginFrame();
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, look.RadiusMedium * glasswork.Scale);
+        ImGui.PushStyleColor(ImGuiCol.Text, look.Label.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.TextDisabled, look.SecondaryLabel.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.TitleBg, look.Background.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.TitleBgCollapsed, look.Background.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.TitleBgActive, look.SecondaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.PopupBg, look.Background.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.FrameBg, look.SecondaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.Button, look.SecondaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.Header, look.Fill.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.Separator, look.Separator.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.CheckMark, look.Accent.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.SliderGrab, look.Accent.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, look.Accent.ToAbgr());
         try
         {
             windowSystem.Draw();
         }
         finally
         {
+            ImGui.PopStyleColor(19);
+            ImGui.PopStyleVar();
             glasswork.EndFrame();
         }
     }
