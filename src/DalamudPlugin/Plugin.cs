@@ -147,27 +147,40 @@ public sealed class Plugin : IDalamudPlugin
         if (glasswork.Look != look)
             glasswork.Look = look;
 
+        SetBackground(statusWindow);
+        SetBackground(settingsWindow);
+        SetBackground(controlWindow);
+        SetBackground(actionHud);
+        SetBackground(floatingControl);
         glasswork.BeginFrame();
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, look.RadiusMedium * glasswork.Scale);
-        ImGui.PushStyleColor(ImGuiCol.Text, look.Label.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.TextDisabled, look.SecondaryLabel.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.TitleBg, look.Background.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.TitleBgCollapsed, look.Background.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.TitleBgActive, look.SecondaryBackground.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.PopupBg, look.Background.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.FrameBg, look.SecondaryBackground.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, look.TertiaryBackground.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, look.TertiaryBackground.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.Button, look.SecondaryBackground.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, look.TertiaryBackground.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.ButtonActive, look.TertiaryBackground.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.Header, look.Fill.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, look.TertiaryBackground.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.HeaderActive, look.TertiaryBackground.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.Separator, look.Separator.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.CheckMark, look.Accent.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.SliderGrab, look.Accent.ToAbgr());
-        ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, look.Accent.ToAbgr());
+        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+        var colorCount = 0;
+        Push(ImGuiCol.Text, look.Label);
+        Push(ImGuiCol.TextDisabled, look.SecondaryLabel);
+        Push(ImGuiCol.WindowBg, look.Background.WithAlpha(1f));
+        Push(ImGuiCol.PopupBg, look.Background.WithAlpha(1f));
+        Push(ImGuiCol.TitleBg, look.Background.WithAlpha(1f));
+        Push(ImGuiCol.TitleBgCollapsed, look.Background.WithAlpha(1f));
+        Push(ImGuiCol.TitleBgActive, look.SecondaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.FrameBg, look.SecondaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.FrameBgHovered, look.TertiaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.FrameBgActive, look.TertiaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.Button, look.SecondaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.ButtonHovered, look.TertiaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.ButtonActive, look.TertiaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.Header, look.Fill);
+        Push(ImGuiCol.HeaderHovered, look.TertiaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.HeaderActive, look.TertiaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.Border, look.Separator);
+        Push(ImGuiCol.Separator, look.Separator);
+        Push(ImGuiCol.Tab, look.SecondaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.TabHovered, Glasswork.Color.Lerp(look.Background, look.Accent, 0.22f).WithAlpha(1f));
+        Push(ImGuiCol.TabActive, Glasswork.Color.Lerp(look.Background, look.Accent, 0.32f).WithAlpha(1f));
+        Push(ImGuiCol.TextSelectedBg, look.Accent.WithAlpha(0.28f));
+        Push(ImGuiCol.CheckMark, look.Accent);
+        Push(ImGuiCol.SliderGrab, look.Accent);
+        Push(ImGuiCol.SliderGrabActive, look.Accent);
         try
         {
             using (uiFont.Push())
@@ -175,9 +188,23 @@ public sealed class Plugin : IDalamudPlugin
         }
         finally
         {
-            ImGui.PopStyleColor(19);
-            ImGui.PopStyleVar();
+            ImGui.PopStyleColor(colorCount);
+            ImGui.PopStyleVar(2);
             glasswork.EndFrame();
+        }
+
+        void Push(ImGuiCol slot, Glasswork.Color color)
+        {
+            ImGui.PushStyleColor(slot, color.ToAbgr());
+            colorCount++;
+        }
+
+        void SetBackground(Window window)
+        {
+            if (Configuration.UseGlassBackground)
+                window.Flags |= ImGuiWindowFlags.NoBackground;
+            else
+                window.Flags &= ~ImGuiWindowFlags.NoBackground;
         }
     }
 

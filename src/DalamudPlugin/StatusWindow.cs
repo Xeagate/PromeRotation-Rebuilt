@@ -80,8 +80,8 @@ internal sealed class StatusWindow : Window
 
     public override void Draw()
     {
-        var rounding = ImGui.GetStyle().WindowRounding;
-        glasswork.DrawWindowBackground(rounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
+        if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
+            glasswork.DrawWindowBackground(ImGui.GetStyle().WindowRounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(9, 7));
         try
         {
@@ -190,10 +190,28 @@ internal sealed class StatusWindow : Window
 
     private void DrawShortcuts()
     {
-        ImGui.TextUnformatted("直接啟停");
+        ImGui.TextUnformatted("直接控制循環");
         ControlWidgets.Header(autoRotation);
-        ControlWidgets.DrawMode(autoRotation, configuration);
-        ImGui.TextWrapped(autoRotation.Status);
+        if (ImGui.BeginTable("##DirectMacroControls", 2, ImGuiTableFlags.SizingStretchSame))
+        {
+            try
+            {
+                ImGui.TableNextColumn();
+                ImGui.BeginDisabled(autoRotation.IsRunning);
+                if (ImGui.Button("啟動循環##DirectStart", new Vector2(-1, 38)))
+                    autoRotation.Start(configuration.AreaFor(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0));
+                ImGui.EndDisabled();
+                ImGui.TableNextColumn();
+                ImGui.BeginDisabled(!autoRotation.IsRunning);
+                if (ImGui.Button("停止循環##DirectStop", new Vector2(-1, 38)))
+                    autoRotation.Stop();
+                ImGui.EndDisabled();
+            }
+            finally { ImGui.EndTable(); }
+        }
+        var reason = autoRotation.IsRunning ? autoRotation.Status :
+            CombatAutoRotation.StartBlockedReason(out _) ?? "已符合啟動條件。";
+        ImGui.TextWrapped(reason);
         ImGui.Separator();
         ImGui.TextUnformatted("複製巨集");
         ImGui.TextWrapped("下方按鈕只複製指令。貼到遊戲的使用者巨集後，就能拖到快捷列。");
@@ -201,9 +219,9 @@ internal sealed class StatusWindow : Window
         {
             try
             {
-                DrawShortcut("循環啟停", "/xaiver toggle");
-                DrawShortcut("啟動循環", "/xaiver start");
-                DrawShortcut("停止循環", "/xaiver stop");
+                DrawShortcut("複製啟停指令", "/xaiver toggle");
+                DrawShortcut("複製啟動指令", "/xaiver start");
+                DrawShortcut("複製停止指令", "/xaiver stop");
                 DrawShortcut("小型控制", "/xaiver control");
                 DrawShortcut("技能 HUD", "/xaiver hud");
                 DrawShortcut("設定視窗", "/xaiver settings");
@@ -242,12 +260,10 @@ internal sealed class StatusWindow : Window
 
     private void DrawOverview()
     {
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, new Vector4(0.12f, 0.24f, 0.34f, 0.78f));
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.WithAlpha(1f).ToAbgr());
         if (ImGui.BeginChild("XaiverHint", new Vector2(0, 46), true))
         {
-            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.92f, 0.95f, 0.98f, 1));
             ImGui.TextWrapped("用左側搜尋跳到設定。切換職業後，在總覽選好敵方目標再啟動。");
-            ImGui.PopStyleColor();
         }
         ImGui.EndChild();
         ImGui.PopStyleColor();

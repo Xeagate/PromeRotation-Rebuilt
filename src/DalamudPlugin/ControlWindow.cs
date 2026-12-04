@@ -34,7 +34,8 @@ internal sealed class ControlWindow : Window
 
     public override void Draw()
     {
-        glasswork.DrawWindowBackground(ImGui.GetStyle().WindowRounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
+        if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
+            glasswork.DrawWindowBackground(ImGui.GetStyle().WindowRounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
         ControlWidgets.Header(rotation);
         if (ImGui.BeginTabBar("XaiverQuickTabs"))
         {

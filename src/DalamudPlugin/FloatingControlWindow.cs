@@ -36,7 +36,8 @@ internal sealed class FloatingControlWindow : Window
     public override void Draw()
     {
         var look = glasswork.Look;
-        glasswork.DrawWindowBackground(ImGui.GetStyle().WindowRounding / glasswork.Scale, 0.87f, look.IsLight);
+        if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
+            glasswork.DrawWindowBackground(ImGui.GetStyle().WindowRounding / glasswork.Scale, 0.87f, look.IsLight);
 
         if (Plugin.Textures.GetFromFile(IconPath).TryGetWrap(out var icon, out _))
         {

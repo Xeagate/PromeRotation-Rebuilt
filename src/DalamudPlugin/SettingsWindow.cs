@@ -27,7 +27,8 @@ internal sealed class SettingsWindow : Window
         this.glasswork = glasswork;
         Flags |= ImGuiWindowFlags.NoBackground;
         SelectedLook = AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, configuration.AppearanceAccent);
-        Size = new Vector2(440, 250);
+        Size = new Vector2(470, 440);
+        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(410, 400), MaximumSize = new Vector2(1050, 850) };
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
@@ -38,8 +39,8 @@ internal sealed class SettingsWindow : Window
 
     public override void Draw()
     {
-        var rounding = ImGui.GetStyle().WindowRounding;
-        glasswork.DrawWindowBackground(rounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
+        if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
+            glasswork.DrawWindowBackground(ImGui.GetStyle().WindowRounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
         if (!ImGui.BeginTabBar("XaiverSettingsTabs")) return;
         try
         {
@@ -88,14 +89,17 @@ internal sealed class SettingsWindow : Window
         }
         ImGui.Spacing();
 
-        var preferred = AppearanceCatalog.Resolve(configuration.Appearance);
-        if (ImGui.BeginCombo("Glasswork 外觀", UiZhTw.LookName(preferred.Name)))
+        var shown = SelectedLook.Name;
+        if (ImGui.BeginCombo("Glasswork 外觀", UiZhTw.LookName(shown)))
         {
             try
             {
                 foreach (var look in AppearanceCatalog.Looks)
                 {
-                    var selected = look.Name == preferred.Name;
+                    if (configuration.AppearanceVariant == AppearanceCatalog.Day && !look.IsLight ||
+                        configuration.AppearanceVariant == AppearanceCatalog.Night && look.IsLight)
+                        continue;
+                    var selected = look.Name == shown;
                     if (ImGui.Selectable(UiZhTw.LookName(look.Name), selected) && !selected)
                     {
                         configuration.Appearance = look.Name;
@@ -106,7 +110,20 @@ internal sealed class SettingsWindow : Window
             }
             finally { ImGui.EndCombo(); }
         }
-        ImGui.TextDisabled($"目前外觀：{UiZhTw.LookName(SelectedLook.Name)}");
+        var useGlass = configuration.UseGlassBackground;
+        if (ImGui.Checkbox("使用半透明背景", ref useGlass))
+        {
+            configuration.UseGlassBackground = useGlass;
+            configuration.Save();
+        }
+        if (ImGui.Button("恢復預設外觀"))
+        {
+            configuration.Appearance = "Neutral";
+            configuration.AppearanceVariant = AppearanceCatalog.Original;
+            configuration.AppearanceAccent = 0;
+            configuration.UseGlassBackground = false;
+            ApplyTheme();
+        }
         ImGui.Separator();
 
         var showDiagnostics = configuration.ShowAdvancedDiagnostics;
