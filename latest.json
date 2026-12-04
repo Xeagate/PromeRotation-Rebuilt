@@ -1,7 +1,7 @@
 {
-  "version": "0.1.35.0",
-  "sourceCommit": "591ab34f8636d24e1186247083b31d1aa0848295",
-  "workflowRun": "https://github.com/Xeagate/XaiverRotation/actions/runs/47379279211",
-  "sha256": "e8489f386ceaf1a05e346908db2854f28cb7dd2fc37c95aa054cc720be47f21b",
+  "version": "0.1.36.0",
+  "sourceCommit": "5427182f40bbffb0069ad856066143c6b1841cc6",
+  "workflowRun": "https://github.com/Xeagate/XaiverRotation/actions/runs/47380471713",
+  "sha256": "29a5451e095c120c077911991db37910f6359378c6491cc8642eb1c3b7e4f69a",
   "iconSha256": "274518e39ae99907cf01ab0f1c84ea7eeeb2224cdab7ebab85002ef1f6bff5d9"
 }
