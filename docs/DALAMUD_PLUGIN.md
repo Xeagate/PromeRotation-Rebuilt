@@ -90,3 +90,10 @@ The independently written runtime policy separates the GCD lane, oGCD candidates
 ### 按職業設定技能
 
 開啟 Xaiver 主視窗的「技能」頁，選擇職業（預設跟隨目前職業），從可展開的分類選取技能圖示，在右側勾選「允許自動施放」。停用狀態按職業及技能分開保存，不會影響手動施放。調整目前職業的設定時會停止正在運作的循環，請重新啟動。技能列表是遊戲資料，不代表所有列出的技能都有自動施放邏輯；不顯示道具、PvP 或系統指令。國際服遊戲內驗收尚未完成。
+
+
+### 介面與操作
+
+小型控制依「基本」、「技能」、「資源」分頁；設定中的「小型控制」可獨立隱藏 GCD 條和技能紀錄。技能分頁與主視窗共用各職業的技能設定。資源只顯示即時遊戲讀值。 `/xaiver hotkeys` 只提供可複製的遊戲巨集指令，不攔截鍵盤也不直接施放。
+
+介面分工參照 [PromeRotation 官方 RotationTemplate](https://github.com/PromeRotation/RotationTemplate/tree/35ad850a0530c8f81d453cf95c746317dded759f/initACR/Init/UI) 的 QT、設定、熱鍵三個介面範例。Xaiver 自行實作，不引用其外部 ACR 框架、原始碼或資產。未移植高難／日隨模式或其他超出目前循環設定的開關。

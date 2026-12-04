@@ -40,7 +40,9 @@ internal sealed class StatusWindow : Window
         ("自動與目標", "目標 啟停 單體 群怪 aoe 小型控制 巨集 toggle"),
         ("外觀", "介面 Glasswork 字型 配色 顯示"),
         ("診斷", "進階資料 連線 回歸 ACR"),
+        ("快捷列巨集", "熱鍵 快捷鍵 指令 複製 toggle"),
     ];
+    private bool copiedShortcut;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
     private int diagnosticFeathers = 2;
     private bool diagnosticDancing;
@@ -129,12 +131,53 @@ internal sealed class StatusWindow : Window
                     case 3: DrawTargetRules(); break;
                     case 4: DrawAppearance(); break;
                     case 5: DrawDiagnostics(); break;
+                    case 6: DrawShortcuts(); break;
                     default: DrawOverview(); break;
                 }
             }
             ImGui.EndChild();
         }
         finally { ImGui.PopStyleVar(); }
+    }
+
+    internal void OpenShortcuts()
+    {
+        page = 6;
+        filter = "";
+        copiedShortcut = false;
+        IsOpen = true;
+    }
+
+    private void DrawShortcuts()
+    {
+        ImGui.TextWrapped("按一下複製指令，再貼到遊戲的使用者巨集，拖到快捷列。這裡不會執行指令。");
+        if (ImGui.BeginTable("XaiverCommands", 3, ImGuiTableFlags.SizingStretchSame))
+        {
+            try
+            {
+                DrawShortcut("循環啟停", "/xaiver toggle");
+                DrawShortcut("啟動循環", "/xaiver start");
+                DrawShortcut("停止循環", "/xaiver stop");
+                DrawShortcut("小型控制", "/xaiver control");
+                DrawShortcut("技能 HUD", "/xaiver hud");
+                DrawShortcut("設定視窗", "/xaiver settings");
+            }
+            finally { ImGui.EndTable(); }
+        }
+        if (copiedShortcut) ImGui.TextDisabled("已複製指令，可貼到遊戲的使用者巨集。");
+    }
+
+    private void DrawShortcut(string title, string command)
+    {
+        ImGui.TableNextColumn();
+        ImGui.PushID(command);
+        if (ImGui.Button(title, new Vector2(-1, 28)))
+        {
+            ImGui.SetClipboardText(command);
+            copiedShortcut = true;
+        }
+        ImGui.TextUnformatted(command);
+        ImGui.PopID();
     }
 
     private bool Matches(int index)
@@ -183,13 +226,7 @@ internal sealed class StatusWindow : Window
         }
         if (ImGui.CollapsingHeader("職業狀態與量譜"))
             DrawCombat();
-        if (ImGui.CollapsingHeader("指令與快捷列"))
-        {
-            ImGui.BulletText("/xaiver　開啟主視窗");
-            ImGui.BulletText("/xaiver control　小型控制");
-            ImGui.BulletText("/xaiver hud　技能顯示");
-            ImGui.BulletText("/xaiver toggle　啟動或停止");
-        }
+        if (ImGui.Button("查看快捷列巨集")) OpenShortcuts();
         if (ImGui.CollapsingHeader("版本與相容性"))
             ImGui.TextWrapped("Dalamud API 15・預覽版。GitHub 建置通過不等於遊戲內驗收。");
     }
@@ -241,7 +278,7 @@ internal sealed class StatusWindow : Window
         if (liveJob.Capability is XaiverJobCapability.Unsupported)
         {
             ImGui.TextUnformatted("目前未選擇支援即時功能的職業。");
-            ImGui.TextWrapped("仍可使用職業實驗室與離線機工士實驗室。");
+            ImGui.TextWrapped("仍可在「職業與循環」使用離線模擬。");
             return;
         }
         if (!Plugin.ClientState.IsPvP && Plugin.ClientState.IsLoggedIn &&

@@ -38,6 +38,9 @@ public sealed class Configuration : IPluginConfiguration
         Save();
     }
 
+    public bool QuickShowCooldown { get; set; } = true;
+    public bool QuickShowTrace { get; set; } = true;
+
     public bool ShowAdvancedDiagnostics { get; set; } = true;
 
     // New and existing installations use Xaiver's independently implemented provider by default.

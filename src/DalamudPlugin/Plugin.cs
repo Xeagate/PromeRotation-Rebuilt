@@ -93,6 +93,9 @@ public sealed class Plugin : IDalamudPlugin
         statusWindow.OpenSettings = () => settingsWindow.IsOpen = true;
         statusWindow.ToggleHud = () => actionHud.Toggle();
         controlWindow.ToggleHud = () => actionHud.Toggle();
+        controlWindow.OpenShortcuts = statusWindow.OpenShortcuts;
+        settingsWindow.OpenControl = () => controlWindow.IsOpen = true;
+        settingsWindow.OpenShortcuts = statusWindow.OpenShortcuts;
         windowSystem.AddWindow(actionHud);
         windowSystem.AddWindow(controlWindow);
         windowSystem.AddWindow(statusWindow);
@@ -100,7 +103,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停；/xaiver hud：技能顯示。"
+            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停；/xaiver hud：技能顯示；/xaiver hotkeys：快捷列巨集。"
         });
 
         PluginInterface.UiBuilder.Draw += DrawWindows;
@@ -201,6 +204,9 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "settings":
                 settingsWindow.IsOpen = true;
+                break;
+            case "hotkeys":
+                statusWindow.OpenShortcuts();
                 break;
             case "start":
                 StartRotation();
