@@ -68,9 +68,16 @@ internal sealed class XaiverGameStatusPanel
                     var sheet = Plugin.DataManager.GetExcelSheet<StatusRow>();
                     foreach (var status in statuses)
                     {
-                        var title = sheet.TryGetRow(status.StatusId, out var row) && !row.Name.IsEmpty
-                            ? row.Name.ToString() : $"#{status.StatusId}";
-                        Pair(title, status.RemainingTime > 0 ? $"{status.RemainingTime:F1} 秒" : "—");
+                        var hasRow = sheet.TryGetRow(status.StatusId, out var row);
+                        var title = hasRow && !row.Name.IsEmpty ? row.Name.ToString() : $"#{status.StatusId}";
+                        var companyAction = hasRow && row.IsFcBuff;
+                        Pair(title, XaiverStatusDuration.Format(status.RemainingTime, companyAction, hasRow && row.IsPermanent));
+                        if (companyAction && ImGui.IsItemHovered())
+                        {
+                            ImGui.BeginTooltip();
+                            ImGui.TextUnformatted("部隊效果的實際剩餘時間請查看遊戲內部隊的特效頁。");
+                            ImGui.EndTooltip();
+                        }
                     }
                 });
             }

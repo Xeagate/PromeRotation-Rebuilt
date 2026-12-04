@@ -74,3 +74,8 @@
 - 平時預判下一個實際可用的工具會造成溢電時，若以已啟用的工具冷卻可估計還能在下一輪補回 100，允許提前派出女王；靠近兩分鐘窗口則仍等實際 100 電才派。若能在一個普通 GCD 安全雙插，先派滿電女王、後插野火。
 - 縮小列仍是圖示與三個模式，右側另有獨立的展開及鎖定按鈕。
 - 再核對 [The Balance 開場圖及文字](https://www.thebalanceffxiv.com/jobs/ranged/machinist/openers/)、[RSR 女王／溢電判定](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs#L572-L622)與 [PromeRotation 公開國際服 ACR 清單](https://github.com/PromeRotation/PromeRotation-CommunityRegistry/tree/main/ACR)。PromeRotation 清單不是公開機工職業原始碼，故沒有聲稱其流程與本插件等效。國際服實機仍待驗收。
+
+## 0.1.53 補充
+
+- 即時遊戲狀態的狀態列表依遊戲資料區分部隊特效、持續效果及有倒數的效果。部隊的設備損耗降低／食物時間延長等不再把角色的短刷新值顯示成到期；顯示生效中，實際剩餘時間以遊戲內部隊的特效頁為準。一般限時增益仍會顯示真實倒數，較長的時間用分、時表示；無可靠倒數就顯示「—」。
+- 這個修正只改狀態列表顯示，不更動技能判定或循環。
