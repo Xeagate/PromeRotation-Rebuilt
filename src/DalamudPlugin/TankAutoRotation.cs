@@ -114,17 +114,23 @@ internal sealed class TankAutoRotation
             XaiverTankJob.Paladin => "Fast Blade", XaiverTankJob.Warrior => "Heavy Swing",
             XaiverTankJob.DarkKnight => "Hard Slash", _ => "Keen Edge"
         };
-        var reference = Resolve(m, first, []);
-        if (!reference.IsValid)
+        // This row reads the GCD clock only; skill switches still gate all outgoing actions.
+        if (!rows.TryGetValue(first, out var gcdReference) || gcdReference == 0)
+        {
+            Status = "無法讀取坦克的公共冷卻。";
             return;
+        }
         // A manually selected anchor must be close for self-centred attacks.
         var separation = Vector2.Distance(new(actor.Position.X, actor.Position.Z), new(target.Position.X, target.Position.Z));
         var near = float.IsFinite(separation) && separation <= 5 + Math.Max(0, target.HitboxRadius);
         if (!near)
+        {
+            Status = "目標不在近戰範圍，請靠近後再試。";
             return;
-        bool gcd = !m->IsRecastTimerActive(ActionType.Action, reference.Id);
-        var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, reference.Id) -
-                              m->GetRecastTimeElapsed(ActionType.Action, reference.Id);
+        }
+        bool gcd = !m->IsRecastTimerActive(ActionType.Action, gcdReference);
+        var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, gcdReference) -
+                              m->GetRecastTimeElapsed(ActionType.Action, gcdReference);
         if (!float.IsFinite(remaining))
             return;
         if (gcd || remaining > lastRemaining + 0.15f)
@@ -253,7 +259,13 @@ internal sealed class TankAutoRotation
         var state = new XaiverTankCombatState(job, true, true, area, gcd, weave, burst, gauge, capacity,
             mp, 3000, free, darkArts, false, capped);
         var plan = XaiverTankRotation.Evaluate(state, choices.Keys.ToHashSet());
-        if (gcd && choices.TryGetValue(plan.Gcd, out var action)) Submit(m, action);
+        if (gcd)
+        {
+            if (!choices.TryGetValue(plan.Gcd, out var action))
+                Status = "公共冷卻已就緒，但沒有可用的坦克技能。請檢查距離、等級同步和技能開關。";
+            else if (!Submit(m, action))
+                Status = "遊戲未接受技能，請檢查目標距離與目前狀態。";
+        }
         if (weave && choices.TryGetValue(plan.OffGcd, out var off) && Submit(m, off)) usedWeave = true;
     }
 

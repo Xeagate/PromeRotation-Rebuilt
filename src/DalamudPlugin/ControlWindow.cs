@@ -86,8 +86,8 @@ internal sealed class ControlWindow : Window
             var gauge = Plugin.JobGauges.Get<MCHGauge>();
             if (gauge.Heat <= 100 && gauge.Battery <= 100)
             {
-                ImGui.ProgressBar(gauge.Heat / 100f, new Vector2(-1, 0), $"熱量 {gauge.Heat} / 100");
-                ImGui.ProgressBar(gauge.Battery / 100f, new Vector2(-1, 0), $"電量 {gauge.Battery} / 100");
+                XaiverWindowSurface.ResourceBar(gauge.Heat / 100f, $"熱量 {gauge.Heat} / 100");
+                XaiverWindowSurface.ResourceBar(gauge.Battery / 100f, $"電量 {gauge.Battery} / 100");
                 ImGui.TextUnformatted($"過熱中：{UiZhTw.YesNo(gauge.IsOverheated)}");
             }
         }
@@ -102,7 +102,13 @@ internal sealed class ControlWindow : Window
     private static void DrawTab(string title, Action draw)
     {
         if (!ImGui.BeginTabItem(title)) return;
-        try { draw(); }
+        try
+        {
+            if (!Plugin.UsesNativeGlass) { draw(); return; }
+            var visible = XaiverWindowSurface.BeginRegion("##QuickBody", new Vector2(0, -ImGui.GetFrameHeight() - 24), true, 0.38f);
+            try { if (visible) draw(); }
+            finally { ImGui.EndChild(); }
+        }
         finally { ImGui.EndTabItem(); }
     }
 }

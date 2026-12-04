@@ -68,7 +68,7 @@ internal static class ControlWidgets
             return;
         }
         var remain = Math.Clamp(total - elapsed, 0, total);
-        ImGui.ProgressBar(Math.Clamp(elapsed / total,0,1), new Vector2(-1, 19),
+        XaiverWindowSurface.ResourceBar(Math.Clamp(elapsed / total, 0, 1),
             $"公共冷卻（GCD）　{remain:F2} / {total:F2} 秒");
     }
 

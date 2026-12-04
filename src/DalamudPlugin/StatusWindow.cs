@@ -4,7 +4,6 @@ using Dalamud.Game.ClientState.Objects.Types;
 using System;
 using System.Numerics;
 using System.Linq;
-using System.IO;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
@@ -18,8 +17,6 @@ internal sealed class StatusWindow : Window
     private readonly Configuration configuration;
     private readonly CombatAutoRotation autoRotation;
     private readonly GlassworkHost glasswork;
-    private static readonly string BrandIconPath = Path.Combine(
-        Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? AppContext.BaseDirectory, "XaiverRotation-Icon.png");
     private readonly XaiverGameStatusPanel gameStatus;
     private readonly XaiverJobDefaultsPanel jobDefaults = new();
     private readonly XaiverSkillPanel skillPanel = new();
@@ -85,9 +82,8 @@ internal sealed class StatusWindow : Window
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(9, 7));
         try
         {
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.WithAlpha(1f).ToAbgr());
-            var showNavigation = ImGui.BeginChild("XaiverNavigation", new Vector2(148, 0), false);
-            ImGui.PopStyleColor();
+            var showNavigation = XaiverWindowSurface.BeginRegion("XaiverNavigation", new Vector2(148, 0), false,
+                0.55f, glasswork.Look.SecondaryBackground.WithAlpha(1f).ToAbgr());
             if (showNavigation)
             {
                 DrawBrandCard();
@@ -111,7 +107,7 @@ internal sealed class StatusWindow : Window
             }
             ImGui.EndChild();
             ImGui.SameLine();
-            if (ImGui.BeginChild("XaiverPage", new Vector2(0, 0), false))
+            if (XaiverWindowSurface.BeginRegion("XaiverPage", new Vector2(0, 0), false, 0.34f))
             {
                 ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(glasswork.Look.Accent.ToAbgr()), Pages[page].Name);
                 ImGui.Separator();
@@ -134,8 +130,8 @@ internal sealed class StatusWindow : Window
 
     private void DrawBrandCard()
     {
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.ToAbgr());
-        var visible = ImGui.BeginChild("XaiverBrand", new Vector2(0, 171), true);
+        var visible = XaiverWindowSurface.BeginRegion("XaiverBrand", new Vector2(0, 174), true, 0.48f,
+            glasswork.Look.SecondaryBackground.ToAbgr());
         try
         {
             if (!visible) return;
@@ -143,7 +139,7 @@ internal sealed class StatusWindow : Window
             var left = ImGui.GetCursorPosX();
             var width = ImGui.GetContentRegionAvail().X;
             ImGui.SetCursorPosX(left + System.Math.Max(0f, (width - artSize) / 2f));
-            if (Plugin.Textures.GetFromFile(BrandIconPath).TryGetWrap(out var icon, out _))
+            if (Plugin.Textures.GetFromManifestResource(typeof(Plugin).Assembly, Plugin.BrandArtworkResource).TryGetWrap(out var icon, out _))
                 ImGui.Image(icon.Handle, new Vector2(artSize));
             else
                 ImGui.Dummy(new Vector2(artSize));
@@ -179,7 +175,6 @@ internal sealed class StatusWindow : Window
         finally
         {
             ImGui.EndChild();
-            ImGui.PopStyleColor();
         }
     }
 
@@ -212,9 +207,11 @@ internal sealed class StatusWindow : Window
             }
             finally { ImGui.EndTable(); }
         }
-        var reason = autoRotation.IsRunning ? autoRotation.Status :
-            CombatAutoRotation.StartBlockedReason(out _) ?? "已符合啟動條件。";
-        ImGui.TextWrapped(reason);
+        var reason = CombatAutoRotation.StartBlockedReason(out _);
+        ImGui.TextWrapped(autoRotation.IsRunning ? autoRotation.Status :
+            reason ?? "環境條件已通過，等待手動啟動。");
+        if (!autoRotation.IsRunning && autoRotation.Status != "關閉" && autoRotation.Status != reason)
+            ImGui.TextWrapped($"上次執行結果：{autoRotation.Status}");
         ImGui.Separator();
         ImGui.TextUnformatted("複製巨集");
         ImGui.TextWrapped("下方按鈕只複製指令。貼到遊戲的使用者巨集後，就能拖到快捷列。");
@@ -263,13 +260,12 @@ internal sealed class StatusWindow : Window
 
     private void DrawOverview()
     {
-        ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.WithAlpha(1f).ToAbgr());
-        if (ImGui.BeginChild("XaiverHint", new Vector2(0, 46), true))
+        if (XaiverWindowSurface.BeginRegion("XaiverHint", new Vector2(0, 46), true,
+            0.48f, glasswork.Look.SecondaryBackground.WithAlpha(1f).ToAbgr()))
         {
             ImGui.TextWrapped("用左側搜尋跳到設定。切換職業後，在總覽選好敵方目標再啟動。");
         }
         ImGui.EndChild();
-        ImGui.PopStyleColor();
 
         if (ImGui.CollapsingHeader("戰鬥狀態與啟停", ImGuiTreeNodeFlags.DefaultOpen))
         {
@@ -417,8 +413,8 @@ internal sealed class StatusWindow : Window
                     }
                     else
                     {
-                        ImGui.ProgressBar(liveHeat / 100f, new Vector2(-1, 0), $"熱量 {liveHeat} / 100");
-                        ImGui.ProgressBar(liveBattery / 100f, new Vector2(-1, 0), $"電量 {liveBattery} / 100");
+                        XaiverWindowSurface.ResourceBar(liveHeat / 100f, $"熱量 {liveHeat} / 100");
+                        XaiverWindowSurface.ResourceBar(liveBattery / 100f, $"電量 {liveBattery} / 100");
                         ImGui.BulletText($"過熱中： {UiZhTw.YesNo(gauge.IsOverheated)}");
                         ImGui.BulletText($"過熱剩餘： {System.Math.Max(0, (int)overheatMs) / 1000.0:F1}s");
                         ImGui.BulletText($"砲塔／女王已部署： {UiZhTw.YesNo(gauge.IsRobotActive)}");

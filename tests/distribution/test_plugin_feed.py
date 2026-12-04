@@ -23,7 +23,7 @@ class PreviewDistribution(unittest.TestCase):
         self.index.write_text(json.dumps([{"InternalName": "XaiverRotation", "AssemblyVersion": "0.1.6.0"}]))
         self.archive = self.root / "latest.zip"
 
-    def package(self, version="0.1.7.0", api=15, dependency=True, extra=None, icon_bytes=None, icon_url=None):
+    def package(self, version="0.1.7.0", api=15, dependency=True, extra=None, icon_bytes=None, icon_url=None, embed_icon=True):
         manifest = {"InternalName": "XaiverRotation", "AssemblyVersion": version,
                     "DalamudApiLevel": api, "Description": "Fixture"}
         if icon_url is not None:
@@ -33,7 +33,10 @@ class PreviewDistribution(unittest.TestCase):
             if icon_bytes is not None:
                 z.writestr("XaiverRotation-Icon.png", icon_bytes)
             for member in ["XaiverRotation.dll", "XaiverRotation.deps.json"] + (["RotationEngine.dll"] if dependency else []):
-                z.writestr(member, b"fixture")
+                payload = b"fixture"
+                if member == "XaiverRotation.dll" and embed_icon and icon_bytes:
+                    payload += icon_bytes
+                z.writestr(member, payload)
             if extra:
                 z.writestr(extra, b"invalid")
 
@@ -77,6 +80,14 @@ class PreviewDistribution(unittest.TestCase):
                     feed.stage_package(self.archive, self.dist, "a" * 40, "123", icon=icon)
                 self.assertEqual(self.index.read_bytes(), original)
                 self.assertFalse((self.dist / "packages").exists())
+
+    def test_reject_missing_embedded_brand_art(self):
+        icon = SCRIPT.parent.parent / "assets" / "xaiver-icon.png"
+        url = "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.7.0/icon.png"
+        self.package(icon_bytes=icon.read_bytes(), icon_url=url, embed_icon=False)
+        with self.assertRaisesRegex(ValueError, "embedded branding"):
+            feed.stage_package(self.archive, self.dist, "a" * 40, "123", icon=icon)
+        self.assertFalse((self.dist / "packages").exists())
 
     def test_bad_icon_does_not_change_the_feed(self):
         self.package()

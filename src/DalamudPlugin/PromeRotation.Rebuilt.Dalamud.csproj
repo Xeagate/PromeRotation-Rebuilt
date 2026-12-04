@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.1.35</Version>
+    <Version>0.1.36</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>XaiverRotation</AssemblyName>
     <RootNamespace>Xaiver.Dalamud</RootNamespace>
@@ -20,6 +20,7 @@
       <HintPath>$(DalamudLibPath)TerraFX.Interop.Windows.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <EmbeddedResource Include="../../assets/xaiver-icon.png" LogicalName="Xaiver.Dalamud.Assets.BrandArtwork.png" />
     <None Include="../../assets/xaiver-icon.png" Link="XaiverRotation-Icon.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../third_party/Glasswork/LICENSE" Link="Glasswork-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../third_party/Glasswork/THIRD-PARTY-NOTICES.md" Link="Glasswork-THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />

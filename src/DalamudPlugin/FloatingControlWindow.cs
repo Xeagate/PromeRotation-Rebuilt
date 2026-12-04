@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
@@ -9,8 +8,6 @@ namespace Xaiver.Dalamud;
 
 internal sealed class FloatingControlWindow : Window
 {
-    private static readonly string IconPath = Path.Combine(
-        Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? AppContext.BaseDirectory, "XaiverRotation-Icon.png");
     private readonly CombatAutoRotation rotation;
     private readonly GlassworkHost glasswork;
     private readonly Action startRotation;
@@ -39,7 +36,7 @@ internal sealed class FloatingControlWindow : Window
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
             XaiverWindowSurface.DrawGlass(glasswork, 0.87f);
 
-        if (Plugin.Textures.GetFromFile(IconPath).TryGetWrap(out var icon, out _))
+        if (Plugin.Textures.GetFromManifestResource(typeof(Plugin).Assembly, Plugin.BrandArtworkResource).TryGetWrap(out var icon, out _))
         {
             ImGui.Image(icon.Handle, new Vector2(25));
             ImGui.SameLine();

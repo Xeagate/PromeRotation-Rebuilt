@@ -17,6 +17,7 @@ namespace Xaiver.Dalamud;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CommandName = "/xaiver";
+    internal const string BrandArtworkResource = "Xaiver.Dalamud.Assets.BrandArtwork.png";
 
     [PluginService]
     internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;

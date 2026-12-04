@@ -37,6 +37,7 @@ def stage_package(archive, dist, source_commit, run_id, repository="Xeagate/Xaiv
             raise ValueError("Required archive members are empty")
         manifest = json.loads(package.read("XaiverRotation.json"))
         bundled_icon = package.read("XaiverRotation-Icon.png") if icon is not None and "XaiverRotation-Icon.png" in members else None
+        embedded_icon_present = bool(bundled_icon) and bundled_icon in package.read("XaiverRotation.dll")
     if manifest.get("InternalName") != "XaiverRotation" or manifest.get("DalamudApiLevel") != 15:
         raise ValueError("Only XaiverRotation API 15 packages belong on this feed")
 
@@ -80,6 +81,8 @@ def stage_package(archive, dist, source_commit, run_id, repository="Xeagate/Xaiv
             raise ValueError("The installed manifest icon URL does not match the published version")
         if bundled_icon != icon_bytes:
             raise ValueError("The installer ZIP does not contain the exact published icon")
+        if not embedded_icon_present:
+            raise ValueError("The plugin assembly does not contain the embedded branding resource")
         index[0]["IconUrl"] = icon_url
         proof["iconSha256"] = hashlib.sha256(icon_bytes).hexdigest()
 

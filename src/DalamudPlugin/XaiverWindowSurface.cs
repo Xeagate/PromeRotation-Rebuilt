@@ -19,6 +19,35 @@ internal static class XaiverWindowSurface
             width: MathF.Max(1f, ImGui.GetContentRegionAvail().X / Frame.Scale));
     }
 
+    // Nested regions tint the existing glass without recapturing and distorting it a second time.
+    internal static bool BeginRegion(string id, Vector2 size, bool border, float nativeOpacity,
+        uint? customBackground = null)
+    {
+        var native = Plugin.UsesNativeGlass;
+        if (!native && customBackground is null) return ImGui.BeginChild(id, size, border);
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, native
+            ? Frame.Look.SecondaryBackground.WithAlpha(nativeOpacity).ToAbgr()
+            : customBackground.GetValueOrDefault());
+        if (native) ImGui.PushStyleVar(ImGuiStyleVar.ChildRounding, Frame.Look.RadiusMedium * Frame.Scale);
+        try { return ImGui.BeginChild(id, size, border || native); }
+        finally
+        {
+            if (native) ImGui.PopStyleVar();
+            ImGui.PopStyleColor();
+        }
+    }
+
+    internal static void ResourceBar(float value, string label)
+    {
+        if (!Plugin.UsesNativeGlass)
+        {
+            ImGui.ProgressBar(value, new Vector2(-1, 0), label);
+            return;
+        }
+        ImGui.TextUnformatted(label);
+        Gw.ProgressBar(value, width: MathF.Max(1f, ImGui.GetContentRegionAvail().X / Frame.Scale));
+    }
+
     internal static void DrawGlass(GlassworkHost host, float amount)
     {
         var look = host.Look;

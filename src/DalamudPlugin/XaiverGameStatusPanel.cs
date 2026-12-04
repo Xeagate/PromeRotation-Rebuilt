@@ -87,14 +87,10 @@ internal sealed class XaiverGameStatusPanel
         {
             if (expand) ImGui.SetNextItemOpen(true);
             if (!ImGui.CollapsingHeader(title, ImGuiTreeNodeFlags.DefaultOpen)) return;
-            ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.ToAbgr());
-            try
-            {
-                var visible = ImGui.BeginChild("Body", new Vector2(0, height), true);
-                try { if (visible) body(); }
-                finally { ImGui.EndChild(); }
-            }
-            finally { ImGui.PopStyleColor(); }
+            var visible = XaiverWindowSurface.BeginRegion("Body", new Vector2(0, height), true,
+                0.48f, glasswork.Look.SecondaryBackground.ToAbgr());
+            try { if (visible) body(); }
+            finally { ImGui.EndChild(); }
         }
         finally { ImGui.PopID(); }
     }

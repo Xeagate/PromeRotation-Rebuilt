@@ -12,8 +12,11 @@ internal static class XaiverDecisionPanel
     internal static void Draw(CombatAutoRotation rotation)
     {
         ImGui.TextUnformatted("循環判定・即時快照");
+        var reason = CombatAutoRotation.StartBlockedReason(out _);
         ImGui.TextWrapped(rotation.IsRunning ? rotation.Status :
-            CombatAutoRotation.StartBlockedReason(out _) ?? "啟動條件已通過，等待手動啟動。");
+            reason ?? "環境條件已通過，等待手動啟動。");
+        if (!rotation.IsRunning && rotation.Status != "關閉" && rotation.Status != reason)
+            ImGui.TextWrapped($"上次執行結果：{rotation.Status}");
         ImGui.Separator();
         var columns = ImGui.GetContentRegionAvail().X >= 555 ? 2 : 1;
         if (!ImGui.BeginTable("XaiverDecisionCards", columns, ImGuiTableFlags.SizingStretchSame))
@@ -30,8 +33,7 @@ internal static class XaiverDecisionPanel
                     ImGui.BulletText($"戰鬥中：{UiZhTw.YesNo(Plugin.Condition[ConditionFlag.InCombat])}");
                     var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
                     ImGui.BulletText($"已設定 PvE 預設：{UiZhTw.YesNo(Plugin.RotationEnabledFor(job))}");
-                    var reason = CombatAutoRotation.StartBlockedReason(out _);
-                    ImGui.BulletText(reason is null ? "啟動條件：通過" : $"啟動條件：{reason}");
+                    ImGui.BulletText(reason is null ? "環境條件：通過" : $"環境條件：{reason}");
                 }
             }
             ImGui.TableNextColumn();
@@ -69,7 +71,7 @@ internal static class XaiverDecisionPanel
         internal DecisionCard(string label, float height)
         {
             ImGui.PushID(label);
-            Visible = ImGui.BeginChild("##Card", new Vector2(0, height), true);
+            Visible = XaiverWindowSurface.BeginRegion("##Card", new Vector2(0, height), true, 0.48f);
             if (Visible)
             {
                 ImGui.TextUnformatted(label);

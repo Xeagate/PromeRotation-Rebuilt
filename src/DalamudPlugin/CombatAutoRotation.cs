@@ -35,7 +35,7 @@ internal sealed class CombatAutoRotation
             return "此職業尚未支援自動循環。";
         if (!Plugin.RotationEnabledFor(job))
             return "此職業未設定 PvE 預設。";
-        if (!Plugin.Condition[ConditionFlag.InCombat]) return "尚未進入戰鬥。";
+        if (!Plugin.Condition[ConditionFlag.InCombat]) return "尚未進入戰鬥。請先手動攻擊目標，再按啟動。";
         if (Plugin.TargetManager.Target is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy ||
             (enemy.StatusFlags & StatusFlags.Hostile) == 0)
             return "尚未選取存活且可攻擊的敵方目標。";

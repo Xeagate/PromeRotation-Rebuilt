@@ -259,7 +259,13 @@ internal sealed class SettingsWindow : Window
     private static void DrawTab(string title, Action draw)
     {
         if (!ImGui.BeginTabItem(title)) return;
-        try { draw(); }
+        try
+        {
+            if (!Plugin.UsesNativeGlass) { draw(); return; }
+            var visible = XaiverWindowSurface.BeginRegion("##SettingsBody", new Vector2(0, 0), true, 0.38f);
+            try { if (visible) draw(); }
+            finally { ImGui.EndChild(); }
+        }
         finally { ImGui.EndTabItem(); }
     }
 }
