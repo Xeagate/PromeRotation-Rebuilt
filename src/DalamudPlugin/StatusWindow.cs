@@ -81,11 +81,14 @@ internal sealed class StatusWindow : Window
     public override void Draw()
     {
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
-            glasswork.DrawWindowBackground(ImGui.GetStyle().WindowRounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
+            XaiverWindowSurface.DrawGlass(glasswork, 0.75f);
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(9, 7));
         try
         {
-            if (ImGui.BeginChild("XaiverNavigation", new Vector2(148, 0), false))
+            ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.WithAlpha(1f).ToAbgr());
+            var showNavigation = ImGui.BeginChild("XaiverNavigation", new Vector2(148, 0), false);
+            ImGui.PopStyleColor();
+            if (showNavigation)
             {
                 DrawBrandCard();
                 ImGui.SetNextItemWidth(-1);

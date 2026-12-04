@@ -40,9 +40,22 @@ internal static class AppearanceCatalog
             look = Looks.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))
                 ?? (variant == Day ? Look.NeutralLight() : Look.NeutralDark());
         }
-        return accent is > 0 and <= 0xFFFFFF ? look.WithAccent(Color.FromHex(accent)) : look;
+        if (accent is not (> 0 and <= 0xFFFFFF)) return look;
+        // A swatch is a palette, not only an accent. Tint all major surfaces while preserving
+        // the selected light/dark family's luminance and deriving contrast-aware control colours.
+        var hue = Color.FromHex(accent);
+        var surfaces = look.Clone();
+        surfaces.Background = Color.Lerp(look.Background, hue, 0.26f).WithAlpha(1f);
+        surfaces.SecondaryBackground = Color.Lerp(look.SecondaryBackground, hue, 0.31f).WithAlpha(1f);
+        surfaces.TertiaryBackground = Color.Lerp(look.TertiaryBackground, hue, 0.37f).WithAlpha(1f);
+        surfaces.Fill = Color.Lerp(look.Fill.WithAlpha(1f), hue, 0.30f).WithAlpha(look.Fill.A);
+        surfaces.Separator = Color.Lerp(look.Separator.WithAlpha(1f), hue, 0.28f).WithAlpha(look.Separator.A);
+        if (Color.ContrastRatio(surfaces.Label, surfaces.TertiaryBackground) < 4.5f)
+            surfaces.Label = Color.ContrastRatio(Color.White, surfaces.TertiaryBackground) >=
+                Color.ContrastRatio(Color.Black, surfaces.TertiaryBackground) ? Color.White : Color.Black;
+        return surfaces.WithAccent(hue);
     }
 
     internal static Look Resolve(string? storedName) =>
-        Looks.FirstOrDefault(look => string.Equals(look.Name, storedName, StringComparison.Ordinal)) ?? Looks[0];
+        Looks.FirstOrDefault(look => string.Equals(look.Name, storedName, StringComparison.OrdinalIgnoreCase)) ?? Looks[0];
 }

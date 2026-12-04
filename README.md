@@ -27,7 +27,7 @@ https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json
 - `/xaiver hotkeys`：開啟快捷列巨集頁。上方有獨立的「啟動循環」與「停止循環」；下方的「複製」按鈕不會執行指令。
 - `/xaiver float`：開關戰鬥懸浮窗；可以拖動，也可以直接啟停循環。
 - `/xaiver hud`：顯示技能 HUD，不會單獨啟動循環。
-- **設定 → 顯示**：切換原版、日間、夜間與強調色；預設使用實色背景，也可開啟半透明背景或恢復預設外觀。
+- **設定 → 顯示**：切換原版、日間、夜間與整體配色；預設使用實色背景，也可開啟半透明背景或恢復預設外觀。
 
 ## 離線工具與開發
 

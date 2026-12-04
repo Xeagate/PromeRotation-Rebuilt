@@ -19,7 +19,7 @@ internal sealed class ActionHudWindow : Window
     public override void Draw()
     {
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
-            glasswork.DrawWindowBackground(ImGui.GetStyle().WindowRounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
+            XaiverWindowSurface.DrawGlass(glasswork, 0.75f);
         ControlWidgets.GcdBar();
         ControlWidgets.DrawTrace(compact: true);
         ImGui.TextDisabled("HUD 只顯示資訊，不會啟動循環。");

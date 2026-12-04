@@ -40,7 +40,7 @@ internal sealed class SettingsWindow : Window
     public override void Draw()
     {
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
-            glasswork.DrawWindowBackground(ImGui.GetStyle().WindowRounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
+            XaiverWindowSurface.DrawGlass(glasswork, 0.75f);
         if (!ImGui.BeginTabBar("XaiverSettingsTabs")) return;
         try
         {
@@ -81,7 +81,7 @@ internal sealed class SettingsWindow : Window
         }
 
         ImGui.Spacing();
-        ImGui.TextUnformatted("強調色");
+        ImGui.TextUnformatted("整體配色");
         for (var i = 0; i < AccentChoices.Length; i++)
         {
             if (i > 0) ImGui.SameLine();
@@ -164,7 +164,7 @@ internal sealed class SettingsWindow : Window
         }
         var center = ImGui.GetItemRectMin() + new Vector2(18.5f);
         var draw = ImGui.GetWindowDrawList();
-        var fill = rgb == 0 ? AppearanceCatalog.Resolve(configuration.Appearance).Accent : Color.FromHex(rgb);
+        var fill = rgb == 0 ? AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, 0).Accent : Color.FromHex(rgb);
         draw.AddCircleFilled(center, 11, fill.ToAbgr());
         if (configuration.AppearanceAccent == rgb)
         {
