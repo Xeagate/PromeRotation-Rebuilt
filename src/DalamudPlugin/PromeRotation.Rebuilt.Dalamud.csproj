@@ -1,13 +1,13 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.1.7</Version>
+    <Version>0.1.8</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>XaiverRotation</AssemblyName>
     <RootNamespace>Xaiver.Dalamud</RootNamespace>
     <Author>Xeagate</Author>
     <Name>XaiverRotation</Name>
     <Punchline>Machinist combat workspace for Dalamud API 15.</Punchline>
-    <Description>Includes an optional single-target and group Machinist automatic rotation for PvE and a separate offline rotation lab.</Description>
+    <Description>Includes an optional single-target and group Machinist automatic rotation for PvE, read-only Bard and Dancer guidance, and a separate offline rotation lab.</Description>
     <RepoUrl>https://github.com/Xeagate/XaiverRotation</RepoUrl>
     <Tags>rotation;timeline;offline;preview</Tags>
     <DalamudApiLevel>15</DalamudApiLevel>

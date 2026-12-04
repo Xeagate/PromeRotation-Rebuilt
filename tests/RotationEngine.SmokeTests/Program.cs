@@ -7,6 +7,7 @@ using PromeRotation.Rebuilt.Extensions;
 
 XaiverMachinistPlannerTests.Run();
 XaiverMachinistLivePolicyTests.Run();
+XaiverRangedRotationTests.Run();
 XaiverSemanticRotationTests.Run();
 foreach (var healer in new[] { "WHM", "SCH", "AST", "SGE" })
 {

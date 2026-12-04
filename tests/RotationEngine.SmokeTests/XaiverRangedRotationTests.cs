@@ -1,0 +1,96 @@
+using PromeRotation.Rebuilt.Engine;
+
+namespace PromeRotation.Rebuilt.SmokeTests;
+
+internal static class XaiverRangedRotationTests
+{
+    public static void Run()
+    {
+        var bardReady = new HashSet<XaiverBardAction>
+        {
+            XaiverBardAction.ApexArrow, XaiverBardAction.SingleProc, XaiverBardAction.AreaProc,
+            XaiverBardAction.SingleCharge, XaiverBardAction.AreaCharge, XaiverBardAction.PitchPerfect
+        };
+        var bardBurst = XaiverRangedRotation.EvaluateBard(true, true, true, true, true,
+            true, 80, 3, true, bardReady);
+        if (bardBurst != new XaiverRangedPlan<XaiverBardAction>(XaiverBardAction.ApexArrow, XaiverBardAction.PitchPerfect))
+            throw new Exception("BRD burst and capped Repertoire priorities failed.");
+
+        var bardReserve = XaiverRangedRotation.EvaluateBard(true, true, true, true, true,
+            false, 80, 2, true, bardReady);
+        if (bardReserve != new XaiverRangedPlan<XaiverBardAction>(XaiverBardAction.AreaProc, XaiverBardAction.AreaCharge))
+            throw new Exception("BRD reserve policy or shared-charge AoE selection failed.");
+
+        var bardLocked = XaiverRangedRotation.EvaluateBard(true, true, false, false, false,
+            true, 100, 3, true, bardReady);
+        if (bardLocked.Gcd != XaiverBardAction.None || bardLocked.OffGcd != XaiverBardAction.None)
+            throw new Exception("BRD ignored GCD and weave availability.");
+
+        var dancerReady = new HashSet<XaiverDancerAction>
+        {
+            XaiverDancerAction.SaberDance, XaiverDancerAction.DanceOfTheDawn, XaiverDancerAction.AreaCombo,
+            XaiverDancerAction.SingleCombo, XaiverDancerAction.FanDance, XaiverDancerAction.FanDanceII,
+            XaiverDancerAction.NextDanceStep, XaiverDancerAction.DanceFinish
+        };
+        var dancerBelowCost = XaiverRangedRotation.EvaluateDancer(true, true, true, true, true,
+            true, 49, 0, false, XaiverDancerAction.None, dancerReady);
+        if (dancerBelowCost != new XaiverRangedPlan<XaiverDancerAction>(XaiverDancerAction.AreaCombo, XaiverDancerAction.None))
+            throw new Exception("DNC spent unavailable Esprit or feathers.");
+
+        var dancerAtCost = XaiverRangedRotation.EvaluateDancer(true, true, false, true, true,
+            true, 50, 1, false, XaiverDancerAction.None, dancerReady);
+        if (dancerAtCost != new XaiverRangedPlan<XaiverDancerAction>(XaiverDancerAction.DanceOfTheDawn, XaiverDancerAction.FanDance))
+            throw new Exception("DNC did not select the ready action upgrades at exact resource costs.");
+
+        var activeDance = XaiverRangedRotation.EvaluateDancer(true, true, false, true, true,
+            true, 100, 4, true, XaiverDancerAction.NextDanceStep, dancerReady);
+        if (activeDance != new XaiverRangedPlan<XaiverDancerAction>(XaiverDancerAction.NextDanceStep, XaiverDancerAction.None))
+            throw new Exception("DNC did not restrict the active dance to the observed next step.");
+
+        dancerReady.Remove(XaiverDancerAction.NextDanceStep);
+        var unavailableStep = XaiverRangedRotation.EvaluateDancer(true, true, false, true, true,
+            true, 100, 4, true, XaiverDancerAction.NextDanceStep, dancerReady);
+        if (unavailableStep.Gcd != XaiverDancerAction.None || unavailableStep.OffGcd != XaiverDancerAction.None)
+            throw new Exception("DNC substituted a different action for an unavailable dance step.");
+
+        bardReady.UnionWith([XaiverBardAction.IronJaws, XaiverBardAction.PoisonBite, XaiverBardAction.MagesBallad]);
+        var refresh = new XaiverBardMaintenance(2, 25, true, 2, XaiverBardAction.MagesBallad);
+        if (XaiverRangedRotation.EvaluateBard(true, true, false, true, true,
+                false, 60, 2, false, bardReady, refresh) !=
+            new XaiverRangedPlan<XaiverBardAction>(XaiverBardAction.IronJaws, XaiverBardAction.PitchPerfect))
+            throw new Exception("BRD did not refresh both active DoTs or spend Repertoire before song expiry.");
+
+        if (XaiverRangedRotation.EvaluateBard(true, true, false, true, true,
+                false, 60, 0, false, bardReady, refresh with { OwnPoisonSeconds = 0, SongRemainingSeconds = 0 }) !=
+            new XaiverRangedPlan<XaiverBardAction>(XaiverBardAction.PoisonBite, XaiverBardAction.MagesBallad))
+            throw new Exception("BRD did not reapply the missing DoT or select the next ready song.");
+
+        if (XaiverRangedRotation.EvaluateBard(true, true, false, true, true,
+                false, 60, 4, false, bardReady, refresh with { OwnWindSeconds = null, SongRemainingSeconds = null }) !=
+            new XaiverRangedPlan<XaiverBardAction>(XaiverBardAction.SingleProc, XaiverBardAction.None))
+            throw new Exception("BRD guessed a missing observation or mishandled Army's Paeon Repertoire.");
+
+        dancerReady.Remove(XaiverDancerAction.DanceOfTheDawn);
+        dancerReady.UnionWith([XaiverDancerAction.Tillana, XaiverDancerAction.StarfallDance,
+            XaiverDancerAction.LastDance, XaiverDancerAction.FinishingMove, XaiverDancerAction.StandardStep]);
+        foreach (var (esprit, action) in new[]
+        {
+            (50, XaiverDancerAction.Tillana),
+            (51, XaiverDancerAction.SaberDance)
+        })
+        {
+            if (XaiverRangedRotation.EvaluateDancer(true, true, false, true, true,
+                    false, esprit, 0, false, XaiverDancerAction.None, dancerReady).Gcd != action)
+                throw new Exception("DNC mishandled Tillana's Esprit gain at the overcap boundary.");
+        }
+
+        dancerReady.Remove(XaiverDancerAction.Tillana);
+        foreach (var followUp in new[] { XaiverDancerAction.StarfallDance, XaiverDancerAction.LastDance, XaiverDancerAction.FinishingMove })
+        {
+            if (XaiverRangedRotation.EvaluateDancer(true, true, false, true, false,
+                    false, 0, 0, false, XaiverDancerAction.None, dancerReady).Gcd != followUp)
+                throw new Exception("DNC did not select the ready dance follow-up before Standard Step.");
+            dancerReady.Remove(followUp);
+        }
+    }
+}

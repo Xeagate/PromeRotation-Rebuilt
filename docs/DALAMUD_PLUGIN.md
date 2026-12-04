@@ -1,6 +1,6 @@
 # XaiverRotation Dalamud API 15 preview
 
-XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Other jobs are not part of this batch's native combat rotation. Installing and using third-party plugins remains subject to the game's rules.
+XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Bard and Dancer show live read-only suggestions in Combat. Neither can submit game actions; other jobs remain offline/prototype. Installing and using third-party plugins remains subject to the game's rules.
 
 ## Install once and get updates through Dalamud
 
@@ -12,7 +12,7 @@ https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json
 
 Save, then open `/xlplugins` and look for **XaiverRotation**. If you previously loaded a DLL via **Dev Plugin Locations**, disable and remove that development entry before installing the managed copy. This prevents loading two copies. Use the installer to check for subsequent updates rather than replacing files yourself. Client settings determine whether installation is automatic.
 
-The feed uses immutable versioned ZIPs from green CI, with a source SHA and checksum in [latest.json](https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/latest.json). Only CI pushes to the approved preview branch or `main` can publish, and a new assembly version is required. Dalamud/GitHub may cache the index briefly. This is a custom preview source, not official Dalamud distribution or Global in-game acceptance.
+The feed uses immutable versioned ZIPs from green CI, with a source SHA and checksum in [latest.json](https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/latest.json). Only CI pushes to the designated `plugin-preview-ci` branch or `main` can publish, and a new assembly version is required. Dalamud/GitHub may cache the index briefly. This is a custom preview source, not official Dalamud distribution or Global in-game acceptance.
 
 ## Install the CI ZIP (fallback)
 
@@ -28,6 +28,10 @@ These steps are for a local distribution, not an official plugin repository subm
 - `/xaiver start`, `/xaiver stop`, and `/xaiver toggle` can be used from hotbar macros. The existing stop-on-window-close, target change, loss of combat, or job change behavior remains.
 - **Single target (default):** reserves a late weave for Wildfire when Wildfire and Hypercharge are available and at least 50 Heat is observed. Pairs Hypercharge only after observing the player's Wildfire on the selected target with enough time remaining. There is no automatic Detonator request and no claim of six landed hits. When the paired burst is unavailable, the ordinary resource policy remains.
 - **Group mode:** enable the Combat checkbox before starting and choose a target in a group. Uses Scattergun/Spread Shot, Auto Crossbow during Overheat when available, and Bioblaster without overwriting a confirmed own DoT on the selected target. Chain Saw/Excavator remains a priority. If an AoE action is not usable, the existing single-target lane remains available. This mode neither auto-counts nearby enemies nor retargets for the player.
+
+## Other physical ranged jobs
+
+On Bard or Dancer, the Combat tab shows observed gauges and available GCD/oGCD suggestions, optionally in group mode. It checks the current live action status rather than using synthetic readiness. It does not guess song or party burst timing, target lifetime for DoTs, or Dancer step execution, and does not execute these suggestions. Client coverage and recommendation timing are pending Global validation.
 
 ## Verification
 

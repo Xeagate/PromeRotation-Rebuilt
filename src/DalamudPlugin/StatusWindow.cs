@@ -13,6 +13,8 @@ internal sealed class StatusWindow : Window
 {
     private readonly Configuration configuration;
     private readonly MachinistAutoRotation autoRotation;
+    private readonly RangedLivePreview rangedPreview = new();
+    private bool rangedPreviewArea;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
     private int diagnosticFeathers = 2;
     private bool diagnosticDancing;
@@ -64,6 +66,19 @@ internal sealed class StatusWindow : Window
 
     private void DrawCombat()
     {
+        if (!Plugin.ClientState.IsPvP && Plugin.ClientState.IsLoggedIn &&
+            Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId is 23 or 38)
+        {
+            ImGui.TextUnformatted("Bard / Dancer · read-only guidance");
+            ImGui.Checkbox("Group suggestions (AoE)", ref rangedPreviewArea);
+            rangedPreview.Refresh(rangedPreviewArea);
+            ImGui.TextWrapped(rangedPreview.Gauge);
+            ImGui.BulletText($"GCD: {rangedPreview.Gcd}");
+            ImGui.BulletText($"oGCD: {rangedPreview.OffGcd}");
+            ImGui.TextWrapped("Suggestions only. No actions are submitted for these jobs.");
+            return;
+        }
+
         ImGui.TextUnformatted("Machinist automatic rotation");
         if (!autoRotation.IsRunning)
         {
