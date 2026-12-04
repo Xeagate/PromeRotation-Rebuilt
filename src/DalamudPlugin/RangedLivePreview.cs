@@ -140,7 +140,7 @@ internal sealed class RangedLivePreview
             gauge.SoulVoice, gauge.Repertoire, atChargeCap, ready,
             new XaiverBardMaintenance(allowDots ? OwnSeconds(124, 1200) : null, allowDots ? OwnSeconds(129, 1201) : null,
                 allowDots, seconds, nextSong, voiceExpected, voiceActive,
-                level >= 68 && seconds > 0 && gauge.Song == Dalamud.Game.ClientState.JobGauge.Enums.Song.MagesBallad));
+                level >= 68 && seconds > 0 && gauge.Song == global::Dalamud.Game.ClientState.JobGauge.Enums.Song.MagesBallad));
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         bool HasOwnStatus(uint status) => Plugin.ObjectTable.LocalPlayer is { } bard &&
