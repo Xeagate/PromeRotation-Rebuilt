@@ -9,6 +9,13 @@ public static class XaiverRangedAutoPolicy
         _ => false,
     };
 
+    public static bool IsDancerStepRow(uint row, string name) => (row, name) is
+        (15999, "Emboite") or (16000, "Entrechat") or (16001, "Jete") or (16002, "Pirouette");
+
+    public static bool IsDancerFinishRow(string baseName, uint row, string name) => (baseName, row, name) is
+        ("Standard Step", 16003, "Standard Finish") or ("Standard Step", 16192, "Double Standard Finish") or
+        ("Technical Step", 16004, "Technical Finish") or ("Technical Step", 16196 or 33218, "Quadruple Technical Finish");
+
     public static bool TargetInDanceFinishRange(float distanceToHitbox) =>
         float.IsFinite(distanceToHitbox) && distanceToHitbox <= 15;
 

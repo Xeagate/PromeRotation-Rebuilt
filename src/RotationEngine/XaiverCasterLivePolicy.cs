@@ -54,11 +54,11 @@ public static class XaiverCasterLivePolicy
         manaStacks is >= 0 and <= 2 && (manaStacks > 0 || nativeComboMatches) &&
         float.IsFinite(targetDistance) && targetDistance <= 8;
 
-    public static bool CanEnterBlackAoeFire(int level, int mp, int hearts)
+    public static bool CanEnterBlackAoeFire(int level, int mp, int hearts, bool requireHearts = true)
     {
         if (level is < 18 or > 100 || mp is < 0 or > 10000 || hearts is < 0 or > 3) return false;
         // No Heart generator below 58. Reserve extra MP for the shorter, non-Heart Fire/Flare sequence.
-        if (level >= 58) return hearts > 0 && mp >= 2400;
+        if (level >= 58) return requireHearts ? hearts > 0 && mp >= 2400 : mp >= 3800;
         if (level >= 50) return mp >= 3800;
         return mp >= 3000;
     }
@@ -130,4 +130,21 @@ public static class XaiverCasterLivePolicy
     public static bool IsSummonerDemiGcd(string? resolvedAction) =>
         resolvedAction is "Astral Impulse" or "Astral Flare" or "Fountain of Fire" or "Brand of Purgatory"
             or "Umbral Impulse" or "Umbral Flare";
+
+    public static bool CanEnterBlackSingleFire(int level, int mp, int hearts, bool hasEnabledHeartSpell)
+    {
+        if (level < 1 || mp is < 0 or > 10000 || hearts is < 0 or > 3) return false;
+        if (level < 35) return mp >= 4000;
+        if (level < 58) return mp >= 6000;
+        return mp >= 8000 && (!hasEnabledHeartSpell || hearts == 3);
+    }
+
+    public static bool IsSummonerDemiStart(string? resolvedAction) =>
+        resolvedAction is "Summon Bahamut" or "Summon Phoenix" or "Summon Solar Bahamut";
+
+    public static bool CanSpendRedInstantSetup(bool dualcastOrSwiftcast, bool acceleration, int adjustedCastMilliseconds) =>
+        (dualcastOrSwiftcast || acceleration) && adjustedCastMilliseconds == 0;
+
+    public static bool IsSelfGroundBuff(uint job, uint row, string? name) =>
+        (job, row, name) is (25, 3573, "Ley Lines") or (42, 34675, "Starry Muse");
 }

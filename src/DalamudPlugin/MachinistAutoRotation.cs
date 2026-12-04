@@ -12,7 +12,7 @@ namespace Xaiver.Dalamud;
 
 internal sealed class MachinistAutoRotation
 {
-    // The adjusted PvE action sits outside the MCH Job column in the Action sheet.
+    private const uint MachinistCategory = 96;
     private const uint RookRow = 2864;
     private const uint QueenRow = 16501;
     private const uint ChainSawRow = 25788;
@@ -91,6 +91,8 @@ internal sealed class MachinistAutoRotation
                 // Validate newly connected action rows independently; their absence must not disable the job.
                 var optionalName = action.RowId switch
                 {
+                    RookRow => "Rook Autoturret",
+                    QueenRow => "Automaton Queen",
                     ChainSawRow => "Chain Saw",
                     ExcavatorRow => "Excavator",
                     DoubleCheckRow => "Double Check",
@@ -102,11 +104,11 @@ internal sealed class MachinistAutoRotation
                 };
                 if (optionalName != null)
                 {
-                    if (name == optionalName)
+                    if (name == optionalName && action.ClassJobCategory.RowId == MachinistCategory)
                         skills.TryAdd(name, action.RowId);
                     continue;
                 }
-                if (action.ClassJob.RowId != 31)
+                if (action.ClassJob.RowId != 31 || name is "Rook Autoturret" or "Automaton Queen")
                     continue;
                 if (Array.IndexOf(SkillNames, name) >= 0 && !skills.TryAdd(name, action.RowId))
                     throw new InvalidOperationException($"Ambiguous action: {name}.");
@@ -308,7 +310,15 @@ internal sealed class MachinistAutoRotation
                 BurstStatus += $"・至16分預估滿電 {batteryHorizon.FullWindows}/{batteryHorizon.Windows} 輪";
         }
         if (delayHyperchargeForTools && !gauge.IsOverheated && (freeHypercharge || gauge.Heat >= 50))
-            BurstStatus += "・超荷等待武器技";
+        {
+            BurstStatus += "・超荷等待";
+            if (XaiverMachinistLivePolicy.ToolDue(tools.Drill))
+                BurstStatus += $" 鑽頭 {tools.Drill:F1}秒";
+            if (XaiverMachinistLivePolicy.ToolDue(tools.AirAnchor))
+                BurstStatus += $" 空氣錨 {tools.AirAnchor:F1}秒";
+            if (XaiverMachinistLivePolicy.ToolDue(tools.ChainSaw))
+                BurstStatus += $" 迴轉飛鋸 {tools.ChainSaw:F1}秒";
+        }
         if (partyBuffSeconds > 0)
             BurstStatus += $" 團隊增益最長剩 {partyBuffSeconds:F1} 秒。";
         if (gcdActive)
@@ -357,9 +367,7 @@ internal sealed class MachinistAutoRotation
 
             // An enabled shot might be waiting for the client to publish its adjusted row.
             // When the user explicitly disables both short shots, do not idle through Overheat.
-            var shot = level >= 68 ? "Blazing Shot" : "Heat Blast";
-            if ((preferArea && Plugin.AllowsSkill(skills["Auto Crossbow"])) ||
-                Plugin.AllowsSkill(skills["Heat Blast"], skills[shot]))
+            if (HasEnabledOverheatShot(level))
                 return;
         }
         // If the known next GCD would spill, a ready non-generator can create one more
@@ -530,7 +538,7 @@ internal sealed class MachinistAutoRotation
         if (openerStep == XaiverMachinistOpener.Drill)
             return TryBestDamageCharge(manager, level, wildfire, partyBuffSeconds, false);
         if (openerStep == XaiverMachinistOpener.Excavator && !reassembled && now >= reassemblePendingUntil &&
-            IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator) &&
+            IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator, remaining) &&
             TryUse(manager, "Reassemble", "Reassemble", NoExplicitTarget, charged: true))
         {
             reassemblePendingUntil = now + StatusConfirmationMilliseconds;
@@ -552,11 +560,12 @@ internal sealed class MachinistAutoRotation
             return true;
         }
         var waitingForBarrel = fullMetalEnabled && now < barrelPendingUntil && !fullMetalReady;
-        var canOpenWildfire = !delayHyperchargeForTools && level >= 100 && fullMetalReady && (freeHypercharge || gauge.Heat >= 50) && !reassembled;
-        var nextHeat = fullMetalReady || IsDamageToolReadyForNextGcd(manager, level) ? 0 : (AreaMode ? 10 : 5);
+        var hasOverheatShot = HasEnabledOverheatShot(level);
+        var canOpenWildfire = !delayHyperchargeForTools && hasOverheatShot && level >= 100 && fullMetalReady && (freeHypercharge || gauge.Heat >= 50) && !reassembled;
+        var nextHeat = fullMetalReady || IsDamageToolReadyForNextGcd(manager, level, remaining) ? 0 : (AreaMode ? 10 : 5);
         var preserveForBurst = XaiverMachinistLivePolicy.ShouldReserveHypercharge(wildfire, gauge.Heat, freeHeatSeconds, nextHeat);
         var canHypercharge = !delayHyperchargeForTools && !delayHyperchargeForBattery && !preparingOpeningTools && !reassembled &&
-            !fullMetalReady && !preserveForBurst && !waitingForBarrel &&
+            hasOverheatShot && !fullMetalReady && !preserveForBurst && !waitingForBarrel &&
             (!preparingFullMetal || gauge.Heat >= 90) &&
             XaiverMachinistLivePolicy.CanSpendHeat(level, gauge.Heat, gauge.IsOverheated, freeHypercharge) &&
             GetReadyAction(manager, "Hypercharge", "Hypercharge", NoExplicitTarget, false) != 0;
@@ -600,7 +609,7 @@ internal sealed class MachinistAutoRotation
         }
         if (!fullMetalReady && wildfire.Phase is not (XaiverBurstPhase.Preparing or XaiverBurstPhase.Active) &&
             XaiverMachinistLivePolicy.CanPrepareTool(level, gauge.IsOverheated, reassembled,
-                now < reassemblePendingUntil, IsDamageToolReadyForNextGcd(manager, level)) &&
+                now < reassemblePendingUntil, IsDamageToolReadyForNextGcd(manager, level, remaining)) &&
             TryUse(manager, "Reassemble", "Reassemble", NoExplicitTarget, charged: level >= 84))
         {
             reassemblePendingUntil = now + StatusConfirmationMilliseconds;
@@ -657,7 +666,8 @@ internal sealed class MachinistAutoRotation
             EnabledFamily("Slug Shot", "Heated Slug Shot") && EnabledFamily("Clean Shot", "Heated Clean Shot");
         var overheatUntil = 0f;
         var overheatShots = 0;
-        if (gauge.IsOverheated)
+        var hasOverheatShot = HasEnabledOverheatShot(level);
+        if (gauge.IsOverheated && hasOverheatShot)
         {
             overheatUntil = gauge.OverheatTimeRemaining / 1000f;
             if (overheatUntil is <= 0 or > 10.5f) overheatUntil = 10;
@@ -670,7 +680,7 @@ internal sealed class MachinistAutoRotation
                     break;
                 }
         }
-        var hyper = level >= 35 ? ReadEnabledRecast(manager, "Hypercharge") : null;
+        var hyper = hasOverheatShot ? ReadEnabledRecast(manager, "Hypercharge") : null;
         var heat = new XaiverBatteryHeat(hyper.HasValue, gauge.Heat, hyper ?? float.PositiveInfinity,
             freeHeatSeconds, overheatUntil, overheatShots, AreaMode);
         return new(window.SecondsToWindow, gcd, nextGcd, tools.AirAnchor, tools.ChainSaw, tools.Drill,
@@ -844,11 +854,20 @@ internal sealed class MachinistAutoRotation
         return float.IsFinite(recast) && recast >= 0 ? recast : null;
     }
 
-    private unsafe bool IsDamageToolReadyForNextGcd(ActionManager* manager, int level) =>
-        IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator) ||
-        (level >= 4 && IsToolReady(manager, "Hot Shot", "Air Anchor")) ||
-        IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.ChainSaw) ||
-        (level >= 58 && IsToolReady(manager, "Drill", "Drill", charged: level >= 94));
+    private bool HasEnabledOverheatShot(int level)
+    {
+        if (level < 35) return false;
+        var shot = level >= 68 ? "Blazing Shot" : "Heat Blast";
+        return (XaiverMachinistLivePolicy.PreferAreaOverheat(AreaMode, level) &&
+                Plugin.AllowsSkill(skills["Auto Crossbow"])) ||
+               Plugin.AllowsSkill(skills["Heat Blast"], skills[shot]);
+    }
+
+    private unsafe bool IsDamageToolReadyForNextGcd(ActionManager* manager, int level, float secondsUntilGcd) =>
+        IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator, secondsUntilGcd) ||
+        (level >= 4 && IsToolReady(manager, "Hot Shot", "Air Anchor", secondsUntilGcd: secondsUntilGcd)) ||
+        IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.ChainSaw, secondsUntilGcd) ||
+        (level >= 58 && IsToolReady(manager, "Drill", "Drill", charged: level >= 94, secondsUntilGcd: secondsUntilGcd));
 
     private unsafe bool IsToolReady(ActionManager* manager, string baseName, string upgradeName,
         bool charged = false, uint requiredRow = 0, float secondsUntilGcd = 0)

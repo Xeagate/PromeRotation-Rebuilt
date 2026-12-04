@@ -41,6 +41,7 @@ internal sealed class CasterAutoRotation
             "Hammer Stamp","Hammer Brush","Polishing Hammer","Star Prism","Rainbow Drip"],
     };
     private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<uint>> pinnedMorphRows = new(StringComparer.Ordinal);
     private uint job;
     private bool area;
     private bool seenPosition;
@@ -56,16 +57,33 @@ internal sealed class CasterAutoRotation
     {
         if (!Allowed.TryGetValue(selectedJob, out var names)) return false;
         rows.Clear();
+        pinnedMorphRows.Clear();
         var baseJob = selectedJob == 25 ? 7u : selectedJob == 27 ? 26u : selectedJob;
         var allowed = names.ToHashSet(StringComparer.Ordinal);
         var duplicates = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
-            if (!row.IsPvP && (row.ClassJob.RowId == selectedJob || row.ClassJob.RowId == baseJob))
+        {
+            if (row.IsPvP) continue;
+            var name = row.Name.ToString();
+            if (!allowed.Contains(name)) continue;
+            if (row.ClassJob.RowId == 0 &&
+                XaiverCasterActionBindings.MatchesMorph(selectedJob, row.RowId, row.ClassJobCategory.RowId, name))
             {
-                var name = row.Name.ToString();
-                if (allowed.Contains(name) && !rows.TryAdd(name, row.RowId)) duplicates.Add(name);
+                if (!pinnedMorphRows.TryGetValue(name, out var aliases))
+                    pinnedMorphRows[name] = aliases = [];
+                aliases.Add(row.RowId);
+                // Preserve a canonical low-level row for direct readiness lookups and accept exact pinned variants on transforms.
+                if (!rows.TryGetValue(name, out var existing) || row.RowId < existing) rows[name] = row.RowId;
             }
-        foreach (var duplicate in duplicates) rows.Remove(duplicate);
+            else if ((row.ClassJob.RowId == selectedJob || row.ClassJob.RowId == baseJob) &&
+                !rows.TryAdd(name, row.RowId))
+                duplicates.Add(name);
+        }
+        foreach (var duplicate in duplicates)
+        {
+            rows.Remove(duplicate);
+            pinnedMorphRows.Remove(duplicate);
+        }
         if (!rows.ContainsKey(names[0]))
         {
             Status = "無法驗證法系職業的起手技能，未啟動。";
@@ -124,7 +142,7 @@ internal sealed class CasterAutoRotation
         {
             if (!rows.TryGetValue(root, out var row)) return false;
             var adjusted = m->GetAdjustedActionId(row);
-            return alternatives.Any(name => rows.TryGetValue(name, out var candidate) && adjusted == candidate);
+            return alternatives.Any(name => RowMatches(name, adjusted));
         }
         float? EnabledRecast(string action)
         {
@@ -149,7 +167,8 @@ internal sealed class CasterAutoRotation
                 var cap = actor.Level >= 98 ? 3 : actor.Level >= 80 ? 2 : 1;
                 if (gcd)
                 {
-                    var polyglot = black.PolyglotStacks > 0 ? Mode(To("Foul"), To("Xenoglossy")) : default;
+                    var polyglot = black.PolyglotStacks > 0
+                        ? Mode(To("Foul"), First(To("Xenoglossy"), To("Foul"))) : default;
                     var thunderUp = target.StatusList.Any(s => s.SourceId == actor.EntityId &&
                         s.StatusId is 161 or 162 or 163 or 1210 or 3871 or 3872 && s.RemainingTime > 3);
                     var thunder = Own(3870) && !thunderUp
@@ -170,28 +189,39 @@ internal sealed class CasterAutoRotation
                                         ? To("Flare") : default,
                                     mp <= 1900 ? To("Despair") : default, To("Fire IV"), To("Fire","Paradox"));
                         if (!choice.Valid)
-                            choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"), polyglot);
+                            choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"),
+                                actor.Level < 35 ? To("Blizzard") : default, polyglot);
                     }
                     else if (black.InUmbralIce)
                     {
                         if (area)
                         {
                             // Leaving Ice too early wastes the discounted Flare pair or strands the Fire phase at low MP.
-                            if (XaiverCasterLivePolicy.CanEnterBlackAoeFire(actor.Level, mp, black.UmbralHearts))
+                            var canGenerateHearts = actor.Level >= 58 &&
+                                (EnabledRecast("Freeze").HasValue || EnabledRecast("Blizzard IV").HasValue);
+                            if (XaiverCasterLivePolicy.CanEnterBlackAoeFire(actor.Level, mp, black.UmbralHearts, canGenerateHearts))
                                 choice = To("Fire II","High Fire II");
                             if (!choice.Valid)
-                                choice = First(To("Freeze"), To("Blizzard II","High Blizzard II"), To("Blizzard IV"),
+                                choice = First(To("Freeze"), To("Blizzard IV"), To("Blizzard II","High Blizzard II"),
                                     polyglot, To("Blizzard"));
                         }
                         else
                         {
-                            if (black.UmbralHearts < 3) choice = To("Blizzard IV");
-                            if (!choice.Valid) choice = First(To("Fire III"), polyglot, To("Blizzard"));
+                            var canGenerateHearts = actor.Level >= 58 && EnabledRecast("Blizzard IV").HasValue;
+                            if (canGenerateHearts && black.UmbralHearts < 3) choice = To("Blizzard IV");
+                            if (!choice.Valid && XaiverCasterLivePolicy.CanEnterBlackSingleFire(
+                                actor.Level, mp, black.UmbralHearts, canGenerateHearts))
+                                choice = actor.Level < 35 ? To("Fire") : To("Fire III");
+                            if (!choice.Valid) choice = First(To("Blizzard"), To("Blizzard III"), polyglot);
                         }
                     }
                     else choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"), To("Blizzard"), To("Fire"));
                 }
-                else choice = First(black.InAstralFire && XaiverCasterLivePolicy.ShouldSpendBlackManafont(
+                else choice = First(actor.Level is >= 4 and < 35 &&
+                        (black.InAstralFire && mp < 800 || black.InUmbralIce &&
+                            XaiverCasterLivePolicy.CanEnterBlackSingleFire(actor.Level, mp, black.UmbralHearts, false))
+                            ? Around("Transpose") : default,
+                    black.InAstralFire && XaiverCasterLivePolicy.ShouldSpendBlackManafont(
                         mp, black.UmbralHearts, black.AstralSoulStacks, area) ? Around("Manafont") : default,
                     !stationary ? Around("Triplecast") : default,
                     black.PolyglotStacks < cap && black.IsEnochianActive ? Around("Amplifier") : default, Around("Ley Lines"));
@@ -223,6 +253,22 @@ internal sealed class CasterAutoRotation
                     // Complete a manually started Ifrit combo; never submit the movement action Crimson Cyclone.
                     if (!choice.Valid && XaiverCasterLivePolicy.CanCompleteSummonerCrimsonStrike(targetDistance, Own(4403)))
                         choice = To("Crimson Strike");
+                    var demiCurrentlyActive = summoner.SummonTimerRemaining > 0 &&
+                        (IsAdjusted("Ruin","Astral Impulse","Fountain of Fire","Umbral Impulse") ||
+                            IsAdjusted("Ruin III","Astral Impulse","Fountain of Fire","Umbral Impulse") ||
+                            IsAdjusted("Outburst","Astral Flare","Brand of Purgatory","Umbral Flare") ||
+                            IsAdjusted("Tri-disaster","Astral Flare","Brand of Purgatory","Umbral Flare"));
+                    if (!choice.Valid && !demiCurrentlyActive)
+                    {
+                        // An enabled, natively-ready Demi takes precedence over leftover elemental stacks.
+                        var selfTrance = Around("Aethercharge","Dreadwyrm Trance");
+                        if (selfTrance.Name is "Aethercharge" or "Dreadwyrm Trance") choice = selfTrance;
+                        else
+                        {
+                            var demi = To("Aethercharge","Summon Bahamut","Summon Solar Bahamut","Summon Phoenix");
+                            if (XaiverCasterLivePolicy.IsSummonerDemiStart(demi.Name)) choice = demi;
+                        }
+                    }
                     var slipstream = To("Astral Flow","Slipstream");
                     if (!choice.Valid && slipstream.Name == "Slipstream") choice = slipstream;
                     if (!choice.Valid && summoner.SummonTimerRemaining > 0)
@@ -245,9 +291,7 @@ internal sealed class CasterAutoRotation
                             To("Gemshine","Ruby Ruin","Ruby Ruin II","Ruby Ruin III","Ruby Rite","Topaz Ruin","Topaz Ruin II",
                             "Topaz Ruin III","Topaz Rite","Emerald Ruin","Emerald Ruin II","Emerald Ruin III","Emerald Rite"));
                     if (!choice.Valid && summoner.SummonTimerRemaining == 0 && summoner.AttunementCount == 0)
-                        choice = First(Around("Aethercharge","Dreadwyrm Trance"),
-                            To("Aethercharge","Summon Bahamut","Summon Solar Bahamut","Summon Phoenix"),
-                            !waitForSlipstream && summoner.IsTitanReady ? To("Summon Topaz","Summon Titan","Summon Titan II") : default,
+                        choice = First(!waitForSlipstream && summoner.IsTitanReady ? To("Summon Topaz","Summon Titan","Summon Titan II") : default,
                             !waitForSlipstream && summoner.IsGarudaReady ? To("Summon Emerald","Summon Garuda","Summon Garuda II") : default,
                             !waitForSlipstream && summoner.IsIfritReady ? To("Summon Ruby","Summon Ifrit","Summon Ifrit II") : default);
                     if (!choice.Valid) choice = First(To("Ruin IV"), Mode(To("Outburst","Tri-disaster"), To("Ruin","Ruin II","Ruin III")));
@@ -281,7 +325,7 @@ internal sealed class CasterAutoRotation
             case 35:
                 var red = Plugin.JobGauges.Get<RDMGauge>();
                 var previous = m->Combo.Timer > 0 ? m->Combo.Action : 0;
-                bool Prev(string key) => rows.TryGetValue(key, out var row) && row == previous;
+                bool Prev(string key) => RowMatches(key, previous);
                 var swordplay = Own(3875);
                 var redMeleeArea = area && actor.Level >= 52;
                 if (gcd)
@@ -325,14 +369,18 @@ internal sealed class CasterAutoRotation
                         var dualcast = Own(1249) || Own(167);
                         var acceleration = Own(1238);
                         var grand = area ? To("Scatter","Impact","Grand Impact") : To("Jolt","Jolt II","Jolt III","Grand Impact");
+                        Spell Instant(Spell action) => action.Valid &&
+                            XaiverCasterLivePolicy.CanSpendRedInstantSetup(dualcast, acceleration,
+                                ActionManager.GetAdjustedCastTime(ActionType.Action, action.Row)) ? action : default;
                         if (grand.Name == "Grand Impact") choice = grand;
                         else if (area)
-                            choice = dualcast || (acceleration && actor.Level >= 66)
-                                ? To("Scatter","Impact")
-                                : First(blackMana ? To("Verthunder II") : To("Veraero II"),
-                                    blackMana ? To("Veraero II") : To("Verthunder II"), To("Scatter","Impact"));
-                        else if (dualcast || (acceleration && actor.Level >= 82))
-                            choice = blackMana ? To("Verthunder","Verthunder III") : To("Veraero","Veraero III");
+                            choice = First(Instant(To("Scatter","Impact")),
+                                blackMana ? To("Verthunder II") : To("Veraero II"),
+                                blackMana ? To("Veraero II") : To("Verthunder II"), To("Scatter","Impact"));
+                        else if (dualcast || acceleration)
+                            choice = blackMana
+                                ? First(Instant(To("Verthunder","Verthunder III")), Instant(To("Veraero","Veraero III")))
+                                : First(Instant(To("Veraero","Veraero III")), Instant(To("Verthunder","Verthunder III")));
                         if (!choice.Valid)
                             choice = First(blackMana ? To("Verfire") : To("Verstone"),
                                 blackMana ? To("Verstone") : To("Verfire"), grand);
@@ -392,8 +440,8 @@ internal sealed class CasterAutoRotation
                 }
                 if (gcd)
                 {
-                    var rainbow = To("Rainbow Drip");
-                    if (rainbow.Valid && ActionManager.GetAdjustedCastTime(ActionType.Action, rainbow.Row) > 0)
+                    var rainbow = Own(3679) ? To("Rainbow Drip") : default;
+                    if (rainbow.Valid && ActionManager.GetAdjustedCastTime(ActionType.Action, rainbow.Row) != 0)
                         rainbow = default;
                     choice = First(To("Star Prism"), rainbow, To("Hammer Stamp","Hammer Brush","Polishing Hammer"),
                         painter.Paint >= 5 || !stationary ? First(To("Comet in Black"),To("Holy in White")) : To("Comet in Black"));
@@ -435,7 +483,14 @@ internal sealed class CasterAutoRotation
                 break;
         }
 
-        if (!choice.Valid || !Plugin.AllowsSkill(choice.Row) || !m->UseAction(ActionType.Action, choice.Row, choice.Target)) return;
+        if (!choice.Valid || !Plugin.AllowsSkill(choice.Row)) return;
+        if (XaiverCasterLivePolicy.IsSelfGroundBuff(job, choice.Row, choice.Name))
+        {
+            // Both PvE actions are zero-range ground effects; submit to the current player's feet, without a reticle.
+            if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z) ||
+                !m->UseActionLocation(ActionType.Action, choice.Row, Self, &position)) return;
+        }
+        else if (!m->UseAction(ActionType.Action, choice.Row, choice.Target)) return;
         nextAttempt = now + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
         if (choice.Name == "Summon Carbuncle") lastCarbuncleAt = now;
         if (weave) weavesUsed++;
@@ -461,12 +516,16 @@ internal sealed class CasterAutoRotation
             m->GetRecastTimeElapsed(ActionType.Action, row));
     }
 
+    private bool RowMatches(string name, uint row) =>
+        rows.TryGetValue(name, out var canonical) &&
+        (row == canonical || pinnedMorphRows.TryGetValue(name, out var pinned) && pinned.Contains(row));
+
     private unsafe Spell Ready(ActionManager* m, ulong target, string baseName, bool stationary, string[] upgrades, bool charged = false)
     {
         if (!rows.TryGetValue(baseName, out var row)) return default;
         var adjusted = m->GetAdjustedActionId(row);
         if (!Plugin.AllowsSkill(row, adjusted)) return default;
-        var name = adjusted == row ? baseName : upgrades.FirstOrDefault(x => rows.TryGetValue(x,out var id) && adjusted == id);
+        var name = RowMatches(baseName, adjusted) ? baseName : upgrades.FirstOrDefault(x => RowMatches(x, adjusted));
         if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action,adjusted), stationary) ||
             (charged && m->GetCurrentCharges(adjusted) == 0) ||
             m->GetActionStatus(ActionType.Action, adjusted, target, !charged) != 0)

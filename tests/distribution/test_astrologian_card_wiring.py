@@ -27,5 +27,7 @@ class AstrologianCardWiring(unittest.TestCase):
     def test_healing_and_existing_cards_not_overridden(self):
         self.assertLess(self.healer.index('if (need.Target != 0)'), self.healer.index('33 => ChooseAstrologianDamageWeave()'))
         self.assertIn('CardSlotEmpty("Play III") && CardSlotEmpty("Minor Arcana")', self.healer)
-        self.assertIn('if (oracle.Valid || !divination) return oracle;', self.healer)
+        self.assertIn('if (oracle.Valid) return oracle;', self.healer)
+        self.assertIn('CanSpendLordOfCrowns(distance, divination, divinationEnabled, drawReady)', self.healer)
+        self.assertIn('var crown = Center("Minor Arcana", "Lord of Crowns")', self.healer)
         self.assertIn('return crown.Name is "Lord of Crowns" ? crown : default;', self.healer)

@@ -21,6 +21,12 @@ internal sealed class HealerAutoRotation
     private static readonly uint[] WhiteMageDots = [143, 144, 1871]; // Aero, Aero II, Dia
     private static readonly uint[] ScholarDots = [179, 189, 1895]; // Bio, Bio II, Biolysis
     private static readonly uint[] SageDots = [2614, 2615, 2616, 3897]; // Dosis tiers and Dyskrasia, same-source mutually exclusive
+    private static readonly Dictionary<uint,string> ScholarRows = new()
+    {
+        // ACN has different PvE rows with these same English names. Keep only the SCH actions.
+        [17869] = "Ruin", [17870] = "Ruin II", [190] = "Physick",
+        [167] = "Energy Drain", [16537] = "Whispering Dawn"
+    };
     private static readonly Dictionary<uint,string> SageEukrasiaRows = new()
     {
         [24290] = "Eukrasia", [24291] = "Eukrasian Diagnosis", [24292] = "Eukrasian Prognosis",
@@ -37,16 +43,16 @@ internal sealed class HealerAutoRotation
     private static readonly Dictionary<uint,string[]> Allowed = new()
     {
         [24] = ["Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Holy","Holy III","Cure","Cure II","Medica","Medica II","Medica III",
-            "Afflatus Solace","Afflatus Rapture","Afflatus Misery","Tetragrammaton","Assize","Presence of Mind","Glare IV",
+            "Afflatus Solace","Afflatus Rapture","Afflatus Misery","Benediction","Tetragrammaton","Assize","Presence of Mind","Glare IV",
             "Aero","Aero II","Dia","Lucid Dreaming"],
         [28] = ["Ruin","Broil","Broil II","Broil III","Broil IV","Ruin II","Art of War","Art of War II",
             "Physick","Adloquium","Succor","Concitation","Lustrate","Indomitability","Aetherflow","Energy Drain",
             "Chain Stratagem","Baneful Impaction","Bio","Bio II","Biolysis","Lucid Dreaming"],
         [33] = ["Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic","Gravity","Gravity II","Benefic","Benefic II",
-            "Helios","Essential Dignity","Celestial Opposition","Celestial Intersection","Lightspeed","Divination","Oracle",
+            "Helios","Aspected Helios","Helios Conjunction","Essential Dignity","Celestial Opposition","Celestial Intersection","Lightspeed","Divination","Oracle",
             "Combust","Combust II","Combust III","Lucid Dreaming"],
         [40] = ["Dosis","Dosis II","Dosis III","Toxikon","Toxikon II","Dyskrasia","Dyskrasia II","Phlegma","Phlegma II","Phlegma III",
-            "Diagnosis","Prognosis","Druochole","Ixochole","Rhizomata","Psyche","Lucid Dreaming"],
+            "Diagnosis","Prognosis","Druochole","Ixochole","Physis","Physis II","Rhizomata","Psyche","Lucid Dreaming"],
     };
     private readonly Dictionary<string,uint> rows = new(StringComparer.Ordinal);
     private uint job;
@@ -65,22 +71,22 @@ internal sealed class HealerAutoRotation
     {
         if (!Allowed.TryGetValue(selectedJob, out var names)) return false;
         rows.Clear();
-        var baseJob = selectedJob == 24 ? 6u : selectedJob == 28 ? 26u : selectedJob;
+        var baseJob = selectedJob == 24 ? 6u : selectedJob;
         var allowed = names.ToHashSet(StringComparer.Ordinal);
         var duplicates = new HashSet<string>(StringComparer.Ordinal);
+        var verified = selectedJob switch { 28 => ScholarRows, 33 => AstrologianCardRows, 40 => SageEukrasiaRows, _ => null };
+        var category = selectedJob switch { 28 => 29u, 33 => 99u, 40 => 181u, _ => 0u };
         foreach (var row in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
         {
             // Lucid Dreaming is a healer role action outside the job row; its live status checks unlock.
             if (row.IsPvP) continue;
             var name = row.Name.ToString();
-            if (selectedJob == 40 && SageEukrasiaRows.TryGetValue(row.RowId, out var requiredName) && name == requiredName)
+            if (verified is not null &&
+                (verified.ContainsKey(row.RowId) || verified.ContainsValue(name)))
             {
-                rows.TryAdd(name, row.RowId);
-                continue;
-            }
-            if (selectedJob == 33 && AstrologianCardRows.TryGetValue(row.RowId, out var cardName) && name == cardName)
-            {
-                rows.TryAdd(name, row.RowId);
+                if (row.ClassJobCategory.RowId == category &&
+                    verified.TryGetValue(row.RowId, out var expectedName) && ExactName(row.RowId, name, expectedName))
+                    rows.TryAdd(expectedName, row.RowId);
                 continue;
             }
             if (name != "Lucid Dreaming" && row.ClassJob.RowId != selectedJob && row.ClassJob.RowId != baseJob) continue;
@@ -99,6 +105,10 @@ internal sealed class HealerAutoRotation
         Status = "已啟動治療優先循環（預覽）。";
         return true;
     }
+
+    private static bool ExactName(uint row, string sheetName, string logicalName) =>
+        sheetName == logicalName || (row == 37023 && sheetName == "the Balance") ||
+        (row == 37026 && sheetName == "the Spear");
 
     public void Stop(string reason)
     {
@@ -159,9 +169,9 @@ internal sealed class HealerAutoRotation
         }
     }
 
-    private static bool NeedsMedicaCoverage(IPlayerCharacter actor)
+    private static bool NeedsPartyRegenCoverage(IPlayerCharacter actor, uint lowerRank, uint higherRank)
     {
-        // Medica II/III affect the nearby party, not just the caster whose HoT may differ.
+        // Group regeneration covers nearby allies, not just the caster whose HoT may differ.
         if (IsUncovered(actor)) return true;
         for (var i = 0; i < Math.Min(Plugin.PartyList.Length, 8); i++)
             if (Plugin.PartyList[i]?.GameObject is IPlayerCharacter ally && IsUncovered(ally))
@@ -177,7 +187,7 @@ internal sealed class HealerAutoRotation
             var distance = Vector3.Distance(actor.Position, ally.Position);
             return float.IsFinite(distance) && distance <= 20 &&
                    !ally.StatusList.Any(s => s.SourceId == actor.EntityId &&
-                       (s.StatusId is 150 or 3880) && (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 2));
+                       (s.StatusId == lowerRank || s.StatusId == higherRank) && (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 2));
         }
     }
 
@@ -189,10 +199,14 @@ internal sealed class HealerAutoRotation
         if (!seenPosition || !float.IsFinite(delta) || delta > 0.004f) movingUntil = now + 280;
         seenPosition = true; lastPosition = pos;
         if (now < nextAttempt) return;
-        nextAttempt = now + 100;
         var manager = ActionManager.Instance();
         if (manager == null || manager->ActionQueued || !float.IsFinite(manager->AnimationLock) ||
-            manager->AnimationLock > 0 || (actor.StatusFlags & StatusFlags.IsCasting) != 0) return;
+            manager->AnimationLock > 0 || (actor.StatusFlags & StatusFlags.IsCasting) != 0)
+        {
+            nextAttempt = now + 16;
+            return;
+        }
+        nextAttempt = now + 30;
         var stationary = now >= movingUntil;
         var row = rows[Allowed[job][0]];
         var gcd = !manager->IsRecastTimerActive(ActionType.Action, row);
@@ -217,7 +231,6 @@ internal sealed class HealerAutoRotation
                        Math.Max(0, enemy.HitboxRadius);
         if (!float.IsFinite(distance)) return;
         var canDamage = distance <= 25;
-        var close = distance <= 7;
         Spell Ready(string name, ulong target, params string[] upgrades) => Resolve(manager, target, name, upgrades, stationary);
         Spell First(params Spell[] xs) => xs.FirstOrDefault(x => x.Valid);
         Spell Enemy(string name, params string[] upgrades) => canDamage ? Ready(name,to,upgrades) : default;
@@ -233,7 +246,8 @@ internal sealed class HealerAutoRotation
             return Enemy(root, upgrades);
         }
         Spell Center(string name, params string[] upgrades) => Ready(name,Self,upgrades);
-        Spell TouchEnemy(string name, params string[] upgrades) => close ? Center(name,upgrades) : default;
+        Spell TouchEnemy(float radius, string name, params string[] upgrades) =>
+            XaiverHealerLivePolicy.InSelfAreaDamageRange(distance, radius) ? Center(name,upgrades) : default;
 
         var action = default(Spell);
         if (need.Target != 0)
@@ -241,7 +255,7 @@ internal sealed class HealerAutoRotation
             var t = need.Target;
             action = job switch
             {
-                24 => ChooseWhiteMage(t, need.Group),
+                24 => ChooseWhiteMage(t, need.Group, need.TargetHpPercent),
                 28 => ChooseScholar(t, need.Group),
                 33 => ChooseAstrologian(t, need.Group),
                 _ => ChooseSage(t, need.Group),
@@ -254,10 +268,10 @@ internal sealed class HealerAutoRotation
             {
                 24 => First(Plugin.JobGauges.Get<WHMGauge>().BloodLily >= 3 ? Enemy("Afflatus Misery") : default,
                     Enemy("Glare IV"), MaintainDot(WhiteMageDots, "Aero","Aero II","Dia"),
-                    area ? TouchEnemy("Holy","Holy III") : default,
+                    area ? TouchEnemy(8, "Holy","Holy III") : default,
                     Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Glare IV")),
                 28 => First(MaintainDot(ScholarDots, "Bio","Bio II","Biolysis"),
-                    area ? TouchEnemy("Art of War","Art of War II") : default, Enemy("Ruin","Broil","Broil II","Broil III","Broil IV"),
+                    area ? TouchEnemy(5, "Art of War","Art of War II") : default, Enemy("Ruin","Broil","Broil II","Broil III","Broil IV"),
                     Enemy("Ruin II")),
                 33 => First(MaintainDot(AstrologianDots, "Combust","Combust II","Combust III"),
                     area ? Enemy("Gravity","Gravity II") : default, Enemy("Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic")),
@@ -300,15 +314,16 @@ internal sealed class HealerAutoRotation
         Plugin.Trace.Accepted(action.Row, action.Name, now);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";
 
-        Spell ChooseWhiteMage(ulong t, bool group)
+        Spell ChooseWhiteMage(ulong t, bool group, double hp)
         {
             var lilies = Plugin.JobGauges.Get<WHMGauge>().Lily;
             if (!gcd)
-                return First(group ? Center("Assize") : default, Ready("Tetragrammaton",t));
+                return First(XaiverHealerLivePolicy.UseBenediction(hp) ? Ready("Benediction",t) : default,
+                    group ? Center("Assize") : default, Ready("Tetragrammaton",t));
             var single = First(lilies > 0 ? Ready("Afflatus Solace",t) : default, Ready("Cure II",t), Ready("Cure",t));
             return group
                 ? First(lilies > 0 ? Center("Afflatus Rapture") : default,
-                    NeedsMedicaCoverage(actor) ? Center("Medica II","Medica III") : default,
+                    NeedsPartyRegenCoverage(actor, 150, 3880) ? Center("Medica II","Medica III") : default,
                     Center("Medica"), single)
                 : single;
         }
@@ -316,7 +331,9 @@ internal sealed class HealerAutoRotation
         {
             var flow = Plugin.JobGauges.Get<SCHGauge>().Aetherflow;
             if (!gcd)
-                return flow > 0 ? First(group ? Center("Indomitability") : default, Ready("Lustrate",t)) : Center("Aetherflow");
+                return First(group && flow > 0 ? Center("Indomitability") : default,
+                    group ? Center("Whispering Dawn") : default,
+                    flow > 0 ? Ready("Lustrate",t) : Center("Aetherflow"));
             return group ? First(Center("Succor","Concitation"), Ready("Adloquium",t), Ready("Physick",t))
                 : First(Ready("Adloquium",t), Ready("Physick",t));
         }
@@ -353,7 +370,7 @@ internal sealed class HealerAutoRotation
                     var card = Ready("Play I", cardTarget, "The Balance", "The Spear");
                     if (card.Name is "The Balance" or "The Spear")
                     {
-                        var activeId = card.Name == "The Balance" ? 829u : 832u;
+                        var activeId = card.Name == "The Balance" ? 3887u : 3889u;
                         if (!ally.StatusList.Any(s => s.StatusId == activeId &&
                             (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 0)))
                             return card;
@@ -369,8 +386,12 @@ internal sealed class HealerAutoRotation
             }
 
             var oracle = Enemy("Oracle");
-            if (oracle.Valid || !divination) return oracle;
-            var crown = Enemy("Minor Arcana", "Lord of Crowns");
+            if (oracle.Valid) return oracle;
+            var divinationEnabled = rows.TryGetValue("Divination", out var buffRow) && Plugin.AllowsSkill(buffRow);
+            var drawReady = now >= cardDrawPendingUntil && Center("Astral Draw", "Umbral Draw").Valid;
+            if (!XaiverHealerLivePolicy.CanSpendLordOfCrowns(distance, divination, divinationEnabled, drawReady))
+                return default;
+            var crown = Center("Minor Arcana", "Lord of Crowns");
             return crown.Name is "Lord of Crowns" ? crown : default;
         }
 
@@ -381,7 +402,9 @@ internal sealed class HealerAutoRotation
         {
             if (!gcd) return First(group ? Center("Celestial Opposition") : default, Ready("Essential Dignity",t),
                 Ready("Celestial Intersection",t), Center("Lightspeed"));
-            return group ? First(Center("Helios"), Ready("Benefic II",t), Ready("Benefic",t))
+            return group ? First(NeedsPartyRegenCoverage(actor, 836, 3894)
+                    ? Center("Aspected Helios", "Helios Conjunction") : default,
+                    Center("Helios"), Ready("Benefic II",t), Ready("Benefic",t))
                 : First(Ready("Benefic II",t), Ready("Benefic",t));
         }
         Spell ChooseSageDamage()
@@ -393,7 +416,7 @@ internal sealed class HealerAutoRotation
             if (now < sageEukrasiaPendingUntil) return default; // submitted does not mean the status is present
             return First(ChooseSageDot(false),
                 distance <= 6 ? Enemy("Phlegma","Phlegma II","Phlegma III") : default,
-                area ? TouchEnemy("Dyskrasia","Dyskrasia II") : default, Enemy("Dosis","Dosis II","Dosis III"),
+                area ? TouchEnemy(5, "Dyskrasia","Dyskrasia II") : default, Enemy("Dosis","Dosis II","Dosis III"),
                 sage.Addersting > 0 ? Enemy("Toxikon","Toxikon II") : default);
         }
         Spell ChooseSageDot(bool armed)
@@ -421,9 +444,9 @@ internal sealed class HealerAutoRotation
         Spell ChooseSage(ulong t, bool group)
         {
             var sage = Plugin.JobGauges.Get<SGEGauge>();
-            if (!gcd) return sage.Addersgall > 0
-                ? First(group ? Center("Ixochole") : default, Ready("Druochole",t))
-                : Center("Rhizomata");
+            if (!gcd) return First(group && sage.Addersgall > 0 ? Center("Ixochole") : default,
+                group ? Center("Physis", "Physis II") : default,
+                sage.Addersgall > 0 ? Ready("Druochole",t) : Center("Rhizomata"));
             // A manually armed Eukrasia state is not consumed by this preview.
             if (sage.Eukrasia)
             {

@@ -19,6 +19,9 @@ internal sealed class TankAutoRotation
     private const uint FightOrFlightStatus = 76;
     private const uint GoringBladeReadyStatus = 3847;
     private const uint SurgingTempestStatus = 2677;
+    private const uint WarriorRuinationReadyStatus = 3834;
+    private const uint WarriorWrathfulStatus = 3901;
+    private const uint GunbreakerReadyToRazeStatus = 3839;
     private const uint BloodfestStatus = 5051;
     private const int DefensiveMpReserve = 3000;
     private const uint ScornStatus = 3837;
@@ -272,11 +275,23 @@ internal sealed class TankAutoRotation
                         Own(1897), free, Own(86), tempest > 0) && TryOffGcd(m, infuriate)) return;
                 }
                 // Primal Rend is a movement action and remains manual. Only accept its verified non-movement follow-up.
-                if (gcd && Ready("Primal Rend", singleTarget, "Primal Ruination") is { Name: "Primal Ruination" } ruination &&
-                    Submit(m, ruination)) return;
+                if (gcd && Own(WarriorRuinationReadyStatus) &&
+                    Plugin.AllowsSkill(rows.GetValueOrDefault("Primal Rend"), rows.GetValueOrDefault("Primal Ruination")))
+                {
+                    var ruination = Ready("Primal Rend", singleTarget, "Primal Ruination");
+                    if (ruination.Name != "Primal Ruination") ruination = Ready("Primal Ruination", singleTarget);
+                    if (ruination.Name == "Primal Ruination" && Submit(m, ruination)) return;
+                }
+                // A manual Rend or expired Tempest must not strand an already earned non-movement follow-up.
+                if (weave && Own(WarriorWrathfulStatus) &&
+                    Plugin.AllowsSkill(rows.GetValueOrDefault("Berserk"), rows.GetValueOrDefault("Inner Release")))
+                {
+                    var wrath = Ready("Inner Release", Self, "Primal Wrath");
+                    if (wrath.Name != "Primal Wrath") wrath = Ready("Primal Wrath", Self);
+                    if (wrath.Name == "Primal Wrath" && TryOffGcd(m, wrath)) return;
+                }
                 if (weave && canBeginWarriorBurst &&
-                    TryOffGcd(m, Ready("Berserk", Self, "Inner Release", "Primal Wrath"),
-                        Ready("Inner Release", Self, "Primal Wrath"),
+                    TryOffGcd(m, Ready("Berserk", Self, "Inner Release"),
                         area ? Ready("Orogeny", Self) : default, Ready("Upheaval", singleTarget))) return;
                 break;
 
@@ -376,16 +391,21 @@ internal sealed class TankAutoRotation
                 Add(XaiverTankIntent.DoubleDown, "Double Down", Self);
                 var fang = GetReady(m, singleTarget, "Gnashing Fang", true, []);
                 if (fang.IsValid) choices[XaiverTankIntent.GnashingFang] = fang;
+                var reignSeconds = Remaining(ReadyToReignStatus);
+                var sonicSeconds = Remaining(ReadyToBreakStatus);
+                var nextGcd = ActionManager.GetAdjustedRecastTime(ActionType.Action, gcdReference) / 1000f;
+                if (gcd && gun.AmmoComboStep == 0 && XaiverTankBurstPreparation.ProcExpiresBeforeNextGcd(reignSeconds, nextGcd) &&
+                    Submit(m, Ready("Reign of Beasts", singleTarget))) return;
+                if (gcd && gun.AmmoComboStep == 0 && XaiverTankBurstPreparation.ProcExpiresBeforeNextGcd(sonicSeconds, nextGcd) &&
+                    Submit(m, Ready("Sonic Break", singleTarget))) return;
                 if (gcd && gun.AmmoComboStep == 0 && burst && gauge >= 2 &&
                     Submit(m, choices.GetValueOrDefault(XaiverTankIntent.DoubleDown))) return;
                 if (gcd && !area && gun.AmmoComboStep == 0 && gauge >= 1 && fang.IsValid &&
                     ActionManager.GetMaxCharges(fang.Id, actor.Level) >= 2 && m->GetCurrentCharges(fang.Id) >= 2 &&
                     Submit(m, fang)) return;
-                var reignSeconds = Remaining(ReadyToReignStatus);
                 if (gcd && gun.AmmoComboStep == 0 && reignSeconds > 0 && (burst || reignSeconds <= 8 ||
                     !Resolve(m, "No Mercy", []).IsValid || EnabledCooldown("No Mercy") >= reignSeconds) &&
                     Submit(m, Ready("Reign of Beasts", singleTarget))) return;
-                var sonicSeconds = Remaining(ReadyToBreakStatus);
                 if (gcd && gun.AmmoComboStep == 0 && sonicSeconds > 0 &&
                     (burst || sonicSeconds <= 3) && Submit(m, Ready("Sonic Break", singleTarget))) return;
                 if (gcd && actor.Level >= (area ? 96 : 86) && !bloodfest &&
@@ -399,8 +419,10 @@ internal sealed class TankAutoRotation
                 // Bloodfest draws from the current hostile target and produces additional temporary cartridges.
                 var refill = XaiverTankBurstPreparation.MayUseBloodfest(actor.Level, gauge, bloodfest)
                     ? Ready("Bloodfest", singleTarget) : default;
-                if (weave && TryOffGcd(m, Ready("Continuation", singleTarget, "Jugular Rip", "Abdomen Tear",
-                    "Eye Gouge", "Hypervelocity", "Fated Brand"), refill,
+                var brand = weave && Own(GunbreakerReadyToRazeStatus)
+                    ? Ready("Continuation", Self, "Fated Brand") : default;
+                if (weave && TryOffGcd(m, brand.Name == "Fated Brand" ? brand : default,
+                    Ready("Continuation", singleTarget, "Jugular Rip", "Abdomen Tear", "Eye Gouge", "Hypervelocity"), refill,
                     burst ? default : Ready("No Mercy", Self),
                     Ready("Danger Zone", singleTarget, "Blasting Zone"),
                     Ready("Bow Shock", Self))) return;

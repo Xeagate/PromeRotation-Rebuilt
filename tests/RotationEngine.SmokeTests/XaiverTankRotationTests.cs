@@ -6,6 +6,11 @@ internal static class XaiverTankRotationTests
 {
     public static void Run()
     {
+        if (!XaiverTankBurstPreparation.ProcExpiresBeforeNextGcd(2.6f, 2.5f) ||
+            XaiverTankBurstPreparation.ProcExpiresBeforeNextGcd(3.1f, 2.5f) ||
+            XaiverTankBurstPreparation.ProcExpiresBeforeNextGcd(0, 2.5f) ||
+            XaiverTankBurstPreparation.ProcExpiresBeforeNextGcd(2, float.NaN))
+            throw new Exception("Expiring proc must be observed and bounded by the live GCD.");
         if (!XaiverTankBurstPreparation.MaySpendInfuriate(50, 1, 2, false, true, false, true) ||
             XaiverTankBurstPreparation.MaySpendInfuriate(51, 1, 2, false, true, false, true) ||
             XaiverTankBurstPreparation.MaySpendInfuriate(50, 2, 2, true, false, false, true) ||

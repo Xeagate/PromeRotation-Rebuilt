@@ -23,3 +23,27 @@ class HealerRotationAvailabilityTests(unittest.TestCase):
         self.assertIn('40 => First(Plugin.JobGauges.Get<SGEGauge>().Addersgall == 0 ? Center("Rhizomata") : default,\n'
                       '                    Enemy("Psyche"))', SOURCE)
         self.assertLess(SOURCE.index("if (need.Target != 0)"), SOURCE.index('Enemy("Psyche")'))
+
+    def test_verified_scholar_rows_do_not_compete_with_arcanist_names(self):
+        self.assertIn('[17869] = "Ruin", [17870] = "Ruin II", [190] = "Physick"', SOURCE)
+        self.assertIn('[167] = "Energy Drain", [16537] = "Whispering Dawn"', SOURCE)
+        self.assertIn('var baseJob = selectedJob == 24 ? 6u : selectedJob;', SOURCE)
+        self.assertIn('28 => 29u, 33 => 99u, 40 => 181u', SOURCE)
+        self.assertIn('row.ClassJobCategory.RowId == category', SOURCE)
+        self.assertIn('rows.TryAdd(expectedName, row.RowId)', SOURCE)
+
+    def test_emergency_and_party_weaves_preserve_triage_path(self):
+        self.assertIn('UseBenediction(hp) ? Ready("Benediction",t)', SOURCE)
+        self.assertIn('group ? Center("Whispering Dawn")', SOURCE)
+        self.assertIn('NeedsPartyRegenCoverage(actor, 836, 3894)', SOURCE)
+        self.assertIn('group ? Center("Physis", "Physis II")', SOURCE)
+
+    def test_modern_ast_card_names_and_statuses(self):
+        self.assertIn('row == 37023 && sheetName == "the Balance"', SOURCE)
+        self.assertIn('row == 37026 && sheetName == "the Spear"', SOURCE)
+        self.assertIn('card.Name == "The Balance" ? 3887u : 3889u', SOURCE)
+
+    def test_self_area_damage_uses_each_verified_range(self):
+        self.assertIn('TouchEnemy(8, "Holy","Holy III")', SOURCE)
+        self.assertIn('TouchEnemy(5, "Art of War","Art of War II")', SOURCE)
+        self.assertIn('TouchEnemy(5, "Dyskrasia","Dyskrasia II")', SOURCE)

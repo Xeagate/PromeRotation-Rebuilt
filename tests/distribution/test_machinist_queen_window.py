@@ -42,3 +42,12 @@ class MachinistQueenWindow(unittest.TestCase):
         self.assertIn("var canOpenWildfire = !delayHyperchargeForTools", text)
         self.assertIn("gauge.IsOverheated, remaining, canWildfire, canHypercharge,", text)
         self.assertIn('if (canHypercharge &&\n            TryUse(manager, "Hypercharge"', text)
+
+    def test_opening_and_forecast_share_enabled_overheat_shot_checks(self):
+        text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
+        self.assertIn("RookRow =>", text)
+        self.assertIn("QueenRow =>", text)
+        self.assertIn("action.ClassJobCategory.RowId == MachinistCategory", text)
+        self.assertIn("hasOverheatShot && !fullMetalReady", text)
+        self.assertIn('hasOverheatShot ? ReadEnabledRecast(manager, "Hypercharge")', text)
+        self.assertIn("IsDamageToolReadyForNextGcd(manager, level, remaining)", text)

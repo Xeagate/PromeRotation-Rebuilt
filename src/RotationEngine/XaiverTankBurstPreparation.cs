@@ -24,6 +24,10 @@ public static class XaiverTankBurstPreparation
     public static bool MayStartWarriorBurst(bool canEstablishTempest, bool hasTempest) =>
         !canEstablishTempest || hasTempest;
 
+    public static bool ProcExpiresBeforeNextGcd(float seconds, float gcdSeconds) =>
+        float.IsFinite(seconds) && seconds > 0 && float.IsFinite(gcdSeconds) &&
+        gcdSeconds is >= 0.5f and <= 5 && seconds <= gcdSeconds + .35f;
+
     public static bool MayUseGoringBlade(bool area, float readySeconds, bool fightOrFlight, float gcdSeconds) =>
         !area && float.IsFinite(readySeconds) && readySeconds > 0 && (fightOrFlight ||
             float.IsFinite(gcdSeconds) && gcdSeconds > 0 && readySeconds <= gcdSeconds + .35f);

@@ -1,0 +1,30 @@
+import unittest
+from pathlib import Path
+
+
+SOURCE = (Path(__file__).resolve().parents[2] / "src/DalamudPlugin/TankAutoRotation.cs").read_text(encoding="utf-8")
+WAR = SOURCE[SOURCE.index("case XaiverTankJob.Warrior:"):SOURCE.index("case XaiverTankJob.DarkKnight:")]
+GNB = SOURCE[SOURCE.index("case XaiverTankJob.Gunbreaker:"):]
+
+
+class WarriorGunbreakerProcWiringTests(unittest.TestCase):
+    def test_warrior_only_executes_observed_non_movement_followups(self):
+        self.assertIn('gcd && Own(WarriorRuinationReadyStatus)', WAR)
+        self.assertIn('ruination.Name == "Primal Ruination" && Submit(m, ruination)', WAR)
+        self.assertIn('weave && Own(WarriorWrathfulStatus)', WAR)
+        self.assertIn('wrath.Name == "Primal Wrath" && TryOffGcd(m, wrath)', WAR)
+        self.assertNotIn('Submit(m, Ready("Primal Rend", singleTarget))', WAR)
+
+    def test_fated_brand_is_self_centered_not_a_targeted_continuation(self):
+        self.assertIn('weave && Own(GunbreakerReadyToRazeStatus)', GNB)
+        self.assertIn('Ready("Continuation", Self, "Fated Brand")', GNB)
+        self.assertIn('brand.Name == "Fated Brand" ? brand : default', GNB)
+
+    def test_gunbreaker_protects_expiring_procs_after_active_chains(self):
+        chain = GNB.index('reignChain.Name is "Noble Blood" or "Lion Heart"')
+        reign = GNB.index("ProcExpiresBeforeNextGcd(reignSeconds, nextGcd)")
+        sonic = GNB.index("ProcExpiresBeforeNextGcd(sonicSeconds, nextGcd)")
+        double = GNB.index("Submit(m, choices.GetValueOrDefault(XaiverTankIntent.DoubleDown))")
+        self.assertLess(chain, reign)
+        self.assertLess(reign, sonic)
+        self.assertLess(sonic, double)

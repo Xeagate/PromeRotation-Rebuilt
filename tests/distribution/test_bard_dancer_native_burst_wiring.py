@@ -1,0 +1,37 @@
+from pathlib import Path
+import unittest
+
+
+class BardDancerNativeBurstWiring(unittest.TestCase):
+    def setUp(self):
+        self.source = (
+            Path(__file__).parents[2] / "src/DalamudPlugin/RangedLivePreview.cs"
+        ).read_text()
+
+    def test_bard_uses_canonical_minuet_and_non_class_job_blast_row(self):
+        self.assertIn('(Bard, 3559) => "the Wanderer\'s Minuet"', self.source)
+        self.assertIn('result[action.RowId == 3559 ? "The Wanderer\'s Minuet" : extraName]', self.source)
+        self.assertIn('(Bard, 25784) => "Blast Arrow"', self.source)
+        self.assertIn('action.ClassJobCategory.RowId == category', self.source)
+        self.assertIn('HasOwnStatus(2692)', self.source)
+        self.assertIn('"Apex Arrow", "Blast Arrow", requiresReplacement: true', self.source)
+
+    def test_bard_standalone_procs_do_not_require_an_unrelated_hotbar_replacement(self):
+        self.assertIn('HasOwnStatus(3862)', self.source)
+        self.assertIn('HasOwnStatus(3863)', self.source)
+        self.assertIn('"Barrage", "Resonant Arrow", requiresReplacement: false', self.source)
+        self.assertIn('"Radiant Finale", "Radiant Encore", requiresReplacement: false', self.source)
+        self.assertIn('manager->GetActionStatus(ActionType.Action, proc, target) != 0', self.source)
+        self.assertIn('!Plugin.AllowsSkill(parent, proc)', self.source)
+
+    def test_dancer_observes_real_transform_and_own_proc(self):
+        self.assertIn('XaiverDancerAction.Tillana => "Technical Step"', self.source)
+        self.assertIn('XaiverDancerAction.FinishingMove => "Standard Step"', self.source)
+        self.assertIn('XaiverDancerAction.DanceOfTheDawn => "Saber Dance"', self.source)
+        self.assertIn('requiresReplacement: true)', self.source)
+        self.assertIn('ActiveProcSeconds(1821) == 0', self.source)
+        self.assertIn('IsDancerFinishRow(baseName, adjusted, name)', self.source)
+
+
+if __name__ == "__main__":
+    unittest.main()

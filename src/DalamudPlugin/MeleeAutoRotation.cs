@@ -28,7 +28,7 @@ internal sealed class MeleeAutoRotation
             "Doom Spike","Draconian Fury","Sonic Thrust","Coerthan Torment","Lance Charge","Battle Litany","Geirskogul","Nastrond",
             "Mirage Dive","Wyrmwind Thrust","Jump","High Jump","Rise of the Dragon","Starcross","Life Surge"],
         [30] = ["Spinning Edge","Gust Slash","Aeolian Edge","Armor Crush","Death Blossom","Hakke Mujinsatsu","Ten","Chi","Jin","Kassatsu","Ninjutsu",
-            "Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Suiton","Trick Attack","Kunai's Bane","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi","Fleeting Raiju"],
+            "Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Suiton","Trick Attack","Kunai's Bane","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi","Fleeting Raiju","Tenri Jindo"],
         [34] = ["Hakaze","Gyofu","Jinpu","Shifu","Gekko","Kasha","Yukikaze","Fuga","Fuko","Mangetsu","Oka",
             "Iaijutsu","Higanbana","Tenka Goken","Midare Setsugekka","Tendo Goken","Tendo Setsugekka",
             "Tsubame-gaeshi","Kaeshi: Goken","Kaeshi: Setsugekka","Tendo Kaeshi Goken","Tendo Kaeshi Setsugekka",
@@ -74,23 +74,27 @@ internal sealed class MeleeAutoRotation
         var baseJob = selectedJob switch { 20 => 2u, 22 => 4u, 30 => 29u, _ => selectedJob };
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
         foreach (var a in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
-            if (!a.IsPvP && (a.ClassJob.RowId == selectedJob || a.ClassJob.RowId == baseJob))
-            {
-                var name = a.Name.ToString();
-                if (!required.Contains(name)) continue;
-                // The same English name also exists on the adjusted PvE mudra rows.
-                if (selectedJob == 30 && name is ("Ten" or "Chi" or "Jin") &&
-                    a.RowId is not (2259 or 2261 or 2263)) continue;
-                // Avoid same-name Ten Chi Jin variants; this state machine doesn't own TCJ.
-                if (selectedJob == 30 && name == "Fuma Shuriken" && a.RowId != 2265) continue;
-                if (selectedJob == 30 && name == "Katon" && a.RowId != 2266) continue;
-                if (selectedJob == 30 && name == "Raiton" && a.RowId != 2267) continue;
-                if (selectedJob == 30 && name == "Suiton" && a.RowId != 2271) continue;
-                if (selectedJob == 30 && name == "Trick Attack" && a.RowId != 2258) continue;
-                if (selectedJob == 30 && name == "Kunai's Bane" && a.RowId != 36958) continue;
-                if (rows.TryAdd(name, a.RowId)) unlockLevels[name] = a.ClassJobLevel;
-                else ambiguous.Add(name);
-            }
+        {
+            if (a.IsPvP) continue;
+            var nativeName = a.Name.ToString();
+            var verified = XaiverMeleeActionRows.NativeException(selectedJob, a.RowId, a.ClassJobCategory.RowId,
+                nativeName, a.IsPvP);
+            if (verified is null && a.ClassJob.RowId != selectedJob && a.ClassJob.RowId != baseJob) continue;
+            var name = verified ?? nativeName;
+            if (!required.Contains(name)) continue;
+            // The same English name also exists on the adjusted PvE mudra rows.
+            if (selectedJob == 30 && name is ("Ten" or "Chi" or "Jin") &&
+                a.RowId is not (2259 or 2261 or 2263)) continue;
+            // Avoid same-name Ten Chi Jin variants; this state machine doesn't own TCJ.
+            if (selectedJob == 30 && name == "Fuma Shuriken" && a.RowId != 2265) continue;
+            if (selectedJob == 30 && name == "Katon" && a.RowId != 2266) continue;
+            if (selectedJob == 30 && name == "Raiton" && a.RowId != 2267) continue;
+            if (selectedJob == 30 && name == "Suiton" && a.RowId != 2271) continue;
+            if (selectedJob == 30 && name == "Trick Attack" && a.RowId != 2258) continue;
+            if (selectedJob == 30 && name == "Kunai's Bane" && a.RowId != 36958) continue;
+            if (rows.TryAdd(name, a.RowId)) unlockLevels[name] = a.ClassJobLevel;
+            else ambiguous.Add(name);
+        }
         foreach (var name in ambiguous)
             rows.Remove(name);
         if (!rows.ContainsKey(list[0]))
@@ -354,7 +358,8 @@ internal sealed class MeleeAutoRotation
                     action = First(!powerSurgeNext && XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(CooldownLeft("Battle Litany"))
                             ? Around("Lance Charge") : default,
                         !powerSurgeNext ? Around("Battle Litany") : default, finisherNext ? Around("Life Surge") : default,
-                        !powerSurgeNext ? Target("Geirskogul","Nastrond") : default,
+                        !powerSurgeNext ? First(Remaining(3844) > 0 ? Target("Nastrond") : default,
+                            Target("Geirskogul","Nastrond")) : default,
                         dragoon.FirstmindsFocusCount >= 2 ? Target("Wyrmwind Thrust") : default,
                         Target("Mirage Dive"), Target("Starcross"), Target("Rise of the Dragon"), Target("Jump","High Jump"));
                 }
@@ -441,6 +446,7 @@ internal sealed class MeleeAutoRotation
                         XaiverMeleeLivePolicy.CanLeadNinjaBurstWithDokumori(ninja.Ninki, shadowWalker,
                             weavesUsed, remaining, shortGcd);
                     action = First(canLead ? dokumori : default, trickReady,
+                        Remaining(3851) > 0 ? Target("Tenri Jindo") : default,
                         XaiverMeleeLivePolicy.CanGainNinkiFromMug(ninja.Ninki) ? dokumori : ninkiSpend,
                         !kassatsuActive && kassatsuRouteEnabled ? Around("Kassatsu") : default,
                         Target("Assassinate","Dream Within a Dream"), ninkiSpend);

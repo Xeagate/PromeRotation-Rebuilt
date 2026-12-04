@@ -23,7 +23,8 @@ public sealed record XaiverBardMaintenance(
 
 public sealed record XaiverDancerTiming(
     bool DevilmentExpected = false, bool FlourishWouldOverwrite = false,
-    IReadOnlyDictionary<XaiverDancerAction, double>? ProcSeconds = null, bool TechnicalStepApproaching = false);
+    IReadOnlyDictionary<XaiverDancerAction, double>? ProcSeconds = null, bool TechnicalStepApproaching = false,
+    bool StandardFinishMissingBeforeBurst = false);
 
 public sealed record XaiverRangedPlan<TAction>(TAction Gcd, TAction OffGcd) where TAction : struct, Enum;
 
@@ -139,10 +140,19 @@ public static class XaiverRangedRotation
         if (gcdReady)
         {
             var mayUseTillana = timing?.DevilmentExpected != true;
+            var mayStartTechnical = allowTechnicalStep ?? burstWindow;
+            var refreshStandard = mayStartTechnical && timing is { StandardFinishMissingBeforeBurst: true } &&
+                (ready.Contains(XaiverDancerAction.TechnicalStep) || timing.TechnicalStepApproaching);
             var expiring = ExpiringDancerProc(ready, timing?.ProcSeconds, esprit, areaMode, mayUseTillana);
             if (expiring != XaiverDancerAction.None)
                 gcd = expiring;
-            else if ((allowTechnicalStep ?? burstWindow) && ready.Contains(XaiverDancerAction.TechnicalStep))
+            // In-combat recovery if a pre-pull Standard Finish wasn't done or fell off in downtime.
+            // Don't hold Technical if neither path to the Standard buff is actually ready.
+            else if (refreshStandard && ready.Contains(XaiverDancerAction.FinishingMove))
+                gcd = XaiverDancerAction.FinishingMove;
+            else if (refreshStandard && ready.Contains(XaiverDancerAction.StandardStep))
+                gcd = XaiverDancerAction.StandardStep;
+            else if (mayStartTechnical && ready.Contains(XaiverDancerAction.TechnicalStep))
                 gcd = XaiverDancerAction.TechnicalStep;
             else if (esprit >= 50 && ready.Contains(XaiverDancerAction.DanceOfTheDawn))
                 gcd = XaiverDancerAction.DanceOfTheDawn;

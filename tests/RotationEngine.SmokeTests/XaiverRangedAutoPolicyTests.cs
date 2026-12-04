@@ -11,6 +11,14 @@ internal static class XaiverRangedAutoPolicyTests
             XaiverRangedAutoPolicy.MayFinishDance("Technical Finish", 2) ||
             XaiverRangedAutoPolicy.MayFinishDance("Unknown", 4))
             throw new Exception("Dance finish could bypass completion or known action checks.");
+        if (!XaiverRangedAutoPolicy.IsDancerStepRow(15999, "Emboite") ||
+            XaiverRangedAutoPolicy.IsDancerStepRow(17075, "Emboite") ||
+            XaiverRangedAutoPolicy.IsDancerStepRow(15999, "Jete") ||
+            !XaiverRangedAutoPolicy.IsDancerFinishRow("Technical Step", 16196, "Quadruple Technical Finish") ||
+            !XaiverRangedAutoPolicy.IsDancerFinishRow("Technical Step", 33218, "Quadruple Technical Finish") ||
+            XaiverRangedAutoPolicy.IsDancerFinishRow("Standard Step", 33218, "Quadruple Technical Finish") ||
+            XaiverRangedAutoPolicy.IsDancerFinishRow("Technical Step", 17466, "Quadruple Technical Finish"))
+            throw new Exception("Dancer must reject same-name NPC and cross-family finish rows.");
         if (!XaiverRangedAutoPolicy.TargetInDanceFinishRange(-1) ||
             !XaiverRangedAutoPolicy.TargetInDanceFinishRange(15) ||
             XaiverRangedAutoPolicy.TargetInDanceFinishRange(15.01f) ||

@@ -140,5 +140,36 @@ internal static class XaiverCasterLivePolicyTests
             XaiverCasterLivePolicy.ShouldHoldStrikingForStarry(6, 2, 2, null) ||
             XaiverCasterLivePolicy.ShouldHoldStrikingForStarry(null, 1, 2, 12))
             throw new Exception("Only hold Striking Muse for a near Starry with confirmed charge room.");
+        if (!XaiverCasterActionBindings.MatchesMorph(25, 25797, 26, "Paradox") ||
+            !XaiverCasterActionBindings.MatchesMorph(27, 25808, 69, "Ruby Ruin") ||
+            !XaiverCasterActionBindings.MatchesMorph(27, 36994, 28, "Umbral Impulse") ||
+            !XaiverCasterActionBindings.MatchesMorph(35, 7527, 112, "Enchanted Riposte") ||
+            !XaiverCasterActionBindings.MatchesMorph(35, 45960, 112, "Enchanted Riposte") ||
+            !XaiverCasterActionBindings.MatchesMorph(42, 34675, 197, "Starry Muse") ||
+            XaiverCasterActionBindings.MatchesMorph(42, 34682, 197, "Star Prism") ||
+            XaiverCasterActionBindings.MatchesMorph(35, 27055, 1, "Enchanted Riposte") ||
+            XaiverCasterActionBindings.MatchesMorph(35, 45960, 1, "Enchanted Riposte") ||
+            XaiverCasterActionBindings.MatchesMorph(42, 45960, 112, "Enchanted Riposte") ||
+            XaiverCasterActionBindings.MatchesMorph(27, 36994, 28, "Astral Impulse"))
+            throw new Exception("Caster morphs require the pinned PvE job, action ID, category and literal name.");
+        if (!XaiverCasterLivePolicy.CanEnterBlackSingleFire(34, 4000, 0, false) ||
+            XaiverCasterLivePolicy.CanEnterBlackSingleFire(34, 3999, 0, false) ||
+            XaiverCasterLivePolicy.CanEnterBlackSingleFire(100, 7999, 3, true) ||
+            XaiverCasterLivePolicy.CanEnterBlackSingleFire(100, 10000, 2, true) ||
+            !XaiverCasterLivePolicy.CanEnterBlackSingleFire(100, 8000, 0, false) ||
+            !XaiverCasterLivePolicy.CanEnterBlackAoeFire(100, 3800, 0, false))
+            throw new Exception("Ice must recover real MP at sync and not stall when heart generation is disabled.");
+        if (!XaiverCasterLivePolicy.IsSummonerDemiStart("Summon Phoenix") ||
+            XaiverCasterLivePolicy.IsSummonerDemiStart("Aethercharge") ||
+            XaiverCasterLivePolicy.IsSummonerDemiStart("Summon Titan II") ||
+            !XaiverCasterLivePolicy.CanSpendRedInstantSetup(false, true, 0) ||
+            XaiverCasterLivePolicy.CanSpendRedInstantSetup(false, true, 5000) ||
+            XaiverCasterLivePolicy.CanSpendRedInstantSetup(false, false, 0))
+            throw new Exception("Use actual SMN transforms and RDM adjusted cast time, not a nominal phase.");
+        if (!XaiverCasterLivePolicy.IsSelfGroundBuff(25, 3573, "Ley Lines") ||
+            !XaiverCasterLivePolicy.IsSelfGroundBuff(42, 34675, "Starry Muse") ||
+            XaiverCasterLivePolicy.IsSelfGroundBuff(42, 34675, "Scenic Muse") ||
+            XaiverCasterLivePolicy.IsSelfGroundBuff(25, 34675, "Starry Muse"))
+            throw new Exception("Only verified zero-range caster ground actions can target the player's location.");
     }
 }

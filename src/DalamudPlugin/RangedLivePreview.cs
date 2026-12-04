@@ -17,6 +17,9 @@ internal sealed class RangedLivePreview
     private const uint Bard = 23;
     private const uint Archer = 5;
     private const uint Dancer = 38;
+    private const uint BardCategory = 24;
+    private const uint ArcherBardCategory = 50;
+    private const uint DancerCategory = 150;
     private const ulong NoExplicitTarget = 0xE000_0000;
 
     private readonly Dictionary<uint, Dictionary<string, uint>> catalogs = new();
@@ -94,7 +97,9 @@ internal sealed class RangedLivePreview
         Add(XaiverBardAction.SingleProc, "Straight Shot", "Refulgent Arrow");
         Add(XaiverBardAction.AreaProc, "Wide Volley", "Shadowbite");
         Add(XaiverBardAction.ApexArrow, "Apex Arrow");
-        Add(XaiverBardAction.BlastArrow, "Blast Arrow");
+        if (HasOwnStatus(2692) &&
+            TryReadyProc(manager, actions, target, "Apex Arrow", "Blast Arrow", requiresReplacement: true) is { } blast)
+            labels[XaiverBardAction.BlastArrow] = blast;
         Add(XaiverBardAction.PitchPerfect, "Pitch Perfect");
         Add(XaiverBardAction.SingleCharge, "Bloodletter", "Heartbreak Shot");
         Add(XaiverBardAction.AreaCharge, "Rain of Death");
@@ -113,9 +118,13 @@ internal sealed class RangedLivePreview
             Add(XaiverBardAction.Barrage, "Barrage");
             Add(XaiverBardAction.EmpyrealArrow, "Empyreal Arrow");
             Add(XaiverBardAction.Sidewinder, "Sidewinder");
-            if (HasOwnStatus(3862) && TryReadyProc(manager, actions, target, "Barrage", "Resonant Arrow") is { } resonant)
+            // These proc weaponskills are separate actions. Their own status and readiness, not
+            // the appearance of the granting buff on the hotbar, control their availability.
+            if (HasOwnStatus(3862) &&
+                TryReadyProc(manager, actions, target, "Barrage", "Resonant Arrow", requiresReplacement: false) is { } resonant)
                 labels[XaiverBardAction.ResonantArrow] = resonant;
-            if (HasOwnStatus(3863) && TryReadyProc(manager, actions, target, "Radiant Finale", "Radiant Encore") is { } encore)
+            if (HasOwnStatus(3863) &&
+                TryReadyProc(manager, actions, target, "Radiant Finale", "Radiant Encore", requiresReplacement: false) is { } encore)
                 labels[XaiverBardAction.RadiantEncore] = encore;
         }
         var (gcd, weave, remaining, shortGcd) = GetWindow(manager, actions, "Heavy Shot", "Burst Shot");
@@ -226,21 +235,18 @@ internal sealed class RangedLivePreview
             Add(XaiverDancerAction.SingleProc, target, "Fountainfall", "Reverse Cascade");
             Add(XaiverDancerAction.AreaProc, NoExplicitTarget, "Bloodshower", "Rising Windmill");
         }
-        Add(XaiverDancerAction.SaberDance, target, "Saber Dance", "Dance of the Dawn");
-        if (labels.GetValueOrDefault(XaiverDancerAction.SaberDance).Name == "Dance of the Dawn")
-        {
-            labels.Remove(XaiverDancerAction.SaberDance, out var dawn);
-            labels[XaiverDancerAction.DanceOfTheDawn] = dawn;
-        }
+        Add(XaiverDancerAction.SaberDance, target, "Saber Dance");
+        if (ActiveProcSeconds(3869) > 0)
+            Add(XaiverDancerAction.DanceOfTheDawn, target, "Dance of the Dawn");
         if (!automatic || XaiverRangedAutoPolicy.TargetInDanceFinishRange(distance))
         {
             Add(XaiverDancerAction.StandardStep, NoExplicitTarget, "Standard Step");
             if (automatic) Add(XaiverDancerAction.TechnicalStep, NoExplicitTarget, "Technical Step");
         }
-        Add(XaiverDancerAction.Tillana, NoExplicitTarget, "Tillana");
-        Add(XaiverDancerAction.StarfallDance, target, "Starfall Dance");
-        Add(XaiverDancerAction.LastDance, target, "Last Dance");
-        Add(XaiverDancerAction.FinishingMove, NoExplicitTarget, "Finishing Move");
+        if (ActiveProcSeconds(2698) > 0) Add(XaiverDancerAction.Tillana, NoExplicitTarget, "Tillana");
+        if (ActiveProcSeconds(2700) > 0) Add(XaiverDancerAction.StarfallDance, target, "Starfall Dance");
+        if (ActiveProcSeconds(3867) > 0) Add(XaiverDancerAction.LastDance, target, "Last Dance");
+        if (ActiveProcSeconds(3868) > 0) Add(XaiverDancerAction.FinishingMove, NoExplicitTarget, "Finishing Move");
         Add(XaiverDancerAction.FanDance, target, "Fan Dance");
         Add(XaiverDancerAction.FanDanceII, NoExplicitTarget, "Fan Dance II");
         Add(XaiverDancerAction.FanDanceIII, target, "Fan Dance III");
@@ -304,7 +310,8 @@ internal sealed class RangedLivePreview
         var plan = XaiverRangedRotation.EvaluateDancer(true, true, area, gcd, weave, burst,
             gauge.Esprit, gauge.Feathers, false, XaiverDancerAction.None,
             new HashSet<XaiverDancerAction>(labels.Keys), allowTechnicalStep: automatic,
-            timing: new(devilmentExpected, overwritesFlourish, procSeconds, technicalApproaching));
+            timing: new(devilmentExpected, overwritesFlourish, procSeconds, technicalApproaching,
+                StandardFinishMissingBeforeBurst: automatic && !technicalActive && ActiveProcSeconds(1821) == 0));
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         void Add(XaiverDancerAction kind, ulong onTarget, params string[] names)
@@ -315,7 +322,17 @@ internal sealed class RangedLivePreview
                     XaiverDancerAction.FinishingMove or XaiverDancerAction.Tillana ? 15 : 5))) return;
             if (automatic && kind is XaiverDancerAction.StandardStep or XaiverDancerAction.TechnicalStep &&
                 !XaiverSkillPanel.DanceSequenceEnabled(kind == XaiverDancerAction.TechnicalStep)) return;
-            if (TryReady(manager, actions, onTarget, false, names) is { } label)
+            var parent = kind switch
+            {
+                XaiverDancerAction.Tillana => "Technical Step",
+                XaiverDancerAction.FinishingMove => "Standard Step",
+                XaiverDancerAction.DanceOfTheDawn => "Saber Dance",
+                _ => null,
+            };
+            var candidate = parent is not null
+                ? TryReadyProc(manager, actions, onTarget, parent, names[0], requiresReplacement: true)
+                : TryReady(manager, actions, onTarget, false, names);
+            if (candidate is { } label)
                 labels[kind] = label;
         }
     }
@@ -341,15 +358,27 @@ internal sealed class RangedLivePreview
         {
             var extraName = (job, action.RowId) switch
             {
+                (Bard, 3559) => "the Wanderer's Minuet", (Bard, 25784) => "Blast Arrow",
                 (Bard, 36974) => "Wide Volley", (Bard, 36976) => "Resonant Arrow", (Bard, 36977) => "Radiant Encore",
                 (Dancer, 25790) => "Tillana", (Dancer, 25792) => "Starfall Dance",
                 (Dancer, 36983) => "Last Dance", (Dancer, 36984) => "Finishing Move",
                 (Dancer, 36985) => "Dance of the Dawn",
                 _ => null
             };
-            if (!action.IsPvP && extraName != null && action.Name.ToString() == extraName)
+            if (extraName is not null)
             {
-                result[extraName] = action.RowId;
+                var category = (job, action.RowId) switch
+                {
+                    (Bard, 36974) => ArcherBardCategory,
+                    (Bard, _) => BardCategory,
+                    _ => DancerCategory,
+                };
+                if (!action.IsPvP && action.ClassJobCategory.RowId == category && action.Name.ToString() == extraName)
+                {
+                    // English Action names are case-sensitive; the client actually spells this
+                    // with a lowercase article. Keep the existing display/decision name.
+                    result[action.RowId == 3559 ? "The Wanderer's Minuet" : extraName] = action.RowId;
+                }
                 continue;
             }
             if (action.IsPvP || (action.ClassJob.RowId != job && (job != Bard || action.ClassJob.RowId != Archer)))
@@ -378,10 +407,11 @@ internal sealed class RangedLivePreview
     }
 
     private static unsafe Candidate? TryReadyProc(ActionManager* manager, Dictionary<string, uint> actions,
-        ulong target, string parentName, string procName)
+        ulong target, string parentName, string procName, bool requiresReplacement)
     {
         if (!actions.TryGetValue(parentName, out var parent) || !actions.TryGetValue(procName, out var proc) ||
-            !Plugin.AllowsSkill(parent, proc) || manager->GetAdjustedActionId(parent) != proc ||
+            !Plugin.AllowsSkill(parent, proc) ||
+            (requiresReplacement && manager->GetAdjustedActionId(parent) != proc) ||
             manager->GetActionStatus(ActionType.Action, proc, target) != 0)
             return null;
         return new Candidate(proc, target, procName, false);
@@ -450,7 +480,9 @@ internal sealed class RangedLivePreview
     private static unsafe Candidate? FindVerifiedStep(ActionManager* manager, uint rowId, string name)
     {
         var sheet = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English);
-        if (!Plugin.AllowsSkill(rowId) || !sheet.TryGetRow(rowId, out var row) || row.IsPvP || row.Name.ToString() != name)
+        if (!Plugin.AllowsSkill(rowId) || !sheet.TryGetRow(rowId, out var row) || row.IsPvP ||
+            row.ClassJobCategory.RowId != DancerCategory || row.Name.ToString() != name ||
+            !XaiverRangedAutoPolicy.IsDancerStepRow(rowId, name))
             return null;
         return manager->GetActionStatus(ActionType.Action, rowId, NoExplicitTarget) == 0
             ? new Candidate(rowId, NoExplicitTarget, name, false) : null;
@@ -464,10 +496,12 @@ internal sealed class RangedLivePreview
             if (!actions.TryGetValue(baseName, out var start))
                 continue;
             var adjusted = manager->GetAdjustedActionId(start);
-            if (!Plugin.AllowsSkill(start, adjusted) || !sheet.TryGetRow(adjusted, out var row) || row.IsPvP)
+            if (!Plugin.AllowsSkill(start, adjusted) ||
+                (adjusted == 33218 && !Plugin.AllowsSkill(16196)) ||
+                !sheet.TryGetRow(adjusted, out var row) || row.IsPvP || row.ClassJobCategory.RowId != DancerCategory)
                 continue;
             var name = row.Name.ToString();
-            if (name is "Standard Finish" or "Double Standard Finish" or "Technical Finish" or "Quadruple Technical Finish")
+            if (XaiverRangedAutoPolicy.IsDancerFinishRow(baseName, adjusted, name))
             {
                 if (manager->GetActionStatus(ActionType.Action, adjusted, NoExplicitTarget) == 0)
                     return new Candidate(adjusted, NoExplicitTarget, name, false);

@@ -1,10 +1,20 @@
 namespace PromeRotation.Rebuilt.Engine;
 
 public readonly record struct XaiverHealerAlly(ulong Id, uint Hp, uint MaxHp, float Distance);
-public readonly record struct XaiverHealingNeed(ulong Target, bool Group);
+public readonly record struct XaiverHealingNeed(ulong Target, bool Group, double TargetHpPercent = 100);
 
 public static class XaiverHealerLivePolicy
 {
+    public static bool UseBenediction(double hpPercent) => double.IsFinite(hpPercent) && hpPercent is > 0 and <= 25;
+
+    public static bool InSelfAreaDamageRange(float enemyEdgeDistance, float radius) =>
+        float.IsFinite(enemyEdgeDistance) && float.IsFinite(radius) && radius > 0 && enemyEdgeDistance <= radius;
+
+    public static bool CanSpendLordOfCrowns(float enemyEdgeDistance, bool divinationActive,
+        bool divinationEnabled, bool nextDrawReady) =>
+        InSelfAreaDamageRange(enemyEdgeDistance, 20) &&
+        (divinationActive || !divinationEnabled || nextDrawReady);
+
     public static XaiverHealingNeed Observe(IEnumerable<XaiverHealerAlly> allies)
     {
         var seen = new HashSet<ulong>();
@@ -25,6 +35,6 @@ public static class XaiverHealerLivePolicy
                 target = ally.Id;
             }
         }
-        return new(target, groupCount >= 2);
+        return new(target, groupCount >= 2, priority);
     }
 }

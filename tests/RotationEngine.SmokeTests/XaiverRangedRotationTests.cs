@@ -234,6 +234,22 @@ internal static class XaiverRangedRotationTests
                 false, XaiverDancerAction.None, preTech, allowTechnicalStep: true, timing: preparingTech).Gcd != XaiverDancerAction.TechnicalStep)
             throw new Exception("Dancer preparation must not block the Technical Step itself.");
 
+        var missingStandard = preparingTech with { StandardFinishMissingBeforeBurst = true };
+        XaiverDancerAction DancerSetup(XaiverDancerTiming timing, bool inCombat = true) =>
+            XaiverRangedRotation.EvaluateDancer(inCombat, true, false, true, false,
+                false, 0, 0, false, XaiverDancerAction.None, preTech, allowTechnicalStep: true, timing: timing).Gcd;
+        if (DancerSetup(missingStandard) != XaiverDancerAction.StandardStep ||
+            DancerSetup(missingStandard, inCombat: false) != XaiverDancerAction.None)
+            throw new Exception("Dancer should restore missing Standard before Technical only during combat.");
+        preTech.Add(XaiverDancerAction.FinishingMove);
+        if (DancerSetup(missingStandard) != XaiverDancerAction.FinishingMove ||
+            DancerSetup(preparingTech) != XaiverDancerAction.TechnicalStep)
+            throw new Exception("Dancer must use ready Finishing Move for quick recovery, not delay an already buffed burst.");
+        preTech.Remove(XaiverDancerAction.FinishingMove);
+        preTech.Remove(XaiverDancerAction.StandardStep);
+        if (DancerSetup(missingStandard) != XaiverDancerAction.TechnicalStep)
+            throw new Exception("Dancer must not hold a legal Technical when there is no available Standard setup.");
+
         dancerReady.Remove(XaiverDancerAction.Tillana);
         foreach (var followUp in new[] { XaiverDancerAction.StarfallDance, XaiverDancerAction.LastDance, XaiverDancerAction.FinishingMove })
         {

@@ -181,6 +181,28 @@ internal static class XaiverMeleeLivePolicyTests
             XaiverMeleeLivePolicy.CanUseSamuraiMeikyo(true, false))
             throw new Exception("SAM should not use a Meikyo stack on its naturally available combo finisher.");
 
+        foreach (var (job, row, category, expected) in new (uint, uint, uint, string)[]
+        {
+            (20, 25769, 21, "Phantom Rush"), (20, 36948, 21, "Elixir Burst"),
+            (22, 16479, 23, "Raiden Thrust"), (22, 36952, 23, "Drakesbane"),
+            (30, 2271, 92, "Suiton"), (30, 16492, 92, "Hyosho Ranryu"), (30, 36961, 92, "Tenri Jindo"),
+            (34, 7489, 111, "Higanbana"), (34, 36968, 111, "Tendo Kaeshi Setsugekka"),
+            (39, 24395, 180, "Void Reaping"), (39, 36970, 180, "Executioner's Gibbet"),
+            (41, 34627, 196, "First Generation"), (41, 34643, 196, "Fourth Legacy"),
+        })
+        {
+            if (XaiverMeleeActionRows.NativeException(job, row, category, expected, false) != expected ||
+                XaiverMeleeActionRows.NativeException(job, row, category, expected, true) is not null ||
+                XaiverMeleeActionRows.NativeException(job, row, 0, expected, false) is not null ||
+                XaiverMeleeActionRows.NativeException(job, row, category, expected + "!", false) is not null)
+                throw new Exception($"Melee PvE row {row} must match the exact action, class-job category and mode.");
+        }
+        if (XaiverMeleeActionRows.NativeException(20, 3547, 21, "the Forbidden Chakra", false) != "The Forbidden Chakra" ||
+            XaiverMeleeActionRows.NativeException(20, 8790, 0, "The Forbidden Chakra", false) is not null ||
+            XaiverMeleeActionRows.NativeException(30, 18881, 92, "Suiton", false) is not null ||
+            XaiverMeleeActionRows.NativeException(39, 34627, 196, "First Generation", false) is not null)
+            throw new Exception("Melee identity must reject same-name NPC/TCJ rows and cross-job substitutions.");
+
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)
             if (XaiverMeleeLivePolicy.ViperTributeAction(90, 4 - i) != generations[i] ||
