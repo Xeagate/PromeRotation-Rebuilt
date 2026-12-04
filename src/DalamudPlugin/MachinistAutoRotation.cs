@@ -131,8 +131,7 @@ internal sealed class MachinistAutoRotation
                 TryUse(manager, "Heat Blast", "Blazing Shot", targetId);
             return;
         }
-        if (level >= 90 && TryUse(manager, "Chain Saw", "Excavator", targetId))
-            return;
+        // AoE filler must not block a usable tool indefinitely.
         if (XaiverMachinistLivePolicy.CanApplyBioblaster(AreaMode, level,
                 ReadOwnStatus(target, player.EntityId, BioblasterStatus) != 0, now < bioblasterPendingUntil) &&
             TryUse(manager, "Bioblaster", "Bioblaster", targetId, charged: level >= 94))
@@ -140,11 +139,12 @@ internal sealed class MachinistAutoRotation
             bioblasterPendingUntil = now + StatusConfirmationMilliseconds;
             return;
         }
+        if ((level >= 4 && TryUse(manager, "Hot Shot", "Air Anchor", targetId)) ||
+            (level >= 58 && TryUse(manager, "Drill", "Drill", targetId, charged: level >= 94)) ||
+            (level >= 90 && TryUse(manager, "Chain Saw", "Excavator", targetId)))
+            return;
         if (XaiverMachinistLivePolicy.PreferAreaFiller(AreaMode, level) &&
             TryUse(manager, "Spread Shot", "Scattergun", targetId))
-            return;
-        if ((level >= 4 && TryUse(manager, "Hot Shot", "Air Anchor", targetId)) ||
-            (level >= 58 && TryUse(manager, "Drill", "Drill", targetId)))
             return;
 
         if (manager->Combo.Timer > 0)
@@ -152,13 +152,11 @@ internal sealed class MachinistAutoRotation
             var previous = manager->Combo.Action;
             if (level >= 26 && (previous == skills["Slug Shot"] || previous == skills["Heated Slug Shot"]))
             {
-                TryUse(manager, "Clean Shot", "Heated Clean Shot", targetId);
-                return;
+                if (TryUse(manager, "Clean Shot", "Heated Clean Shot", targetId)) return;
             }
             if (level >= 2 && (previous == split || previous == skills["Heated Split Shot"]))
             {
-                TryUse(manager, "Slug Shot", "Heated Slug Shot", targetId);
-                return;
+                if (TryUse(manager, "Slug Shot", "Heated Slug Shot", targetId)) return;
             }
         }
         TryUse(manager, "Split Shot", "Heated Split Shot", targetId);

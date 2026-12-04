@@ -27,16 +27,16 @@ internal sealed class CasterAutoRotation
             "Ruby Ruin","Ruby Ruin II","Ruby Ruin III","Ruby Rite","Topaz Ruin","Topaz Ruin II","Topaz Ruin III","Topaz Rite",
             "Emerald Ruin","Emerald Ruin II","Emerald Ruin III","Emerald Rite","Ruby Outburst","Ruby Disaster","Ruby Catastrophe",
             "Topaz Outburst","Topaz Disaster","Topaz Catastrophe","Emerald Outburst","Emerald Disaster","Emerald Catastrophe",
-            "Energy Drain","Energy Siphon","Fester","Necrotize","Painflare","Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut"],
+            "Energy Drain","Energy Siphon","Fester","Necrotize","Painflare","Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut","Searing Light"],
         [35] = ["Jolt","Jolt II","Jolt III","Verthunder","Verthunder III","Veraero","Veraero III","Verfire","Verstone",
             "Scatter","Impact","Verthunder II","Veraero II","Riposte","Enchanted Riposte","Zwerchhau","Enchanted Zwerchhau",
             "Redoublement","Enchanted Redoublement","Moulinet","Enchanted Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois",
-            "Verholy","Verflare","Scorch","Resolution","Acceleration","Embolden","Manafication","Fleche","Contre Sixte"],
+            "Verholy","Verflare","Scorch","Resolution","Acceleration","Embolden","Manafication","Fleche","Contre Sixte","Grand Impact"],
         [42] = ["Fire in Red","Aero in Green","Water in Blue","Fire II in Red","Aero II in Green","Water II in Blue",
             "Blizzard in Cyan","Stone in Yellow","Thunder in Magenta","Blizzard II in Cyan","Stone II in Yellow","Thunder II in Magenta",
             "Holy in White","Comet in Black","Subtractive Palette","Creature Motif","Pom Motif","Wing Motif","Claw Motif","Maw Motif",
             "Weapon Motif","Hammer Motif","Landscape Motif","Starry Sky Motif",
-            "Living Muse","Pom Muse","Wing Muse","Clawed Muse","Fanged Muse",
+            "Living Muse","Pom Muse","Winged Muse","Clawed Muse","Fanged Muse",
             "Steel Muse","Striking Muse","Scenic Muse","Starry Muse","Mog of the Ages","Retribution of the Madeen",
             "Hammer Stamp","Hammer Brush","Polishing Hammer","Star Prism","Rainbow Drip"],
     };
@@ -131,7 +131,7 @@ internal sealed class CasterAutoRotation
                         if (black.AstralSoulStacks >= 6) choice = To("Flare Star");
                         if (!choice.Valid && mp >= 800)
                             choice = area
-                                ? First(black.UmbralHearts > 0 ? To("Flare") : default, To("Fire II","High Fire II"))
+                                ? First(To("Flare"), To("Fire II","High Fire II"))
                                 : First(mp <= 1900 ? To("Despair") : default, To("Fire IV"), To("Fire","Paradox"));
                         if (!choice.Valid)
                             choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"), polyglot);
@@ -162,13 +162,15 @@ internal sealed class CasterAutoRotation
                             To("Gemshine","Ruby Ruin","Ruby Ruin II","Ruby Ruin III","Ruby Rite","Topaz Ruin","Topaz Ruin II",
                             "Topaz Ruin III","Topaz Rite","Emerald Ruin","Emerald Ruin II","Emerald Ruin III","Emerald Rite"));
                     if (!choice.Valid && summoner.SummonTimerRemaining == 0 && summoner.AttunementCount == 0)
-                        choice = First(Around("Aethercharge","Dreadwyrm Trance","Summon Bahamut","Summon Solar Bahamut","Summon Phoenix"),
+                        choice = First(Around("Aethercharge","Dreadwyrm Trance"),
+                            To("Aethercharge","Summon Bahamut","Summon Solar Bahamut","Summon Phoenix"),
                             summoner.IsTitanReady ? To("Summon Topaz","Summon Titan","Summon Titan II") : default,
                             summoner.IsGarudaReady ? To("Summon Emerald","Summon Garuda","Summon Garuda II") : default,
                             summoner.IsIfritReady ? To("Summon Ruby","Summon Ifrit","Summon Ifrit II") : default);
                     if (!choice.Valid) choice = First(To("Ruin IV"), Mode(To("Outburst","Tri-disaster"), To("Ruin","Ruin II","Ruin III")));
                 }
                 else choice = First(summoner.SummonTimerRemaining > 0 ? To("Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut") : default,
+                    summoner.SummonTimerRemaining > 0 ? Around("Searing Light") : default,
                     summoner.HasAetherflowStacks ? Mode(To("Painflare"),To("Fester","Necrotize")) : Mode(To("Energy Siphon"),To("Energy Drain")));
                 break;
 
@@ -178,39 +180,50 @@ internal sealed class CasterAutoRotation
                 {
                     var blackMana = XaiverCasterLivePolicy.PreferBlackMana(red.WhiteMana, red.BlackMana);
                     // Verholy grants White Mana; Verflare grants Black Mana.
-                    choice = First(To("Scorch","Resolution"),
+                    var finish = To("Jolt","Scorch","Resolution");
+                    if (finish.Name is not ("Scorch" or "Resolution")) finish = default;
+                    choice = First(To("Scorch","Resolution"), finish,
                         red.ManaStacks == 3 ? (blackMana ? To("Verflare") : To("Verholy")) : default);
-                    if (!choice.Valid && targetDistance <= 3)
+                    if (!choice.Valid)
                     {
                         var previous = m->Combo.Timer > 0 ? m->Combo.Action : 0;
                         bool Prev(string key) => rows.TryGetValue(key, out var row) && row == previous;
-                        if (area && red.ManaStacks is 1 or 2)
-                            choice = Around("Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois");
-                        else if (Prev("Enchanted Zwerchhau")) choice = To("Redoublement","Enchanted Redoublement");
-                        else if (Prev("Enchanted Riposte")) choice = To("Zwerchhau","Enchanted Zwerchhau");
-                        else if (XaiverCasterLivePolicy.CanBeginRedMelee(red.WhiteMana, red.BlackMana, targetDistance))
-                            choice = area ? Around("Moulinet","Enchanted Moulinet") : To("Riposte","Enchanted Riposte");
+                        if (targetDistance <= 8 && (Prev("Enchanted Moulinet") || Prev("Enchanted Moulinet Deux")))
+                            choice = To("Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois");
+                        else if (targetDistance <= 3 && Prev("Enchanted Zwerchhau"))
+                            choice = To("Redoublement","Enchanted Redoublement");
+                        else if (targetDistance <= 3 && Prev("Enchanted Riposte"))
+                            choice = To("Zwerchhau","Enchanted Zwerchhau");
+                        else if (XaiverCasterLivePolicy.CanBeginRedMelee(red.WhiteMana, red.BlackMana, targetDistance, area))
+                            choice = area ? To("Moulinet","Enchanted Moulinet") : To("Riposte","Enchanted Riposte");
                     }
                     if (!choice.Valid)
                     {
-                        var instant = Own(1249) || Own(167) || Own(1238);
-                        if (area)
-                            choice = instant ? To("Scatter","Impact") : First(blackMana ? To("Verthunder II") : To("Veraero II"), To("Scatter","Impact"));
-                        else if (instant)
+                        var dualcast = Own(1249) || Own(167);
+                        var acceleration = Own(1238);
+                        var grand = area ? To("Scatter","Impact","Grand Impact") : To("Jolt","Jolt II","Jolt III","Grand Impact");
+                        if (grand.Name == "Grand Impact") choice = grand;
+                        else if (area)
+                            choice = dualcast || (acceleration && actor.Level >= 66)
+                                ? To("Scatter","Impact") : First(blackMana ? To("Verthunder II") : To("Veraero II"), To("Scatter","Impact"));
+                        else if (dualcast || (acceleration && actor.Level >= 82))
                             choice = blackMana ? To("Verthunder","Verthunder III") : To("Veraero","Veraero III");
                         if (!choice.Valid)
-                            choice = First(blackMana ? To("Verfire") : To("Verstone"), To("Jolt","Jolt II","Jolt III"));
+                            choice = First(blackMana ? To("Verfire") : To("Verstone"), grand);
                     }
                 }
-                else choice = First(Around("Embolden"), !Own(1249) ? Around("Acceleration") : default, To("Fleche"), To("Contre Sixte"));
+                else choice = First(Around("Embolden"), !Own(1249) && !Own(1238) ? Around("Acceleration") : default, To("Fleche"), To("Contre Sixte"));
                 break;
 
             case 42:
                 var painter = Plugin.JobGauges.Get<PCTGauge>();
                 if (gcd)
                 {
-                    choice = First(To("Star Prism"), To("Hammer Stamp","Hammer Brush","Polishing Hammer"),
-                        painter.Paint >= 5 || !stationary ? First(To("Comet in Black"),Around("Holy in White")) : To("Comet in Black"));
+                    var rainbow = To("Rainbow Drip");
+                    if (rainbow.Valid && ActionManager.GetAdjustedCastTime(ActionType.Action, rainbow.Row) > 0)
+                        rainbow = default;
+                    choice = First(To("Star Prism"), rainbow, To("Hammer Stamp","Hammer Brush","Polishing Hammer"),
+                        painter.Paint >= 5 || !stationary ? First(To("Comet in Black"),To("Holy in White")) : To("Comet in Black"));
                     if (!choice.Valid && stationary)
                         choice = First(!painter.WeaponMotifDrawn ? Around("Weapon Motif","Hammer Motif") : default,
                             !painter.LandscapeMotifDrawn ? Around("Landscape Motif","Starry Sky Motif") : default,
@@ -222,7 +235,7 @@ internal sealed class CasterAutoRotation
                 }
                 else choice = First(painter.LandscapeMotifDrawn ? Around("Scenic Muse","Starry Muse") : default,
                     painter.WeaponMotifDrawn ? Around("Steel Muse","Striking Muse") : default,
-                    painter.CreatureMotifDrawn ? To("Living Muse","Pom Muse","Wing Muse","Clawed Muse","Fanged Muse") : default,
+                    painter.CreatureMotifDrawn ? To("Living Muse","Pom Muse","Winged Muse","Clawed Muse","Fanged Muse") : default,
                     painter.MooglePortraitReady ? To("Mog of the Ages") : default,
                     painter.MadeenPortraitReady ? To("Retribution of the Madeen") : default,
                     painter.PalleteGauge >= 50 ? Around("Subtractive Palette") : default);

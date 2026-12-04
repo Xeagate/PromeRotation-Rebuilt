@@ -236,6 +236,17 @@ internal sealed class TankAutoRotation
 
         if (gauge < 0 || gauge > capacity)
             return;
+        // A disabled, rejected or level-synced follow-up must not leave a whole mode idle.
+        if (!single.IsValid) single = Ready(first, singleTarget);
+        if (!group.IsValid)
+        {
+            var groupStarter = job switch
+            {
+                XaiverTankJob.Paladin => "Total Eclipse", XaiverTankJob.Warrior => "Overpower",
+                XaiverTankJob.DarkKnight => "Unleash", _ => "Demon Slice",
+            };
+            group = Ready(groupStarter, Self);
+        }
         if (single.IsValid) choices[XaiverTankIntent.SingleCombo] = single;
         if (group.IsValid) choices[XaiverTankIntent.AreaCombo] = group;
         var state = new XaiverTankCombatState(job, true, true, area, gcd, weave, burst, gauge, capacity,

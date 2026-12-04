@@ -82,7 +82,7 @@ public static class XaiverRangedRotation
     public static XaiverRangedPlan<XaiverDancerAction> EvaluateDancer(
         bool inCombat, bool hasTarget, bool areaMode, bool gcdReady, bool canWeave,
         bool burstWindow, int esprit, int feathers, bool dancing,
-        XaiverDancerAction danceProgress, IReadOnlySet<XaiverDancerAction> ready)
+        XaiverDancerAction danceProgress, IReadOnlySet<XaiverDancerAction> ready, bool? allowTechnicalStep = null)
     {
         ArgumentNullException.ThrowIfNull(ready);
         ArgumentOutOfRangeException.ThrowIfNegative(esprit);
@@ -102,7 +102,7 @@ public static class XaiverRangedRotation
         var gcd = XaiverDancerAction.None;
         if (gcdReady)
         {
-            if (burstWindow && ready.Contains(XaiverDancerAction.TechnicalStep))
+            if ((allowTechnicalStep ?? burstWindow) && ready.Contains(XaiverDancerAction.TechnicalStep))
                 gcd = XaiverDancerAction.TechnicalStep;
             else if (esprit >= 50 && ready.Contains(XaiverDancerAction.DanceOfTheDawn))
                 gcd = XaiverDancerAction.DanceOfTheDawn;
@@ -166,8 +166,8 @@ public static class XaiverRangedRotation
         TAction singleFallback = default) where TAction : struct, Enum
     {
         if (areaMode && ready.Contains(areaPrimary)) return areaPrimary;
-        if (ready.Contains(singlePrimary)) return singlePrimary;
         if (areaMode && ready.Contains(areaFallback)) return areaFallback;
+        if (ready.Contains(singlePrimary)) return singlePrimary;
         return ready.Contains(singleFallback) ? singleFallback : default;
     }
 }

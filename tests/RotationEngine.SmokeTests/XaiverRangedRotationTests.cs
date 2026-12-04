@@ -47,6 +47,23 @@ internal static class XaiverRangedRotationTests
         if (activeDance != new XaiverRangedPlan<XaiverDancerAction>(XaiverDancerAction.NextDanceStep, XaiverDancerAction.None))
             throw new Exception("DNC did not restrict the active dance to the observed next step.");
 
+        dancerReady.Add(XaiverDancerAction.TechnicalStep);
+        var danceReadyNoBuff = XaiverRangedRotation.EvaluateDancer(true, true, false, true, true,
+            false, 45, 1, false, XaiverDancerAction.None, dancerReady, allowTechnicalStep: true);
+        if (danceReadyNoBuff.Gcd != XaiverDancerAction.TechnicalStep || danceReadyNoBuff.OffGcd != XaiverDancerAction.None)
+            throw new Exception("DNC should be able to start Technical Step without spending feathers outside the buff.");
+        var activeBuffNoStep = XaiverRangedRotation.EvaluateDancer(true, true, false, false, true,
+            true, 45, 1, false, XaiverDancerAction.None, dancerReady, allowTechnicalStep: false);
+        if (activeBuffNoStep.OffGcd != XaiverDancerAction.FanDance)
+            throw new Exception("DNC must spend a feather inside an observed buff regardless of dance readiness.");
+        dancerReady.Remove(XaiverDancerAction.TechnicalStep);
+
+        var aoeFallback = XaiverRangedRotation.EvaluateDancer(true, true, true, true, false,
+            false, 0, 0, false, XaiverDancerAction.None,
+            new HashSet<XaiverDancerAction> { XaiverDancerAction.SingleProc, XaiverDancerAction.AreaCombo });
+        if (aoeFallback.Gcd != XaiverDancerAction.AreaCombo)
+            throw new Exception("DNC AoE fallback must prefer available area combo over a single-target proc.");
+
         dancerReady.Remove(XaiverDancerAction.NextDanceStep);
         var unavailableStep = XaiverRangedRotation.EvaluateDancer(true, true, false, true, true,
             true, 100, 4, true, XaiverDancerAction.NextDanceStep, dancerReady);

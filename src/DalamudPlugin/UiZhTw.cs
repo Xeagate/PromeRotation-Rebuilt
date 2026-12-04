@@ -316,6 +316,10 @@ internal static class UiZhTw
         ["Reaving Fangs"] = "掠奪之牙",
         ["Ouroboros"] = "銜尾蛇",
         ["Serpent's Tail"] = "蛇尾",
+        ["Winged Muse"] = "翅膀構想",
+        ["Grand Impact"] = "巨大衝擊",
+        ["Searing Light"] = "灼熱之光",
+        ["Rainbow Drip"] = "彩虹滴畫",
     };
 
     private static readonly Dictionary<string, string> LookFamilies = new(StringComparer.OrdinalIgnoreCase)

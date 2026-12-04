@@ -19,5 +19,17 @@ internal static class XaiverMeleeLivePolicyTests
         Check(XaiverMudraProgress.AwaitingSecond, true, "Katon", XaiverMudraDecision.Cast);
         Check(XaiverMudraProgress.AwaitingSecond, true, "Raiton", XaiverMudraDecision.Reject);
         Check(XaiverMudraProgress.AwaitingSecond, false, "Rabbit Medium", XaiverMudraDecision.Reject);
+        Check(XaiverMudraProgress.AwaitingSingle, false, "Ninjutsu", XaiverMudraDecision.Wait);
+        Check(XaiverMudraProgress.AwaitingSingle, false, "Fuma Shuriken", XaiverMudraDecision.Cast);
+        Check(XaiverMudraProgress.AwaitingSingle, false, "Raiton", XaiverMudraDecision.Reject);
+
+        var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
+        for (int i = 0; i < generations.Length; i++)
+            if (XaiverMeleeLivePolicy.ViperTributeAction(90, 4 - i) != generations[i] ||
+                XaiverMeleeLivePolicy.ViperTributeAction(96, 5 - i) != generations[i])
+                throw new Exception("VPR must advance only through the verified level-specific generation order.");
+        if (XaiverMeleeLivePolicy.ViperTributeAction(96, 1) != "Ouroboros" ||
+            XaiverMeleeLivePolicy.ViperTributeAction(90, 5) is not null)
+            throw new Exception("VPR must gate Ouroboros by the higher level sequence.");
     }
 }

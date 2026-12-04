@@ -119,7 +119,9 @@ internal sealed class RangedLivePreview
         // HP is an explicit preview heuristic, not an estimate of encounter lifetime.
         var allowDots = automatic && enemy.MaxHp != 0 && (double)enemy.CurrentHp / enemy.MaxHp >= 0.3 &&
             rowsHaveBothBites();
-        var plan = XaiverRangedRotation.EvaluateBard(true, true, area, gcd, weave, false,
+        var burst = Plugin.ObjectTable.LocalPlayer is { } bard &&
+            bard.StatusList.Any(s => s.SourceId == source && s.StatusId == 125 && s.RemainingTime > 0);
+        var plan = XaiverRangedRotation.EvaluateBard(true, true, area, gcd, weave, burst,
             gauge.SoulVoice, gauge.Repertoire, atChargeCap, ready,
             new XaiverBardMaintenance(allowDots ? OwnSeconds(124, 1200) : null, allowDots ? OwnSeconds(129, 1201) : null,
                 allowDots, seconds, nextSong));
@@ -187,9 +189,9 @@ internal sealed class RangedLivePreview
         var labels = new Dictionary<XaiverDancerAction, Candidate>();
         var previous = manager->Combo.Timer > 0 ? manager->Combo.Action : 0;
         Add(XaiverDancerAction.SingleCombo, target,
-            previous != 0 && previous == actions.GetValueOrDefault("Cascade") ? "Fountain" : "Cascade");
+            previous != 0 && previous == actions.GetValueOrDefault("Cascade") ? ["Fountain", "Cascade"] : ["Cascade"]);
         Add(XaiverDancerAction.AreaCombo, NoExplicitTarget,
-            previous != 0 && previous == actions.GetValueOrDefault("Windmill") ? "Bladeshower" : "Windmill");
+            previous != 0 && previous == actions.GetValueOrDefault("Windmill") ? ["Bladeshower", "Windmill"] : ["Windmill"]);
         Add(XaiverDancerAction.SingleProc, target, "Fountainfall", "Reverse Cascade");
         Add(XaiverDancerAction.AreaProc, NoExplicitTarget, "Bloodshower", "Rising Windmill");
         Add(XaiverDancerAction.SaberDance, target, "Saber Dance", "Dance of the Dawn");
@@ -215,10 +217,14 @@ internal sealed class RangedLivePreview
         var (gcd, weave, remaining) = GetWindow(manager, actions, "Cascade");
         GcdWindow = gcd;
         GcdRemaining = remaining;
-        var burst = automatic && labels.ContainsKey(XaiverDancerAction.TechnicalStep);
+        // Technical Step can be used without already being in burst. Resource spending follows
+        // the player's observed Technical Finish (1822) or Devilment (1825), not a ready dance.
+        var burst = Plugin.ObjectTable.LocalPlayer is { } dancer &&
+            dancer.StatusList.Any(s => s.SourceId == dancer.EntityId && s.RemainingTime > 0 &&
+                s.StatusId is 1822 or 1825);
         var plan = XaiverRangedRotation.EvaluateDancer(true, true, area, gcd, weave, burst,
             gauge.Esprit, gauge.Feathers, false, XaiverDancerAction.None,
-            new HashSet<XaiverDancerAction>(labels.Keys));
+            new HashSet<XaiverDancerAction>(labels.Keys), allowTechnicalStep: automatic);
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         void Add(XaiverDancerAction kind, ulong onTarget, params string[] names)

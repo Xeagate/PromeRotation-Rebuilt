@@ -14,5 +14,9 @@ internal static class XaiverCasterLivePolicyTests
             XaiverCasterLivePolicy.CanBeginRedMelee(49, 50, 0) ||
             XaiverCasterLivePolicy.CanBeginRedMelee(50, 50, float.NaN))
             throw new Exception("Red Mage physical range or resource gates regressed.");
+        if (!XaiverCasterLivePolicy.CanBeginRedMelee(50, 50, 8f, area: true) ||
+            XaiverCasterLivePolicy.CanBeginRedMelee(50, 50, 8.1f, area: true) ||
+            XaiverCasterLivePolicy.CanBeginRedMelee(50, 50, 8f, area: false))
+            throw new Exception("RDM must distinguish aimed AoE melee range from single-target range.");
     }
 }

@@ -27,13 +27,13 @@ internal sealed class MeleeAutoRotation
             "Doom Spike","Draconian Fury","Sonic Thrust","Coerthan Torment","Lance Charge","Battle Litany","Geirskogul","Nastrond",
             "Mirage Dive","Wyrmwind Thrust"],
         [30] = ["Spinning Edge","Gust Slash","Aeolian Edge","Armor Crush","Death Blossom","Hakke Mujinsatsu","Ten","Chi","Ninjutsu",
-            "Fuma Shuriken","Raiton","Katon","Rabbit Medium","Bhavacakra","Hellfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi"],
+            "Fuma Shuriken","Raiton","Katon","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi"],
         [34] = ["Hakaze","Gyofu","Jinpu","Shifu","Gekko","Kasha","Yukikaze","Fuga","Fuko","Mangetsu","Oka",
             "Iaijutsu","Higanbana","Tenka Goken","Midare Setsugekka","Tendo Goken","Tendo Setsugekka",
             "Tsubame-gaeshi","Kaeshi: Goken","Kaeshi: Setsugekka","Tendo Kaeshi Goken","Tendo Kaeshi Setsugekka",
             "Hissatsu: Shinten","Hissatsu: Kyuten","Hissatsu: Senei","Hissatsu: Guren","Meikyo Shisui","Ikishoten"],
         [39] = ["Slice","Waxing Slice","Infernal Slice","Spinning Scythe","Nightmare Scythe","Shadow of Death","Whorl of Death",
-            "Soul Slice","Soul Scythe","Gibbet","Gallows","Guillotine","Blood Stalk","Grim Swathe","Gluttony",
+            "Soul Slice","Soul Scythe","Gibbet","Gallows","Guillotine","Executioner's Gibbet","Executioner's Gallows","Executioner's Guillotine","Blood Stalk","Unveiled Gibbet","Unveiled Gallows","Grim Swathe","Gluttony",
             "Enshroud","Void Reaping","Cross Reaping","Grim Reaping","Communio","Arcane Circle","Lemure's Slice","Lemure's Scythe"],
         [41] = ["Steel Fangs","Reaving Fangs","Hunter's Sting","Swiftskin's Sting","Flanksting Strike","Flanksbane Fang","Hindsting Strike","Hindsbane Fang",
             "Steel Maw","Reaving Maw","Hunter's Bite","Swiftskin's Bite","Jagged Maw","Bloodied Maw",
@@ -43,6 +43,7 @@ internal sealed class MeleeAutoRotation
             "Death Rattle","Last Lash","First Legacy","Second Legacy","Third Legacy","Fourth Legacy","Serpent's Tail"],
     };
     private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> unlockLevels = new(StringComparer.Ordinal);
     private uint job;
     private bool area;
     private long nextAttempt;
@@ -58,6 +59,7 @@ internal sealed class MeleeAutoRotation
         if (!Allowed.TryGetValue(selectedJob, out var list))
             return false;
         rows.Clear();
+        unlockLevels.Clear();
         var required = list.ToHashSet(StringComparer.Ordinal);
         var baseJob = selectedJob switch { 20 => 2u, 22 => 4u, 30 => 29u, _ => selectedJob };
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
@@ -65,8 +67,9 @@ internal sealed class MeleeAutoRotation
             if (!a.IsPvP && (a.ClassJob.RowId == selectedJob || a.ClassJob.RowId == baseJob))
             {
                 var name = a.Name.ToString();
-                if (required.Contains(name) && !rows.TryAdd(name, a.RowId))
-                    ambiguous.Add(name);
+                if (!required.Contains(name)) continue;
+                if (rows.TryAdd(name, a.RowId)) unlockLevels[name] = a.ClassJobLevel;
+                else ambiguous.Add(name);
             }
         foreach (var name in ambiguous)
             rows.Remove(name);
@@ -111,7 +114,8 @@ internal sealed class MeleeAutoRotation
                     return s.RemainingTime;
             return 0;
         }
-        bool Known(string name) => rows.ContainsKey(name);
+        bool Known(string name) => rows.ContainsKey(name) &&
+            (!unlockLevels.TryGetValue(name, out var unlock) || unlock <= actor.Level);
         bool Prev(params string[] names) => m->Combo.Timer > 0 &&
             names.Any(n => rows.TryGetValue(n, out var id) && id == m->Combo.Action);
         ActionChoice Target(string action, params string[] upgrades) => Ready(m, enemy, action, upgrades);
@@ -210,16 +214,19 @@ internal sealed class MeleeAutoRotation
                 if (Remaining(496) > 0 || Remaining(1186) > 0) return;
                 if (gcd)
                 {
-                    var starter = area ? "Chi" : "Ten";
+                    var singleMudra = !Known("Chi");
+                    var resultName = singleMudra ? "Fuma Shuriken" : area ? "Katon" : "Raiton";
+                    var starter = !singleMudra && area ? "Chi" : "Ten";
                     var input = Resolve(m, starter, []);
                     var jutsu = Resolve(m, "Ninjutsu", []);
-                    if (rows.TryGetValue("Ten", out var ten) && rows.TryGetValue("Chi", out var chi) &&
-                        rows.TryGetValue(area ? "Katon" : "Raiton", out var result) &&
-                        Plugin.AllowsSkill(ten, chi) && Plugin.AllowsSkill(result) && jutsu.IsValid && input.IsValid &&
-                        m->GetCurrentCharges(input.Id) != 0 && m->GetActionStatus(ActionType.Action, input.Id, Self, false) == 0 &&
+                    if (rows.TryGetValue("Ten", out var ten) && Plugin.AllowsSkill(ten) &&
+                        (singleMudra || (rows.TryGetValue("Chi", out var chi) && Plugin.AllowsSkill(chi))) &&
+                        rows.TryGetValue(resultName, out var result) && Plugin.AllowsSkill(result) &&
+                        jutsu.IsValid && input.IsValid && m->GetCurrentCharges(input.Id) != 0 &&
+                        m->GetActionStatus(ActionType.Action, input.Id, Self, false) == 0 &&
                         Submit(m, input with { Target = Self }, 480))
                     {
-                        mudra = XaiverMudraProgress.AwaitingFirst;
+                        mudra = singleMudra ? XaiverMudraProgress.AwaitingSingle : XaiverMudraProgress.AwaitingFirst;
                         mudraStart = now;
                         return;
                     }
@@ -232,7 +239,9 @@ internal sealed class MeleeAutoRotation
                                 : Prev("Spinning Edge") && Known("Gust Slash") ? Target("Gust Slash") : Target(firstName);
                 }
                 else action = First(Target("Mug","Dokumori"), Target("Assassinate","Dream Within a Dream"),
-                    ninja.Ninki >= 50 ? First(Around("Bunshin"), area ? Target("Hellfrog Medium") : Target("Bhavacakra")) : default);
+                    ninja.Ninki >= 50 ? First(Around("Bunshin"),
+                        !area ? Target("Bhavacakra","Zesho Meppo") : default,
+                        Target("Hellfrog Medium","Deathfrog Medium")) : default);
                 break;
 
             case 34: // Samurai: keep Sen progression and only request named Iaijutsu results.
@@ -260,8 +269,8 @@ internal sealed class MeleeAutoRotation
                         else action = Target(firstName,"Gyofu");
                     }
                 }
-                else action = First(Around("Ikishoten"), sam.Kenki >= 25
-                    ? First(area ? Target("Hissatsu: Guren") : Target("Hissatsu: Senei"),
+                else action = First(sam.Kenki <= 50 ? Around("Ikishoten") : default, sam.Kenki >= 25
+                    ? First(!area ? Target("Hissatsu: Senei") : default, Target("Hissatsu: Guren"),
                         area ? Around("Hissatsu: Kyuten") : Target("Hissatsu: Shinten")) : default);
                 break;
 
@@ -271,11 +280,15 @@ internal sealed class MeleeAutoRotation
                 {
                     if (reaper.EnshroudedTimeRemaining > 0)
                         action = First(reaper.LemureShroud == 1 ? Target("Communio") : default,
-                            Area("Guillotine","Grim Reaping"), Target("Gibbet","Void Reaping"), Target("Gallows","Cross Reaping"));
+                            area ? Target("Guillotine","Grim Reaping") : default,
+                            Remaining(2591) > 0 ? Target("Gallows","Cross Reaping") : default,
+                            Target("Gibbet","Void Reaping"), Target("Gallows","Cross Reaping"));
                     else
                     {
-                        if (Remaining(2587) > 0)
-                            action = First(Area("Guillotine"), Target("Gibbet"), Target("Gallows"));
+                        if (Remaining(2587) > 0 || Remaining(3858) > 0)
+                            action = First(area ? Target("Guillotine","Executioner's Guillotine") : default,
+                                Remaining(2589) > 0 ? Target("Gallows","Executioner's Gallows") : default,
+                                Target("Gibbet","Executioner's Gibbet"), Target("Gallows","Executioner's Gallows"));
                         if (!action.IsValid && Remaining(2586,true) < 6)
                             action = First(Area("Whorl of Death"), Target("Shadow of Death"));
                         if (!action.IsValid && reaper.Soul <= 50)
@@ -287,35 +300,37 @@ internal sealed class MeleeAutoRotation
                                   Prev("Slice") && Known("Waxing Slice") ? Target("Waxing Slice") : Target(firstName);
                     }
                 }
-                else action = First(reaper.VoidShroud >= 2 ? First(Area("Lemure's Scythe"),Target("Lemure's Slice")) : default,
+                else action = First(reaper.VoidShroud >= 2 ? First(area ? Target("Grim Swathe","Lemure's Scythe") : default,
+                        Target("Blood Stalk","Lemure's Slice")) : default,
                     Around("Arcane Circle"), reaper.Shroud >= 50 && reaper.EnshroudedTimeRemaining == 0 ? Around("Enshroud") : default,
-                    reaper.Soul >= 50 && reaper.EnshroudedTimeRemaining == 0 && Remaining(2587) == 0
-                        ? First(Target("Gluttony"), area ? Around("Grim Swathe") : Target("Blood Stalk")) : default);
+                    reaper.Soul >= 50 && reaper.EnshroudedTimeRemaining == 0 && Remaining(2587) == 0 && Remaining(3858) == 0
+                        ? First(Target("Gluttony"), area ? Target("Grim Swathe") :
+                            Target("Blood Stalk","Unveiled Gibbet","Unveiled Gallows")) : default);
                 break;
 
             case 41: // Viper: follow only known client-adjusted branches.
                 var viper = Plugin.JobGauges.Get<VPRGauge>();
                 if (gcd)
                 {
-                    // Generations may be mapped onto both single-target and AoE hotbar roots.
                     if (viper.AnguineTribute > 0)
-                        action = First(Target("Reawaken","Ouroboros"), Target("Steel Fangs","First Generation"),
-                            Target("Reaving Fangs","Second Generation"),Target("Hunter's Coil","Third Generation"),
-                            Target("Swiftskin's Coil","Fourth Generation"),Target("Steel Maw","First Generation"),
-                            Target("Reaving Maw","Second Generation"),Target("Hunter's Den","Third Generation"),
-                            Target("Swiftskin's Den","Fourth Generation"));
-                    if (viper.AnguineTribute > 0 && action.Name is not ("Ouroboros" or "First Generation" or "Second Generation" or "Third Generation" or "Fourth Generation"))
                     {
-                        var generations = new[] { "First Generation","Second Generation","Third Generation","Fourth Generation" };
-                        action = new[] { Target("Steel Fangs",generations),Target("Reaving Fangs",generations),
-                            Target("Hunter's Coil",generations),Target("Swiftskin's Coil",generations),
-                            Target("Steel Maw",generations),Target("Reaving Maw",generations),
-                            Target("Hunter's Den",generations),Target("Swiftskin's Den",generations) }
-                            .FirstOrDefault(x=>x.IsValid && generations.Contains(x.Name));
-                        if (!action.IsValid) return;
+                        var expected = XaiverMeleeLivePolicy.ViperTributeAction(actor.Level, viper.AnguineTribute);
+                        if (expected is null) return;
+                        if (expected == "Ouroboros")
+                            action = Target("Reawaken", expected);
+                        else
+                        {
+                            var roots = new[] { "Steel Fangs","Reaving Fangs","Hunter's Coil","Swiftskin's Coil",
+                                "Steel Maw","Reaving Maw","Hunter's Den","Swiftskin's Den" };
+                            action = roots.Select(root => Target(root, expected))
+                                .FirstOrDefault(candidate => candidate.IsValid && candidate.Name == expected);
+                        }
+                        if (action.Name != expected) return;
                     }
-                    if (!action.IsValid && viper.SerpentOffering >= 50) action = Target("Reawaken");
-                    if (!action.IsValid && viper.RattlingCoilStacks >= 3) action = Target("Uncoiled Fury");
+                    if (!action.IsValid && (viper.SerpentOffering >= 50 || Remaining(3671) > 0))
+                        action = Around("Reawaken");
+                    var coilCap = actor.Level >= 88 ? 3 : 2;
+                    if (!action.IsValid && viper.RattlingCoilStacks >= coilCap) action = Target("Uncoiled Fury");
                     if (!action.IsValid)
                     {
                         var viceRoot = area ? "Vicepit" : "Vicewinder";
@@ -324,7 +339,7 @@ internal sealed class MeleeAutoRotation
                         var vice = area ? Around(viceRoot, coilA, coilB) : Target(viceRoot, coilA, coilB);
                         if (vice.IsValid && vice.Name != viceRoot)
                             action = vice;
-                        else if (viper.RattlingCoilStacks < 3)
+                        else if (viper.RattlingCoilStacks < coilCap)
                         {
                             var root = Resolve(m, viceRoot, []);
                             var on = area ? Self : enemy;
@@ -353,6 +368,21 @@ internal sealed class MeleeAutoRotation
                 break;
         }
 
+        if (gcd && !action.IsValid)
+        {
+            var fallback = job switch
+            {
+                20 => First(Area("Arm of the Destroyer","Shadow of the Destroyer"), Target(firstName,"Leaping Opo")),
+                22 => First(Area("Doom Spike","Draconian Fury"), Target(firstName,"Raiden Thrust")),
+                30 => First(Area("Death Blossom"), Target(firstName)),
+                34 => First(Area("Fuga","Fuko"), Target(firstName,"Gyofu")),
+                39 => First(Area("Spinning Scythe"), Target(firstName)),
+                41 when Plugin.JobGauges.Get<VPRGauge>().AnguineTribute == 0 =>
+                    First(Area("Steel Maw"), Target(firstName)),
+                _ => default,
+            };
+            action = fallback;
+        }
         if (action.IsValid && Submit(m, action, 600) && weave) usedWeave = true;
     }
 

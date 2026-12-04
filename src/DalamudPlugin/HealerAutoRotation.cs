@@ -18,7 +18,7 @@ internal sealed class HealerAutoRotation
     private const ulong Self = 0xE000_0000;
     private static readonly Dictionary<uint,string[]> Allowed = new()
     {
-        [24] = ["Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Holy","Holy III","Cure","Cure II","Medica",
+        [24] = ["Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Holy","Holy III","Cure","Cure II","Medica","Medica II","Medica III",
             "Afflatus Solace","Afflatus Rapture","Afflatus Misery","Tetragrammaton","Assize","Presence of Mind","Lucid Dreaming"],
         [28] = ["Ruin","Broil","Broil II","Broil III","Broil IV","Ruin II","Art of War","Art of War II",
             "Physick","Adloquium","Succor","Concitation","Lustrate","Indomitability","Aetherflow","Energy Drain","Lucid Dreaming"],
@@ -147,16 +147,14 @@ internal sealed class HealerAutoRotation
                     Plugin.JobGauges.Get<SGEGauge>().Addersting > 0 ? Enemy("Toxikon","Toxikon II") : default),
             };
         }
-        else if (actor.CurrentMp < 7500)
-            action = Center("Lucid Dreaming");
         else
-            action = job switch
+            action = First(actor.CurrentMp < 7500 ? Center("Lucid Dreaming") : default, job switch
             {
                 24 => First(Center("Presence of Mind"), close ? Center("Assize") : default),
                 28 when Plugin.JobGauges.Get<SCHGauge>().Aetherflow == 0 => Center("Aetherflow"),
                 40 when Plugin.JobGauges.Get<SGEGauge>().Addersgall == 0 => Center("Rhizomata"),
                 _ => default,
-            };
+            });
 
         if (!action.Valid || !Plugin.AllowsSkill(action.Row) || !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
         nextAttempt = now + 600;
@@ -169,9 +167,13 @@ internal sealed class HealerAutoRotation
             var lilies = Plugin.JobGauges.Get<WHMGauge>().Lily;
             if (!gcd)
                 return First(group ? Center("Assize") : default, Ready("Tetragrammaton",t));
+            var single = First(lilies > 0 ? Ready("Afflatus Solace",t) : default, Ready("Cure II",t), Ready("Cure",t));
             return group
-                ? First(lilies > 0 ? Center("Afflatus Rapture") : default, Center("Medica"))
-                : First(lilies > 0 ? Ready("Afflatus Solace",t) : default, Ready("Cure II",t), Ready("Cure",t));
+                ? First(lilies > 0 ? Center("Afflatus Rapture") : default,
+                    !actor.StatusList.Any(s => s.SourceId == actor.EntityId && s.RemainingTime > 2 &&
+                        s.StatusId is 150 or 3880) ? Center("Medica II","Medica III") : default,
+                    Center("Medica"), single)
+                : single;
         }
         Spell ChooseScholar(ulong t, bool group)
         {
