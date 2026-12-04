@@ -78,7 +78,7 @@ internal sealed class RangedLivePreview
             Clear("吟遊詩人量譜超出支援範圍。");
             return;
         }
-        Gauge = $"靈魂之聲 {gauge.SoulVoice}/100 · Repertoire {gauge.Repertoire} · {UiZhTw.Label(gauge.Song.ToString())} {seconds:F1}s";
+        Gauge = $"靈魂之聲 {gauge.SoulVoice}/100・詩心 {gauge.Repertoire} · {UiZhTw.Label(gauge.Song.ToString())} {seconds:F1} 秒";
 
         var labels = new Dictionary<XaiverBardAction, string>();
         Add(XaiverBardAction.SingleFiller, "Heavy Shot", "Burst Shot");
@@ -118,7 +118,7 @@ internal sealed class RangedLivePreview
             Clear("舞者量譜超出支援範圍。");
             return;
         }
-        Gauge = $"伶俐 {gauge.Esprit}/100 · Feathers {gauge.Feathers}/4";
+        Gauge = $"伶俐 {gauge.Esprit}/100・幻扇 {gauge.Feathers}/4";
         if (gauge.IsDancing)
         {
             Gcd = "正在跳舞，請依遊戲內舞步量譜操作。";
