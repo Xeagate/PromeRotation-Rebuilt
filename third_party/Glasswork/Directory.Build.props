@@ -1,0 +1,76 @@
+<Project>
+
+  <PropertyGroup Label="Identity">
+    <Version>0.1.0-beta.5</Version>
+    <Authors>XeldarAlz and the Glasswork contributors</Authors>
+    <Copyright>Copyright (c) 2026 XeldarAlz and the Glasswork contributors</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/XeldarAlz/FFXIV-Glasswork</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/XeldarAlz/FFXIV-Glasswork</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <!-- What every package carries: tags, the changelog, SourceLink's repository data and a portable symbol package. -->
+  <PropertyGroup Label="Packaging">
+    <PackageTags>dalamud;ffxiv;plugin;imgui;ui;glass</PackageTags>
+    <PackageReleaseNotes>https://github.com/XeldarAlz/FFXIV-Glasswork/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <SourceLinkVersion>10.0.402</SourceLinkVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Language">
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+
+  <!-- Code style is enforced by the compiler, not by review: the .editorconfig rules fire during every build. -->
+  <PropertyGroup Label="CodeStyle">
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-minimum</AnalysisLevel>
+  </PropertyGroup>
+
+  <!--
+    The 1.0 freeze (docs/versioning.md): the four packages under src/ declare their public surface in PublicAPI.Shipped.txt
+    and PublicAPI.Unshipped.txt next to each project, and the analyzer fails the build when the code and the files disagree.
+    Tools, samples, templates and tests ship no API, so the reference stops at the src/ folder.
+  -->
+  <PropertyGroup Label="PublicApi">
+    <GlassworkProjectParentFolder>$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName($(MSBuildProjectDirectory)))))</GlassworkProjectParentFolder>
+    <GlassworkPackageProject Condition="'$(GlassworkProjectParentFolder)' == 'src'">true</GlassworkPackageProject>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(GlassworkPackageProject)' == 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- A warning nobody fails on is a warning nobody reads. CI fails on every one; local builds stay warn-only. -->
+  <PropertyGroup Label="Determinism" Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!--
+    Where Dalamud's assemblies live, for projects that reference them without Dalamud.NET.Sdk (the glass renderer
+    compiles against Dalamud's own TerraFX, the preview tool loads Dalamud's ImGui bindings). Same lookup order as the
+    SDK: DALAMUD_HOME first, then the XIVLauncher dev install for the platform.
+  -->
+  <PropertyGroup Label="Dalamud">
+    <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and '$(DALAMUD_HOME)' != ''">$(DALAMUD_HOME)/</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">$(APPDATA)\XIVLauncher\addon\Hooks\dev\</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and $([MSBuild]::IsOSPlatform('Linux'))">$(HOME)/.xlcore/dalamud/Hooks/dev/</DalamudLibPath>
+    <DalamudLibPath Condition="'$(DalamudLibPath)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">$(HOME)/Library/Application Support/XIV on Mac/dalamud/Hooks/dev/</DalamudLibPath>
+    <!-- Pinned to the version Dalamud ships; a plugin resolves Dalamud's copy at runtime, so it never flows into a plugin's output. -->
+    <TerraFXVersion>10.0.26100.5</TerraFXVersion>
+  </PropertyGroup>
+
+</Project>

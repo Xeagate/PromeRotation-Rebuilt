@@ -1,0 +1,131 @@
+#nullable enable
+Glasswork.Glass.BackdropCapture
+Glasswork.Glass.BackdropCapture.BlurLevels.get -> int
+Glasswork.Glass.BackdropCapture.Bytes.get -> long
+Glasswork.Glass.BackdropCapture.Height.get -> uint
+Glasswork.Glass.BackdropCapture.IsLive.get -> bool
+Glasswork.Glass.BackdropCapture.Region.get -> TerraFX.Interop.Windows.RECT
+Glasswork.Glass.BackdropCapture.Width.get -> uint
+Glasswork.Glass.GlassMaterial
+Glasswork.Glass.GlassMaterial.AdaptiveTint -> float
+Glasswork.Glass.GlassMaterial.AtQuality(Glasswork.Glass.GlassQuality quality) -> Glasswork.Glass.GlassMaterial
+Glasswork.Glass.GlassMaterial.Bezel -> float
+Glasswork.Glass.GlassMaterial.BlurLevels -> int
+Glasswork.Glass.GlassMaterial.BlurSpread -> float
+Glasswork.Glass.GlassMaterial.CornerExponent -> float
+Glasswork.Glass.GlassMaterial.Depth -> float
+Glasswork.Glass.GlassMaterial.Dispersion -> float
+Glasswork.Glass.GlassMaterial.EdgeLineStrength -> float
+Glasswork.Glass.GlassMaterial.EdgeLineWidth -> float
+Glasswork.Glass.GlassMaterial.FlowWarp -> float
+Glasswork.Glass.GlassMaterial.Frost -> float
+Glasswork.Glass.GlassMaterial.GlassMaterial() -> void
+Glasswork.Glass.GlassMaterial.GlowAmount -> float
+Glasswork.Glass.GlassMaterial.GlowPoint -> System.Numerics.Vector2
+Glasswork.Glass.GlassMaterial.GlowRadius -> float
+Glasswork.Glass.GlassMaterial.Grain -> float
+Glasswork.Glass.GlassMaterial.InnerShadow -> float
+Glasswork.Glass.GlassMaterial.Layered -> bool
+Glasswork.Glass.GlassMaterial.Lens -> float
+Glasswork.Glass.GlassMaterial.Lift -> float
+Glasswork.Glass.GlassMaterial.LightAppearance -> bool
+Glasswork.Glass.GlassMaterial.LightDirection -> System.Numerics.Vector2
+Glasswork.Glass.GlassMaterial.MergeSmoothness -> float
+Glasswork.Glass.GlassMaterial.Opacity -> float
+Glasswork.Glass.GlassMaterial.RefractiveIndex -> float
+Glasswork.Glass.GlassMaterial.RimFrostRelief -> float
+Glasswork.Glass.GlassMaterial.RimProfile -> float
+Glasswork.Glass.GlassMaterial.RimWidth -> float
+Glasswork.Glass.GlassMaterial.Rime -> float
+Glasswork.Glass.GlassMaterial.RimeRefraction -> float
+Glasswork.Glass.GlassMaterial.RimeScale -> float
+Glasswork.Glass.GlassMaterial.RimeTexture -> nint
+Glasswork.Glass.GlassMaterial.RimeWipe -> nint
+Glasswork.Glass.GlassMaterial.Saturation -> float
+Glasswork.Glass.GlassMaterial.Scaled(float scale) -> Glasswork.Glass.GlassMaterial
+Glasswork.Glass.GlassMaterial.ShadowOffset -> System.Numerics.Vector2
+Glasswork.Glass.GlassMaterial.ShadowOpacity -> float
+Glasswork.Glass.GlassMaterial.ShadowRadius -> float
+Glasswork.Glass.GlassMaterial.Specular -> float
+Glasswork.Glass.GlassMaterial.Tint -> Glasswork.Color
+Glasswork.Glass.GlassMaterial.TintAmount -> float
+Glasswork.Glass.GlassMaterial.WithAmount(float amount) -> Glasswork.Glass.GlassMaterial
+Glasswork.Glass.GlassMaterial.WithStyle(in Glasswork.GlassStyle style) -> Glasswork.Glass.GlassMaterial
+Glasswork.Glass.GlassQuality
+Glasswork.Glass.GlassQuality.BlurOnly = 2 -> Glasswork.Glass.GlassQuality
+Glasswork.Glass.GlassQuality.Flat = 4 -> Glasswork.Glass.GlassQuality
+Glasswork.Glass.GlassQuality.Full = 0 -> Glasswork.Glass.GlassQuality
+Glasswork.Glass.GlassQuality.NoDispersion = 1 -> Glasswork.Glass.GlassQuality
+Glasswork.Glass.GlassQuality.Reduced = 3 -> Glasswork.Glass.GlassQuality
+Glasswork.Glass.GlassRenderer
+Glasswork.Glass.GlassRenderer.BeginCapture(TerraFX.Interop.DirectX.ID3D11DeviceContext* context, TerraFX.Interop.DirectX.ID3D11Texture2D* target, System.Numerics.Vector2 regionMin, System.Numerics.Vector2 regionMax, int blurLevels, float blurSpread) -> Glasswork.Glass.BackdropCapture?
+Glasswork.Glass.GlassRenderer.Composite(TerraFX.Interop.DirectX.ID3D11DeviceContext* context, TerraFX.Interop.DirectX.ID3D11RenderTargetView* targetView, Glasswork.Glass.BackdropCapture! capture, System.ReadOnlySpan<Glasswork.Glass.GlassShape> shapes, in Glasswork.Glass.GlassMaterial material, TerraFX.Interop.Windows.RECT clip) -> void
+Glasswork.Glass.GlassRenderer.Dispose() -> void
+Glasswork.Glass.GlassRenderer.Draw(TerraFX.Interop.DirectX.ID3D11DeviceContext* context, TerraFX.Interop.DirectX.ID3D11Texture2D* target, TerraFX.Interop.DirectX.ID3D11RenderTargetView* targetView, System.ReadOnlySpan<Glasswork.Glass.GlassShape> shapes, in Glasswork.Glass.GlassMaterial material, TerraFX.Interop.Windows.RECT clip) -> void
+Glasswork.Glass.GlassRenderer.EndAllCaptures() -> void
+Glasswork.Glass.GlassRenderer.EndCapture(Glasswork.Glass.BackdropCapture! capture) -> void
+Glasswork.Glass.GlassRenderer.FlowTime.get -> float
+Glasswork.Glass.GlassRenderer.FlowTime.set -> void
+Glasswork.Glass.GlassRenderer.FlowWarp.get -> float
+Glasswork.Glass.GlassRenderer.FlowWarp.set -> void
+Glasswork.Glass.GlassRenderer.GlassRenderer(TerraFX.Interop.DirectX.ID3D11Device* device, string? shaderSource = null) -> void
+Glasswork.Glass.GlassRenderer.Lens.get -> float
+Glasswork.Glass.GlassRenderer.Lens.set -> void
+Glasswork.Glass.GlassRenderer.PooledBytes.get -> long
+Glasswork.Glass.GlassRenderer.PooledCaptureCount.get -> int
+Glasswork.Glass.GlassRenderer.ReleasePool() -> void
+Glasswork.Glass.GlassShape
+Glasswork.Glass.GlassShape.Center.get -> System.Numerics.Vector2
+Glasswork.Glass.GlassShape.Center.init -> void
+Glasswork.Glass.GlassShape.Deconstruct(out System.Numerics.Vector2 Center, out System.Numerics.Vector2 HalfSize, out float Radius, out float Thickness) -> void
+Glasswork.Glass.GlassShape.Equals(Glasswork.Glass.GlassShape other) -> bool
+Glasswork.Glass.GlassShape.GlassShape() -> void
+Glasswork.Glass.GlassShape.GlassShape(System.Numerics.Vector2 Center, System.Numerics.Vector2 HalfSize, float Radius, float Thickness = 0) -> void
+Glasswork.Glass.GlassShape.HalfSize.get -> System.Numerics.Vector2
+Glasswork.Glass.GlassShape.HalfSize.init -> void
+Glasswork.Glass.GlassShape.IsRing.get -> bool
+Glasswork.Glass.GlassShape.Max.get -> System.Numerics.Vector2
+Glasswork.Glass.GlassShape.Min.get -> System.Numerics.Vector2
+Glasswork.Glass.GlassShape.Offset(System.Numerics.Vector2 delta) -> Glasswork.Glass.GlassShape
+Glasswork.Glass.GlassShape.Radius.get -> float
+Glasswork.Glass.GlassShape.Radius.init -> void
+Glasswork.Glass.GlassShape.Thickness.get -> float
+Glasswork.Glass.GlassShape.Thickness.init -> void
+Glasswork.Glass.GpuTimer
+Glasswork.Glass.GpuTimer.AfterDraw() -> void
+Glasswork.Glass.GpuTimer.BeforeDraw() -> void
+Glasswork.Glass.GpuTimer.BeginFrame() -> void
+Glasswork.Glass.GpuTimer.DisjointFrames.get -> int
+Glasswork.Glass.GpuTimer.Dispose() -> void
+Glasswork.Glass.GpuTimer.DrawMilliseconds(int drawIndex) -> double
+Glasswork.Glass.GpuTimer.EndFrame() -> void
+Glasswork.Glass.GpuTimer.GpuTimer(TerraFX.Interop.DirectX.ID3D11Device* device, TerraFX.Interop.DirectX.ID3D11DeviceContext* context) -> void
+Glasswork.Glass.GpuTimer.LastDraws.get -> int
+Glasswork.Glass.GpuTimer.LastMilliseconds.get -> double
+Glasswork.Glass.GpuTimer.PendingFrames.get -> int
+const Glasswork.Glass.GlassMaterial.MaxShapes = 4 -> int
+const Glasswork.Glass.GpuTimer.MaxDraws = 64 -> int
+override Glasswork.Glass.GlassShape.GetHashCode() -> int
+static Glasswork.Glass.GlassMaterial.Clear.get -> Glasswork.Glass.GlassMaterial
+static Glasswork.Glass.GlassMaterial.ClearLight.get -> Glasswork.Glass.GlassMaterial
+static Glasswork.Glass.GlassMaterial.ForAppearance(bool light, bool clear = false) -> Glasswork.Glass.GlassMaterial
+static Glasswork.Glass.GlassMaterial.Regular.get -> Glasswork.Glass.GlassMaterial
+static Glasswork.Glass.GlassMaterial.RegularLight.get -> Glasswork.Glass.GlassMaterial
+static Glasswork.Glass.GlassMaterial.Thick.get -> Glasswork.Glass.GlassMaterial
+static Glasswork.Glass.GlassMaterial.Thin.get -> Glasswork.Glass.GlassMaterial
+static Glasswork.Glass.GlassMaterial.Tinted(Glasswork.Color color, float amount, bool light = false) -> Glasswork.Glass.GlassMaterial
+static Glasswork.Glass.GlassRenderer.CompileStage(string! source, string! entryPoint, string! profile) -> byte[]!
+static Glasswork.Glass.GlassRenderer.EffectiveBezel(in Glasswork.Glass.GlassMaterial material, System.ReadOnlySpan<Glasswork.Glass.GlassShape> shapes) -> float
+static Glasswork.Glass.GlassRenderer.LoadEmbeddedShader() -> string!
+static Glasswork.Glass.GlassRenderer.SamplingPad(in Glasswork.Glass.GlassMaterial material) -> float
+static Glasswork.Glass.GlassShape.Capsule(System.Numerics.Vector2 min, System.Numerics.Vector2 size) -> Glasswork.Glass.GlassShape
+static Glasswork.Glass.GlassShape.Circle(System.Numerics.Vector2 center, float radius) -> Glasswork.Glass.GlassShape
+static Glasswork.Glass.GlassShape.FromRect(Glasswork.Rect rect, float radius) -> Glasswork.Glass.GlassShape
+static Glasswork.Glass.GlassShape.FromRect(System.Numerics.Vector2 min, System.Numerics.Vector2 size, float radius) -> Glasswork.Glass.GlassShape
+static Glasswork.Glass.GlassShape.Ring(Glasswork.Rect outer, float radius, float thickness) -> Glasswork.Glass.GlassShape
+static Glasswork.Glass.GlassShape.Ring(System.Numerics.Vector2 min, System.Numerics.Vector2 size, float radius, float thickness) -> Glasswork.Glass.GlassShape
+static Glasswork.Glass.GlassShape.operator !=(Glasswork.Glass.GlassShape left, Glasswork.Glass.GlassShape right) -> bool
+static Glasswork.Glass.GlassShape.operator ==(Glasswork.Glass.GlassShape left, Glasswork.Glass.GlassShape right) -> bool
+static readonly Glasswork.Glass.GlassRenderer.Stages -> (string! EntryPoint, string! Profile)[]!
+~override Glasswork.Glass.GlassShape.Equals(object obj) -> bool
+~override Glasswork.Glass.GlassShape.ToString() -> string

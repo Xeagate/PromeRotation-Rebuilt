@@ -29,6 +29,10 @@ These steps are for a local distribution, not an official plugin repository subm
 - **Single target (default):** reserves a late weave for Wildfire when Wildfire and Hypercharge are available and at least 50 Heat is observed. Pairs Hypercharge only after observing the player's Wildfire on the selected target with enough time remaining. There is no automatic Detonator request and no claim of six landed hits. When the paired burst is unavailable, the ordinary resource policy remains.
 - **Group mode:** enable the Combat checkbox before starting and choose a target in a group. Uses Scattergun/Spread Shot, Auto Crossbow during Overheat when available, and Bioblaster without overwriting a confirmed own DoT on the selected target. Chain Saw/Excavator remains a priority. If an AoE action is not usable, the existing single-target lane remains available. This mode neither auto-counts nearby enemies nor retargets for the player.
 
+## Appearance
+
+In `/xlplugins` open XaiverRotation's settings gear, or type `/xaiver settings`. Under **Display → Appearance** select one of 28 dark and light Glasswork presets. The choice is saved locally and applied to both Xaiver windows on the next frame. Glasswork and its embedded shaders are included in the ZIP together with the upstream MIT license and notices. In-game clicks and rendering remain pending Global client verification.
+
 ## Other physical ranged jobs
 
 On Bard or Dancer, the Combat tab shows observed gauges and available GCD/oGCD suggestions, optionally in group mode. It checks the current live action status rather than using synthetic readiness. It does not guess song or party burst timing, target lifetime for DoTs, or Dancer step execution, and does not execute these suggestions. Client coverage and recommendation timing are pending Global validation.

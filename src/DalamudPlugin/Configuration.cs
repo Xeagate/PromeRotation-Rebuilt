@@ -13,6 +13,8 @@ public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 2;
 
+    public string Appearance { get; set; } = "Neutral";
+
     public bool MachinistAreaMode { get; set; }
 
     public bool ShowAdvancedDiagnostics { get; set; } = true;

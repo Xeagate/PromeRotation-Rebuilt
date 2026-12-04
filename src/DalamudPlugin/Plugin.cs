@@ -1,8 +1,10 @@
+using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Dalamud.Interface.Windowing;
+using Glasswork.Dalamud;
 
 namespace Xaiver.Dalamud;
 
@@ -42,6 +44,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public Configuration Configuration { get; }
     private readonly WindowSystem windowSystem = new("XaiverRotation");
+    private readonly GlassworkHost glasswork;
     private readonly StatusWindow statusWindow;
     private readonly SettingsWindow settingsWindow;
     private readonly MachinistAutoRotation autoRotation = new();
@@ -49,17 +52,18 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-        statusWindow = new StatusWindow(Configuration, autoRotation);
-        settingsWindow = new SettingsWindow(Configuration);
+        glasswork = new GlassworkHost(PluginInterface, Log);
+        statusWindow = new StatusWindow(Configuration, autoRotation, glasswork);
+        settingsWindow = new SettingsWindow(Configuration, glasswork);
         windowSystem.AddWindow(statusWindow);
         windowSystem.AddWindow(settingsWindow);
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open XaiverRotation. /xaiver start, /xaiver stop, or /xaiver toggle controls automatic rotation."
+            HelpMessage = "Open XaiverRotation. Use /xaiver settings for appearance, or /xaiver start, stop, and toggle for rotation."
         });
 
-        PluginInterface.UiBuilder.Draw += windowSystem.Draw;
+        PluginInterface.UiBuilder.Draw += DrawWindows;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleSettingsUi;
         Framework.Update += OnFrameworkUpdate;
@@ -71,13 +75,56 @@ public sealed class Plugin : IDalamudPlugin
     {
         Framework.Update -= OnFrameworkUpdate;
         autoRotation.Stop();
-        PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
+        PluginInterface.UiBuilder.Draw -= DrawWindows;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleSettingsUi;
         CommandManager.RemoveHandler(CommandName);
         windowSystem.RemoveAllWindows();
+        glasswork.Dispose();
 
         Log.Information("XaiverRotation API 15 unloaded.");
+    }
+
+    private void DrawWindows()
+    {
+        if (!statusWindow.IsOpen && !settingsWindow.IsOpen)
+            return;
+
+        var look = settingsWindow.SelectedLook;
+        if (glasswork.Look != look)
+            glasswork.Look = look;
+
+        glasswork.BeginFrame();
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, look.RadiusMedium * glasswork.Scale);
+        ImGui.PushStyleColor(ImGuiCol.Text, look.Label.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.TextDisabled, look.SecondaryLabel.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.TitleBg, look.Background.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.TitleBgCollapsed, look.Background.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.TitleBgActive, look.SecondaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.PopupBg, look.Background.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.FrameBg, look.SecondaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.FrameBgActive, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.Button, look.SecondaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.ButtonActive, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.Header, look.Fill.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.HeaderHovered, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.HeaderActive, look.TertiaryBackground.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.Separator, look.Separator.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.CheckMark, look.Accent.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.SliderGrab, look.Accent.ToAbgr());
+        ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, look.Accent.ToAbgr());
+        try
+        {
+            windowSystem.Draw();
+        }
+        finally
+        {
+            ImGui.PopStyleColor(19);
+            ImGui.PopStyleVar();
+            glasswork.EndFrame();
+        }
     }
 
     private void OnFrameworkUpdate(IFramework framework)
@@ -104,6 +151,9 @@ public sealed class Plugin : IDalamudPlugin
     {
         switch (arguments.Trim().ToLowerInvariant())
         {
+            case "settings":
+                settingsWindow.IsOpen = true;
+                break;
             case "start":
                 StartRotation();
                 break;
