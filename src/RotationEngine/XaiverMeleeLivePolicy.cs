@@ -5,6 +5,8 @@ public enum XaiverMudraDecision { Wait, EnterTen, EnterChi, Cast, Reject }
 
 public static class XaiverMeleeLivePolicy
 {
+    public static bool CanGainNinkiFromMug(int ninki) => ninki is >= 0 and <= 60;
+
     public static string? ViperTributeAction(int level, int tribute)
     {
         if (level < 90 || level > 100) return null;

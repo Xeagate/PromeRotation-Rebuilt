@@ -106,6 +106,14 @@ internal sealed class RangedLivePreview
             Add(XaiverBardAction.WanderersMinuet, "The Wanderer's Minuet");
             Add(XaiverBardAction.MagesBallad, "Mage's Ballad");
             Add(XaiverBardAction.ArmysPaeon, "Army's Paeon");
+            Add(XaiverBardAction.BattleVoice, "Battle Voice");
+            Add(XaiverBardAction.RagingStrikes, "Raging Strikes");
+            Add(XaiverBardAction.RadiantFinale, "Radiant Finale");
+            Add(XaiverBardAction.Barrage, "Barrage");
+            if (HasOwnStatus(3862) && TryReadyProc(manager, actions, target, "Barrage", "Resonant Arrow") is { } resonant)
+                labels[XaiverBardAction.ResonantArrow] = resonant;
+            if (HasOwnStatus(3863) && TryReadyProc(manager, actions, target, "Radiant Finale", "Radiant Encore") is { } encore)
+                labels[XaiverBardAction.RadiantEncore] = encore;
         }
         var (gcd, weave, remaining) = GetWindow(manager, actions, "Heavy Shot", "Burst Shot");
         GcdWindow = gcd;
@@ -119,8 +127,7 @@ internal sealed class RangedLivePreview
         // HP is an explicit preview heuristic, not an estimate of encounter lifetime.
         var allowDots = automatic && enemy.MaxHp != 0 && (double)enemy.CurrentHp / enemy.MaxHp >= 0.3 &&
             rowsHaveBothBites();
-        var burst = Plugin.ObjectTable.LocalPlayer is { } bard &&
-            bard.StatusList.Any(s => s.SourceId == source && s.StatusId == 125 && s.RemainingTime > 0);
+        var burst = HasOwnStatus(125) || HasOwnStatus(141) || HasOwnStatus(2722);
         var plan = XaiverRangedRotation.EvaluateBard(true, true, area, gcd, weave, burst,
             gauge.SoulVoice, gauge.Repertoire, atChargeCap, ready,
             new XaiverBardMaintenance(allowDots ? OwnSeconds(124, 1200) : null, allowDots ? OwnSeconds(129, 1201) : null,
@@ -130,6 +137,8 @@ internal sealed class RangedLivePreview
             selectedOff = TryReady(manager, actions, target, false, "Empyreal Arrow") ?? TryReady(manager, actions, target, false, "Sidewinder") ?? default;
         SetActions(labels.GetValueOrDefault(plan.Gcd), selectedOff);
 
+        bool HasOwnStatus(uint status) => Plugin.ObjectTable.LocalPlayer is { } bard &&
+            bard.StatusList.Any(s => s.SourceId == source && s.StatusId == status && s.RemainingTime > 0);
         bool rowsHaveBothBites() => (actions.ContainsKey("Venomous Bite") || actions.ContainsKey("Caustic Bite")) &&
                                     (actions.ContainsKey("Windbite") || actions.ContainsKey("Stormbite"));
         double OwnSeconds(uint basic, uint upgraded) => enemy.StatusList
@@ -141,6 +150,7 @@ internal sealed class RangedLivePreview
         {
             var charged = kind is XaiverBardAction.SingleCharge or XaiverBardAction.AreaCharge;
             var destination = kind is XaiverBardAction.WanderersMinuet or XaiverBardAction.MagesBallad or XaiverBardAction.ArmysPaeon
+                or XaiverBardAction.Barrage or XaiverBardAction.BattleVoice or XaiverBardAction.RagingStrikes or XaiverBardAction.RadiantFinale
                 ? NoExplicitTarget : target;
             if (TryReady(manager, actions, destination, charged, names) is { } label)
                 labels[kind] = label;
@@ -214,14 +224,25 @@ internal sealed class RangedLivePreview
         Add(XaiverDancerAction.FanDanceIII, target, "Fan Dance III");
         Add(XaiverDancerAction.FanDanceIV, target, "Fan Dance IV");
 
+        bool HasOwnStatus(uint status) => Plugin.ObjectTable.LocalPlayer is { } dancer &&
+            dancer.StatusList.Any(s => s.SourceId == dancer.EntityId && s.StatusId == status && s.RemainingTime > 0);
+        if (automatic)
+        {
+            // At levels with Technical Finish, place Devilment after the observed finish.
+            if (Plugin.ObjectTable.LocalPlayer is { } local && (local.Level < 70 || HasOwnStatus(1822) ||
+                !XaiverSkillPanel.DanceSequenceEnabled(true) ||
+                (actions.TryGetValue("Technical Step", out var step) && !Plugin.AllowsSkill(step))))
+                Add(XaiverDancerAction.Devilment, NoExplicitTarget, "Devilment");
+            if (!HasOwnStatus(3017) && !HasOwnStatus(3018) && !HasOwnStatus(1820) && !HasOwnStatus(2699))
+                Add(XaiverDancerAction.Flourish, NoExplicitTarget, "Flourish");
+        }
+
         var (gcd, weave, remaining) = GetWindow(manager, actions, "Cascade");
         GcdWindow = gcd;
         GcdRemaining = remaining;
         // Technical Step can be used without already being in burst. Resource spending follows
         // the player's observed Technical Finish (1822) or Devilment (1825), not a ready dance.
-        var burst = Plugin.ObjectTable.LocalPlayer is { } dancer &&
-            dancer.StatusList.Any(s => s.SourceId == dancer.EntityId && s.RemainingTime > 0 &&
-                s.StatusId is 1822 or 1825);
+        var burst = HasOwnStatus(1822) || HasOwnStatus(1825);
         var plan = XaiverRangedRotation.EvaluateDancer(true, true, area, gcd, weave, burst,
             gauge.Esprit, gauge.Feathers, false, XaiverDancerAction.None,
             new HashSet<XaiverDancerAction>(labels.Keys), allowTechnicalStep: automatic);
@@ -229,7 +250,8 @@ internal sealed class RangedLivePreview
 
         void Add(XaiverDancerAction kind, ulong onTarget, params string[] names)
         {
-            if (automatic && onTarget == NoExplicitTarget && (!float.IsFinite(distance) ||
+            if (automatic && onTarget == NoExplicitTarget && kind is not (XaiverDancerAction.Devilment or XaiverDancerAction.Flourish) &&
+                (!float.IsFinite(distance) ||
                 distance > (kind is XaiverDancerAction.StandardStep or XaiverDancerAction.TechnicalStep or
                     XaiverDancerAction.FinishingMove or XaiverDancerAction.Tillana ? 15 : 5))) return;
             if (automatic && kind is XaiverDancerAction.StandardStep or XaiverDancerAction.TechnicalStep &&
@@ -258,6 +280,19 @@ internal sealed class RangedLivePreview
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
         foreach (var action in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
         {
+            var extraName = (job, action.RowId) switch
+            {
+                (Bard, 36976) => "Resonant Arrow", (Bard, 36977) => "Radiant Encore",
+                (Dancer, 25790) => "Tillana", (Dancer, 25792) => "Starfall Dance",
+                (Dancer, 36983) => "Last Dance", (Dancer, 36984) => "Finishing Move",
+                (Dancer, 36985) => "Dance of the Dawn",
+                _ => null
+            };
+            if (!action.IsPvP && extraName != null && action.Name.ToString() == extraName)
+            {
+                result[extraName] = action.RowId;
+                continue;
+            }
             if (action.IsPvP || (action.ClassJob.RowId != job && (job != Bard || action.ClassJob.RowId != Archer)))
                 continue;
             var name = action.Name.ToString();
@@ -281,6 +316,16 @@ internal sealed class RangedLivePreview
                     return adjusted;
         }
         return 0;
+    }
+
+    private static unsafe Candidate? TryReadyProc(ActionManager* manager, Dictionary<string, uint> actions,
+        ulong target, string parentName, string procName)
+    {
+        if (!actions.TryGetValue(parentName, out var parent) || !actions.TryGetValue(procName, out var proc) ||
+            !Plugin.AllowsSkill(parent, proc) || manager->GetAdjustedActionId(parent) != proc ||
+            manager->GetActionStatus(ActionType.Action, proc, target) != 0)
+            return null;
+        return new Candidate(proc, target, procName, false);
     }
 
     private static unsafe Candidate? TryReady(ActionManager* manager, Dictionary<string, uint> actions,

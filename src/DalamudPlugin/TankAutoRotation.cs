@@ -22,7 +22,8 @@ internal sealed class TankAutoRotation
          "Atonement","Supplication","Sepulchre","Fight or Flight","Requiescat","Imperator","Circle of Scorn","Spirits Within","Expiacion"];
     private static readonly string[] Axes =
         ["Heavy Swing","Maim","Storm's Path","Storm's Eye","Overpower","Mythril Tempest","Inner Beast","Fell Cleave",
-         "Steel Cyclone","Decimate","Inner Chaos","Chaotic Cyclone","Berserk","Inner Release","Infuriate","Upheaval","Orogeny"];
+         "Steel Cyclone","Decimate","Inner Chaos","Chaotic Cyclone","Berserk","Inner Release","Infuriate","Upheaval","Orogeny",
+         "Primal Rend","Primal Ruination","Primal Wrath"];
     private static readonly string[] Greatswords =
         ["Hard Slash","Syphon Strike","Souleater","Unleash","Stalwart Soul","Bloodspiller","Quietus","Scarlet Delirium",
          "Comeuppance","Torcleaver","Impalement","Flood of Darkness","Flood of Shadow","Edge of Darkness","Edge of Shadow",
@@ -186,7 +187,11 @@ internal sealed class TankAutoRotation
                     var max = ActionManager.GetMaxCharges(infuriate.Id, actor.Level);
                     capped = max > 0 && m->GetCurrentCharges(infuriate.Id) >= max;
                 }
-                if (weave && TryOffGcd(m, Ready("Berserk", Self, "Inner Release"),
+                // Primal Rend is a movement action and remains manual. Only accept its verified non-movement follow-up.
+                if (gcd && Ready("Primal Rend", singleTarget, "Primal Ruination") is { Name: "Primal Ruination" } ruination &&
+                    Submit(m, ruination)) return;
+                if (weave && TryOffGcd(m, Ready("Berserk", Self, "Inner Release", "Primal Wrath"),
+                    Ready("Inner Release", Self, "Primal Wrath"),
                     area ? Ready("Orogeny", Self) : Ready("Upheaval", singleTarget))) return;
                 break;
 

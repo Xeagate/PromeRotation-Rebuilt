@@ -23,7 +23,7 @@ internal static class UiZhTw
         ["UseFullMetalField"] = "全金屬爆發", ["ContinueCombo"] = "繼續連擊",
         ["UseWildfire"] = "野火", ["ActivateHypercharge"] = "超荷", ["DeployAutomatonQueen"] = "部署後式自走人偶",
         ["UseSingleTargetChargeAction"] = "使用單體充能技能", ["UseAreaChargeAction"] = "使用群體充能技能",
-        ["UseBarrelStabilizer"] = "槍管加熱", ["UseAreaFiller"] = "群體填充技",
+        ["UseBarrelStabilizer"] = "槍管加熱", ["Barrel Stabilizer"] = "槍管加熱", ["Full Metal Field"] = "全金屬爆發", ["UseAreaFiller"] = "群體填充技",
         ["Split Shot"] = "分裂彈", ["Slug Shot"] = "獨頭彈", ["Clean Shot"] = "狙擊彈",
         ["Heated Split Shot"] = "熱分裂彈", ["Heated Slug Shot"] = "熱獨頭彈", ["Heated Clean Shot"] = "熱狙擊彈",
         ["Heat Blast"] = "熱衝擊", ["Blazing Shot"] = "熾熱射擊", ["Hypercharge"] = "超荷", ["Drill"] = "鑽頭",

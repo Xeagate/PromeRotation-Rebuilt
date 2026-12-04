@@ -19,13 +19,13 @@ internal sealed class HealerAutoRotation
     private static readonly Dictionary<uint,string[]> Allowed = new()
     {
         [24] = ["Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Holy","Holy III","Cure","Cure II","Medica","Medica II","Medica III",
-            "Afflatus Solace","Afflatus Rapture","Afflatus Misery","Tetragrammaton","Assize","Presence of Mind","Lucid Dreaming"],
+            "Afflatus Solace","Afflatus Rapture","Afflatus Misery","Tetragrammaton","Assize","Presence of Mind","Glare IV","Lucid Dreaming"],
         [28] = ["Ruin","Broil","Broil II","Broil III","Broil IV","Ruin II","Art of War","Art of War II",
             "Physick","Adloquium","Succor","Concitation","Lustrate","Indomitability","Aetherflow","Energy Drain","Lucid Dreaming"],
         [33] = ["Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic","Gravity","Gravity II","Benefic","Benefic II",
-            "Helios","Essential Dignity","Celestial Opposition","Lightspeed","Lucid Dreaming"],
+            "Helios","Essential Dignity","Celestial Opposition","Lightspeed","Divination","Oracle","Lucid Dreaming"],
         [40] = ["Dosis","Dosis II","Dosis III","Toxikon","Toxikon II","Dyskrasia","Dyskrasia II","Phlegma","Phlegma II","Phlegma III",
-            "Diagnosis","Prognosis","Druochole","Ixochole","Rhizomata","Lucid Dreaming"],
+            "Diagnosis","Prognosis","Druochole","Ixochole","Rhizomata","Psyche","Lucid Dreaming"],
     };
     private readonly Dictionary<string,uint> rows = new(StringComparer.Ordinal);
     private uint job;
@@ -138,7 +138,8 @@ internal sealed class HealerAutoRotation
             action = job switch
             {
                 24 => First(Plugin.JobGauges.Get<WHMGauge>().BloodLily >= 3 ? Enemy("Afflatus Misery") : default,
-                    area ? TouchEnemy("Holy","Holy III") : default, Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III")),
+                    Enemy("Glare IV"), area ? TouchEnemy("Holy","Holy III") : default,
+                    Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Glare IV")),
                 28 => First(area ? TouchEnemy("Art of War","Art of War II") : default, Enemy("Ruin","Broil","Broil II","Broil III","Broil IV"),
                     Enemy("Ruin II")),
                 33 => First(area ? Enemy("Gravity","Gravity II") : default, Enemy("Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic")),
@@ -152,7 +153,11 @@ internal sealed class HealerAutoRotation
             {
                 24 => First(Center("Presence of Mind"), close ? Center("Assize") : default),
                 28 when Plugin.JobGauges.Get<SCHGauge>().Aetherflow == 0 => Center("Aetherflow"),
+                // Keep one stack available for emergency healing; this branch has no current healing demand.
+                28 when Plugin.JobGauges.Get<SCHGauge>().Aetherflow > 1 => Enemy("Energy Drain"),
+                33 => First(Enemy("Oracle"), Center("Divination")),
                 40 when Plugin.JobGauges.Get<SGEGauge>().Addersgall == 0 => Center("Rhizomata"),
+                40 => Enemy("Psyche"),
                 _ => default,
             });
 

@@ -142,8 +142,9 @@ internal sealed class XaiverSkillPanel
                 ((a.IsPlayerAction && (a.ClassJob.RowId == job.Row || a.ClassJob.RowId == baseClass)) ||
                 (a.IsRoleAction && a.ClassJobCategory.IsValid && roleField?.GetValue(a.ClassJobCategory.Value) is true) ||
                 (job.Role == "Healer" && a.Name.ToString() == "Lucid Dreaming") ||
-                (job.Row == 31 && a.RowId == 36981) ||
-                (job.Row == 38 && (DanceSteps.Contains(a.RowId) || StandardFinish.Contains(a.RowId) || TechnicalFinish.Contains(a.RowId)))))
+                (job.Row == 31 && a.RowId is 2876 or 7414 or 36981 or 36982) ||
+                (job.Row == 23 && a.RowId is 36976 or 36977) ||
+                (job.Row == 38 && (a.RowId is 25790 or 25792 or 36983 or 36984 or 36985 || DanceSteps.Contains(a.RowId) || StandardFinish.Contains(a.RowId) || TechnicalFinish.Contains(a.RowId)))))
             .Select(a =>
             {
                 var name = a.Name.ToString();

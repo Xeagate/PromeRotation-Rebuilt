@@ -23,6 +23,9 @@ internal static class XaiverMeleeLivePolicyTests
         Check(XaiverMudraProgress.AwaitingSingle, false, "Fuma Shuriken", XaiverMudraDecision.Cast);
         Check(XaiverMudraProgress.AwaitingSingle, false, "Raiton", XaiverMudraDecision.Reject);
 
+        if (!XaiverMeleeLivePolicy.CanGainNinkiFromMug(60) || XaiverMeleeLivePolicy.CanGainNinkiFromMug(61))
+            throw new Exception("NIN must reserve 40 gauge for Mug/Dokumori without overcapping.");
+
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)
             if (XaiverMeleeLivePolicy.ViperTributeAction(90, 4 - i) != generations[i] ||

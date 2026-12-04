@@ -8,9 +8,9 @@ internal static class XaiverMachinistLivePolicyTests
     {
         static XaiverMachinistBurstDecision Step(float gcd = 1.2f, bool area = false, int level = 100,
             int heat = 50, bool overheated = false, bool wildfire = true, bool hypercharge = true,
-            bool pending = false, float debuff = 0) =>
+            bool pending = false, float debuff = 0, bool free = false, bool fullMetal = false) =>
             XaiverMachinistLivePolicy.SelectBurstWeave(area, level, heat, overheated, gcd,
-                wildfire, hypercharge, pending, debuff);
+                wildfire, hypercharge, pending, debuff, free, fullMetal);
 
         static void Expect(XaiverMachinistBurstDecision actual, XaiverMachinistBurstDecision expected, string name)
         {
@@ -34,6 +34,28 @@ internal static class XaiverMachinistLivePolicyTests
         Expect(Step(gcd: float.PositiveInfinity), XaiverMachinistBurstDecision.HoldWeave, "invalid GCD");
         Expect(Step(debuff: float.NaN), XaiverMachinistBurstDecision.HoldWeave, "invalid duration");
         Expect(Step(heat: 101), XaiverMachinistBurstDecision.HoldWeave, "invalid Heat");
+
+        Expect(Step(heat: 0, free: true, fullMetal: true, hypercharge: false),
+            XaiverMachinistBurstDecision.ApplyWildfire, "Wildfire before Full Metal Field");
+        Expect(Step(heat: 0, free: true, debuff: 7.5f),
+            XaiverMachinistBurstDecision.ActivateHypercharge, "observed free follow-up below 50 Heat");
+        Expect(Step(heat: 0, free: true, debuff: 7.5f, hypercharge: false),
+            XaiverMachinistBurstDecision.ContinueNormalWeave, "do not enter Overheat until Full Metal Field resolved");
+        if (!XaiverMachinistLivePolicy.CanSpendHeat(100, 0, false, true) ||
+            XaiverMachinistLivePolicy.CanSpendHeat(100, 49, false, false) ||
+            XaiverMachinistLivePolicy.CanSpendHeat(100, 100, true, true) ||
+            !XaiverMachinistLivePolicy.CanUseBarrel(66, 20, false, false, false) ||
+            XaiverMachinistLivePolicy.CanUseBarrel(65, 20, false, false, false) ||
+            XaiverMachinistLivePolicy.CanUseBarrel(100, 20, false, true, false) ||
+            XaiverMachinistLivePolicy.CanUseBarrel(100, 20, false, false, true) ||
+            !XaiverMachinistLivePolicy.CanUseFullMetal(100, true, false) ||
+            XaiverMachinistLivePolicy.CanUseFullMetal(99, true, false) ||
+            XaiverMachinistLivePolicy.CanUseFullMetal(100, false, false) ||
+            !XaiverMachinistLivePolicy.CanPrepareTool(100, false, false, false, true) ||
+            XaiverMachinistLivePolicy.CanPrepareTool(100, false, true, false, true) ||
+            XaiverMachinistLivePolicy.CanPrepareTool(100, false, false, true, true) ||
+            XaiverMachinistLivePolicy.CanPrepareTool(100, false, false, false, false))
+            throw new Exception("MCH live Barrel, Full Metal Field or Reassemble gate regressed.");
 
         if (XaiverMachinistLivePolicy.PreferAreaFiller(true, 17) ||
             !XaiverMachinistLivePolicy.PreferAreaFiller(true, 18) ||

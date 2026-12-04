@@ -21,6 +21,22 @@ internal static class XaiverRangedRotationTests
         if (bardReserve != new XaiverRangedPlan<XaiverBardAction>(XaiverBardAction.AreaProc, XaiverBardAction.AreaCharge))
             throw new Exception("BRD reserve policy or shared-charge AoE selection failed.");
 
+        var bardBuffs = new HashSet<XaiverBardAction>
+        {
+            XaiverBardAction.ResonantArrow, XaiverBardAction.RadiantEncore, XaiverBardAction.SingleProc,
+            XaiverBardAction.BattleVoice, XaiverBardAction.RadiantFinale, XaiverBardAction.Barrage
+        };
+        if (XaiverRangedRotation.EvaluateBard(true, true, false, true, true, false, 40, 0, false, bardBuffs) !=
+            new XaiverRangedPlan<XaiverBardAction>(XaiverBardAction.ResonantArrow, XaiverBardAction.BattleVoice))
+            throw new Exception("BRD did not consume a ready burst proc or start a ready party buff.");
+        var dancerBuffs = new HashSet<XaiverDancerAction>
+        {
+            XaiverDancerAction.Devilment, XaiverDancerAction.Flourish, XaiverDancerAction.FanDanceIII
+        };
+        if (XaiverRangedRotation.EvaluateDancer(true, true, false, false, true, true,
+                50, 4, false, XaiverDancerAction.None, dancerBuffs).OffGcd != XaiverDancerAction.Devilment)
+            throw new Exception("DNC did not give an eligible Devilment priority in the weave.");
+
         var bardLocked = XaiverRangedRotation.EvaluateBard(true, true, false, false, false,
             true, 100, 3, true, bardReady);
         if (bardLocked.Gcd != XaiverBardAction.None || bardLocked.OffGcd != XaiverBardAction.None)

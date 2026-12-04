@@ -4,7 +4,8 @@ public enum XaiverBardAction
 {
     None, SingleFiller, AreaFiller, SingleProc, AreaProc, ApexArrow, BlastArrow,
     PitchPerfect, SingleCharge, AreaCharge, BattleVoice,
-    PoisonBite, WindBite, IronJaws, WanderersMinuet, MagesBallad, ArmysPaeon
+    PoisonBite, WindBite, IronJaws, WanderersMinuet, MagesBallad, ArmysPaeon,
+    RagingStrikes, RadiantFinale, Barrage, ResonantArrow, RadiantEncore
 }
 
 public enum XaiverDancerAction
@@ -12,7 +13,7 @@ public enum XaiverDancerAction
     None, SingleCombo, AreaCombo, SingleProc, AreaProc, SaberDance, DanceOfTheDawn,
     StandardStep, TechnicalStep, NextDanceStep, DanceFinish,
     FanDance, FanDanceII, FanDanceIII, FanDanceIV,
-    Tillana, StarfallDance, LastDance, FinishingMove
+    Tillana, StarfallDance, LastDance, FinishingMove, Devilment, Flourish
 }
 
 public sealed record XaiverBardMaintenance(
@@ -54,6 +55,10 @@ public static class XaiverRangedRotation
             else if (ready.Contains(XaiverBardAction.ApexArrow) &&
                      (soulVoice == 100 || (burstWindow && soulVoice >= 80)))
                 gcd = XaiverBardAction.ApexArrow;
+            else if (ready.Contains(XaiverBardAction.ResonantArrow))
+                gcd = XaiverBardAction.ResonantArrow;
+            else if (ready.Contains(XaiverBardAction.RadiantEncore))
+                gcd = XaiverBardAction.RadiantEncore;
             else if (!areaMode && maintenance is { TargetWillLiveForDots: true, OwnPoisonSeconds: double poison, OwnWindSeconds: double wind })
                 gcd = SelectDot(ready, poison, wind);
 
@@ -71,8 +76,14 @@ public static class XaiverRangedRotation
             else if (maintenance is { SongRemainingSeconds: 0, NextSong: not XaiverBardAction.None } &&
                      ready.Contains(maintenance.NextSong))
                 offGcd = maintenance.NextSong;
-            else if (burstWindow && ready.Contains(XaiverBardAction.BattleVoice))
+            else if (ready.Contains(XaiverBardAction.RagingStrikes))
+                offGcd = XaiverBardAction.RagingStrikes;
+            else if (ready.Contains(XaiverBardAction.BattleVoice))
                 offGcd = XaiverBardAction.BattleVoice;
+            else if (ready.Contains(XaiverBardAction.RadiantFinale))
+                offGcd = XaiverBardAction.RadiantFinale;
+            else if (ready.Contains(XaiverBardAction.Barrage))
+                offGcd = XaiverBardAction.Barrage;
             else if (sharedChargesAtCap || burstWindow)
                 offGcd = SelectMode(ready, areaMode, XaiverBardAction.AreaCharge, XaiverBardAction.SingleCharge);
         }
@@ -128,10 +139,14 @@ public static class XaiverRangedRotation
         var offGcd = XaiverDancerAction.None;
         if (canWeave && gcd is not (XaiverDancerAction.StandardStep or XaiverDancerAction.TechnicalStep))
         {
-            if (ready.Contains(XaiverDancerAction.FanDanceIII))
+            if (ready.Contains(XaiverDancerAction.Devilment))
+                offGcd = XaiverDancerAction.Devilment;
+            else if (ready.Contains(XaiverDancerAction.FanDanceIII))
                 offGcd = XaiverDancerAction.FanDanceIII;
             else if (ready.Contains(XaiverDancerAction.FanDanceIV))
                 offGcd = XaiverDancerAction.FanDanceIV;
+            else if (ready.Contains(XaiverDancerAction.Flourish))
+                offGcd = XaiverDancerAction.Flourish;
             else if (feathers == 4 || (burstWindow && feathers > 0))
                 offGcd = SelectMode(ready, areaMode, XaiverDancerAction.FanDanceII, XaiverDancerAction.FanDance);
         }
