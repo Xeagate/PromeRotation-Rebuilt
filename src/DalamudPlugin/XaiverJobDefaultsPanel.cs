@@ -22,104 +22,149 @@ internal sealed class XaiverJobDefaultsPanel
             if (selected == 0) selected = XaiverRoleLab.Jobs[0].Row;
         }
 
-        if (!ImGui.BeginTable("XaiverJobDefaults", 2, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerV))
+        var columns = ImGui.GetContentRegionAvail().X >= 520 ? 2 : 1;
+        if (!ImGui.BeginTable("XaiverJobDefaults", columns, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerV))
             return;
         try
         {
-            ImGui.TableSetupColumn("職業圖示", ImGuiTableColumnFlags.WidthStretch, 1.45f);
-            ImGui.TableSetupColumn("循環預設", ImGuiTableColumnFlags.WidthStretch, 1f);
+            if (columns == 2)
+            {
+                ImGui.TableSetupColumn("職業圖示", ImGuiTableColumnFlags.WidthStretch, 1.7f);
+                ImGui.TableSetupColumn("循環預設", ImGuiTableColumnFlags.WidthStretch, 1f);
+            }
             ImGui.TableNextColumn();
+            ImGui.TextUnformatted("選擇職業");
+            ImGui.Separator();
             DrawJobIcons(config);
             ImGui.TableNextColumn();
-            var entry = XaiverRoleLab.Find(selected);
-            ImGui.TextWrapped($"{UiZhTw.Label(entry.Code)}（{entry.Code}）");
-            var enabled = config.RotationEnabledFor(selected);
-            if (ImGui.BeginCombo("PvE 預設", enabled ? "Xaiver 內建循環" : "未設定"))
-            {
-                try
-                {
-                    if (ImGui.Selectable("未設定（停用自動循環）", !enabled) && enabled)
-                        SetEnabled(config, rotation, false);
-                    if (ImGui.Selectable("Xaiver 內建循環", enabled) && !enabled)
-                        SetEnabled(config, rotation, true);
-                }
-                finally { ImGui.EndCombo(); }
-            }
-
-            var area = config.AreaFor(selected);
-            ImGui.BeginDisabled(!enabled || (rotation.IsRunning && rotation.ActiveJob == selected));
-            if (ImGui.RadioButton("單體##PvEDefault", !area) && area) config.SetAreaFor(selected, false);
-            ImGui.SameLine();
-            if (ImGui.RadioButton("群怪##PvEDefault", area) && !area) config.SetAreaFor(selected, true);
-            ImGui.EndDisabled();
-            ImGui.TextWrapped("只套用於所選職業；循環仍須手動啟動。");
-            ImGui.Separator();
-            ImGui.TextUnformatted("PvP 預設");
-            ImGui.TextDisabled("不支援");
+            DrawPreset(config, rotation);
         }
         finally { ImGui.EndTable(); }
     }
 
-    private void DrawJobIcons(Configuration config)
+    private void DrawPreset(Configuration config, CombatAutoRotation rotation)
     {
-        if (ImGui.GetContentRegionAvail().X >= 340 &&
-            ImGui.BeginTable("##JobRoleGroups", 2, ImGuiTableFlags.SizingStretchSame))
+        var entry = XaiverRoleLab.Find(selected);
+        ImGui.TextDisabled("目前選取");
+        if (Plugin.Textures.TryGetFromGameIcon(new GameIconLookup(62100 + entry.Row), out var selectedTexture) &&
+            selectedTexture.TryGetWrap(out var selectedIcon, out _))
+        {
+            ImGui.Image(selectedIcon.Handle, new Vector2(28));
+            ImGui.SameLine();
+            ImGui.AlignTextToFramePadding();
+        }
+        ImGui.TextWrapped($"{UiZhTw.Label(entry.Code)}（{entry.Code}）");
+        ImGui.Separator();
+
+        var enabled = config.RotationEnabledFor(selected);
+        ImGui.TextUnformatted("PvE 循環預設");
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.BeginCombo("##PvEProvider", enabled ? "Xaiver 內建循環" : "未設定"))
         {
             try
             {
-                ImGui.TableNextColumn();
-                DrawRole(0, config);
-                DrawRole(1, config);
-                DrawRole(2, config);
-                ImGui.TableNextColumn();
-                DrawRole(3, config);
-                DrawRole(4, config);
+                if (ImGui.Selectable("未設定（停用自動循環）", !enabled) && enabled)
+                    SetEnabled(config, rotation, false);
+                if (ImGui.Selectable("Xaiver 內建循環", enabled) && !enabled)
+                    SetEnabled(config, rotation, true);
             }
-            finally { ImGui.EndTable(); }
-            return;
+            finally { ImGui.EndCombo(); }
         }
-        for (int group = 0; group < Roles.Length; group++) DrawRole(group, config);
+
+        ImGui.Spacing();
+        ImGui.TextUnformatted("預設目標模式");
+        var area = config.AreaFor(selected);
+        ImGui.BeginDisabled(!enabled || (rotation.IsRunning && rotation.ActiveJob == selected));
+        try
+        {
+            if (ImGui.BeginTable("##TargetMode", 2, ImGuiTableFlags.SizingStretchSame))
+            {
+                try
+                {
+                    ImGui.TableNextColumn();
+                    if (DrawModeButton("單體", !area) && area) config.SetAreaFor(selected, false);
+                    ImGui.TableNextColumn();
+                    if (DrawModeButton("群怪", area) && !area) config.SetAreaFor(selected, true);
+                }
+                finally { ImGui.EndTable(); }
+            }
+        }
+        finally { ImGui.EndDisabled(); }
+        ImGui.TextWrapped("只套用於所選職業；循環仍須手動啟動。");
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextUnformatted("PvP 預設");
+        ImGui.TextDisabled("不支援");
+    }
+
+    private static bool DrawModeButton(string label, bool selected)
+    {
+        if (selected) ImGui.PushStyleColor(ImGuiCol.Button, 0xff654787u);
+        try { return ImGui.Button(label, new Vector2(-1, 32)); }
+        finally { if (selected) ImGui.PopStyleColor(); }
+    }
+
+    private void DrawJobIcons(Configuration config)
+    {
+        if (!ImGui.BeginTable("##JobRoleGrid", 2, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerH))
+            return;
+        try
+        {
+            ImGui.TableSetupColumn("職能", ImGuiTableColumnFlags.WidthFixed, 45f);
+            ImGui.TableSetupColumn("職業", ImGuiTableColumnFlags.WidthStretch);
+            for (var group = 0; group < Roles.Length; group++)
+            {
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextUnformatted(RoleLabels[group]);
+                ImGui.TableNextColumn();
+                DrawRole(group, config);
+            }
+        }
+        finally { ImGui.EndTable(); }
     }
 
     private void DrawRole(int group, Configuration config)
     {
-        ImGui.TextDisabled(RoleLabels[group]);
-        var perRow = Math.Max(1, (int)(ImGui.GetContentRegionAvail().X / (42 + ImGui.GetStyle().ItemSpacing.X)));
+        const float tile = 62;
+        const float height = 38;
+        var perRow = Math.Max(1, (int)((ImGui.GetContentRegionAvail().X + ImGui.GetStyle().ItemSpacing.X) /
+            (tile + ImGui.GetStyle().ItemSpacing.X)));
         var index = 0;
         foreach (var job in XaiverRoleLab.Jobs)
         {
             if (job.Role != Roles[group]) continue;
             if (index++ % perRow != 0) ImGui.SameLine();
             ImGui.PushID((int)job.Row);
-            var chosen = selected == job.Row;
-            if (chosen) ImGui.PushStyleColor(ImGuiCol.Button, 0xff654787);
-            var label = config.RotationEnabledFor(job.Row) ? job.Code : job.Code + " ×";
-            var pos = ImGui.GetCursorPos();
-            if (ImGui.Button($"{label}##Job", new Vector2(42))) selected = job.Row;
-            var hover = ImGui.IsItemHovered();
-            if (chosen) ImGui.PopStyleColor();
-            var after = ImGui.GetCursorPos();
-            if (Plugin.Textures.TryGetFromGameIcon(new GameIconLookup(62100 + job.Row), out var tex) &&
-                tex.TryGetWrap(out var wrap, out _))
+            try
             {
-                var box = ImGui.GetItemRectMin();
-                var draw = ImGui.GetWindowDrawList();
-                draw.AddRectFilled(box + new Vector2(3), box + new Vector2(39), chosen ? 0xff654787u : 0xff29282cu);
-                ImGui.SetCursorPos(pos + new Vector2(5));
-                ImGui.Image(wrap.Handle, new Vector2(32));
-                ImGui.SetCursorPos(after);
-                if (!config.RotationEnabledFor(job.Row))
-                    draw.AddRectFilled(box + new Vector2(4), box + new Vector2(38), 0x99000000);
+                var chosen = selected == job.Row;
+                var enabled = config.RotationEnabledFor(job.Row);
+                var hasIcon = Plugin.Textures.TryGetFromGameIcon(new GameIconLookup(62100 + job.Row), out var tex) &&
+                    tex.TryGetWrap(out _, out _);
+                if (chosen) ImGui.PushStyleColor(ImGuiCol.Button, 0xff654787u);
+                var label = hasIcon ? $"     {job.Code}##Job" : $"{(enabled ? job.Code : job.Code + " ×")}##Job";
+                if (ImGui.Button(label, new Vector2(tile, height))) selected = job.Row;
+                if (chosen) ImGui.PopStyleColor();
+                if (hasIcon)
+                {
+                    // Draw on top without adding a second ImGui item. SameLine then keeps one baseline.
+                    var from = ImGui.GetItemRectMin() + new Vector2(5, 8);
+                    var to = from + new Vector2(22);
+                    if (tex.TryGetWrap(out var icon, out _))
+                        ImGui.GetWindowDrawList().AddImage(icon.Handle, from, to, Vector2.Zero, Vector2.One,
+                            enabled ? 0xffffffffu : 0x80ffffffu);
+                }
+                if (ImGui.IsItemHovered())
+                {
+                    ImGui.BeginTooltip();
+                    ImGui.TextUnformatted($"{UiZhTw.Label(job.Code)}（{job.Code}）・{(enabled ? "已設定" : "未設定")}");
+                    ImGui.EndTooltip();
+                }
             }
-            if (hover)
-            {
-                ImGui.BeginTooltip();
-                ImGui.TextUnformatted($"{UiZhTw.Label(job.Code)}（{job.Code}）・{(config.RotationEnabledFor(job.Row) ? "已設定" : "未設定")}");
-                ImGui.EndTooltip();
-            }
-            ImGui.PopID();
+            finally { ImGui.PopID(); }
         }
-        ImGui.Spacing();
     }
 
     private void SetEnabled(Configuration config, CombatAutoRotation rotation, bool enabled)
