@@ -26,9 +26,10 @@ internal static class ControlWidgets
         var job = XaiverRoleLab.Find(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0);
         var eligible = Plugin.ClientState.IsLoggedIn && !Plugin.ClientState.IsPvP &&
                        job.Capability == XaiverJobCapability.ManualStart;
-        var mayStart = eligible && TankAutoRotation.TryObserve(out _, out _, out _);
+        var configured = eligible && config.RotationEnabledFor(job.Row);
+        var mayStart = configured && TankAutoRotation.TryObserve(out _, out _, out _);
         var area = rotation.IsRunning ? rotation.AreaMode : config.AreaFor(job.Row);
-        ImGui.BeginDisabled(!eligible || rotation.IsRunning);
+        ImGui.BeginDisabled(!configured || rotation.IsRunning);
         if (ImGui.RadioButton("單體", !area) && area) config.SetAreaFor(job.Row, false);
         ImGui.SameLine();
         if (ImGui.RadioButton("群怪", area) && !area) config.SetAreaFor(job.Row, true);
@@ -45,6 +46,8 @@ internal static class ControlWidgets
             ImGui.EndDisabled();
             if (!eligible)
                 ImGui.TextDisabled("這個職業或目前內容沒有可啟動的循環。");
+            else if (!configured)
+                ImGui.TextDisabled("請先設定此職業的 PvE 預設。");
             else if (!mayStart)
                 ImGui.TextDisabled("請進入 PvE 戰鬥並選取敵方目標。");
         }

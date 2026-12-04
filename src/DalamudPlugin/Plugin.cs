@@ -58,6 +58,8 @@ public sealed class Plugin : IDalamudPlugin
     internal static bool AllowsSkill(uint row, uint adjusted = 0) => XaiverSkillSwitches.Allows(
         skillConfiguration?.DisabledSkillsByJob, ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0, row, adjusted);
 
+    internal static bool RotationEnabledFor(uint job) => skillConfiguration?.RotationEnabledFor(job) == true;
+
     internal static XaiverActionTrace Trace { get; } = new();
 
     public Configuration Configuration { get; }

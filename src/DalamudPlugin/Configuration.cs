@@ -16,6 +16,18 @@ public sealed class Configuration : IPluginConfiguration
 
     public Dictionary<uint, HashSet<uint>> DisabledSkillsByJob { get; set; } = new();
 
+    public HashSet<uint> DisabledRotationJobs { get; set; } = new();
+    public Dictionary<uint, bool> AreaModeByJob { get; set; } = new();
+    internal bool RotationEnabledFor(uint job) => job != 0 && DisabledRotationJobs?.Contains(job) != true;
+
+    internal void SetRotationEnabled(uint job, bool enabled)
+    {
+        DisabledRotationJobs ??= new();
+        if (enabled) DisabledRotationJobs.Remove(job);
+        else DisabledRotationJobs.Add(job);
+        Save();
+    }
+
     public string Appearance { get; set; } = "Neutral";
 
     public bool MachinistAreaMode { get; set; }
@@ -25,16 +37,13 @@ public sealed class Configuration : IPluginConfiguration
     public bool HealerAreaMode { get; set; }
     public bool TankAreaMode { get; set; }
 
-    internal bool AreaFor(uint job) => job == 31 ? MachinistAreaMode : job is 23 or 38 ? RangedAreaMode : job is 20 or 22 or 30 or 34 or 39 or 41 ? MeleeAreaMode : job is 25 or 27 or 35 or 42 ? CasterAreaMode : job is 24 or 28 or 33 or 40 ? HealerAreaMode : TankAreaMode;
+    internal bool AreaFor(uint job) => AreaModeByJob is not null && AreaModeByJob.TryGetValue(job, out var area)
+        ? area : job == 31 ? MachinistAreaMode : job is 23 or 38 ? RangedAreaMode : job is 20 or 22 or 30 or 34 or 39 or 41 ? MeleeAreaMode : job is 25 or 27 or 35 or 42 ? CasterAreaMode : job is 24 or 28 or 33 or 40 ? HealerAreaMode : TankAreaMode;
 
     internal void SetAreaFor(uint job, bool area)
     {
-        if (job == 31) MachinistAreaMode = area;
-        else if (job is 23 or 38) RangedAreaMode = area;
-        else if (job is 20 or 22 or 30 or 34 or 39 or 41) MeleeAreaMode = area;
-        else if (job is 25 or 27 or 35 or 42) CasterAreaMode = area;
-        else if (job is 24 or 28 or 33 or 40) HealerAreaMode = area;
-        else TankAreaMode = area;
+        AreaModeByJob ??= new();
+        AreaModeByJob[job] = area;
         Save();
     }
 

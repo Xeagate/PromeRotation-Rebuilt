@@ -19,6 +19,8 @@ internal sealed class StatusWindow : Window
     private readonly GlassworkHost glasswork;
     private static readonly string BrandIconPath = Path.Combine(
         Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? AppContext.BaseDirectory, "XaiverRotation-Icon.png");
+    private readonly XaiverGameStatusPanel gameStatus;
+    private readonly XaiverJobDefaultsPanel jobDefaults = new();
     private readonly XaiverSkillPanel skillPanel = new();
     private readonly RangedLivePreview rangedPreview = new();
     private bool rangedPreviewArea;
@@ -35,12 +37,13 @@ internal sealed class StatusWindow : Window
     private static readonly (string Name, string Keywords)[] Pages =
     [
         ("總覽", "主頁 戰鬥 目前職業 公共冷卻 gcd 版本"),
-        ("職業與循環", "技能循環 職業實驗室 近戰 遠敏 法系 坦克 治療 機工士 熱量 電量 野火 過熱 模擬"),
+        ("職業與循環", "技能循環 職業實驗室 預設 配置 近戰 遠敏 法系 坦克 治療 機工士 熱量 電量 野火 過熱 模擬"),
         ("技能", "最近技能 記錄 公共冷卻 gcd HUD"),
         ("自動與目標", "目標 啟停 單體 群怪 aoe 小型控制 巨集 toggle"),
         ("外觀", "介面 Glasswork 字型 配色 顯示"),
         ("診斷", "進階資料 連線 回歸 ACR"),
         ("快捷列巨集", "熱鍵 快捷鍵 指令 複製 toggle"),
+        ("遊戲狀態", "角色 區域 卡片 小隊 目標 血量"),
     ];
     private bool copiedShortcut;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
@@ -66,6 +69,7 @@ internal sealed class StatusWindow : Window
         this.configuration = configuration;
         this.autoRotation = autoRotation;
         this.glasswork = glasswork;
+        gameStatus = new XaiverGameStatusPanel(glasswork);
         Flags |= ImGuiWindowFlags.NoBackground;
         Size = new Vector2(850, 560);
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(610, 390), MaximumSize = new Vector2(1800, 1200) };
@@ -126,12 +130,13 @@ internal sealed class StatusWindow : Window
                 ImGui.Separator();
                 switch (page)
                 {
-                    case 1: DrawJobLab(); break;
+                    case 1: DrawJobWorkspace(); break;
                     case 2: DrawActions(); break;
                     case 3: DrawTargetRules(); break;
                     case 4: DrawAppearance(); break;
                     case 5: DrawDiagnostics(); break;
                     case 6: DrawShortcuts(); break;
+                    case 7: gameStatus.Draw(); break;
                     default: DrawOverview(); break;
                 }
             }
@@ -376,6 +381,33 @@ internal sealed class StatusWindow : Window
             }
         }
 
+    }
+
+    private void DrawJobWorkspace()
+    {
+        if (!ImGui.BeginTabBar("XaiverJobWorkspace")) return;
+        try
+        {
+            if (ImGui.BeginTabItem("職業預設"))
+            {
+                try
+                {
+                    jobDefaults.Draw(configuration, autoRotation);
+                    if (jobDefaults.SelectedJob != 0 && labJob != jobDefaults.SelectedJob)
+                    {
+                        labJob = jobDefaults.SelectedJob;
+                        roleResource = -1;
+                    }
+                }
+                finally { ImGui.EndTabItem(); }
+            }
+            if (ImGui.BeginTabItem("離線模擬"))
+            {
+                try { DrawJobLab(); }
+                finally { ImGui.EndTabItem(); }
+            }
+        }
+        finally { ImGui.EndTabBar(); }
     }
 
     private void DrawJobLab()

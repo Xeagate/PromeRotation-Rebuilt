@@ -35,6 +35,12 @@ internal sealed class CombatAutoRotation
             return;
         }
 
+        if (!Plugin.RotationEnabledFor(candidate.Job))
+        {
+            status = "此職業未設定 PvE 預設，自動循環尚未啟用。";
+            return;
+        }
+
         Plugin.Trace.Clear();
         area = areaMode;
         if (candidate.Job == 31)
