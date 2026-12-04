@@ -115,10 +115,16 @@ internal sealed class CasterAutoRotation
             return;
         var targetDistance = Vector2.Distance(new(position.X, position.Z), new(target.Position.X, target.Position.Z)) -
                              Math.Max(0, target.HitboxRadius);
-        if (!float.IsFinite(targetDistance) || targetDistance > 25) return;
+        if (!float.IsFinite(targetDistance) || targetDistance > 25)
+        {
+            if (job == 27) Status = "召喚士：等待 25 米內的敵人。";
+            return;
+        }
         var stationary = now >= movingUntil;
         var enemy = target.GameObjectId;
-        var gcdReference = rows[Allowed[job][0]];
+        var singleRoot = job == 27 ? XaiverCasterLivePolicy.SummonerSingleRoot(actor.Level) : null;
+        var gcdReference = singleRoot is not null && rows.TryGetValue(singleRoot, out var learnedGcd)
+            ? learnedGcd : rows[Allowed[job][0]];
         var gcd = !m->IsRecastTimerActive(ActionType.Action, gcdReference);
         var recast = gcd ? 0f : m->GetRecastTime(ActionType.Action, gcdReference);
         var elapsed = gcd ? 0f : m->GetRecastTimeElapsed(ActionType.Action, gcdReference);
@@ -233,6 +239,20 @@ internal sealed class CasterAutoRotation
 
             case 27:
                 var summoner = Plugin.JobGauges.Get<SMNGauge>();
+                var single = singleRoot!;
+                var multi = XaiverCasterLivePolicy.SummonerAreaRoot(actor.Level);
+                string[] demiSingle = ["Astral Impulse", "Fountain of Fire", "Umbral Impulse"];
+                string[] demiArea = ["Astral Flare", "Brand of Purgatory", "Umbral Flare"];
+                var demiMorph = actor.Level >= 70 &&
+                    (IsAdjusted(single, demiSingle) || IsAdjusted("Ruin", demiSingle) ||
+                        multi is not null && (IsAdjusted(multi, demiArea) || IsAdjusted("Outburst", demiArea)));
+                var demiCurrentlyActive = demiMorph && summoner.SummonTimerRemaining > 0;
+                Spell SmnSelf(string action) => Ready(m, actor.GameObjectId, action, stationary, []);
+                Spell DemiSpell(string learned, string original, string[] variants)
+                {
+                    if (IsAdjusted(learned, variants)) return To(learned, variants);
+                    return learned != original && IsAdjusted(original, variants) ? To(original, variants) : default;
+                }
                 var searingRecast = actor.Level >= 66 ? EnabledRecast("Searing Light") : null;
                 if (searingRecast != 0) searingReadySince = 0;
                 else if (searingReadySince == 0) searingReadySince = now;
@@ -244,50 +264,42 @@ internal sealed class CasterAutoRotation
                 else if (garudaHoldStartedAt == 0) garudaHoldStartedAt = now;
                 var waitForSlipstream = pendingSlipstream &&
                     XaiverCasterLivePolicy.ShouldHoldSummonForSlipstream(garudaFavor, now - garudaHoldStartedAt);
-                var petAbsent = Plugin.BuddyList.PetBuddy is null && summoner.SummonTimerRemaining == 0 &&
-                    summoner.AttunementTimerRemaining == 0 && summoner.AttunementCount == 0 &&
-                    garudaFavor == 0 && !Own(2724);
+                var petAbsent = XaiverCasterLivePolicy.SummonerNeedsCarbuncle(Plugin.BuddyList.PetBuddy is not null,
+                    summoner.SummonTimerRemaining, summoner.AttunementTimerRemaining, summoner.AttunementCount, demiMorph);
                 if (!petAbsent) petAbsentSince = 0;
                 else if (petAbsentSince == 0) petAbsentSince = now;
                 if (gcd)
                 {
                     if (petAbsent && XaiverCasterLivePolicy.CanRecoverCarbuncle(now - petAbsentSince,
                         lastCarbuncleAt == 0 ? long.MaxValue : now - lastCarbuncleAt))
-                        choice = Around("Summon Carbuncle");
+                        choice = SmnSelf("Summon Carbuncle");
                     // Complete a manually started Ifrit combo; never submit the movement action Crimson Cyclone.
                     if (!choice.Valid && XaiverCasterLivePolicy.CanCompleteSummonerCrimsonStrike(targetDistance, Own(4403)))
                         choice = To("Crimson Strike");
-                    var demiCurrentlyActive = summoner.SummonTimerRemaining > 0 &&
-                        (IsAdjusted("Ruin","Astral Impulse","Fountain of Fire","Umbral Impulse") ||
-                            IsAdjusted("Ruin III","Astral Impulse","Fountain of Fire","Umbral Impulse") ||
-                            IsAdjusted("Outburst","Astral Flare","Brand of Purgatory","Umbral Flare") ||
-                            IsAdjusted("Tri-disaster","Astral Flare","Brand of Purgatory","Umbral Flare"));
-                    if (!choice.Valid && !demiCurrentlyActive)
+                    var trance = XaiverCasterLivePolicy.SummonerTranceRoot(actor.Level);
+                    if (!choice.Valid && !demiCurrentlyActive && trance is not null)
                     {
-                        // An enabled, natively-ready Demi takes precedence over leftover elemental stacks.
-                        var selfTrance = Around("Aethercharge","Dreadwyrm Trance");
-                        if (selfTrance.Name is "Aethercharge" or "Dreadwyrm Trance") choice = selfTrance;
+                        // The learned root is required above the trait breakpoint. The old
+                        // action remains a fallback only if the client actually morphs it.
+                        if (actor.Level >= 70)
+                        {
+                            string[] demis = ["Summon Bahamut", "Summon Solar Bahamut", "Summon Phoenix"];
+                            choice = To(trance, demis);
+                            if (!choice.Valid && IsAdjusted("Aethercharge", demis))
+                                choice = To("Aethercharge", demis);
+                        }
                         else
                         {
-                            var demi = To("Aethercharge","Summon Bahamut","Summon Solar Bahamut","Summon Phoenix");
-                            if (XaiverCasterLivePolicy.IsSummonerDemiStart(demi.Name)) choice = demi;
+                            choice = SmnSelf(trance);
+                            if (!choice.Valid && trance != "Aethercharge" && IsAdjusted("Aethercharge", trance))
+                                choice = Ready(m, actor.GameObjectId, "Aethercharge", stationary, [trance]);
                         }
                     }
                     var slipstream = To("Astral Flow","Slipstream");
                     if (!choice.Valid && slipstream.Name == "Slipstream") choice = slipstream;
-                    if (!choice.Valid && summoner.SummonTimerRemaining > 0)
-                    {
-                        Spell DemiSpell(string baseline, string syncUpgrade, params string[] variants)
-                        {
-                            var start = To(baseline, variants);
-                            if (XaiverCasterLivePolicy.IsSummonerDemiGcd(start.Name)) return start;
-                            var upgraded = To(syncUpgrade, variants);
-                            return XaiverCasterLivePolicy.IsSummonerDemiGcd(upgraded.Name) ? upgraded : default;
-                        }
-                        // Both root ranks must resolve to an exact Demi transform; plain filler is not an active Demi spell.
-                        choice = First(area ? DemiSpell("Outburst","Tri-disaster","Astral Flare","Brand of Purgatory","Umbral Flare") : default,
-                            DemiSpell("Ruin","Ruin III","Astral Impulse","Fountain of Fire","Umbral Impulse"));
-                    }
+                    if (!choice.Valid && demiCurrentlyActive)
+                        choice = Mode(multi is not null ? DemiSpell(multi,"Outburst",demiArea) : default,
+                            DemiSpell(single,"Ruin",demiSingle));
                     var refillAvailable = !summoner.HasAetherflowStacks &&
                         (EnabledRecast(area ? "Energy Siphon" : "Energy Drain") == 0 ||
                             area && EnabledRecast("Energy Drain") == 0);
@@ -299,10 +311,23 @@ internal sealed class CasterAutoRotation
                             To("Gemshine","Ruby Ruin","Ruby Ruin II","Ruby Ruin III","Ruby Rite","Topaz Ruin","Topaz Ruin II",
                             "Topaz Ruin III","Topaz Rite","Emerald Ruin","Emerald Ruin II","Emerald Ruin III","Emerald Rite"));
                     if (!choice.Valid && summoner.SummonTimerRemaining == 0 && summoner.AttunementCount == 0)
-                        choice = First(!waitForSlipstream && summoner.IsTitanReady ? To("Summon Topaz","Summon Titan","Summon Titan II") : default,
-                            !waitForSlipstream && summoner.IsGarudaReady ? To("Summon Emerald","Summon Garuda","Summon Garuda II") : default,
-                            !waitForSlipstream && summoner.IsIfritReady ? To("Summon Ruby","Summon Ifrit","Summon Ifrit II") : default);
-                    if (!choice.Valid) choice = First(To("Ruin IV"), Mode(To("Outburst","Tri-disaster"), To("Ruin","Ruin II","Ruin III")));
+                    {
+                        var titan = actor.Level >= 90 ? "Summon Titan II" : actor.Level >= 35 ? "Summon Titan" : "Summon Topaz";
+                        var garuda = actor.Level >= 90 ? "Summon Garuda II" : actor.Level >= 45 ? "Summon Garuda" : "Summon Emerald";
+                        var ifrit = actor.Level >= 90 ? "Summon Ifrit II" : actor.Level >= 30 ? "Summon Ifrit" : "Summon Ruby";
+                        choice = First(!waitForSlipstream && summoner.IsTitanReady ? First(To(titan),
+                                IsAdjusted("Summon Topaz", titan) ? To("Summon Topaz", titan) : default) : default,
+                            !waitForSlipstream && summoner.IsGarudaReady ? First(To(garuda),
+                                IsAdjusted("Summon Emerald", garuda) ? To("Summon Emerald", garuda) : default) : default,
+                            !waitForSlipstream && summoner.IsIfritReady ? First(To(ifrit),
+                                IsAdjusted("Summon Ruby", ifrit) ? To("Summon Ruby", ifrit) : default) : default);
+                    }
+                    if (!choice.Valid)
+                        choice = First(To("Ruin IV"), Mode(multi is not null ? To(multi) : default, To(single)));
+                    if (!choice.Valid)
+                        Status = !stationary ? "召喚士：移動中，等待可用瞬發技能。" :
+                            petAbsent ? "召喚士：找不到寶石獸，等待召喚或可用攻擊技能。" :
+                            "召喚士：沒有可用法術，請檢查技能開關、魔力與目標。";
                 }
                 else
                 {
@@ -320,10 +345,12 @@ internal sealed class CasterAutoRotation
                         : EnabledRecast("Energy Drain");
                     var pooling = XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(
                         energyRecast, searingRecast, readyFor, observedPartyWindow);
+                    var spender = actor.Level >= 92 ? First(To("Necrotize"),
+                        IsAdjusted("Fester","Necrotize") ? To("Fester","Necrotize") : default) : To("Fester");
                     var flowAction = summoner.HasAetherflowStacks
-                        ? pooling ? default : Mode(To("Painflare"),To("Fester","Necrotize"))
+                        ? pooling ? default : Mode(To("Painflare"),spender)
                         : Mode(To("Energy Siphon"),To("Energy Drain"));
-                    choice = First(useSearing ? Around("Searing Light") : default, astral,
+                    choice = First(useSearing ? SmnSelf("Searing Light") : default, astral,
                         summoner.SummonTimerRemaining > 0 ? To("Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut") : default,
                         observedPartyWindow > 0 ? flowAction : default,
                         Own(3873) ? To("Searing Flash") : default, flowAction);
@@ -503,7 +530,11 @@ internal sealed class CasterAutoRotation
             if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z) ||
                 !m->UseActionLocation(ActionType.Action, choice.Row, Self, &position)) return;
         }
-        else if (!m->UseAction(ActionType.Action, choice.Row, choice.Target)) return;
+        else if (!m->UseAction(ActionType.Action, choice.Row, choice.Target))
+        {
+            if (job == 27) Status = $"召喚士：遊戲未接受 {UiZhTw.Label(choice.Name)}。";
+            return;
+        }
         nextAttempt = now + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
         if (choice.Name == "Summon Carbuncle") lastCarbuncleAt = now;
         if (weave) weavesUsed++;

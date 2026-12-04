@@ -38,6 +38,23 @@ public static class XaiverCasterLivePolicy
     public static bool ShouldHoldSummonForSlipstream(float favorSeconds, long heldMilliseconds) =>
         float.IsFinite(favorSeconds) && favorSeconds > 3.5f && heldMilliseconds is >= 0 and < 2500;
 
+    // Native GetAdjustedActionId follows contextual replacements, but the hotbar's level
+    // upgrades are not guaranteed to propagate from the original low-level action row.
+    public static string SummonerSingleRoot(uint level) =>
+        level >= 54 ? "Ruin III" : level >= 30 ? "Ruin II" : "Ruin";
+
+    public static string? SummonerAreaRoot(uint level) =>
+        level >= 74 ? "Tri-disaster" : level >= 26 ? "Outburst" : null;
+
+    public static string? SummonerTranceRoot(uint level) =>
+        level >= 70 ? "Summon Bahamut" : level >= 58 ? "Dreadwyrm Trance" :
+            level >= 6 ? "Aethercharge" : null;
+
+    public static bool SummonerNeedsCarbuncle(bool hasPet, int summonRemaining, int attunementRemaining,
+        int attunementCount, bool demiMorphVisible) =>
+        !hasPet && summonRemaining <= 0 && attunementRemaining <= 0 &&
+        attunementCount == 0 && !demiMorphVisible;
+
     public static bool CanRecoverCarbuncle(long absentMilliseconds, long sinceAcceptedSummonMilliseconds) =>
         absentMilliseconds >= 1000 && sinceAcceptedSummonMilliseconds >= 6000;
 

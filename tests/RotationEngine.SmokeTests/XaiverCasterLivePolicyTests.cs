@@ -6,6 +6,33 @@ internal static class XaiverCasterLivePolicyTests
 {
     internal static void Run()
     {
+        foreach (var (level, single, area, trance) in new (uint, string, string?, string?)[]
+        {
+            (1, "Ruin", null, null),
+            (6, "Ruin", null, "Aethercharge"),
+            (26, "Ruin", "Outburst", "Aethercharge"),
+            (30, "Ruin II", "Outburst", "Aethercharge"),
+            (53, "Ruin II", "Outburst", "Aethercharge"),
+            (54, "Ruin III", "Outburst", "Aethercharge"),
+            (58, "Ruin III", "Outburst", "Dreadwyrm Trance"),
+            (70, "Ruin III", "Outburst", "Summon Bahamut"),
+            (74, "Ruin III", "Tri-disaster", "Summon Bahamut"),
+            (100, "Ruin III", "Tri-disaster", "Summon Bahamut"),
+        })
+            if (XaiverCasterLivePolicy.SummonerSingleRoot(level) != single ||
+                XaiverCasterLivePolicy.SummonerAreaRoot(level) != area ||
+                XaiverCasterLivePolicy.SummonerTranceRoot(level) != trance)
+                throw new Exception($"Summoner used the wrong learned roots at synced level {level}.");
+        if (!XaiverCasterLivePolicy.SummonerNeedsCarbuncle(false, 0, 0, 0, false) ||
+            XaiverCasterLivePolicy.SummonerNeedsCarbuncle(true, 0, 0, 0, false) ||
+            XaiverCasterLivePolicy.SummonerNeedsCarbuncle(false, 1, 0, 0, false) ||
+            XaiverCasterLivePolicy.SummonerNeedsCarbuncle(false, 0, 1, 0, false) ||
+            XaiverCasterLivePolicy.SummonerNeedsCarbuncle(false, 0, 0, 1, false) ||
+            XaiverCasterLivePolicy.SummonerNeedsCarbuncle(false, 0, 0, 0, true) ||
+            XaiverCasterLivePolicy.CanRecoverCarbuncle(999, long.MaxValue) ||
+            XaiverCasterLivePolicy.CanRecoverCarbuncle(1200, 5999) ||
+            !XaiverCasterLivePolicy.CanRecoverCarbuncle(1000, 6000))
+            throw new Exception("Summoner repeated Carbuncle or failed to recover a missing pet.");
         if (XaiverCasterLivePolicy.CanBeginCast(2500, false) || !XaiverCasterLivePolicy.CanBeginCast(0, false) ||
             !XaiverCasterLivePolicy.CanBeginCast(2500, true) || XaiverCasterLivePolicy.CanBeginCast(-1, true))
             throw new Exception("Caster moving/invalid readiness was not rejected.");
