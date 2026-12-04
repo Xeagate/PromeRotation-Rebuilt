@@ -44,7 +44,7 @@ internal sealed class MachinistAutoRotation
     private ulong targetId;
     private long nextAttempt;
     private int weavesUsed;
-    private float lastRemaining;
+    private float lastGcdElapsed;
     private bool shortAcceptedCycle;
     private bool? lastDamageWasFirst;
     private long wildfirePendingUntil;
@@ -60,6 +60,7 @@ internal sealed class MachinistAutoRotation
     private bool sawOwnWildfire;
     private bool repeatingBurst;
     private long openerExcavatorAt;
+    private long openerToolBlockedAt;
     private long queenPendingUntil;
     private XaiverMachinistOpener openerStep;
     private XaiverBatteryPlan batteryPlan;
@@ -117,7 +118,7 @@ internal sealed class MachinistAutoRotation
             targetId = target.GameObjectId;
             nextAttempt = 0;
             weavesUsed = 0;
-            lastRemaining = 0;
+            lastGcdElapsed = 0;
             shortAcceptedCycle = false;
             lastDamageWasFirst = null;
             wildfirePendingUntil = 0;
@@ -129,7 +130,7 @@ internal sealed class MachinistAutoRotation
             excavatorRemaining = 0;
             startedAt = Environment.TickCount64;
             initialWindowRead = sawOwnWildfire = repeatingBurst = false;
-            openerExcavatorAt = 0;
+            openerExcavatorAt = openerToolBlockedAt = 0;
             queenPendingUntil = 0;
             openerStep = XaiverMachinistOpener.Done;
             batteryPlan = default;
@@ -208,7 +209,8 @@ internal sealed class MachinistAutoRotation
             initialWindowRead = true;
             repeatingBurst = wildfireRecast is > 0 && wildfireRemaining == 0;
             openerStep = XaiverMachinistLivePolicy.BeginOpener(level, AreaMode, wildfireRecast, gauge.Heat, gauge.Battery,
-                ReadEnabledRecast(manager, "Air Anchor"));
+                skills.TryGetValue("Air Anchor", out var openingAir) && Plugin.AllowsSkill(openingAir)
+                    ? ReadWeaponToolRecast(manager, openingAir) : null);
         }
         if (wildfireRemaining > 0)
         {
@@ -229,18 +231,24 @@ internal sealed class MachinistAutoRotation
             postponedBatteryTool = false;
             queenNote = "";
         }
-        var fullMetalNow = fullMetalReady && XaiverMachinistLivePolicy.MayUseFullMetalInWindow(
+        var waitForWildfireConfirmation = wildfirePendingUntil != 0 && now < wildfirePendingUntil &&
+            XaiverMachinistLivePolicy.WaitForWildfireBeforeFullMetal(fullMetalSeconds, wildfireRemaining,
+                now - (wildfirePendingUntil - StatusConfirmationMilliseconds));
+        var openQueen = XaiverMachinistLivePolicy.IsOpeningQueen(gauge.Battery, opening,
+            openerExcavatorAt == 0 ? -1 : now - openerExcavatorAt);
+        var fullMetalPending = fullMetalReady && waitForWildfireConfirmation;
+        var fullMetalNow = fullMetalReady && !waitForWildfireConfirmation && XaiverMachinistLivePolicy.MayUseFullMetalInWindow(
             wildfire, fullMetalSeconds, wildfireRemaining, freeHypercharge || gauge.Heat >= 50);
         var gcdActive = manager->IsRecastTimerActive(ActionType.Action, adjustedSplit);
         var gcdSeconds = ActionManager.GetAdjustedRecastTime(ActionType.Action, adjustedSplit) / 1000f;
         var currentCycle = gcdActive ? manager->GetRecastTime(ActionType.Action, adjustedSplit) : 0;
         var currentElapsed = gcdActive ? manager->GetRecastTimeElapsed(ActionType.Action, adjustedSplit) : 0;
-        var fillBeforeQueen = level >= 80 && !opening && !gauge.IsOverheated && !fullMetalNow &&
+        var fillBeforeQueen = level >= 80 && !opening && !gauge.IsOverheated && !fullMetalNow && !fullMetalPending &&
             XaiverBatteryPlanner.ShouldFillBeforeQueen(robotWindow, gauge.Battery);
         var nextGcd = Math.Max(0, currentCycle - currentElapsed);
-        var exactCombo = level >= 80 && !opening && !gauge.IsOverheated && !fullMetalNow &&
+        var exactCombo = level >= 80 && !opening && !gauge.IsOverheated && !fullMetalNow && !fullMetalPending &&
             XaiverBatteryPlanner.PreferExactCombo(robotWindow, gauge.Battery, CanCleanShot(manager, level, nextGcd));
-        nextBatteryGain = exactCombo ? 10 : EstimateNextBatteryGain(manager, level, gauge.IsOverheated, fullMetalNow,
+        nextBatteryGain = exactCombo ? 10 : EstimateNextBatteryGain(manager, level, gauge.IsOverheated, fullMetalNow || fullMetalPending,
             nextGcd, fillBeforeQueen);
         var delayHyperchargeForBattery = false;
         var horizonDue = level >= 80 && now >= nextBatteryHorizonCheck;
@@ -303,14 +311,15 @@ internal sealed class MachinistAutoRotation
             var cycle = currentCycle;
             var elapsed = currentElapsed;
             var remaining = cycle - elapsed;
-            if (float.IsFinite(elapsed) && elapsed <= 0.25f && remaining > lastRemaining + 0.5f)
+            if (XaiverMachinistLivePolicy.ObservedNewWeaponCycle(lastGcdElapsed, elapsed))
                 weavesUsed = 0;
-            lastRemaining = remaining;
+            lastGcdElapsed = elapsed;
             // Keep the cap for the final Heat Blast/Blazing Shot even after the status itself expires.
-            var shortCycle = gauge.IsOverheated || shortAcceptedCycle || XaiverWeaveBudget.IsShortCycle(cycle);
+            var shortCycle = shortAcceptedCycle || XaiverWeaveBudget.IsShortCycle(cycle);
             var actualOverheatShot = shortAcceptedCycle || (gauge.IsOverheated && XaiverWeaveBudget.IsShortCycle(cycle));
             var legalWeave = XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortCycle, manager->AnimationLock);
-            var queenFirst = level >= 80 && XaiverBatteryPlanner.QueenTakesNextLegalWeave(robotWindow, gauge.Battery, batteryPlan);
+            var queenFirst = level >= 80 && (openQueen ||
+                XaiverBatteryPlanner.QueenTakesNextLegalWeave(robotWindow, gauge.Battery, batteryPlan));
             if ((legalWeave && queenFirst &&
                     TryDeployRobot(manager, gauge, level, now, robotWindow, opening, partyBuffSeconds, fullMetalNow)) ||
                 (actualOverheatShot && XaiverMachinistLivePolicy.CanWeaveOverheatDamage(weavesUsed, remaining, manager->AnimationLock) &&
@@ -325,21 +334,28 @@ internal sealed class MachinistAutoRotation
             return;
         }
         weavesUsed = 0;
-        lastRemaining = 0;
-        shortAcceptedCycle = gauge.IsOverheated && level >= 35;
+        lastGcdElapsed = 0;
+        shortAcceptedCycle = false;
 
         if (gauge.IsOverheated && level >= 35)
         {
             if (XaiverMachinistLivePolicy.IsExcavatorExpiring(excavatorRemaining, true) &&
                 TrySawTool(manager, level, XaiverMachinistSawForm.Excavator))
+                return;
+            var preferArea = XaiverMachinistLivePolicy.PreferAreaOverheat(AreaMode, level);
+            if ((preferArea && TryUse(manager, "Auto Crossbow", "Auto Crossbow", targetId)) ||
+                TryUse(manager, "Heat Blast", "Blazing Shot", targetId))
             {
-                shortAcceptedCycle = false; // this was a normal tool GCD, not a Heat Blast
+                shortAcceptedCycle = true;
                 return;
             }
-            if (!XaiverMachinistLivePolicy.PreferAreaOverheat(AreaMode, level) ||
-                !TryUse(manager, "Auto Crossbow", "Auto Crossbow", targetId))
-                TryUse(manager, "Heat Blast", "Blazing Shot", targetId);
-            return;
+
+            // An enabled shot might be waiting for the client to publish its adjusted row.
+            // When the user explicitly disables both short shots, do not idle through Overheat.
+            var shot = level >= 68 ? "Blazing Shot" : "Heat Blast";
+            if ((preferArea && Plugin.AllowsSkill(skills["Auto Crossbow"])) ||
+                Plugin.AllowsSkill(skills["Heat Blast"], skills[shot]))
+                return;
         }
         // If the known next GCD would spill, a ready non-generator can create one more
         // weave opportunity. Never delay damage repeatedly or override a disabled Queen.
@@ -355,7 +371,9 @@ internal sealed class MachinistAutoRotation
             return;
         }
 
-        if (TryOpeningTool(manager, level))
+        if (TryOpeningTool(manager, level, now))
+            return;
+        if (fullMetalPending && !reassembled)
             return;
         if (exactCombo && TryUse(manager, "Clean Shot", "Heated Clean Shot", targetId))
             return;
@@ -406,7 +424,7 @@ internal sealed class MachinistAutoRotation
         TryUse(manager, "Split Shot", "Heated Split Shot", targetId);
     }
 
-    private unsafe bool TryOpeningTool(ActionManager* manager, int level)
+    private unsafe bool TryOpeningTool(ActionManager* manager, int level, long now)
     {
         if (openerStep == XaiverMachinistOpener.Done) return false;
         var accepted = openerStep switch
@@ -417,8 +435,22 @@ internal sealed class MachinistAutoRotation
             XaiverMachinistOpener.Excavator => TrySawTool(manager, level, XaiverMachinistSawForm.Excavator),
             _ => false
         };
-        // This path is gated by the actual GCD. If a step is disabled, lost, or unavailable no
-        // scripted order can freeze combat; the live priority is evaluated in the same update.
+        if (openerStep == XaiverMachinistOpener.Excavator)
+        {
+            if (accepted) openerExcavatorAt = now;
+            else
+            {
+                if (openerToolBlockedAt == 0) openerToolBlockedAt = now;
+                var chainSawRecentlySent = chainSawPendingUntil != 0 &&
+                    now - (chainSawPendingUntil - StatusConfirmationMilliseconds) is >= 0 and <= 3500;
+                if (XaiverMachinistLivePolicy.WaitForOpenerExcavator(openerStep,
+                    Plugin.AllowsSkill(ChainSawRow, ExcavatorRow),
+                    chainSawRecentlySent || excavatorRemaining > 0, now - openerToolBlockedAt))
+                    return true;
+            }
+        }
+        // Disabled or truly unavailable steps fall back without freezing the rotation.
+        openerToolBlockedAt = 0;
         openerStep = XaiverMachinistLivePolicy.AdvanceOpener(openerStep, accepted);
         return accepted;
     }
@@ -473,7 +505,6 @@ internal sealed class MachinistAutoRotation
         if (wanted == XaiverMachinistSawForm.Excavator)
         {
             excavatorPendingUntil = confirmedBy;
-            openerExcavatorAt = Environment.TickCount64;
         }
         else if (level >= 96) chainSawPendingUntil = confirmedBy;
         return true;
@@ -515,7 +546,7 @@ internal sealed class MachinistAutoRotation
             barrelPendingUntil = now + StatusConfirmationMilliseconds;
             return true;
         }
-        var waitingForBarrel = fullMetalEnabled && now < barrelPendingUntil && !fullMetalReady && !freeHypercharge;
+        var waitingForBarrel = fullMetalEnabled && now < barrelPendingUntil && !fullMetalReady;
         var canOpenWildfire = level >= 100 && fullMetalReady && (freeHypercharge || gauge.Heat >= 50) && !reassembled;
         var nextHeat = fullMetalReady || IsDamageToolReadyForNextGcd(manager, level) ? 0 : (AreaMode ? 10 : 5);
         var preserveForBurst = XaiverMachinistLivePolicy.ShouldReserveHypercharge(wildfire, gauge.Heat, freeHeatSeconds, nextHeat);
@@ -583,11 +614,15 @@ internal sealed class MachinistAutoRotation
     {
         bool EnabledFamily(string root, string upgraded, uint exact = 0) => ResolveAction(manager, root, upgraded, exact) != 0;
         var air = skills.TryGetValue("Air Anchor", out var airRow) &&
-            EnabledFamily("Hot Shot", "Air Anchor", airRow) ? ReadEnabledRecast(manager, "Air Anchor") : null;
-        var chain = Plugin.AllowsSkill(ChainSawRow) ? ReadEnabledRecast(manager, "Chain Saw") : null;
+            EnabledFamily("Hot Shot", "Air Anchor", airRow) ? ReadWeaponToolRecast(manager, airRow) : null;
+        var chain = Plugin.AllowsSkill(ChainSawRow) ? ReadWeaponToolRecast(manager, ChainSawRow) : null;
         var canExcavate = level >= 96 && chain.HasValue && skills.ContainsKey("Excavator") &&
             Plugin.AllowsSkill(ChainSawRow, ExcavatorRow);
-        var drill = EnabledFamily("Drill", "Drill") ? ReadEnabledRecast(manager, "Drill") : null;
+        float? drill = null;
+        if (skills.TryGetValue("Drill", out var drillRow) && EnabledFamily("Drill", "Drill"))
+            drill = level >= 94
+                ? manager->GetCurrentCharges(drillRow) > 0 ? 0f : ReadEnabledRecast(manager, "Drill")
+                : ReadWeaponToolRecast(manager, drillRow);
         var combo = 0;
         if (manager->Combo.Timer > 0)
         {
@@ -634,7 +669,8 @@ internal sealed class MachinistAutoRotation
             ? XaiverMachinistLivePolicy.ShouldDeployRobot(window, gauge.Battery,
                 AreaMode ? 0 : nextBatteryGain, AreaMode, partyBuffSeconds >= 7)
             : priority || XaiverMachinistLivePolicy.ShouldDeployQueen(window, gauge.Battery,
-                openerExcavatorAt != 0 && now - openerExcavatorAt <= 6_000,
+                XaiverMachinistLivePolicy.IsOpeningQueen(gauge.Battery, opening,
+                    openerExcavatorAt == 0 ? -1 : now - openerExcavatorAt),
                 partyBuffSeconds, batteryPlan.RebuildBattery, opening, nextBatteryGain);
         if (!deploy)
         {
@@ -749,6 +785,28 @@ internal sealed class MachinistAutoRotation
         !AreaMode && level >= 26 && manager->Combo.Timer > secondsUntilGcd &&
         (manager->Combo.Action == skills["Slug Shot"] || manager->Combo.Action == skills["Heated Slug Shot"]) &&
         IsToolReady(manager, "Clean Shot", "Heated Clean Shot", secondsUntilGcd: secondsUntilGcd);
+
+    private unsafe float? ReadWeaponToolRecast(ActionManager* manager, uint row)
+    {
+        // A tool can share the weaponskill clock and still have its own separate recast.
+        // Do not pass the remaining shared GCD back as the tool's 40/60s cooldown.
+        var gcdRow = manager->GetAdjustedActionId(skills["Split Shot"]);
+        var gcdGroup = manager->GetRecastGroup((int)ActionType.Action, gcdRow);
+        if (gcdGroup < 0) return null;
+        var primary = ReadGroup(manager, manager->GetRecastGroup((int)ActionType.Action, row), gcdGroup);
+        var extra = ReadGroup(manager, manager->GetAdditionalRecastGroup(ActionType.Action, row), gcdGroup);
+        return primary is float p && extra is float e ? Math.Max(p, e) : null;
+
+        static float? ReadGroup(ActionManager* manager, int group, int gcdGroup)
+        {
+            if (group < 0 || group == gcdGroup) return 0;
+            var recast = manager->GetRecastGroupDetail(group);
+            if (recast == null) return null;
+            if (!recast->IsActive) return 0;
+            var remaining = recast->Total - recast->Elapsed;
+            return float.IsFinite(remaining) && remaining >= 0 ? remaining : null;
+        }
+    }
 
     private unsafe float? ReadEnabledRecast(ActionManager* manager, string skill)
     {

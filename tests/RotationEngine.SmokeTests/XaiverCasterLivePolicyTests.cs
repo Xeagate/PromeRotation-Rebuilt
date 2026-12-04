@@ -117,5 +117,28 @@ internal static class XaiverCasterLivePolicyTests
             XaiverCasterLivePolicy.IsSummonerDemiGcd("Ruin III") ||
             XaiverCasterLivePolicy.IsSummonerDemiGcd(null))
             throw new Exception("SMN completion and demi lanes require confirmed legal actions.");
+        if (!XaiverCasterLivePolicy.ShouldSpendBlackManafont(1599, 0, 5, false) ||
+            XaiverCasterLivePolicy.ShouldSpendBlackManafont(1600, 0, 5, false) ||
+            XaiverCasterLivePolicy.ShouldSpendBlackManafont(1500, 1, 5, false) ||
+            XaiverCasterLivePolicy.ShouldSpendBlackManafont(1500, 0, 5, true) ||
+            !XaiverCasterLivePolicy.ShouldSpendBlackManafont(799, 0, 2, true) ||
+            XaiverCasterLivePolicy.ShouldSpendBlackManafont(0, 0, 6, false))
+            throw new Exception("Manafont should bridge a dry five-Soul ST phase, without bypassing a ready Flare Star.");
+        if (!XaiverCasterLivePolicy.ShouldProtectSummonerFurtherRuin(3.5f, false) ||
+            !XaiverCasterLivePolicy.ShouldProtectSummonerFurtherRuin(15, true) ||
+            XaiverCasterLivePolicy.ShouldProtectSummonerFurtherRuin(3.51f, false) ||
+            XaiverCasterLivePolicy.ShouldProtectSummonerFurtherRuin(float.NaN, true))
+            throw new Exception("Protect Further Ruin only before expiry or an observed refill overwrite.");
+        if (!XaiverCasterLivePolicy.CanBeginRedMelee(20, 20, 3, level: 34) ||
+            !XaiverCasterLivePolicy.CanBeginRedMelee(35, 35, 3, level: 49) ||
+            XaiverCasterLivePolicy.CanBeginRedMelee(35, 35, 3, level: 50) ||
+            XaiverCasterLivePolicy.CanBeginRedMelee(100, 100, 8, area: true, level: 51))
+            throw new Exception("Use level-synced RDM combo costs and do not assume AoE is learned.");
+        if (XaiverCasterLivePolicy.ReadNextMuseCharge(2, 120, 108, 1) != 12 ||
+            !XaiverCasterLivePolicy.ShouldHoldStrikingForStarry(6, 1, 2, 12) ||
+            XaiverCasterLivePolicy.ShouldHoldStrikingForStarry(6, 1, 2, 5) ||
+            XaiverCasterLivePolicy.ShouldHoldStrikingForStarry(6, 2, 2, null) ||
+            XaiverCasterLivePolicy.ShouldHoldStrikingForStarry(null, 1, 2, 12))
+            throw new Exception("Only hold Striking Muse for a near Starry with confirmed charge room.");
     }
 }

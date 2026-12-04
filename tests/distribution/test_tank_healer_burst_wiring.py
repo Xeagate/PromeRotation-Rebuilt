@@ -20,9 +20,20 @@ class TankHealerBurstWiringTests(unittest.TestCase):
         self.assertIn("Own(BladeOfHonorReadyStatus)", source)
         self.assertIn('honor.Name == "Blade of Honor" ? honor : default', source)
         self.assertLess(source.index('chain.Name is "Savage Claw" or "Wicked Talon"'),
-                        source.index("Own(ReadyToReignStatus)"))
+                        source.index("Remaining(ReadyToReignStatus)"))
         self.assertIn('reignChain.Name is "Noble Blood" or "Lion Heart"', source)
         self.assertIn("Remaining(ReadyToBreakStatus)", source)
+
+    def test_tank_burst_setup_and_temporary_ammo_use_live_state(self):
+        source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
+        self.assertIn('MayUseGoringBlade(area, Remaining(GoringBladeReadyStatus)', source)
+        self.assertIn('MayStartWarriorBurst(canEstablishTempest, tempest > 0)', source)
+        self.assertIn('ShouldApplyDarkside(darkside, mp, darkArts, DefensiveMpReserve)', source)
+        self.assertLess(source.index('Ready("Living Shadow", Self)'), source.index('Ready("Blood Weapon", Self, "Delirium")'))
+        self.assertIn('var bloodfest = Own(BloodfestStatus);', source)
+        self.assertIn('LiveCartridgeCapacity(actor.Level, gauge, bloodfest)', source)
+        self.assertIn('MayUseBloodfest(actor.Level, gauge, bloodfest)', source)
+        self.assertIn('? Ready("Bloodfest", singleTarget) : default;', source)
 
     def test_paladin_tracks_observed_buff_and_preserves_disabled_fallback(self):
         source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")

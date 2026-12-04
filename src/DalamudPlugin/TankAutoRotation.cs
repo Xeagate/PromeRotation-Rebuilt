@@ -17,6 +17,10 @@ internal sealed class TankAutoRotation
 {
     private const ulong Self = 0xE000_0000;
     private const uint FightOrFlightStatus = 76;
+    private const uint GoringBladeReadyStatus = 3847;
+    private const uint SurgingTempestStatus = 2677;
+    private const uint BloodfestStatus = 5051;
+    private const int DefensiveMpReserve = 3000;
     private const uint ScornStatus = 3837;
     private const uint BladeOfHonorReadyStatus = 3831;
     private const uint ReadyToReignStatus = 3840;
@@ -24,7 +28,7 @@ internal sealed class TankAutoRotation
     private static readonly string[] Swords =
         ["Fast Blade","Riot Blade","Rage of Halone","Royal Authority","Total Eclipse","Prominence",
          "Holy Spirit","Holy Circle","Confiteor","Blade of Faith","Blade of Truth","Blade of Valor",
-         "Atonement","Supplication","Sepulchre","Fight or Flight","Requiescat","Imperator","Blade of Honor",
+         "Atonement","Supplication","Sepulchre","Goring Blade","Fight or Flight","Requiescat","Imperator","Blade of Honor",
          "Circle of Scorn","Spirits Within","Expiacion"];
     private static readonly string[] Axes =
         ["Heavy Swing","Maim","Storm's Path","Storm's Eye","Overpower","Mythril Tempest","Inner Beast","Fell Cleave",
@@ -173,6 +177,9 @@ internal sealed class TankAutoRotation
                 {
                     var spell = Ready("Confiteor", singleTarget, "Blade of Faith", "Blade of Truth", "Blade of Valor");
                     if (spell.IsValid && Submit(m, spell)) return;
+                    var recast = ActionManager.GetAdjustedRecastTime(ActionType.Action, gcdReference) / 1000f;
+                    if (XaiverTankBurstPreparation.MayUseGoringBlade(area, Remaining(GoringBladeReadyStatus),
+                        Own(FightOrFlightStatus), recast) && Submit(m, Ready("Goring Blade", singleTarget))) return;
                     var follow = Ready("Atonement", singleTarget, "Supplication", "Sepulchre");
                     if (follow.IsValid && Submit(m, follow)) return;
                 }
@@ -200,26 +207,39 @@ internal sealed class TankAutoRotation
             case XaiverTankJob.Warrior:
                 gauge = Plugin.JobGauges.Get<WARGauge>().BeastGauge;
                 free = Own(1177);
-                burst = !free;
-                single = Prior("Maim") ? Ready(Remaining(2677) > 12 || !Known("Storm's Eye") ? "Storm's Path" : "Storm's Eye", singleTarget) :
+                var tempest = Remaining(SurgingTempestStatus);
+                var canEstablishTempest =
+                    (actor.Level >= 50 && Resolve(m, "Storm's Eye", []).IsValid &&
+                        Resolve(m, "Maim", []).IsValid && Resolve(m, first, []).IsValid) ||
+                    (area && actor.Level >= 40 && Resolve(m, "Mythril Tempest", []).IsValid &&
+                        Resolve(m, "Overpower", []).IsValid);
+                var canBeginWarriorBurst = XaiverTankBurstPreparation.MayStartWarriorBurst(canEstablishTempest, tempest > 0);
+                burst = !free && canBeginWarriorBurst;
+                single = Prior("Maim") ? Ready(tempest <= 12 && Resolve(m, "Storm's Eye", []).IsValid && actor.Level >= 50
+                        ? "Storm's Eye" : "Storm's Path", singleTarget) :
                     Prior("Heavy Swing") && Known("Maim") ? Ready("Maim", singleTarget) : Ready(first, singleTarget);
                 group = Prior("Overpower") && Known("Mythril Tempest") ? Ready("Mythril Tempest", Self) : Ready("Overpower", Self);
-                Add(XaiverTankIntent.BeastSingleSpender, "Inner Beast", singleTarget, "Fell Cleave", "Inner Chaos");
-                Add(XaiverTankIntent.BeastAreaSpender, "Steel Cyclone", Self, "Decimate", "Chaotic Cyclone");
-                Add(XaiverTankIntent.InnerRelease, "Berserk", Self, "Inner Release");
-                if (weave && GetReady(m, Self, "Infuriate", true, []) is { IsValid: true } infuriate)
+                if (canBeginWarriorBurst || gauge >= 90)
+                {
+                    Add(XaiverTankIntent.BeastSingleSpender, "Inner Beast", singleTarget, "Fell Cleave", "Inner Chaos");
+                    Add(XaiverTankIntent.BeastAreaSpender, "Steel Cyclone", Self, "Decimate", "Chaotic Cyclone");
+                }
+                if (canBeginWarriorBurst)
+                    Add(XaiverTankIntent.InnerRelease, "Berserk", Self, "Inner Release");
+                if (weave && canBeginWarriorBurst && GetReady(m, Self, "Infuriate", true, []) is { IsValid: true } infuriate)
                 {
                     var max = ActionManager.GetMaxCharges(infuriate.Id, actor.Level);
                     var charges = m->GetCurrentCharges(infuriate.Id);
                     if (XaiverTankBurstPreparation.MaySpendInfuriate(gauge, (int)charges, max,
-                        Own(1897), free, Own(86), Own(2677)) && TryOffGcd(m, infuriate)) return;
+                        Own(1897), free, Own(86), tempest > 0) && TryOffGcd(m, infuriate)) return;
                 }
                 // Primal Rend is a movement action and remains manual. Only accept its verified non-movement follow-up.
                 if (gcd && Ready("Primal Rend", singleTarget, "Primal Ruination") is { Name: "Primal Ruination" } ruination &&
                     Submit(m, ruination)) return;
-                if (weave && TryOffGcd(m, Ready("Berserk", Self, "Inner Release", "Primal Wrath"),
-                    Ready("Inner Release", Self, "Primal Wrath"),
-                    area ? Ready("Orogeny", Self) : Ready("Upheaval", singleTarget))) return;
+                if (weave && canBeginWarriorBurst &&
+                    TryOffGcd(m, Ready("Berserk", Self, "Inner Release", "Primal Wrath"),
+                        Ready("Inner Release", Self, "Primal Wrath"),
+                        area ? Ready("Orogeny", Self) : default, Ready("Upheaval", singleTarget))) return;
                 break;
 
             case XaiverTankJob.DarkKnight:
@@ -235,16 +255,23 @@ internal sealed class TankAutoRotation
                 Add(XaiverTankIntent.Quietus, "Quietus", Self, "Impalement");
                 Add(XaiverTankIntent.Edge, "Edge of Darkness", singleTarget, "Edge of Shadow");
                 Add(XaiverTankIntent.Flood, "Flood of Darkness", singleTarget, "Flood of Shadow");
-                if (weave && TryOffGcd(m, Ready("Blood Weapon", Self, "Delirium"),
-                    Ready("Living Shadow", Self),
-                    dark.DarksideTimeRemaining > 0 ? GetReady(m, singleTarget, "Shadowbringer", true, []) : default,
-                    area ? Ready("Abyssal Drain", singleTarget) : Ready("Carve and Spit", singleTarget))) return;
+                var darkside = dark.DarksideTimeRemaining > 0;
+                if (!choices.ContainsKey(XaiverTankIntent.Edge) && choices.TryGetValue(XaiverTankIntent.Flood, out var syncedFlood))
+                    choices[XaiverTankIntent.Edge] = syncedFlood;
+                if (weave && XaiverTankBurstPreparation.ShouldApplyDarkside(darkside, mp, darkArts, DefensiveMpReserve) &&
+                    TryOffGcd(m, choices.GetValueOrDefault(area ? XaiverTankIntent.Flood : XaiverTankIntent.Edge),
+                        choices.GetValueOrDefault(XaiverTankIntent.Edge))) return;
+                if (weave && TryOffGcd(m, Ready("Living Shadow", Self),
+                    Ready("Blood Weapon", Self, "Delirium"),
+                    darkside ? GetReady(m, singleTarget, "Shadowbringer", true, []) : default,
+                    area ? Ready("Abyssal Drain", singleTarget) : default, Ready("Carve and Spit", singleTarget))) return;
                 break;
 
             case XaiverTankJob.Gunbreaker:
                 var gun = Plugin.JobGauges.Get<GNBGauge>();
                 gauge = gun.Ammo;
-                capacity = actor.Level >= 88 ? 3 : 2;
+                var bloodfest = Own(BloodfestStatus);
+                capacity = XaiverTankBurstPreparation.LiveCartridgeCapacity(actor.Level, gauge, bloodfest);
                 burst = Own(1831);
                 single = Prior("Brutal Shell") ? Ready("Solid Barrel", singleTarget) :
                     Prior("Keen Edge") && Known("Brutal Shell") ? Ready("Brutal Shell", singleTarget) : Ready(first, singleTarget);
@@ -261,27 +288,37 @@ internal sealed class TankAutoRotation
                     var reignChain = Ready("Reign of Beasts", singleTarget, "Noble Blood", "Lion Heart");
                     if ((reignChain.Name is "Noble Blood" or "Lion Heart") && Submit(m, reignChain)) return;
                 }
-                if (gcd && gun.AmmoComboStep == 0 && Own(ReadyToReignStatus) &&
+                Add(XaiverTankIntent.BurstStrike, "Burst Strike", singleTarget);
+                Add(XaiverTankIntent.FatedCircle, "Fated Circle", Self);
+                Add(XaiverTankIntent.DoubleDown, "Double Down", Self);
+                var fang = GetReady(m, singleTarget, "Gnashing Fang", true, []);
+                if (fang.IsValid) choices[XaiverTankIntent.GnashingFang] = fang;
+                if (gcd && gun.AmmoComboStep == 0 && burst && gauge >= 2 &&
+                    Submit(m, choices.GetValueOrDefault(XaiverTankIntent.DoubleDown))) return;
+                if (gcd && !area && gun.AmmoComboStep == 0 && gauge >= 1 && fang.IsValid &&
+                    ActionManager.GetMaxCharges(fang.Id, actor.Level) >= 2 && m->GetCurrentCharges(fang.Id) >= 2 &&
+                    Submit(m, fang)) return;
+                var reignSeconds = Remaining(ReadyToReignStatus);
+                if (gcd && gun.AmmoComboStep == 0 && reignSeconds > 0 && (burst || reignSeconds <= 8 ||
+                    !Resolve(m, "No Mercy", []).IsValid || EnabledCooldown("No Mercy") >= reignSeconds) &&
                     Submit(m, Ready("Reign of Beasts", singleTarget))) return;
                 var sonicSeconds = Remaining(ReadyToBreakStatus);
                 if (gcd && gun.AmmoComboStep == 0 && sonicSeconds > 0 &&
                     (burst || sonicSeconds <= 3) && Submit(m, Ready("Sonic Break", singleTarget))) return;
-                Add(XaiverTankIntent.BurstStrike, "Burst Strike", singleTarget);
-                Add(XaiverTankIntent.FatedCircle, "Fated Circle", Self);
-                Add(XaiverTankIntent.DoubleDown, "Double Down", Self);
-                if (GetReady(m, singleTarget, "Gnashing Fang", true, []) is { IsValid: true } fang)
-                    choices[XaiverTankIntent.GnashingFang] = fang;
-                if (gcd && actor.Level >= 76 && XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(
-                    gauge, capacity, burst, EnabledCooldown("No Mercy"), EnabledCooldown("Bloodfest")))
+                if (gcd && actor.Level >= (area ? 96 : 86) && !bloodfest &&
+                    XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(
+                        gauge, capacity, burst, EnabledCooldown("No Mercy"), EnabledCooldown("Bloodfest")))
                 {
                     var spender = area ? choices.GetValueOrDefault(XaiverTankIntent.FatedCircle) : default;
                     if (!spender.IsValid) spender = choices.GetValueOrDefault(XaiverTankIntent.BurstStrike);
                     if (Submit(m, spender)) return;
                 }
-                Add(XaiverTankIntent.NoMercy, "No Mercy", Self);
+                // Bloodfest draws from the current hostile target and produces additional temporary cartridges.
+                var refill = XaiverTankBurstPreparation.MayUseBloodfest(actor.Level, gauge, bloodfest)
+                    ? Ready("Bloodfest", singleTarget) : default;
                 if (weave && TryOffGcd(m, Ready("Continuation", singleTarget, "Jugular Rip", "Abdomen Tear",
-                    "Eye Gouge", "Hypervelocity", "Fated Brand"), burst ? default : Ready("No Mercy", Self),
-                    gauge == 0 && (burst || !Resolve(m, "No Mercy", []).IsValid) ? Ready("Bloodfest", singleTarget) : default,
+                    "Eye Gouge", "Hypervelocity", "Fated Brand"), refill,
+                    burst ? default : Ready("No Mercy", Self),
                     Ready("Danger Zone", singleTarget, "Blasting Zone"),
                     Ready("Bow Shock", Self))) return;
                 break;
@@ -303,7 +340,7 @@ internal sealed class TankAutoRotation
         if (single.IsValid) choices[XaiverTankIntent.SingleCombo] = single;
         if (group.IsValid) choices[XaiverTankIntent.AreaCombo] = group;
         var state = new XaiverTankCombatState(job, true, true, area, gcd, weave, burst, gauge, capacity,
-            mp, 3000, free, darkArts, false, false);
+            mp, DefensiveMpReserve, free, darkArts, false, false);
         var plan = XaiverTankRotation.Evaluate(state, choices.Keys.ToHashSet());
         if (gcd)
         {

@@ -161,6 +161,26 @@ internal static class XaiverMeleeLivePolicyTests
             XaiverMeleeLivePolicy.CanUseViperSerpentIre(0, 3, true, false, true))
             throw new Exception("VPR should not overwrite a free Reawaken or a coil at cap unless the user disabled the coil spender.");
 
+        if (!XaiverMeleeLivePolicy.HasMeleeSpecialRecast(39, "Cross Reaping") ||
+            !XaiverMeleeLivePolicy.HasMeleeSpecialRecast(41, "First Generation") ||
+            !XaiverMeleeLivePolicy.HasMeleeSpecialRecast(41, "Swiftskin's Den") ||
+            XaiverMeleeLivePolicy.HasMeleeSpecialRecast(41, "Vicepit") ||
+            XaiverMeleeLivePolicy.HasMeleeSpecialRecast(39, "Soul Slice") ||
+            XaiverMeleeLivePolicy.HasMeleeSpecialRecast(22, "Cross Reaping"))
+            throw new Exception("Special GCD recast tracking must not include charged starters or other jobs.");
+
+        if (!XaiverMeleeLivePolicy.HoldNinjaMudraForStrike(true, true, 3, false) ||
+            XaiverMeleeLivePolicy.HoldNinjaMudraForStrike(false, true, 3, false) ||
+            XaiverMeleeLivePolicy.HoldNinjaMudraForStrike(true, false, 3, false) ||
+            XaiverMeleeLivePolicy.HoldNinjaMudraForStrike(true, true, 0, false) ||
+            XaiverMeleeLivePolicy.HoldNinjaMudraForStrike(true, true, 3, true))
+            throw new Exception("NIN must reserve an imminent weave only for a confirmed same-target burst strike.");
+
+        if (!XaiverMeleeLivePolicy.CanUseSamuraiMeikyo(false, false) ||
+            XaiverMeleeLivePolicy.CanUseSamuraiMeikyo(false, true) ||
+            XaiverMeleeLivePolicy.CanUseSamuraiMeikyo(true, false))
+            throw new Exception("SAM should not use a Meikyo stack on its naturally available combo finisher.");
+
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)
             if (XaiverMeleeLivePolicy.ViperTributeAction(90, 4 - i) != generations[i] ||

@@ -11,6 +11,12 @@ internal static class XaiverRangedAutoPolicyTests
             XaiverRangedAutoPolicy.MayFinishDance("Technical Finish", 2) ||
             XaiverRangedAutoPolicy.MayFinishDance("Unknown", 4))
             throw new Exception("Dance finish could bypass completion or known action checks.");
+        if (!XaiverRangedAutoPolicy.TargetInDanceFinishRange(-1) ||
+            !XaiverRangedAutoPolicy.TargetInDanceFinishRange(15) ||
+            XaiverRangedAutoPolicy.TargetInDanceFinishRange(15.01f) ||
+            XaiverRangedAutoPolicy.TargetInDanceFinishRange(float.NaN) ||
+            XaiverRangedAutoPolicy.TargetInDanceFinishRange(float.NegativeInfinity))
+            throw new Exception("Dance finish needs a valid hitbox distance; being inside the hitbox still counts.");
         var all = new HashSet<XaiverBardAction> { XaiverBardAction.WanderersMinuet, XaiverBardAction.MagesBallad, XaiverBardAction.ArmysPaeon };
         if (XaiverRangedAutoPolicy.NextSong("WanderersMinuetLastPlayed", all) != XaiverBardAction.MagesBallad ||
             XaiverRangedAutoPolicy.NextSong("MagesBallad", all) != XaiverBardAction.ArmysPaeon ||

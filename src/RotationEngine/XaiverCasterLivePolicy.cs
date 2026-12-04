@@ -8,9 +8,15 @@ public static class XaiverCasterLivePolicy
     public static bool PreferBlackMana(int white, int black) =>
         white is >= 0 and <= 100 && black is >= 0 and <= 100 && black <= white;
 
-    public static bool CanBeginRedMelee(int white, int black, float targetDistance, bool area = false, bool swordplay = false) =>
-        white is >= 0 and <= 100 && black is >= 0 and <= 100 && (swordplay || white >= 50 && black >= 50) &&
-        float.IsFinite(targetDistance) && targetDistance <= (area ? 8 : swordplay ? 25 : 3);
+    public static bool CanBeginRedMelee(int white, int black, float targetDistance, bool area = false,
+        bool swordplay = false, int level = 100)
+    {
+        if (level < 1 || (area && level < 52)) return false;
+        var manaCost = level < 35 ? 20 : level < 50 ? 35 : 50;
+        return white is >= 0 and <= 100 && black is >= 0 and <= 100 &&
+            (swordplay || white >= manaCost && black >= manaCost) &&
+            float.IsFinite(targetDistance) && targetDistance <= (area ? 8 : swordplay ? 25 : 3);
+    }
 
     public static bool CanSpendSubtractivePalette(int gauge, bool spectrum, bool paletteActive, bool monochromeActive) =>
         gauge is >= 0 and <= 100 && (gauge >= 50 || spectrum) && !paletteActive && !monochromeActive;
@@ -57,15 +63,32 @@ public static class XaiverCasterLivePolicy
         return mp >= 3000;
     }
 
-    // Caller has already observed zero charges. The group total spans all charges, not one.
-    public static float? ReadNextMuseCharge(int maxCharges, float total, float elapsed)
+    // The group total spans all charges. Observed Elapsed includes credit for available charges.
+    public static float? ReadNextMuseCharge(int maxCharges, float total, float elapsed, int charges = 0)
     {
-        if (maxCharges is < 1 or > 3 || !float.IsFinite(total) || !float.IsFinite(elapsed) ||
-            total <= 0 || elapsed < 0) return null;
+        if (maxCharges is < 1 or > 3 || charges < 0 || charges >= maxCharges ||
+            !float.IsFinite(total) || !float.IsFinite(elapsed) || total <= 0 || elapsed < 0) return null;
         var perCharge = total / maxCharges;
-        if (perCharge is < 5 or > 180 || elapsed > perCharge) return null;
-        return perCharge - elapsed;
+        var remaining = (charges + 1) * perCharge - elapsed;
+        if (perCharge is < 5 or > 180 || remaining < 0 || remaining > perCharge) return null;
+        return remaining;
     }
+
+    public static bool ShouldHoldStrikingForStarry(float? secondsToStarry, int charges,
+        int maximum, float? nextCharge) =>
+        secondsToStarry is float starry && float.IsFinite(starry) && starry is > 0 and <= XaiverBurstWindow.PreparationSeconds &&
+        charges > 0 && charges < maximum && nextCharge is float next && float.IsFinite(next) && next > starry;
+
+    public static bool ShouldSpendBlackManafont(int mp, int hearts, int soul, bool area)
+    {
+        if (mp is < 0 or > 10000 || hearts is < 0 or > 3 || soul is < 0 or >= 6)
+            return false;
+        // A dry five-Soul single-target phase can refresh before losing its first Flare Star.
+        return mp < 800 || !area && soul == 5 && hearts == 0 && mp < 1600;
+    }
+
+    public static bool ShouldProtectSummonerFurtherRuin(float seconds, bool refillAvailable) =>
+        float.IsFinite(seconds) && seconds > 0 && (seconds <= 3.5f || refillAvailable);
 
     public static bool ShouldDrawMotifForMuse(int castMilliseconds, float? secondsToCharge) =>
         castMilliseconds is >= 0 and <= 10000 && secondsToCharge is { } seconds &&

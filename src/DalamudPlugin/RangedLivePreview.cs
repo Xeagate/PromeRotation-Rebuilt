@@ -92,7 +92,7 @@ internal sealed class RangedLivePreview
         Add(XaiverBardAction.SingleFiller, "Heavy Shot", "Burst Shot");
         Add(XaiverBardAction.AreaFiller, "Quick Nock", "Ladonsbite");
         Add(XaiverBardAction.SingleProc, "Straight Shot", "Refulgent Arrow");
-        Add(XaiverBardAction.AreaProc, "Shadowbite");
+        Add(XaiverBardAction.AreaProc, "Wide Volley", "Shadowbite");
         Add(XaiverBardAction.ApexArrow, "Apex Arrow");
         Add(XaiverBardAction.BlastArrow, "Blast Arrow");
         Add(XaiverBardAction.PitchPerfect, "Pitch Perfect");
@@ -176,17 +176,23 @@ internal sealed class RangedLivePreview
         {
             Gcd = "正在跳舞，依遊戲內舞步量譜操作。";
             OffGcd = "—";
-            if (!automatic || !float.IsFinite(distance) || distance > 15 || manager->ActionQueued ||
+            if (!automatic || manager->ActionQueued ||
                 !float.IsFinite(manager->AnimationLock) || manager->AnimationLock > 0)
                 return;
             var finish = FindAdjustedFinish(manager, actions);
             if (finish is { } result && XaiverRangedAutoPolicy.MayFinishDance(result.Name, gauge.CompletedSteps))
             {
-                SetActions(result, default);
+                // A verified completed dance waits for a target in finish range; it must not
+                // substitute another step after the complete sequence.
+                if (XaiverRangedAutoPolicy.TargetInDanceFinishRange(distance))
+                    SetActions(result, default);
+                else
+                    Gcd = "舞步已完成，等待目標進入終結技範圍。";
                 return;
             }
             var next = (uint)gauge.NextStep;
-            // Step gauges are authoritative only for recognised dance controls.
+            // Steps themselves are self-only and deal no damage. Keep advancing verified steps
+            // during temporary range changes, but still require the outer PvE battle/target gate.
             if (next != 0)
             {
                 foreach (var name in new[] { "Emboite", "Entrechat", "Jete", "Pirouette" })
@@ -226,7 +232,7 @@ internal sealed class RangedLivePreview
             labels.Remove(XaiverDancerAction.SaberDance, out var dawn);
             labels[XaiverDancerAction.DanceOfTheDawn] = dawn;
         }
-        if (!automatic || (float.IsFinite(distance) && distance <= 15))
+        if (!automatic || XaiverRangedAutoPolicy.TargetInDanceFinishRange(distance))
         {
             Add(XaiverDancerAction.StandardStep, NoExplicitTarget, "Standard Step");
             if (automatic) Add(XaiverDancerAction.TechnicalStep, NoExplicitTarget, "Technical Step");
@@ -259,7 +265,7 @@ internal sealed class RangedLivePreview
             // Briefly hold a new Standard dance or Flourish when Technical can actually start
             // soon. Missing/disabled/level-synced actions and unusable range must not create a hold.
             technicalApproaching = !technicalActive && Plugin.ObjectTable.LocalPlayer is { Level: >= 70 } &&
-                float.IsFinite(distance) && distance <= 15 && XaiverSkillPanel.DanceSequenceEnabled(true) &&
+                XaiverRangedAutoPolicy.TargetInDanceFinishRange(distance) && XaiverSkillPanel.DanceSequenceEnabled(true) &&
                 ActionReadyWithin(manager, actions, "Technical Step", NoExplicitTarget, 4);
             Add(XaiverDancerAction.Flourish, NoExplicitTarget, "Flourish");
         }
@@ -335,7 +341,7 @@ internal sealed class RangedLivePreview
         {
             var extraName = (job, action.RowId) switch
             {
-                (Bard, 36976) => "Resonant Arrow", (Bard, 36977) => "Radiant Encore",
+                (Bard, 36974) => "Wide Volley", (Bard, 36976) => "Resonant Arrow", (Bard, 36977) => "Radiant Encore",
                 (Dancer, 25790) => "Tillana", (Dancer, 25792) => "Starfall Dance",
                 (Dancer, 36983) => "Last Dance", (Dancer, 36984) => "Finishing Move",
                 (Dancer, 36985) => "Dance of the Dawn",

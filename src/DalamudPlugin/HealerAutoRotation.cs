@@ -43,7 +43,7 @@ internal sealed class HealerAutoRotation
             "Physick","Adloquium","Succor","Concitation","Lustrate","Indomitability","Aetherflow","Energy Drain",
             "Chain Stratagem","Baneful Impaction","Bio","Bio II","Biolysis","Lucid Dreaming"],
         [33] = ["Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic","Gravity","Gravity II","Benefic","Benefic II",
-            "Helios","Essential Dignity","Celestial Opposition","Lightspeed","Divination","Oracle",
+            "Helios","Essential Dignity","Celestial Opposition","Celestial Intersection","Lightspeed","Divination","Oracle",
             "Combust","Combust II","Combust III","Lucid Dreaming"],
         [40] = ["Dosis","Dosis II","Dosis III","Toxikon","Toxikon II","Dyskrasia","Dyskrasia II","Phlegma","Phlegma II","Phlegma III",
             "Diagnosis","Prognosis","Druochole","Ixochole","Rhizomata","Psyche","Lucid Dreaming"],
@@ -267,11 +267,11 @@ internal sealed class HealerAutoRotation
         else
             action = First(actor.CurrentMp < 7500 ? Center("Lucid Dreaming") : default, job switch
             {
-                24 => First(Center("Presence of Mind"), close ? Center("Assize") : default),
+                24 => First(Center("Presence of Mind"), distance <= 20 ? Center("Assize") : default),
                 28 => ChooseScholarDamageWeave(),
                 33 => ChooseAstrologianDamageWeave(),
-                40 when Plugin.JobGauges.Get<SGEGauge>().Addersgall == 0 => Center("Rhizomata"),
-                40 => Enemy("Psyche"),
+                40 => First(Plugin.JobGauges.Get<SGEGauge>().Addersgall == 0 ? Center("Rhizomata") : default,
+                    Enemy("Psyche")),
                 _ => default,
             });
 
@@ -330,8 +330,9 @@ internal sealed class HealerAutoRotation
                 s.StatusId == ChainStratagemStatus && Active(s.RemainingTime));
             return First(awaitingImpact ? Enemy("Baneful Impaction") : default,
                 !alreadyChained ? Enemy("Chain Stratagem") : default,
-                flow == 0 ? Center("Aetherflow") : default,
-                // Reserve one stack for healing even when Energy Drain is otherwise ready.
+                // Refill at one reserved stack rather than waiting indefinitely to spend it.
+                flow <= 1 ? Center("Aetherflow") : default,
+                // Energy Drain never spends the final stack reserved for healing.
                 flow > 1 ? Enemy("Energy Drain") : default);
         }
         Spell ChooseAstrologianDamageWeave()
@@ -378,7 +379,8 @@ internal sealed class HealerAutoRotation
 
         Spell ChooseAstrologian(ulong t, bool group)
         {
-            if (!gcd) return First(group ? Center("Celestial Opposition") : default, Ready("Essential Dignity",t), Center("Lightspeed"));
+            if (!gcd) return First(group ? Center("Celestial Opposition") : default, Ready("Essential Dignity",t),
+                Ready("Celestial Intersection",t), Center("Lightspeed"));
             return group ? First(Center("Helios"), Ready("Benefic II",t), Ready("Benefic",t))
                 : First(Ready("Benefic II",t), Ready("Benefic",t));
         }

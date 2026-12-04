@@ -11,6 +11,32 @@ internal static class XaiverTankRotationTests
             XaiverTankBurstPreparation.MaySpendInfuriate(50, 2, 2, true, false, false, true) ||
             XaiverTankBurstPreparation.MaySpendInfuriate(20, 1, 2, false, false, false, true))
             throw new Exception("Infuriate burst charge or gauge guard regressed.");
+        if (XaiverTankBurstPreparation.NormalCartridgeCapacity(29) != 0 ||
+            XaiverTankBurstPreparation.LiveCartridgeCapacity(76, 2, true) != 4 ||
+            XaiverTankBurstPreparation.LiveCartridgeCapacity(88, 3, true) != 6 ||
+            XaiverTankBurstPreparation.LiveCartridgeCapacity(100, 6, false) != 6 ||
+            XaiverTankBurstPreparation.LiveCartridgeCapacity(100, 2, false) != 3 ||
+            !XaiverTankBurstPreparation.MayUseBloodfest(100, 3, false) ||
+            !XaiverTankBurstPreparation.MayUseBloodfest(76, 2, false) ||
+            XaiverTankBurstPreparation.MayUseBloodfest(100, 4, false) ||
+            XaiverTankBurstPreparation.MayUseBloodfest(100, 1, true) ||
+            XaiverTankBurstPreparation.MayUseBloodfest(75, 1, false))
+            throw new Exception("Bloodfest must accept a full normal gauge and stay live through four to six temporary cartridges.");
+        if (XaiverTankBurstPreparation.MayStartWarriorBurst(true, false) ||
+            !XaiverTankBurstPreparation.MayStartWarriorBurst(true, true) ||
+            !XaiverTankBurstPreparation.MayStartWarriorBurst(false, false))
+            throw new Exception("WAR should only wait for a buff it can actually apply at this level/configuration.");
+        if (!XaiverTankBurstPreparation.MayUseGoringBlade(false, 10, true, 2.5f) ||
+            !XaiverTankBurstPreparation.MayUseGoringBlade(false, 2, false, 2.5f) ||
+            XaiverTankBurstPreparation.MayUseGoringBlade(false, 10, false, 2.5f) ||
+            XaiverTankBurstPreparation.MayUseGoringBlade(false, 0, true, 2.5f) ||
+            XaiverTankBurstPreparation.MayUseGoringBlade(true, 2, true, 2.5f))
+            throw new Exception("Goring Blade needs a real proc and should not consume the group-mode GCD.");
+        if (!XaiverTankBurstPreparation.ShouldApplyDarkside(false, 6000, false, 3000) ||
+            !XaiverTankBurstPreparation.ShouldApplyDarkside(false, 0, true, 3000) ||
+            XaiverTankBurstPreparation.ShouldApplyDarkside(true, 10000, false, 3000) ||
+            XaiverTankBurstPreparation.ShouldApplyDarkside(false, 5999, false, 3000))
+            throw new Exception("Initial Darkside must preserve the MP reserve and accept free Dark Arts.");
         if (!XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, false, 3, 5) ||
             XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, false, 3, float.PositiveInfinity) ||
             XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, false, 3, 6) ||
@@ -38,6 +64,7 @@ internal static class XaiverTankRotationTests
 
         var gunbreaker = state with { Job = XaiverTankJob.Gunbreaker, Gauge = 2, GaugeCapacity = 3 };
         AssertPlan(gunbreaker, XaiverTankIntent.DoubleDown, XaiverTankIntent.Continuation);
+        AssertPlan(gunbreaker with { Gauge = 6, GaugeCapacity = 6 }, XaiverTankIntent.DoubleDown, XaiverTankIntent.Continuation);
         AssertPlan(gunbreaker with { Gauge = 1 }, XaiverTankIntent.GnashingFang, XaiverTankIntent.Continuation);
         AssertPlan(gunbreaker with { Gauge = 0, GcdReady = false, CanWeave = false }, XaiverTankIntent.None, XaiverTankIntent.None);
         ready.Remove(XaiverTankIntent.Continuation);

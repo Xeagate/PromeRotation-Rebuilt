@@ -18,7 +18,8 @@ class LiveTargetModeWiring(unittest.TestCase):
     def test_last_overheat_gcd_does_not_get_extra_weave_after_buff_falls_off(self):
         d = Path(__file__).parents[2] / "src/DalamudPlugin"
         machinist = (d / "MachinistAutoRotation.cs").read_text()
-        self.assertIn("gauge.IsOverheated || shortAcceptedCycle || XaiverWeaveBudget.IsShortCycle(cycle)", machinist)
-        self.assertIn("shortAcceptedCycle = gauge.IsOverheated && level >= 35", machinist)
+        self.assertIn("shortAcceptedCycle || XaiverWeaveBudget.IsShortCycle(cycle)", machinist)
+        self.assertLess(machinist.index('TryUse(manager, "Heat Blast", "Blazing Shot", targetId)'),
+                        machinist.index("shortAcceptedCycle = true;"))
         self.assertIn("XaiverWeaveBudget.CanFitTwo(remaining)", machinist)
         self.assertIn("weavesUsed++;", machinist)

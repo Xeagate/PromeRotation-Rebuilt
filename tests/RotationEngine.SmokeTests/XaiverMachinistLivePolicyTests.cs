@@ -159,6 +159,20 @@ internal static class XaiverMachinistLivePolicyTests
             !XaiverMachinistLivePolicy.MayUseFullMetalInWindow(invalid, 21, 0, true))
             throw new Exception("MCH Heat banking and Full Metal/Wildfire confirmation regressed.");
 
+        if (!XaiverMachinistLivePolicy.WaitForOpenerExcavator(XaiverMachinistOpener.Excavator, true, true, 200) ||
+            XaiverMachinistLivePolicy.WaitForOpenerExcavator(XaiverMachinistOpener.Excavator, true, true, 281) ||
+            XaiverMachinistLivePolicy.WaitForOpenerExcavator(XaiverMachinistOpener.Excavator, false, true, 0) ||
+            XaiverMachinistLivePolicy.WaitForOpenerExcavator(XaiverMachinistOpener.ChainSaw, true, true, 0) ||
+            !XaiverMachinistLivePolicy.IsOpeningQueen(60, true, 350) ||
+            XaiverMachinistLivePolicy.IsOpeningQueen(60, true, -1) ||
+            XaiverMachinistLivePolicy.IsOpeningQueen(60, false, 350) ||
+            XaiverMachinistLivePolicy.IsOpeningQueen(70, true, 350) ||
+            !XaiverMachinistLivePolicy.WaitForWildfireBeforeFullMetal(21, 0, 410) ||
+            XaiverMachinistLivePolicy.WaitForWildfireBeforeFullMetal(21, 8, 410) ||
+            XaiverMachinistLivePolicy.WaitForWildfireBeforeFullMetal(21, 0, 651) ||
+            !XaiverMachinistLivePolicy.ObservedNewWeaponCycle(1.7f, .62f) ||
+            XaiverMachinistLivePolicy.ObservedNewWeaponCycle(.4f, .71f))
+            throw new Exception("Native confirmation delays must not drop Exc, opener Queen, Full Metal ordering, or reset a current GCD.");
         var opener = XaiverMachinistLivePolicy.BeginOpener(100, false, 0, 0, 0);
         if (opener != XaiverMachinistOpener.AirAnchor ||
             XaiverMachinistLivePolicy.BeginOpener(100, false, 0, 0, 20, 39) != XaiverMachinistOpener.Drill ||

@@ -51,6 +51,8 @@ internal sealed class MeleeAutoRotation
     private int weavesUsed;
     private float lastRemaining;
     private string? lastWeaponskill;
+    private uint lastWeaponskillId;
+    private long lastWeaponskillAt;
     private XaiverMudraProgress mudra;
     private XaiverMudraRoute mudraRoute;
     private long mudraStart;
@@ -102,6 +104,8 @@ internal sealed class MeleeAutoRotation
         weavesUsed = 0;
         lastRemaining = 0;
         lastWeaponskill = null;
+        lastWeaponskillId = 0;
+        lastWeaponskillAt = 0;
         mudra = XaiverMudraProgress.Inactive;
         mudraTarget = 0;
         ClearSuitonBurst();
@@ -239,6 +243,20 @@ internal sealed class MeleeAutoRotation
         bool gcd = !m->IsRecastTimerActive(ActionType.Action, referenceId);
         var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, referenceId) - m->GetRecastTimeElapsed(ActionType.Action, referenceId);
         if (!float.IsFinite(remaining)) return;
+        if (lastWeaponskillId != 0 && now - lastWeaponskillAt <= 4000 &&
+            XaiverMeleeLivePolicy.HasMeleeSpecialRecast(job, lastWeaponskill) &&
+            m->IsRecastTimerActive(ActionType.Action, lastWeaponskillId))
+        {
+            var time = m->GetRecastTime(ActionType.Action, lastWeaponskillId);
+            var extra = time - m->GetRecastTimeElapsed(ActionType.Action, lastWeaponskillId);
+            if (float.IsFinite(time) && float.IsFinite(extra) && time is > 0 and <= 4 && extra > 0)
+            {
+                // Preserve both native gates. In particular a ready base combo row
+                // isn't a free weaponskill during a special Reaping/Generation recast.
+                gcd = false;
+                remaining = Math.Max(remaining, extra);
+            }
+        }
         if (gcd || remaining > lastRemaining + 0.15f) weavesUsed = 0;
         lastRemaining = remaining;
         // These transformation GCDs can run shorter than the ordinary melee clock.
@@ -273,8 +291,9 @@ internal sealed class MeleeAutoRotation
                         if (monk.Nadi.HasFlag(Nadi.Lunar) && !monk.Nadi.HasFlag(Nadi.Solar))
                             action = First(!HasBeast(BeastChakra.OpoOpo) ? Opo() : default,
                                 !HasBeast(BeastChakra.Raptor) ? Raptor() : default,
-                                !HasBeast(BeastChakra.Coeurl) ? Coeurl() : default);
-                        else action = Opo();
+                                !HasBeast(BeastChakra.Coeurl) ? Coeurl() : default,
+                                Opo(), Raptor(), Coeurl());
+                        else action = First(Opo(), Raptor(), Coeurl());
                         if (!action.IsValid) return;
                     }
                     if (!action.IsValid)
@@ -306,19 +325,21 @@ internal sealed class MeleeAutoRotation
                 var dragoon = Plugin.JobGauges.Get<DRGGauge>();
                 if (gcd)
                 {
-                    if (area && Known("Doom Spike"))
-                        action = Prev("Sonic Thrust") && Known("Coerthan Torment") ? Target("Coerthan Torment") :
-                            Prev("Doom Spike","Draconian Fury") && Known("Sonic Thrust") ? Target("Sonic Thrust") :
-                            Target("Doom Spike","Draconian Fury");
-                    else if (Prev("Fang and Claw","Wheeling Thrust") && Known("Drakesbane")) action = Target("Drakesbane");
-                    else if (Prev("Full Thrust","Heavens' Thrust") && Known("Fang and Claw")) action = Target("Fang and Claw");
-                    else if (Prev("Chaos Thrust","Chaotic Spring") && Known("Wheeling Thrust")) action = Target("Wheeling Thrust");
-                    else if (Prev("Disembowel","Spiral Blow")) action = Target("Chaos Thrust","Chaotic Spring");
-                    else if (Prev("Vorpal Thrust","Lance Barrage") && Known("Full Thrust")) action = Target("Full Thrust","Heavens' Thrust");
-                    else if (Prev("True Thrust","Raiden Thrust") && Known("Vorpal Thrust"))
-                        action = Remaining(2720) <= 12 && Known("Disembowel") ? Target("Disembowel","Spiral Blow") :
-                              Target("Vorpal Thrust","Lance Barrage");
-                    else action = Target(firstName,"Raiden Thrust");
+                    if (area)
+                        action = First(Prev("Sonic Thrust") ? Target("Coerthan Torment") : default,
+                            Prev("Doom Spike","Draconian Fury") ? Target("Sonic Thrust") : default,
+                            Target("Doom Spike","Draconian Fury"));
+                    if (!action.IsValid)
+                    {
+                        action = First(Prev("Fang and Claw","Wheeling Thrust") ? Target("Drakesbane") : default,
+                            Prev("Full Thrust","Heavens' Thrust") ? Target("Fang and Claw") : default,
+                            Prev("Chaos Thrust","Chaotic Spring") ? Target("Wheeling Thrust") : default,
+                            Prev("Disembowel","Spiral Blow") ? Target("Chaos Thrust","Chaotic Spring") : default,
+                            Prev("Vorpal Thrust","Lance Barrage") ? Target("Full Thrust","Heavens' Thrust") : default,
+                            Prev("True Thrust","Raiden Thrust") && Remaining(2720) <= 12 ? Target("Disembowel","Spiral Blow") : default,
+                            Prev("True Thrust","Raiden Thrust") ? Target("Vorpal Thrust","Lance Barrage") : default,
+                            Target(firstName,"Raiden Thrust"));
+                    }
                 }
                 else
                 {
@@ -386,7 +407,9 @@ internal sealed class MeleeAutoRotation
                     var starter = XaiverMeleeLivePolicy.MudraStarter(route);
                     var input = MudraInput(starter);
                     var jutsu = Resolve(m, "Ninjutsu", []);
-                    if (!action.IsValid && (!kassatsuActive || powered || actor.Level < 76) &&
+                    bool holdMudraForStrike = XaiverMeleeLivePolicy.HoldNinjaMudraForStrike(
+                        trick.IsValid, suitonBurstTarget == enemy, shadowWalker, trickRecastActive);
+                    if (!action.IsValid && !holdMudraForStrike && (!kassatsuActive || powered || actor.Level < 76) &&
                         CanBeginRoute(route) && jutsu.IsValid && input.IsValid &&
                         (powered || (rows.TryGetValue(starter, out var root) && m->GetCurrentCharges(root) != 0)) &&
                         m->GetActionStatus(ActionType.Action, input.Id, Self, false) == 0 && Submit(m, input, 480))
@@ -463,12 +486,19 @@ internal sealed class MeleeAutoRotation
                         else action = Target(firstName,"Gyofu");
                     }
                 }
-                else action = First(sam.Kenki >= 50 ? Target("Zanshin") : default, Target("Shoha"),
-                    sam.Kenki <= 50 ? Around("Ikishoten") : default,
-                    Remaining(1233) == 0 ? Around("Meikyo Shisui") : default,
-                    XaiverMeleeLivePolicy.CanSpendSamuraiFillerKenki(sam.Kenki, Enabled("Zanshin") && Remaining(3855) > 0)
-                    ? First(!area ? Target("Hissatsu: Senei") : default, Target("Hissatsu: Guren"),
-                        area ? Around("Hissatsu: Kyuten") : Target("Hissatsu: Shinten")) : default);
+                else
+                {
+                    bool comboFinisherNext = area && Known("Fuga")
+                        ? Prev("Fuga","Fuko") && (Enabled("Mangetsu") || Enabled("Oka"))
+                        : Prev("Jinpu") && Enabled("Gekko") || Prev("Shifu") && Enabled("Kasha");
+                    action = First(sam.Kenki >= 50 ? Target("Zanshin") : default, Target("Shoha"),
+                        sam.Kenki <= 50 ? Around("Ikishoten") : default,
+                        XaiverMeleeLivePolicy.CanUseSamuraiMeikyo(Remaining(1233) > 0, comboFinisherNext)
+                            ? Around("Meikyo Shisui") : default,
+                        XaiverMeleeLivePolicy.CanSpendSamuraiFillerKenki(sam.Kenki, Enabled("Zanshin") && Remaining(3855) > 0)
+                        ? First(!area ? Target("Hissatsu: Senei") : default, Target("Hissatsu: Guren"),
+                            area ? Around("Hissatsu: Kyuten") : Target("Hissatsu: Shinten")) : default);
+                }
                 break;
 
             case 39: // Reaper: own Death's Design and observed Soul/Shroud states.
@@ -654,7 +684,12 @@ internal sealed class MeleeAutoRotation
         {
             if (weave) weavesUsed++;
             else if (gcd) weavesUsed = 0;
-            if (gcd) lastWeaponskill = action.Name;
+            if (gcd)
+            {
+                lastWeaponskill = action.Name;
+                lastWeaponskillId = action.Id;
+                lastWeaponskillAt = now;
+            }
             if (job == 30 && action.Name is ("Trick Attack" or "Kunai's Bane")) ClearSuitonBurst();
         }
     }

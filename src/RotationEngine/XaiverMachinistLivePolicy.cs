@@ -161,6 +161,23 @@ public static class XaiverMachinistLivePolicy
             _ => XaiverMachinistOpener.Done
         };
 
+    public static bool WaitForOpenerExcavator(XaiverMachinistOpener step, bool toolEnabled,
+        bool pendingChainSawOrObservedProc, long waitedMilliseconds) =>
+        step == XaiverMachinistOpener.Excavator && toolEnabled && pendingChainSawOrObservedProc &&
+        waitedMilliseconds is >= 0 and <= 280;
+
+    public static bool IsOpeningQueen(int battery, bool opening, long sinceOpenerExcavator) =>
+        opening && battery == 60 && sinceOpenerExcavator is >= 0 and <= 6_000;
+
+    public static bool WaitForWildfireBeforeFullMetal(float remainingFullMetal, float observedWildfire,
+        long sinceWildfireSubmit) =>
+        float.IsFinite(remainingFullMetal) && remainingFullMetal > 3 &&
+        observedWildfire == 0 && sinceWildfireSubmit is >= 0 and <= 650;
+
+    public static bool ObservedNewWeaponCycle(float previousElapsed, float elapsed) =>
+        float.IsFinite(previousElapsed) && float.IsFinite(elapsed) &&
+        elapsed >= 0 && previousElapsed - elapsed > .25f;
+
     public static bool CanSpendOffWindowToPreventOverflow(XaiverBurstForecast burst, int battery,
         int knownNextBatteryGain, int conservativeRebuild) =>
         burst.Phase == XaiverBurstPhase.Building && burst.SecondsToWindow is >= 60 &&
@@ -172,8 +189,7 @@ public static class XaiverMachinistLivePolicy
     {
         if (battery is < 50 or > 100) return false;
         var observedBuff = float.IsFinite(observedPartyBuffSeconds) && observedPartyBuffSeconds >= 7;
-        if (openingPhase && openingAfterExcavator && battery >= 60 &&
-            (observedBuff || burst.Phase is XaiverBurstPhase.Ready or XaiverBurstPhase.Active))
+        if (openingPhase && openingAfterExcavator && battery == 60)
             return true;
         // Lower-charge casts may prevent overflow only outside the protected 120s burst,
         // with a bounded estimate that there is enough time to rebuild all 100 Battery.

@@ -8,6 +8,30 @@ public static class XaiverTankBurstPreparation
            !nascentChaos && (charges == maxCharges && !innerRelease ||
                             berserk || innerRelease && surgingTempest);
 
+    // Bloodfest raises the cap for 30 seconds and adds one full BASE gauge without overwriting it.
+    public static int NormalCartridgeCapacity(int level) => level >= 88 ? 3 : level >= 30 ? 2 : 0;
+
+    public static int LiveCartridgeCapacity(int level, int observedAmmo, bool bloodfestActive)
+    {
+        var normal = NormalCartridgeCapacity(level);
+        // The gauge may update a frame before the Bloodfest status list.
+        return level >= 76 && (bloodfestActive || observedAmmo > normal) ? normal * 2 : normal;
+    }
+
+    public static bool MayUseBloodfest(int level, int observedAmmo, bool bloodfestActive) =>
+        level >= 76 && !bloodfestActive && observedAmmo >= 0 && observedAmmo <= NormalCartridgeCapacity(level);
+
+    public static bool MayStartWarriorBurst(bool canEstablishTempest, bool hasTempest) =>
+        !canEstablishTempest || hasTempest;
+
+    public static bool MayUseGoringBlade(bool area, float readySeconds, bool fightOrFlight, float gcdSeconds) =>
+        !area && float.IsFinite(readySeconds) && readySeconds > 0 && (fightOrFlight ||
+            float.IsFinite(gcdSeconds) && gcdSeconds > 0 && readySeconds <= gcdSeconds + .35f);
+
+    public static bool ShouldApplyDarkside(bool hasDarkside, int mp, bool darkArts, int defensiveReserve) =>
+        !hasDarkside && (darkArts || (defensiveReserve is >= 0 and <= 7000 && mp >= defensiveReserve + 3000));
+
+    // This is for banking Hypervelocity/Fated Brand under No Mercy, NOT for making room for Bloodfest itself.
     public static bool ShouldCreateCartridgeSpace(int gauge, int capacity,
         bool noMercyActive, float noMercyCooldown, float bloodfestCooldown)
         => capacity is 2 or 3 && gauge >= capacity - 1 && gauge <= capacity &&

@@ -41,6 +41,23 @@ public static class XaiverMeleeLivePolicy
             freeSeconds is > 0 and <= ExpiringFreeSpenderSeconds || !BuffComingSoon(arcaneCircleCooldown);
     }
 
+    // These weaponskills have their own short/long recast gate in addition to the
+    // ordinary combo reference. Exclude charged initiators such as Vicewinder.
+    public static bool HasMeleeSpecialRecast(uint job, string? weaponskill) => job switch
+    {
+        39 => weaponskill is "Void Reaping" or "Cross Reaping" or "Grim Reaping",
+        41 => weaponskill is "Reawaken" or "First Generation" or "Second Generation" or "Third Generation" or
+            "Fourth Generation" or "Ouroboros" or "Hunter's Coil" or "Swiftskin's Coil" or "Hunter's Den" or "Swiftskin's Den",
+        _ => false,
+    };
+
+    public static bool HoldNinjaMudraForStrike(bool strikeEnabled, bool sameTarget,
+        float shadowWalkerSeconds, bool strikeOnCooldown) =>
+        !strikeOnCooldown && CanFinishSuitonBurst(strikeEnabled, sameTarget, shadowWalkerSeconds > 0);
+
+    public static bool CanUseSamuraiMeikyo(bool alreadyActive, bool nativeComboFinisherNext) =>
+        !alreadyActive && !nativeComboFinisherNext;
+
     public static bool CanUseDragoonLanceCharge(float? litanyCooldown) =>
         litanyCooldown is not (> 0 and <= 6f);
 

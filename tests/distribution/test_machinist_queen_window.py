@@ -6,7 +6,7 @@ class MachinistQueenWindow(unittest.TestCase):
     def test_adapter_uses_live_gauges_and_separate_opener_and_repeating_lanes(self):
         text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
         self.assertIn("ShouldDeployQueen(window, gauge.Battery,", text)
-        self.assertIn("now - openerExcavatorAt <= 6_000", text)
+        self.assertIn("XaiverMachinistLivePolicy.IsOpeningQueen(gauge.Battery, opening", text)
         self.assertIn('ResolveAction(manager, "Rook Autoturret", "Automaton Queen", expected)', text)
         self.assertIn("GetActionStatus(ActionType.Action, row, NoExplicitTarget)", text)
         self.assertIn("ShouldReserveHypercharge(wildfire, gauge.Heat, freeHeatSeconds, nextHeat)", text)
@@ -23,3 +23,14 @@ class MachinistQueenWindow(unittest.TestCase):
         self.assertLess(charge, used)
         self.assertIn("!postponedBatteryTool", text)
         self.assertIn("先用不加電的技能", text)
+
+    def test_opener_keeps_native_confirmation_in_the_live_path(self):
+        text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
+        slots = text.index("var legalWeave = XaiverWeaveBudget.CanWeave")
+        self.assertLess(text.index("openQueen ||", slots), text.index("TryWeave(", slots))
+        gcd = text.index("if (TryOpeningTool(manager, level, now))")
+        self.assertLess(text.index("if (fullMetalPending && !reassembled)", gcd),
+                        text.index("CanUseFullMetal(level, fullMetalNow", gcd))
+        self.assertIn("WaitForOpenerExcavator(openerStep", text)
+        self.assertIn("ReadWeaponToolRecast(manager, ChainSawRow)", text)
+        self.assertNotIn("shortCycle = gauge.IsOverheated ||", text)

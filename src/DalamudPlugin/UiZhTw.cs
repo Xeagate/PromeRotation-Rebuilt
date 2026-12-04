@@ -53,7 +53,7 @@ internal static class UiZhTw
         ["Auto Crossbow"] = "自動弩", ["Bioblaster"] = "生化槍",
         ["Heavy Shot"] = "強力射擊", ["Burst Shot"] = "爆發射擊", ["Quick Nock"] = "連珠箭",
         ["Ladonsbite"] = "龍牙箭", ["Straight Shot"] = "直線射擊", ["Refulgent Arrow"] = "輝煌箭",
-        ["Shadowbite"] = "影噬箭", ["Apex Arrow"] = "絕峰箭", ["Blast Arrow"] = "爆破箭",
+        ["Wide Volley"] = "廣域群射", ["Shadowbite"] = "影噬箭", ["Apex Arrow"] = "絕峰箭", ["Blast Arrow"] = "爆破箭",
         ["Pitch Perfect"] = "完美音調", ["Bloodletter"] = "失血箭", ["Heartbreak Shot"] = "碎心箭",
         ["Rain of Death"] = "死亡箭雨", ["Wanderer"] = "放浪神的小步舞曲",
         ["Mage"] = "賢者的敘事謠", ["Army"] = "軍神的讚美歌",

@@ -9,6 +9,9 @@ public static class XaiverRangedAutoPolicy
         _ => false,
     };
 
+    public static bool TargetInDanceFinishRange(float distanceToHitbox) =>
+        float.IsFinite(distanceToHitbox) && distanceToHitbox <= 15;
+
     // Early changes require the expected next song, not an opportunistic replacement. Preserve
     // the current song when a cooldown, skill setting, or level sync rules out that transition.
     public static XaiverBardAction SongTransition(string currentSong, string lastSong, double remaining,
