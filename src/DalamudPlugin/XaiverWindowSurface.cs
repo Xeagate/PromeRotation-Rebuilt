@@ -63,5 +63,22 @@ internal static class XaiverWindowSurface
         material.TintAmount = MathF.Max(material.TintAmount, native ? 0.60f : 0.72f);
         material = material.Scaled(host.Scale);
         host.Glass.DrawWindowBackground(in material, ImGui.GetStyle().WindowRounding);
+        if (AppearanceCatalog.FamilyOf(look.Name) == AppearanceCatalog.Amethyst)
+            DrawAmethystFrame(host);
+    }
+
+    private static void DrawAmethystFrame(GlassworkHost host)
+    {
+        var scale = host.Scale;
+        var start = ImGui.GetWindowPos();
+        var size = ImGui.GetWindowSize();
+        var end = start + size;
+        var radius = MathF.Max(0, ImGui.GetStyle().WindowRounding);
+        var border = host.Look.Separator;
+        var draw = ImGui.GetWindowDrawList();
+        draw.AddRect(start + new Vector2(2 * scale), end - new Vector2(2 * scale),
+            border.WithAlpha(.82f).ToAbgr(), radius, ImDrawFlags.RoundCornersAll, MathF.Max(1, scale));
+        draw.AddRect(start + new Vector2(5 * scale), end - new Vector2(5 * scale),
+            border.WithAlpha(.27f).ToAbgr(), MathF.Max(0, radius - 3 * scale), ImDrawFlags.RoundCornersAll, MathF.Max(1, scale));
     }
 }

@@ -3,8 +3,8 @@ using PromeRotation.Rebuilt.Engine;
 using Xaiver.Dalamud;
 
 var appearances = AppearanceCatalog.Looks;
-if (appearances.Count != 28 || appearances.Select(look => look.Name).Distinct(StringComparer.Ordinal).Count() != appearances.Count)
-    throw new InvalidOperationException("The Appearance dropdown must offer 28 distinct, named presets.");
+if (appearances.Count != 30 || appearances.Select(look => look.Name).Distinct(StringComparer.Ordinal).Count() != appearances.Count)
+    throw new InvalidOperationException("The Appearance dropdown must retain 30 distinct, named variants.");
 if (AppearanceCatalog.Resolve(null) != appearances[0] ||
     AppearanceCatalog.Resolve("missing") != appearances[0] ||
     AppearanceCatalog.Resolve("Neutral") != appearances[0])
@@ -18,9 +18,33 @@ foreach (var appearance in appearances)
 Console.WriteLine($"PASS: {appearances.Count} distinct Appearance presets, default migration, and selection persistence by name.");
 
 var presetLabels = appearances.Select(x => UiZhTw.LookName(x.Name)).ToArray();
-if (presetLabels.Distinct(StringComparer.Ordinal).Count() != 28 ||
+if (presetLabels.Distinct(StringComparer.Ordinal).Count() != 30 ||
     appearances.Zip(presetLabels).Any(pair => pair.First.Name == pair.Second))
     throw new InvalidOperationException($"A theme lost its Traditional Chinese label: {string.Join(", ", appearances.Zip(presetLabels).Where(p => p.First.Name == p.Second).Select(p => p.First.Name))}.");
+var groupedFamilies = AppearanceCatalog.Groups.SelectMany(g => g.Presets).ToArray();
+var persistedFamilies = appearances.Select(x => AppearanceCatalog.FamilyOf(x.Name)).Distinct(StringComparer.OrdinalIgnoreCase);
+if (!groupedFamilies.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(persistedFamilies) ||
+    groupedFamilies.Distinct(StringComparer.OrdinalIgnoreCase).Count() != groupedFamilies.Length ||
+    AppearanceCatalog.Groups.Count >= groupedFamilies.Length ||
+    AppearanceCatalog.GroupFor("Classic Light").Label != "簡約" ||
+    AppearanceCatalog.GroupFor("Clear Pink").Label != "透明色系" ||
+    AppearanceCatalog.GroupFor("Clear Blue").Label != "透明色系" ||
+    AppearanceCatalog.GroupFor("Nord Light").Label != "柔霧" ||
+    AppearanceCatalog.SelectFamily("Clear Green", "Clear Pink Light", AppearanceCatalog.Original) != "Clear Green Light")
+    throw new InvalidOperationException("Theme groups must retain legacy keys and combine visibly similar variants.");
+
+var amethyst = AppearanceCatalog.ResolveDisplay(AppearanceCatalog.Amethyst, AppearanceCatalog.Night, 0);
+var lightAmethyst = AppearanceCatalog.ResolveDisplay(AppearanceCatalog.Amethyst, AppearanceCatalog.Day, 0);
+var glassAmethyst = AppearanceCatalog.ResolveNative(AppearanceCatalog.Amethyst, AppearanceCatalog.Night, 0);
+if (amethyst.IsLight || !lightAmethyst.IsLight ||
+    AppearanceCatalog.GroupFor(lightAmethyst.Name).Label != "黑金紫晶" ||
+    glassAmethyst.Name != amethyst.Name ||
+    glassAmethyst.Background != amethyst.Background || glassAmethyst.Separator != amethyst.Separator ||
+    Glasswork.Color.ContrastRatio(amethyst.Label, amethyst.Background) < 4.5f ||
+    Glasswork.Color.ContrastRatio(lightAmethyst.Label, lightAmethyst.Background) < 4.5f)
+    throw new InvalidOperationException("Black/gold/amethyst must remain a named adaptive palette in both rendering modes.");
+Console.WriteLine("PASS: grouped appearances, legacy names, Amethyst Gold look and its glass/day/night variants.");
+
 var terms = XaiverRoleLab.Jobs.Select(x => x.Code)
     .Concat(Enum.GetNames<XaiverMachinistIntent>())
     .Concat(Enum.GetNames<XaiverDecisionLane>())

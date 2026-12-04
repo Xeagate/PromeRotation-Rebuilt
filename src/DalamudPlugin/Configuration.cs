@@ -54,6 +54,7 @@ public sealed class Configuration : IPluginConfiguration
 
     public XaiverTargetPriority AutomaticTargetPriority { get; set; } = XaiverTargetPriority.HighestHp;
 
+    public bool FloatingFollowTheme { get; set; }
     public bool FloatingControlVisible { get; set; }
     public bool FloatingControlCollapsed { get; set; }
     public bool FloatingControlLocked { get; set; }

@@ -87,7 +87,13 @@ internal sealed class SettingsWindow : Window
         ImGui.TextUnformatted("戰鬥懸浮窗");
         var floating = configuration.FloatingControlVisible;
         if (ImGui.Checkbox("顯示懸浮窗", ref floating)) SetFloating?.Invoke(floating);
-        ImGui.TextWrapped("拖曳懸浮窗標題可移動；拖曳右下角可縮放。縮小後再展開會恢復原本尺寸。");
+        var followTheme = configuration.FloatingFollowTheme;
+        if (ImGui.Checkbox("懸浮窗跟隨介面主題", ref followTheme))
+        {
+            configuration.FloatingFollowTheme = followTheme;
+            configuration.Save();
+        }
+        ImGui.TextWrapped("取消跟隨會保留原本的黑金紫晶。拖曳標題可移動；拖曳右下角可縮放。");
         ImGui.Separator();
         ImGui.TextUnformatted("介面主題");
         if (native)
@@ -120,27 +126,8 @@ internal sealed class SettingsWindow : Window
         }
         ImGui.Spacing();
 
-        var shown = SelectedLook.Name;
-        if (ImGui.BeginCombo("Glasswork 外觀", UiZhTw.LookName(shown)))
-        {
-            try
-            {
-                foreach (var look in AppearanceCatalog.Looks)
-                {
-                    if (configuration.AppearanceVariant == AppearanceCatalog.Day && !look.IsLight ||
-                        configuration.AppearanceVariant == AppearanceCatalog.Night && look.IsLight)
-                        continue;
-                    var selected = look.Name == shown;
-                    if (ImGui.Selectable(UiZhTw.LookName(look.Name), selected) && !selected)
-                    {
-                        configuration.Appearance = look.Name;
-                        ApplyTheme();
-                    }
-                    if (selected) ImGui.SetItemDefaultFocus();
-                }
-            }
-            finally { ImGui.EndCombo(); }
-        }
+        DrawThemeSelector();
+
         var useGlass = configuration.UseGlassBackground;
         if (!native && ImGui.Checkbox("使用半透明背景", ref useGlass))
         {
@@ -164,6 +151,46 @@ internal sealed class SettingsWindow : Window
             configuration.Save();
         }
 
+    }
+
+    private void DrawThemeSelector()
+    {
+        var group = AppearanceCatalog.GroupFor(configuration.Appearance);
+        if (ImGui.BeginCombo("主題群組", group.Label))
+        {
+            try
+            {
+                foreach (var option in AppearanceCatalog.Groups)
+                    if (ImGui.Selectable(option.Label, option == group) && option != group)
+                    {
+                        configuration.Appearance = AppearanceCatalog.SelectFamily(option.Presets[0], configuration.Appearance,
+                            configuration.AppearanceVariant);
+                        ApplyTheme();
+                        group = option;
+                    }
+            }
+            finally { ImGui.EndCombo(); }
+        }
+
+        if (group.Presets.Count > 1)
+        {
+            var selected = AppearanceCatalog.FamilyOf(SelectedLook.Name);
+            if (ImGui.BeginCombo("組內樣式", UiZhTw.LookFamilyName(selected)))
+            {
+                try
+                {
+                    foreach (var preset in group.Presets)
+                        if (ImGui.Selectable(UiZhTw.LookFamilyName(preset), preset == selected) && preset != selected)
+                        {
+                            configuration.Appearance = AppearanceCatalog.SelectFamily(preset, configuration.Appearance,
+                                configuration.AppearanceVariant);
+                            ApplyTheme();
+                        }
+                }
+                finally { ImGui.EndCombo(); }
+            }
+        }
+        ImGui.TextDisabled($"目前外觀：{UiZhTw.LookName(SelectedLook.Name)}");
     }
 
     private void DrawMode(string title, int mode)

@@ -5,8 +5,25 @@ using Glasswork;
 
 namespace Xaiver.Dalamud;
 
+internal sealed record AppearanceGroup(string Label, IReadOnlyList<string> Presets);
+
 internal static class AppearanceCatalog
 {
+    internal const string Amethyst = "Amethyst Gold";
+
+    internal static IReadOnlyList<AppearanceGroup> Groups { get; } = Array.AsReadOnly<AppearanceGroup>(
+    [
+        new("簡約", ["Neutral", "Classic", "Minimal"]),
+        new("流光", ["Liquid"]),
+        new("黑金紫晶", [Amethyst]),
+        new("艾奧澤亞", ["Eorzea"]),
+        new("極光", ["Aurora"]),
+        new("高對比", ["High contrast"]),
+        new("復古", ["Retro"]),
+        new("柔霧", ["Catppuccin", "Nord"]),
+        new("透明色系", ["Clear Blue", "Clear Grey", "Clear Green", "Clear Pink"]),
+    ]);
+
     internal static IReadOnlyList<Look> Looks { get; } = Array.AsReadOnly<Look>(
     [
         Look.NeutralDark(), Look.NeutralLight(),
@@ -23,11 +40,43 @@ internal static class AppearanceCatalog
         Look.ClearGrey(), Look.ClearGreyLight(),
         Look.ClearGreen(), Look.ClearGreenLight(),
         Look.ClearPink(), Look.ClearPinkLight(),
+        MakeAmethyst(false), MakeAmethyst(true),
     ]);
 
     internal const int Original = 0;
     internal const int Day = 1;
     internal const int Night = 2;
+
+    internal static string FamilyOf(string name) =>
+        name.EndsWith(" Light", StringComparison.OrdinalIgnoreCase) ? name[..^6] : name;
+
+    internal static AppearanceGroup GroupFor(string? saved)
+    {
+        var family = FamilyOf(Resolve(saved).Name);
+        return Groups.FirstOrDefault(group => group.Presets.Contains(family, StringComparer.OrdinalIgnoreCase)) ?? Groups[0];
+    }
+
+    internal static string SelectFamily(string family, string? previous, int variant)
+    {
+        var light = variant == Day || (variant is not Night && Resolve(previous).IsLight);
+        return Resolve(family + (light ? " Light" : "")).Name;
+    }
+
+    private static Look MakeAmethyst(bool light)
+    {
+        var palette = light ? Look.LiquidLight() : Look.Liquid();
+        palette.Name = light ? Amethyst + " Light" : Amethyst;
+        palette.Background = Color.FromHex(light ? 0xF5EAE1u : 0x1B121Fu);
+        palette.SecondaryBackground = Color.FromHex(light ? 0xFEF6EFu : 0x27192Cu);
+        palette.TertiaryBackground = Color.FromHex(light ? 0xEADBE8u : 0x392440u);
+        palette.Label = Color.FromHex(light ? 0x35213Au : 0xFBEDDCu);
+        palette.SecondaryLabel = Color.FromHex(light ? 0x6A4A66u : 0xDFC1D9u);
+        palette.TertiaryLabel = Color.FromHex(light ? 0x85677Au : 0xB493ACu);
+        palette.Fill = Color.FromHex(light ? 0xC9B0CAu : 0x694370u).WithAlpha(.38f);
+        palette.SecondaryFill = Color.FromHex(light ? 0xD7C0DAu : 0x503353u).WithAlpha(.30f);
+        palette.Separator = Color.FromHex(light ? 0x9E6D36u : 0xD8AC78u).WithAlpha(.78f);
+        return palette.WithAccent(Color.FromHex(light ? 0x7834A0u : 0xCA88F4u));
+    }
 
     internal static bool IsLiquidPalette(string name) =>
         string.Equals(name, "Liquid", StringComparison.OrdinalIgnoreCase) ||
@@ -71,8 +120,7 @@ internal static class AppearanceCatalog
         var look = Resolve(storedName);
         if (variant is Day or Night)
         {
-            var family = look.Name.EndsWith(" Light", StringComparison.OrdinalIgnoreCase)
-                ? look.Name[..^6] : look.Name;
+            var family = FamilyOf(look.Name);
             var name = variant == Day ? family + " Light" : family;
             look = Looks.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase))
                 ?? (variant == Day ? Look.NeutralLight() : Look.NeutralDark());
