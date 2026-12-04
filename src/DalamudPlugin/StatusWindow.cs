@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Linq;
 using System.IO;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
 using Glasswork.Dalamud;
 using PromeRotation.Rebuilt.Engine;
@@ -86,26 +87,7 @@ internal sealed class StatusWindow : Window
         {
             if (ImGui.BeginChild("XaiverNavigation", new Vector2(148, 0), false))
             {
-                ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.ToAbgr());
-                if (ImGui.BeginChild("XaiverBrand", new Vector2(0, 146), true))
-                {
-                    if (Plugin.Textures.GetFromFile(BrandIconPath).TryGetWrap(out var icon, out _))
-                    {
-                        const float iconSize = 85;
-                        var margin = System.Math.Max(0, (ImGui.GetContentRegionAvail().X - iconSize) / 2);
-                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + margin);
-                        ImGui.Image(icon.Handle, new Vector2(iconSize));
-                    }
-                    else
-                    {
-                        ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(glasswork.Look.Accent.ToAbgr()), "XAIVER");
-                    }
-                    ImGui.TextUnformatted("XaiverRotation");
-                    var version = typeof(Plugin).Assembly.GetName().Version;
-                    ImGui.TextDisabled($"v{version?.ToString(3) ?? "?"} · API 15");
-                }
-                ImGui.EndChild();
-                ImGui.PopStyleColor();
+                DrawBrandCard();
                 ImGui.SetNextItemWidth(-1);
                 if (ImGui.InputTextWithHint("##XaiverSettingSearch", "搜尋設定", ref filter, 72) &&
                     !string.IsNullOrWhiteSpace(filter))
@@ -145,6 +127,57 @@ internal sealed class StatusWindow : Window
             ImGui.EndChild();
         }
         finally { ImGui.PopStyleVar(); }
+    }
+
+    private void DrawBrandCard()
+    {
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.ToAbgr());
+        var visible = ImGui.BeginChild("XaiverBrand", new Vector2(0, 171), true);
+        try
+        {
+            if (!visible) return;
+            const float artSize = 86f;
+            var left = ImGui.GetCursorPosX();
+            var width = ImGui.GetContentRegionAvail().X;
+            ImGui.SetCursorPosX(left + System.Math.Max(0f, (width - artSize) / 2f));
+            if (Plugin.Textures.GetFromFile(BrandIconPath).TryGetWrap(out var icon, out _))
+                ImGui.Image(icon.Handle, new Vector2(artSize));
+            else
+                ImGui.Dummy(new Vector2(artSize));
+
+            ImGui.TextUnformatted("XaiverRotation");
+            var version = typeof(Plugin).Assembly.GetName().Version;
+            var row = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+            const float badgeSize = 26f;
+            var badgeX = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - badgeSize;
+            ImGui.BeginGroup();
+            ImGui.TextDisabled($"v{version?.ToString(3) ?? "?"}");
+            ImGui.TextDisabled("API 15");
+            ImGui.EndGroup();
+
+            // Keep the badge in the bottom metadata row, outside the artwork and its wordmark.
+            if (row == 0) return;
+            ImGui.SameLine(badgeX);
+            var job = XaiverRoleLab.Find(row);
+            if (Plugin.Textures.TryGetFromGameIcon(new GameIconLookup(62100 + row), out var texture) &&
+                texture.TryGetWrap(out var jobIcon, out _))
+                ImGui.Image(jobIcon.Handle, new Vector2(badgeSize));
+            else if (job.Code is not null)
+                ImGui.TextDisabled(job.Code);
+            else
+                ImGui.Dummy(new Vector2(badgeSize));
+            if (ImGui.IsItemHovered())
+            {
+                ImGui.BeginTooltip();
+                ImGui.TextUnformatted(job.Code is null ? "目前職業" : UiZhTw.Label(job.Code));
+                ImGui.EndTooltip();
+            }
+        }
+        finally
+        {
+            ImGui.EndChild();
+            ImGui.PopStyleColor();
+        }
     }
 
     internal void OpenShortcuts()
