@@ -100,3 +100,5 @@ The independently written runtime policy separates the GCD lane, oGCD candidates
 
 
 「判定」顯示和啟動按鈕相同的擋下原因，並讀取目前公共冷卻、詠唱狀態、動畫鎖、遊戲技能佇列及最近送出的遊戲技能。此頁唯讀，不預測下一個動作，也不把送出當成命中。
+
+在「設定 → 顯示」可切換原版、日間及夜間。日間／夜間以目前的 Glasswork 主題系列切換淺色／深色；原版使用該主題原有外觀。強調色獨立於亮暗模式保存，選「主題原色」可還原。

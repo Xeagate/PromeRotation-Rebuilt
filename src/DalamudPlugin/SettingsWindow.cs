@@ -9,6 +9,14 @@ namespace Xaiver.Dalamud;
 
 internal sealed class SettingsWindow : Window
 {
+    private static readonly (uint Rgb, string Label)[] AccentChoices =
+    [
+        (0, "主題原色"),
+        (0xBEA6F4, "薰衣草紫"),
+        (0xEFB6C4, "玫瑰粉"),
+        (0x9FD5A9, "薄荷綠"),
+        (0xA3CBFA, "天際藍"),
+    ];
     private readonly Configuration configuration;
     private readonly GlassworkHost glasswork;
 
@@ -18,7 +26,7 @@ internal sealed class SettingsWindow : Window
         this.configuration = configuration;
         this.glasswork = glasswork;
         Flags |= ImGuiWindowFlags.NoBackground;
-        SelectedLook = AppearanceCatalog.Resolve(configuration.Appearance);
+        SelectedLook = AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, configuration.AppearanceAccent);
         Size = new Vector2(440, 250);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
@@ -53,29 +61,47 @@ internal sealed class SettingsWindow : Window
 
     private void DrawDisplay()
     {
-        if (ImGui.BeginCombo("外觀", UiZhTw.LookName(SelectedLook.Name)))
+        ImGui.TextUnformatted("介面主題");
+        if (ImGui.BeginTable("XaiverThemeModes", 3, ImGuiTableFlags.SizingStretchSame))
+        {
+            try
+            {
+                DrawMode("原版", AppearanceCatalog.Original);
+                DrawMode("日間", AppearanceCatalog.Day);
+                DrawMode("夜間", AppearanceCatalog.Night);
+            }
+            finally { ImGui.EndTable(); }
+        }
+
+        ImGui.Spacing();
+        ImGui.TextUnformatted("強調色");
+        for (var i = 0; i < AccentChoices.Length; i++)
+        {
+            if (i > 0) ImGui.SameLine();
+            DrawAccent(AccentChoices[i].Rgb, AccentChoices[i].Label);
+        }
+        ImGui.Spacing();
+
+        var preferred = AppearanceCatalog.Resolve(configuration.Appearance);
+        if (ImGui.BeginCombo("Glasswork 外觀", UiZhTw.LookName(preferred.Name)))
         {
             try
             {
                 foreach (var look in AppearanceCatalog.Looks)
                 {
-                    var selected = look == SelectedLook;
+                    var selected = look.Name == preferred.Name;
                     if (ImGui.Selectable(UiZhTw.LookName(look.Name), selected) && !selected)
                     {
-                        SelectedLook = look;
                         configuration.Appearance = look.Name;
-                        configuration.Save();
+                        ApplyTheme();
                     }
-
-                    if (selected)
-                        ImGui.SetItemDefaultFocus();
+                    if (selected) ImGui.SetItemDefaultFocus();
                 }
             }
-            finally
-            {
-                ImGui.EndCombo();
-            }
+            finally { ImGui.EndCombo(); }
         }
+        ImGui.TextDisabled($"目前外觀：{UiZhTw.LookName(SelectedLook.Name)}");
+        ImGui.Separator();
 
         var showDiagnostics = configuration.ShowAdvancedDiagnostics;
         if (ImGui.Checkbox("顯示進階診斷", ref showDiagnostics))
@@ -84,6 +110,60 @@ internal sealed class SettingsWindow : Window
             configuration.Save();
         }
 
+    }
+
+    private void DrawMode(string title, int mode)
+    {
+        ImGui.TableNextColumn();
+        var selected = configuration.AppearanceVariant == mode ||
+            (mode == AppearanceCatalog.Original && configuration.AppearanceVariant is not (AppearanceCatalog.Day or AppearanceCatalog.Night));
+        if (selected)
+        {
+            ImGui.PushStyleColor(ImGuiCol.Button, SelectedLook.Accent.ToAbgr());
+            ImGui.PushStyleColor(ImGuiCol.Text, SelectedLook.OnAccent.ToAbgr());
+        }
+        var clicked = ImGui.Button(title, new Vector2(-1, 30));
+        if (selected) ImGui.PopStyleColor(2);
+        if (clicked && !selected)
+        {
+            configuration.AppearanceVariant = mode;
+            ApplyTheme();
+        }
+    }
+
+    private void DrawAccent(uint rgb, string label)
+    {
+        ImGui.PushID(label);
+        if (ImGui.InvisibleButton("##Accent", new Vector2(37, 37)) && configuration.AppearanceAccent != rgb)
+        {
+            configuration.AppearanceAccent = rgb;
+            ApplyTheme();
+        }
+        var center = ImGui.GetItemRectMin() + new Vector2(18.5f);
+        var draw = ImGui.GetWindowDrawList();
+        var fill = rgb == 0 ? AppearanceCatalog.Resolve(configuration.Appearance).Accent : Color.FromHex(rgb);
+        draw.AddCircleFilled(center, 11, fill.ToAbgr());
+        if (configuration.AppearanceAccent == rgb)
+        {
+            draw.AddCircle(center, 15, SelectedLook.Label.ToAbgr(), 24, 2);
+            var ink = Color.ContrastRatio(Color.White, fill) >= Color.ContrastRatio(Color.Black, fill)
+                ? Color.White : Color.Black;
+            draw.AddLine(center + new Vector2(-4, 0), center + new Vector2(-1, 3), ink.ToAbgr(), 2);
+            draw.AddLine(center + new Vector2(-1, 3), center + new Vector2(5, -4), ink.ToAbgr(), 2);
+        }
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.BeginTooltip();
+            ImGui.TextUnformatted(label);
+            ImGui.EndTooltip();
+        }
+        ImGui.PopID();
+    }
+
+    private void ApplyTheme()
+    {
+        SelectedLook = AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, configuration.AppearanceAccent);
+        configuration.Save();
     }
 
     private void DrawQuickPanelSettings()

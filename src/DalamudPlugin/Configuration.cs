@@ -29,6 +29,8 @@ public sealed class Configuration : IPluginConfiguration
     }
 
     public string Appearance { get; set; } = "Neutral";
+    public int AppearanceVariant { get; set; }
+    public uint AppearanceAccent { get; set; }
 
     public bool MachinistAreaMode { get; set; }
     public bool RangedAreaMode { get; set; }

@@ -26,7 +26,7 @@ https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json
 - `/xaiver control`：開啟小型控制，分為「基本」、「技能」、「資源」和「判定」。
 - `/xaiver hotkeys`：開啟快捷列巨集頁。上方可直接啟動或停止循環，下方按鈕只複製指令。
 - `/xaiver hud`：顯示技能 HUD，不會單獨啟動循環。
-- **顯示 → 外觀**：調整 Glasswork 配色。
+- **設定 → 顯示**：切換原版、日間、夜間與強調色；仍可選擇 Glasswork 外觀。
 
 ## 離線工具與開發
 
