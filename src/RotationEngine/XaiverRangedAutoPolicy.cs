@@ -13,9 +13,9 @@ public static class XaiverRangedAutoPolicy
     {
         var order = lastSong switch
         {
-            "Wanderer" => new[] { XaiverBardAction.MagesBallad, XaiverBardAction.ArmysPaeon },
-            "Mage" => new[] { XaiverBardAction.ArmysPaeon, XaiverBardAction.WanderersMinuet },
-            "Army" => new[] { XaiverBardAction.WanderersMinuet, XaiverBardAction.MagesBallad },
+            "WanderersMinuet" or "WanderersMinuetLastPlayed" => new[] { XaiverBardAction.MagesBallad, XaiverBardAction.ArmysPaeon },
+            "MagesBallad" or "MagesBalladLastPlayed" => new[] { XaiverBardAction.ArmysPaeon, XaiverBardAction.WanderersMinuet },
+            "ArmysPaeon" or "ArmysPaeonLastPlayed" => new[] { XaiverBardAction.WanderersMinuet, XaiverBardAction.MagesBallad },
             _ => new[] { XaiverBardAction.WanderersMinuet, XaiverBardAction.MagesBallad, XaiverBardAction.ArmysPaeon },
         };
         return order.FirstOrDefault(ready.Contains);

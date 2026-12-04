@@ -57,6 +57,7 @@ internal static class UiZhTw
         ["Pitch Perfect"] = "完美音調", ["Bloodletter"] = "失血箭", ["Heartbreak Shot"] = "碎心箭",
         ["Rain of Death"] = "死亡箭雨", ["Wanderer"] = "放浪神的小步舞曲",
         ["Mage"] = "賢者的敘事謠", ["Army"] = "軍神的讚美歌",
+        ["WanderersMinuet"] = "放浪神的小步舞曲", ["MagesBallad"] = "賢者的敘事謠", ["ArmysPaeon"] = "軍神的讚美歌",
         ["Cascade"] = "瀑瀉", ["Fountain"] = "噴泉", ["Windmill"] = "風車", ["Bladeshower"] = "落刃雨",
         ["Fountainfall"] = "墜瀑", ["Reverse Cascade"] = "逆瀑", ["Bloodshower"] = "落血雨",
         ["Rising Windmill"] = "升風車", ["Saber Dance"] = "劍舞", ["Dance of the Dawn"] = "黎明之舞",
