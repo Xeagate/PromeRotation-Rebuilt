@@ -8,6 +8,7 @@ internal static class XaiverFloatingLayoutTests
     public static void Run()
     {
         var compact = XaiverFloatingLayout.Measure(true, 1, 10, 10, 26, 34, 44);
+        var compactScaled = XaiverFloatingLayout.Measure(true, 1.5f, 15, 15, 26, 34, 44);
         var open = XaiverFloatingLayout.Measure(false, 1, 10, 10, 26, 34, 44);
         var scaled = XaiverFloatingLayout.Measure(false, 1.5f, 15, 15, 26, 34, 44);
         if (open.Minimum.Y <= 88 || open.Minimum.Y < 44 + 44 + 20 ||
@@ -18,11 +19,16 @@ internal static class XaiverFloatingLayoutTests
 
         var brand = open.AvailableBrandWidth(352, 57, 41);
         var wider = open.AvailableBrandWidth(532, 57, 41);
-        var compactRail = compact.AvailableCompactRailWidth(280);
+        var compactAvailable = compact.Minimum.X - 20;
+        var compactRail = compact.AvailableCompactRailWidth(compactAvailable);
+        var compactRailScaled = compactScaled.AvailableCompactRailWidth(compactScaled.Minimum.X - 30);
+        var compactOccupied = compactRail + compact.CompactIconWidth + 2 * compact.ActionWidth + 3 * compact.Gap;
         if (brand < 190 || wider - brand != 180 || brand + 57 + 82 + 3 * open.Gap > 352 ||
-            compactRail < 210 || compactRail + compact.CompactIconWidth + compact.Gap != 280 ||
+            compactRail < 210 || compactOccupied != compactAvailable || compact.ActionWidth != 41 ||
+            MathF.Abs(compactRailScaled - 1.5f * compactRail) > .01f ||
+            MathF.Abs(compactScaled.ActionWidth - 1.5f * compact.ActionWidth) > .01f ||
             compact.RailHeight != compact.HeaderHeight)
-            throw new Exception("The integrated brand and the one-row icon+mode layout must fit at minimum widths.");
+            throw new Exception("The icon, mode rail, expand and lock must share one row without clipping at minimum size or high DPI.");
 
         const float padding = 10;
         var headerBottom = padding + open.EdgeClearance + open.HeaderHeight;

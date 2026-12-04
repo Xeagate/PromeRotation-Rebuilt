@@ -15,13 +15,13 @@ public readonly record struct XaiverFloatingLayout(
         var header = Math.Max(headerHeight, minimumHit) * scale;
         var segments = Math.Max(segmentHeight, minimumHit) * scale;
         var edge = 12 * scale;
-        var minWidth = (collapsed ? 280 : 352) * scale + 2 * paddingX;
+        var minWidth = (collapsed ? 365 : 352) * scale + 2 * paddingX;
         if (collapsed)
             header = segments = Math.Max(header, segments);
         var minHeight = 2 * paddingY + 2 * edge + header + (collapsed ? 0 : segments + gap);
         var min = new Vector2(minWidth, minHeight);
         var max = new Vector2(720 * scale, collapsed ? minHeight : Math.Max(205 * scale, minHeight));
-        var initial = new Vector2(Math.Max(minWidth, (collapsed ? 313 : 420) * scale),
+        var initial = new Vector2(Math.Max(minWidth, (collapsed ? 397 : 420) * scale),
             collapsed ? minHeight : Math.Max(146 * scale, minHeight));
         return new(scale, gap, header, segments, edge, 48 * scale, min, max, initial);
     }
@@ -29,8 +29,11 @@ public readonly record struct XaiverFloatingLayout(
     public float AvailableBrandWidth(float available, float settings, float action) =>
         Math.Max(1, available - settings - 2 * action - 3 * Gap);
 
+    public float ActionWidth => 41 * Scale;
+    public float ModeRailInset => 4 * Scale;
+
     public float AvailableCompactRailWidth(float available) =>
-        Math.Max(1, available - CompactIconWidth - Gap);
+        Math.Max(1, available - CompactIconWidth - 2 * ActionWidth - 3 * Gap);
 
     public float RailTop(float cursorY, float windowHeight, float paddingY) =>
         Math.Max(cursorY + Gap, windowHeight - paddingY - EdgeClearance - RailHeight);

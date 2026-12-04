@@ -159,6 +159,29 @@ internal static class XaiverMachinistLivePolicyTests
             !XaiverMachinistLivePolicy.MayUseFullMetalInWindow(invalid, 21, 0, true))
             throw new Exception("MCH Heat banking and Full Metal/Wildfire confirmation regressed.");
 
+        var opener = XaiverMachinistLivePolicy.BeginOpener(100, false, 0, 0, 0);
+        if (opener != XaiverMachinistOpener.AirAnchor ||
+            XaiverMachinistLivePolicy.BeginOpener(100, false, 0, 0, 20, 39) != XaiverMachinistOpener.Drill ||
+            XaiverMachinistLivePolicy.BeginOpener(100, false, 85, 0, 0) != XaiverMachinistOpener.Done ||
+            XaiverMachinistLivePolicy.BeginOpener(99, false, 0, 0, 0) != XaiverMachinistOpener.Done ||
+            XaiverMachinistLivePolicy.BeginOpener(100, true, 0, 0, 0) != XaiverMachinistOpener.Done)
+            throw new Exception("MCH opener incorrectly armed or ignored a fresh native Air Anchor.");
+        foreach (var expected in new[] { XaiverMachinistOpener.Drill, XaiverMachinistOpener.ChainSaw,
+            XaiverMachinistOpener.Excavator, XaiverMachinistOpener.Done })
+        {
+            if (XaiverMachinistLivePolicy.AdvanceOpener(opener, false) != XaiverMachinistOpener.Done)
+                throw new Exception("Unusable opener step must fall back without locking the GCD.");
+            opener = XaiverMachinistLivePolicy.AdvanceOpener(opener, true);
+            if (opener != expected) throw new Exception("MCH opener tool order regressed.");
+        }
+        var roomyBurst = XaiverBurstWindow.Forecast(90, 0);
+        if (!XaiverMachinistLivePolicy.ShouldDeployQueen(roomyBurst, 90, false, 0, 100, false, 20) ||
+            XaiverMachinistLivePolicy.ShouldDeployQueen(roomyBurst, 90, false, 0, 100, false, 10) ||
+            XaiverMachinistLivePolicy.ShouldDeployQueen(roomyBurst, 90, false, 0, 80, false, 20) ||
+            XaiverMachinistLivePolicy.ShouldDeployQueen(nearQueen, 90, false, 10, 100, false, 20) ||
+            !XaiverMachinistLivePolicy.ShouldDeployQueen(ongoing, 100, false, 0, 0, false, 0))
+            throw new Exception("Off-window Battery overflow must not consume the repeating 100-Battery Queen.");
+
         if (XaiverMachinistLivePolicy.PreferAreaFiller(true, 17) ||
             !XaiverMachinistLivePolicy.PreferAreaFiller(true, 18) ||
             XaiverMachinistLivePolicy.PreferAreaFiller(false, 100) ||

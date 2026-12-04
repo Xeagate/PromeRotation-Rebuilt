@@ -1,5 +1,7 @@
 namespace PromeRotation.Rebuilt.Engine;
 
+public enum XaiverMachinistOpener { Done, AirAnchor, Drill, ChainSaw, Excavator }
+
 public enum XaiverMachinistSawForm { None, ChainSaw, Excavator }
 
 public enum XaiverMachinistBurstDecision
@@ -141,16 +143,42 @@ public static class XaiverMachinistLivePolicy
                 ? 1 + (int)MathF.Floor((horizon - 5 - r) / recast) : 0;
     }
 
+    public static XaiverMachinistOpener BeginOpener(int level, bool area, float? wildfireRecast, int heat, int battery,
+        float? airAnchorRecast = null)
+    {
+        if (level < 100 || area || wildfireRecast != 0 || heat is < 0 or > 30 || battery is < 0 or > 20)
+            return XaiverMachinistOpener.Done;
+        return battery == 20 && airAnchorRecast is >= 37 and <= 41
+            ? XaiverMachinistOpener.Drill : XaiverMachinistOpener.AirAnchor;
+    }
+
+    public static XaiverMachinistOpener AdvanceOpener(XaiverMachinistOpener step, bool actionAccepted) =>
+        !actionAccepted ? XaiverMachinistOpener.Done : step switch
+        {
+            XaiverMachinistOpener.AirAnchor => XaiverMachinistOpener.Drill,
+            XaiverMachinistOpener.Drill => XaiverMachinistOpener.ChainSaw,
+            XaiverMachinistOpener.ChainSaw => XaiverMachinistOpener.Excavator,
+            _ => XaiverMachinistOpener.Done
+        };
+
+    public static bool CanSpendOffWindowToPreventOverflow(XaiverBurstForecast burst, int battery,
+        int knownNextBatteryGain, int conservativeRebuild) =>
+        burst.Phase == XaiverBurstPhase.Building && burst.SecondsToWindow is >= 60 &&
+        battery is >= 50 and < 100 && knownNextBatteryGain is > 0 and <= 20 &&
+        battery + knownNextBatteryGain > 100 && conservativeRebuild >= 100;
+
     public static bool ShouldDeployQueen(XaiverBurstForecast burst, int battery, bool openingAfterExcavator,
-        float observedPartyBuffSeconds, int conservativeRebuild, bool openingPhase)
+        float observedPartyBuffSeconds, int conservativeRebuild, bool openingPhase, int knownNextBatteryGain = 0)
     {
         if (battery is < 50 or > 100) return false;
         var observedBuff = float.IsFinite(observedPartyBuffSeconds) && observedPartyBuffSeconds >= 7;
         if (openingPhase && openingAfterExcavator && battery >= 60 &&
             (observedBuff || burst.Phase is XaiverBurstPhase.Ready or XaiverBurstPhase.Active))
             return true;
-        // No 80/90-Battery fallback at a recurring window. Wait for actual gauge confirmation.
-        if (battery != 100) return false;
+        // Lower-charge casts may prevent overflow only outside the protected 120s burst,
+        // with a bounded estimate that there is enough time to rebuild all 100 Battery.
+        if (battery != 100)
+            return CanSpendOffWindowToPreventOverflow(burst, battery, knownNextBatteryGain, conservativeRebuild);
         if (burst.Phase is XaiverBurstPhase.Active or XaiverBurstPhase.Ready)
             return true;
         if (burst.Phase == XaiverBurstPhase.Preparing)

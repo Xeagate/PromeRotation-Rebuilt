@@ -28,9 +28,14 @@ class FloatingGoldControls(unittest.TestCase):
         self.assertIn("DrawFrame(layout, glasswork.Glass.CanRecord())", src)
 
 
-    def test_compact_row_uses_only_an_expandable_icon_and_mode_rail(self):
+    def test_compact_row_keeps_expand_and_lock_beside_icon_and_modes(self):
         src = (Path(__file__).parents[2] / "src/DalamudPlugin/FloatingControlWindow.cs").read_text()
+        row = src.split("private void DrawCompactRow(", 1)[1].split("private bool DrawCompactIcon(", 1)[0]
         compact = src.split("private bool DrawCompactIcon(", 1)[1].split("private void DrawExpandedHeader(", 1)[0]
+        self.assertLess(row.index("DrawCompactIcon("), row.index("DrawModes("))
+        self.assertLess(row.index("DrawModes("), row.index("DrawCollapseToggle(layout, headerGlass, collapsed: true)"))
+        self.assertLess(row.index("DrawCollapseToggle("), row.index("DrawLockToggle("))
+        self.assertNotIn('Pill("設定##Settings"', row)
         self.assertIn('Pill("##CompactExpand"', compact)
         self.assertIn("SetCollapsed(false, layout)", compact)
         self.assertIn("drag.WasDragged", compact)

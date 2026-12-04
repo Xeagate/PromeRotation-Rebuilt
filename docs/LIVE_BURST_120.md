@@ -67,3 +67,10 @@
 - 「設定 → 顯示」可選黑金紫晶；主介面使用黑金邊與紫晶強調色，日間、夜間及液態玻璃仍可分開選。
 - 簡約系（中性／經典／極簡）、柔霧系（貓咖／北歐）、透明色系（藍／灰／綠／粉）在同一組內用「組內樣式」切換；同款亮暗版本按日間／夜間選，不再佔主題清單兩個位置。舊外觀的已儲存名稱皆保留。
 - 「懸浮窗跟隨介面主題」可讓小窗一起換色。預設保留既有黑金紫晶悬浮樣式，原先模式、鎖定和尺寸不變。
+
+## 0.1.52 補充
+
+- 滿等單體、野火就緒與資源為新起手時，以空氣錨、鑽頭、迴轉飛鋸、掘進機安排開場前段；若玩家已先以空氣錨開怪，使用實際 20 電量及空氣錨的短期冷卻辨識。四個前置工具完成前不先開野火／超荷；掘進機仍須確認替換與狀態，技能失敗、停用或錯過開場則回到即時優先順序。野火需生效才接全金屬爆發，不接管開怪前整備或藥品。
+- 平時預判下一個實際可用的工具會造成溢電時，若以已啟用的工具冷卻可估計還能在下一輪補回 100，允許提前派出女王；靠近兩分鐘窗口則仍等實際 100 電才派。若能在一個普通 GCD 安全雙插，先派滿電女王、後插野火。
+- 縮小列仍是圖示與三個模式，右側另有獨立的展開及鎖定按鈕。
+- 再核對 [The Balance 開場圖及文字](https://www.thebalanceffxiv.com/jobs/ranged/machinist/openers/)、[RSR 女王／溢電判定](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs#L572-L622)與 [PromeRotation 公開國際服 ACR 清單](https://github.com/PromeRotation/PromeRotation-CommunityRegistry/tree/main/ACR)。PromeRotation 清單不是公開機工職業原始碼，故沒有聲稱其流程與本插件等效。國際服實機仍待驗收。

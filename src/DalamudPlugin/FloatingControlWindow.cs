@@ -82,11 +82,7 @@ internal sealed class FloatingControlWindow : Window
         var (headerGlass, railGlass) = DrawLiquidControls(collapsed, layout, railTop - top);
         if (collapsed)
         {
-            if (!DrawCompactIcon(layout, headerGlass) && IsOpen)
-            {
-                ImGui.SameLine(0, layout.Gap);
-                DrawModes(layout, railGlass);
-            }
+            DrawCompactRow(layout, headerGlass, railGlass);
             return;
         }
 
@@ -94,7 +90,7 @@ internal sealed class FloatingControlWindow : Window
         if (IsOpen && !configuration.FloatingControlCollapsed)
         {
             ImGui.SetCursorPosY(railTop);
-            DrawModes(layout, railGlass);
+            DrawModes(layout, railGlass, ImGui.GetContentRegionAvail().X);
         }
     }
 
@@ -110,12 +106,10 @@ internal sealed class FloatingControlWindow : Window
         Span<GlassShape> shapes = stackalloc GlassShape[4];
         var count = 0;
         AddPill(shapes, ref count, ref cursor, collapsed ? layout.CompactIconWidth : brand, pillHeight, layout.Gap);
-        if (!collapsed)
-        {
-            AddPill(shapes, ref count, ref cursor, settings, pillHeight, layout.Gap);
-            AddPill(shapes, ref count, ref cursor, action, pillHeight, layout.Gap);
-            AddPill(shapes, ref count, ref cursor, action, pillHeight, layout.Gap);
-        }
+        if (collapsed) cursor.X += layout.AvailableCompactRailWidth(width) + layout.Gap;
+        else AddPill(shapes, ref count, ref cursor, settings, pillHeight, layout.Gap);
+        AddPill(shapes, ref count, ref cursor, action, pillHeight, layout.Gap);
+        AddPill(shapes, ref count, ref cursor, action, pillHeight, layout.Gap);
 
         var glass = GlassMaterial.Tinted(Tint(0x322039, glasswork.Look.SecondaryBackground), .34f).WithAmount(.37f);
         glass.Depth *= .62f;
@@ -140,7 +134,7 @@ internal sealed class FloatingControlWindow : Window
 
     private static (float Brand, float Settings, float Action) HeaderMetrics(XaiverFloatingLayout layout, float width)
     {
-        var action = 41 * layout.Scale;
+        var action = layout.ActionWidth;
         var settings = 57 * layout.Scale;
         return (layout.AvailableBrandWidth(width, settings, action), settings, action);
     }
@@ -164,6 +158,20 @@ internal sealed class FloatingControlWindow : Window
         }
     }
 
+    private void DrawCompactRow(XaiverFloatingLayout layout, bool headerGlass, bool railGlass)
+    {
+        var railWidth = layout.AvailableCompactRailWidth(ImGui.GetContentRegionAvail().X);
+        if (DrawCompactIcon(layout, headerGlass) || !IsOpen) return;
+
+        ImGui.SameLine(0, layout.Gap);
+        DrawModes(layout, railGlass, railWidth);
+        // The last mode's hit rect ends at the inside edge of the rail.
+        ImGui.SameLine(0, layout.Gap + layout.ModeRailInset);
+        DrawCollapseToggle(layout, headerGlass, collapsed: true);
+        ImGui.SameLine(0, layout.Gap);
+        DrawLockToggle(layout, headerGlass);
+    }
+
     private bool DrawCompactIcon(XaiverFloatingLayout layout, bool glass)
     {
         var scale = layout.Scale;
@@ -183,8 +191,7 @@ internal sealed class FloatingControlWindow : Window
     {
         var scale = layout.Scale;
         var height = layout.HeaderHeight;
-        var (brand, settings, action) = HeaderMetrics(layout, ImGui.GetContentRegionAvail().X);
-        var view = ImGui.GetWindowDrawList();
+        var (brand, settings, _) = HeaderMetrics(layout, ImGui.GetContentRegionAvail().X);
         Pill("XaiverRotation##Move", brand, height, scale, glass, out var brandCenter);
         CaptureHeaderDrag();
         var artSlot = 46 * scale;
@@ -215,13 +222,28 @@ internal sealed class FloatingControlWindow : Window
         DrawHeaderMenu();
 
         ImGui.SameLine(0, layout.Gap);
-        if (Pill("##CollapseToggle", action, height, scale, glass, out var collapseCenter))
-            SetCollapsed(true, layout);
-        view.AddLine(collapseCenter - new Vector2(5 * scale, 0), collapseCenter + new Vector2(5 * scale, 0), Ink, 1.4f * scale);
-        if (ImGui.IsItemHovered()) Tooltip("縮小");
-
+        DrawCollapseToggle(layout, glass, collapsed: false);
         ImGui.SameLine(0, layout.Gap);
-        if (Pill("##FloatingLock", action, height, scale, glass, out var lockCenter))
+        DrawLockToggle(layout, glass);
+    }
+
+    private void DrawCollapseToggle(XaiverFloatingLayout layout, bool glass, bool collapsed)
+    {
+        var scale = layout.Scale;
+        if (Pill("##CollapseToggle", layout.ActionWidth, layout.HeaderHeight, scale, glass, out var center))
+            SetCollapsed(!collapsed, layout);
+        var draw = ImGui.GetWindowDrawList();
+        var stroke = 5 * scale;
+        draw.AddLine(center - new Vector2(stroke, 0), center + new Vector2(stroke, 0), Ink, 1.4f * scale);
+        if (collapsed)
+            draw.AddLine(center - new Vector2(0, stroke), center + new Vector2(0, stroke), Ink, 1.4f * scale);
+        if (ImGui.IsItemHovered()) Tooltip(collapsed ? "展開" : "縮小");
+    }
+
+    private void DrawLockToggle(XaiverFloatingLayout layout, bool glass)
+    {
+        var scale = layout.Scale;
+        if (Pill("##FloatingLock", layout.ActionWidth, layout.HeaderHeight, scale, glass, out var lockCenter))
         {
             configuration.FloatingControlLocked = !configuration.FloatingControlLocked;
             UpdateInteractionFlags();
@@ -261,19 +283,18 @@ internal sealed class FloatingControlWindow : Window
             DrawCentered("X", center, Lavender);
     }
 
-    private void DrawModes(XaiverFloatingLayout layout, bool glass)
+    private void DrawModes(XaiverFloatingLayout layout, bool glass, float width)
     {
         var scale = layout.Scale;
         var draw = ImGui.GetWindowDrawList();
         var start = ImGui.GetCursorScreenPos();
-        var width = ImGui.GetContentRegionAvail().X;
         var height = layout.RailHeight;
         var end = start + new Vector2(width, height);
         draw.AddRectFilled(start, end, Palette(glass ? 0x61211423u : 0xF3211423u, glasswork.Look.SecondaryBackground, glass ? .42f : .96f), height * .5f);
         Outline(start, end, Gold, height * .5f, 1.1f * scale);
 
         var selected = rotation.SelectedMode;
-        var inset = 4 * scale;
+        var inset = layout.ModeRailInset;
         var cellWidth = Math.Max(1, (width - 2 * inset) / Modes.Length);
         for (var i = 0; i < Modes.Length; ++i)
         {
