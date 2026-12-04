@@ -47,6 +47,19 @@ internal static class XaiverMeleeLivePolicyTests
             XaiverMeleeLivePolicy.CanStartReaperEnshroud(100, 0, null, 10, 30, false, true))
             throw new Exception("RPR must reserve shroud only for a known imminent window and not cancel existing procs.");
 
+        if (!XaiverDragoonPolicy.PreferPowerRoute(28, 0, true, 2.5f) ||
+            !XaiverDragoonPolicy.PreferPowerRoute(5, 18, true, 2.5f) ||
+            XaiverDragoonPolicy.PreferPowerRoute(26, 13, true, 2.5f) ||
+            XaiverDragoonPolicy.PreferPowerRoute(26, 0, false, 2.5f) ||
+            XaiverDragoonPolicy.MayUseLifeSurge("True Thrust", 100, false) ||
+            XaiverDragoonPolicy.MayUseLifeSurge("Chaotic Spring", 100, false) ||
+            XaiverDragoonPolicy.MayUseLifeSurge("Drakesbane", 100, true) ||
+            !XaiverDragoonPolicy.MayUseLifeSurge("Drakesbane", 100, false) ||
+            !XaiverDragoonPolicy.ShouldSpendFocus(2, true, false, true) ||
+            XaiverDragoonPolicy.ShouldSpendFocus(2, false, false, true) ||
+            !XaiverDragoonPolicy.ShouldSpendFocus(2, false, true, true) ||
+            !XaiverDragoonPolicy.HasExpiringFollowup(2, 2.5f))
+            throw new Exception("DRG must refresh the live DoT, protect Life Surge for the actual GCD, and avoid focus/proc waste.");
         if (XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(6) ||
             !XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(6.1f) ||
             !XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(null))
@@ -202,6 +215,33 @@ internal static class XaiverMeleeLivePolicyTests
             XaiverMeleeActionRows.NativeException(30, 18881, 92, "Suiton", false) is not null ||
             XaiverMeleeActionRows.NativeException(39, 34627, 196, "First Generation", false) is not null)
             throw new Exception("Melee identity must reject same-name NPC/TCJ rows and cross-job substitutions.");
+
+        foreach (var (action, status) in new (string, uint)[]
+        {
+            ("Flanksting Strike", 3645), ("Flanksbane Fang", 3646), ("Hindsting Strike", 3647),
+            ("Hindsbane Fang", 3648), ("Jagged Maw", 3649), ("Bloodied Maw", 3650),
+        })
+            if (XaiverViperProcPolicy.FinisherBuff(action) != status)
+                throw new Exception("VPR ST/AoE finisher must use its exact observed venom.");
+
+        if (XaiverViperProcPolicy.StarterBuff("Steel Fangs") != 3672 ||
+            XaiverViperProcPolicy.StarterBuff("Steel Maw") != 3672 ||
+            XaiverViperProcPolicy.StarterBuff("Reaving Fangs") != 3772 ||
+            XaiverViperProcPolicy.StarterBuff("Reaving Maw") != 3772 ||
+            XaiverViperProcPolicy.StarterBuff("Hunter's Sting") != 0)
+            throw new Exception("VPR opener/filler starter is chosen by observed Honed Steel or Honed Reavers.");
+
+        foreach (var (action, status, wrong) in new (string, uint, uint)[]
+        {
+            ("Twinfang Bite", 3657, 3659), ("Twinblood Bite", 3658, 3660),
+            ("Twinfang Thresh", 3659, 3657), ("Twinblood Thresh", 3660, 3658),
+            ("Uncoiled Twinfang", 3665, 3666), ("Uncoiled Twinblood", 3666, 3665),
+        })
+            if (!XaiverViperProcPolicy.IsTwinProcConfirmed(action, status) ||
+                XaiverViperProcPolicy.IsTwinProcConfirmed(action, wrong) ||
+                XaiverViperProcPolicy.IsTwinProcConfirmed(action, 0) ||
+                XaiverViperProcPolicy.IsTwinProcConfirmed("Twinfang", status))
+                throw new Exception("VPR twin follow-ups may not cross their native ST/AoE/Uncoiled proc families.");
 
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)

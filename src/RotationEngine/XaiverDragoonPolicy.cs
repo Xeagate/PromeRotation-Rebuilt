@@ -1,0 +1,36 @@
+namespace PromeRotation.Rebuilt.Engine;
+
+public static class XaiverDragoonPolicy
+{
+    public const uint PowerSurge = 2720;
+    public const uint LegacyPowerSurge = 120;
+    public const uint ChaosThrust = 118;
+    public const uint ChaoticSpring = 2719;
+    public const uint LanceCharge = 1864;
+    public const uint BattleLitany = 786;
+    public const uint LifeSurge = 116;
+    public const uint DiveReady = 1243;
+    public const uint NastrondReady = 3844;
+    public const uint DragonsFlight = 3845;
+    public const uint StarcrossReady = 3846;
+
+    // Seasoned route alternation preserves Power Surge and the player's own DoT, including a new target.
+    public static bool PreferPowerRoute(float surgeSeconds, float ownDotSeconds, bool hasDot, float gcdSeconds)
+    {
+        var gcd = float.IsFinite(gcdSeconds) && gcdSeconds is >= 1.8f and <= 3.5f ? gcdSeconds : 2.5f;
+        return surgeSeconds <= 4 * gcd + .5f || hasDot && ownDotSeconds <= 2 * gcd + .5f;
+    }
+
+    public static bool MayUseLifeSurge(string? nextWeaponskill, int level, bool alreadyActive) =>
+        !alreadyActive && (nextWeaponskill is ("Full Thrust" or "Heavens' Thrust" or "Drakesbane" or "Coerthan Torment") ||
+            level < 26 && nextWeaponskill == "Disembowel");
+
+    public static bool ShouldSpendFocus(int focus, bool nextAddsFocus, bool inBurst, bool hasBurstTools) =>
+        focus >= 2 && (nextAddsFocus || inBurst || !hasBurstTools);
+
+    public static bool HasExpiringFollowup(float seconds, float gcdSeconds)
+    {
+        var gcd = float.IsFinite(gcdSeconds) && gcdSeconds is >= 1.8f and <= 3.5f ? gcdSeconds : 2.5f;
+        return seconds > 0 && seconds <= gcd + .4f;
+    }
+}

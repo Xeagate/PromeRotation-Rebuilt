@@ -295,6 +295,8 @@ internal static class UiZhTw
         ["Fuma Shuriken"] = "風魔手裡劍",
         ["Raiton"] = "雷遁",
         ["Katon"] = "火遁",
+        ["Suiton"] = "水遁", ["Doton"] = "土遁", ["Ten Chi Jin"] = "天地人",
+        ["Tenri Jindo"] = "天理人道", ["Meisui"] = "命水",
         ["Rabbit Medium"] = "通靈之術",
         ["Hakaze"] = "刃風",
         ["Gyofu"] = "曉風",

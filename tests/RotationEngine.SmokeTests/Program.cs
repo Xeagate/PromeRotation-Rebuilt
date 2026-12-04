@@ -25,6 +25,7 @@ XaiverWeaveBudgetTests.Run();
 XaiverPveTargetPolicyTests.Run();
 XaiverRangedAutoPolicyTests.Run();
 XaiverMeleeLivePolicyTests.Run();
+XaiverNinjaTenChiJinTests.Run();
 XaiverCasterLivePolicyTests.Run();
 XaiverActionTraceTests.Run();
 XaiverHealerLivePolicyTests.Run();

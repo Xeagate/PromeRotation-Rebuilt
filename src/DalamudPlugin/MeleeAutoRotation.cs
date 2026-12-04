@@ -28,7 +28,7 @@ internal sealed class MeleeAutoRotation
             "Doom Spike","Draconian Fury","Sonic Thrust","Coerthan Torment","Lance Charge","Battle Litany","Geirskogul","Nastrond",
             "Mirage Dive","Wyrmwind Thrust","Jump","High Jump","Rise of the Dragon","Starcross","Life Surge"],
         [30] = ["Spinning Edge","Gust Slash","Aeolian Edge","Armor Crush","Death Blossom","Hakke Mujinsatsu","Ten","Chi","Jin","Kassatsu","Ninjutsu",
-            "Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Suiton","Trick Attack","Kunai's Bane","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi","Fleeting Raiju","Tenri Jindo"],
+            "Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Suiton","Trick Attack","Kunai's Bane","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi","Fleeting Raiju","Doton","Ten Chi Jin","Tenri Jindo","Meisui"],
         [34] = ["Hakaze","Gyofu","Jinpu","Shifu","Gekko","Kasha","Yukikaze","Fuga","Fuko","Mangetsu","Oka",
             "Iaijutsu","Higanbana","Tenka Goken","Midare Setsugekka","Tendo Goken","Tendo Setsugekka",
             "Tsubame-gaeshi","Kaeshi: Goken","Kaeshi: Setsugekka","Tendo Kaeshi Goken","Tendo Kaeshi Setsugekka",
@@ -45,6 +45,7 @@ internal sealed class MeleeAutoRotation
     };
     private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> unlockLevels = new(StringComparer.Ordinal);
+    private readonly HashSet<uint> tcjVariants = new();
     private uint job;
     private bool area;
     private long nextAttempt;
@@ -60,7 +61,11 @@ internal sealed class MeleeAutoRotation
     private ulong suitonBurstTarget;
     private long suitonBurstUntil;
     private bool awaitingSuitonStatus;
-    internal bool KeepTargetForMudra => mudra != XaiverMudraProgress.Inactive;
+    private ulong tcjTarget;
+    private long tcjPendingUntil;
+    private uint tcjLastSubmitted;
+    private bool tcjArea;
+    internal bool KeepTargetForMudra => mudra != XaiverMudraProgress.Inactive || tcjTarget != 0;
     internal bool IsHalted { get; private set; }
     public string Status { get; private set; } = "關閉";
 
@@ -70,6 +75,7 @@ internal sealed class MeleeAutoRotation
             return false;
         rows.Clear();
         unlockLevels.Clear();
+        tcjVariants.Clear();
         var required = list.ToHashSet(StringComparer.Ordinal);
         var baseJob = selectedJob switch { 20 => 2u, 22 => 4u, 30 => 29u, _ => selectedJob };
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
@@ -77,6 +83,13 @@ internal sealed class MeleeAutoRotation
         {
             if (a.IsPvP) continue;
             var nativeName = a.Name.ToString();
+            if (selectedJob == 30 && XaiverNinjaTenChiJin.VerifyVariant(a.RowId, nativeName, a.ClassJobCategory.RowId, a.IsPvP))
+            {
+                tcjVariants.Add(a.RowId);
+                continue;
+            }
+            if (selectedJob == 30 && nativeName == "Ten Chi Jin" &&
+                (a.RowId != XaiverNinjaTenChiJin.ActionRow || a.ClassJobCategory.RowId != 92)) continue;
             var verified = XaiverMeleeActionRows.NativeException(selectedJob, a.RowId, a.ClassJobCategory.RowId,
                 nativeName, a.IsPvP);
             if (verified is null && a.ClassJob.RowId != selectedJob && a.ClassJob.RowId != baseJob) continue;
@@ -85,7 +98,7 @@ internal sealed class MeleeAutoRotation
             // The same English name also exists on the adjusted PvE mudra rows.
             if (selectedJob == 30 && name is ("Ten" or "Chi" or "Jin") &&
                 a.RowId is not (2259 or 2261 or 2263)) continue;
-            // Avoid same-name Ten Chi Jin variants; this state machine doesn't own TCJ.
+            // Avoid same-name Ten Chi Jin variants; TCJ variants are validated separately above.
             if (selectedJob == 30 && name == "Fuma Shuriken" && a.RowId != 2265) continue;
             if (selectedJob == 30 && name == "Katon" && a.RowId != 2266) continue;
             if (selectedJob == 30 && name == "Raiton" && a.RowId != 2267) continue;
@@ -113,6 +126,7 @@ internal sealed class MeleeAutoRotation
         mudra = XaiverMudraProgress.Inactive;
         mudraTarget = 0;
         ClearSuitonBurst();
+        ClearTenChiJin();
         IsHalted = false;
         Status = "已啟動近戰自動循環（預覽）。";
         return true;
@@ -124,8 +138,31 @@ internal sealed class MeleeAutoRotation
         mudra = XaiverMudraProgress.Inactive;
         mudraTarget = 0;
         ClearSuitonBurst();
+        ClearTenChiJin();
         IsHalted = false;
     }
+
+    private void ClearTenChiJin()
+    {
+        tcjTarget = 0;
+        tcjPendingUntil = 0;
+        tcjLastSubmitted = 0;
+        tcjArea = false;
+    }
+
+    private bool TenChiJinVariantAllowed(uint row)
+    {
+        var name = XaiverNinjaTenChiJin.VariantName(row);
+        return name is not null && tcjVariants.Contains(row) &&
+            rows.TryGetValue(name, out var normal) && Plugin.AllowsSkill(normal, row) &&
+            Plugin.AllowsSkill(XaiverNinjaTenChiJin.Slot(row), row);
+    }
+
+    private bool CanTenChiJinRoute(bool useArea) =>
+        useArea ? TenChiJinVariantAllowed(XaiverNinjaTenChiJin.FumaJin) &&
+            TenChiJinVariantAllowed(XaiverNinjaTenChiJin.Katon) && TenChiJinVariantAllowed(XaiverNinjaTenChiJin.Doton)
+            : TenChiJinVariantAllowed(XaiverNinjaTenChiJin.FumaTen) &&
+            TenChiJinVariantAllowed(XaiverNinjaTenChiJin.Raiton) && TenChiJinVariantAllowed(XaiverNinjaTenChiJin.Suiton);
 
     private void ClearSuitonBurst()
     {
@@ -146,7 +183,9 @@ internal sealed class MeleeAutoRotation
             return;
         var distance = Vector2.Distance(new(actor.Position.X, actor.Position.Z), new(target.Position.X, target.Position.Z)) -
                        Math.Max(0, target.HitboxRadius);
-        if (!float.IsFinite(distance) || distance > (area ? 5 : 3.5f)) return;
+        if (!float.IsFinite(distance)) return;
+        var near = distance <= (area ? 5 : 3.5f);
+        if (!near && job != 30) return;
         var enemy = target.GameObjectId;
         var source = actor.EntityId;
         float Remaining(uint id, bool onTarget = false)
@@ -175,6 +214,43 @@ internal sealed class MeleeAutoRotation
         ActionChoice Area(string action, params string[] upgrades) => area ? Around(action, upgrades) : default;
         ActionChoice First(params ActionChoice[] actions) => actions.FirstOrDefault(a => a.IsValid);
 
+        if (job == 30)
+        {
+            if (Remaining(XaiverNinjaTenChiJin.ActiveStatus) > 0)
+            {
+                if (tcjTarget == 0)
+                {
+                    tcjTarget = enemy;
+                    tcjArea = area && distance <= XaiverNinjaTenChiJin.DotonDistance &&
+                        Remaining(XaiverNinjaTenChiJin.DotonStatus) <= 0 && CanTenChiJinRoute(true);
+                }
+                tcjPendingUntil = 0;
+                if (tcjTarget != enemy || distance > XaiverNinjaTenChiJin.MaxTargetDistance ||
+                    !Enabled("Ten Chi Jin")) return;
+
+                var row = XaiverNinjaTenChiJin.Next(m->GetAdjustedActionId(XaiverNinjaTenChiJin.Ten),
+                    m->GetAdjustedActionId(XaiverNinjaTenChiJin.Chi),
+                    m->GetAdjustedActionId(XaiverNinjaTenChiJin.Jin), tcjArea, tcjLastSubmitted);
+                if (!TenChiJinVariantAllowed(row) || row == XaiverNinjaTenChiJin.Doton &&
+                    distance > XaiverNinjaTenChiJin.DotonDistance) return;
+                var on = row == XaiverNinjaTenChiJin.Doton ? Self : enemy;
+                if (m->GetActionStatus(ActionType.Action, row, on) == 0 &&
+                    Submit(m, new(row, on, XaiverNinjaTenChiJin.VariantName(row)!), 130))
+                {
+                    tcjLastSubmitted = row;
+                    if (row == XaiverNinjaTenChiJin.Suiton)
+                    {
+                        suitonBurstTarget = enemy;
+                        suitonBurstUntil = now + 3500;
+                        awaitingSuitonStatus = true;
+                    }
+                }
+                return;
+            }
+            if (tcjPendingUntil > now) return;
+            if (tcjTarget != 0) ClearTenChiJin();
+        }
+
         ActionChoice MudraInput(string name)
         {
             if (!Enabled(name) || !rows.TryGetValue(name, out var root)) return default;
@@ -185,6 +261,7 @@ internal sealed class MeleeAutoRotation
 
         if (job == 30 && mudra != XaiverMudraProgress.Inactive)
         {
+            if (!near && mudraTarget == enemy && now - mudraStart <= 4500) return;
             if (mudraTarget != enemy)
             {
                 Status = "結印期間目標已變更，循環已停止。";
@@ -270,6 +347,7 @@ internal sealed class MeleeAutoRotation
         if (!gcd && !weave) return;
 
         ActionChoice action = default;
+        var selectedTcjArea = false;
         switch (job)
         {
             case 20: // Monk: observed forms and selective resource/burst actions.
@@ -325,49 +403,91 @@ internal sealed class MeleeAutoRotation
                 }
                 break;
 
-            case 22: // Dragoon: Power Surge route, positional combo branches and melee-safe weaves.
+            case 22: // Dragoon: share the observed weaponskill route between GCDs and their setup.
                 var dragoon = Plugin.JobGauges.Get<DRGGauge>();
-                if (gcd)
+                var dragoonGcd = ActionManager.GetAdjustedRecastTime(ActionType.Action, referenceId) / 1000f;
+                var powerSurge = Math.Max(Remaining(XaiverDragoonPolicy.PowerSurge),
+                    Remaining(XaiverDragoonPolicy.LegacyPowerSurge));
+                var ownDot = Math.Max(Remaining(XaiverDragoonPolicy.ChaosThrust, onTarget: true),
+                    Remaining(XaiverDragoonPolicy.ChaoticSpring, onTarget: true));
+                var dotButton = Resolve(m, "Chaos Thrust", ["Chaotic Spring"]);
+                var powerRoute = XaiverDragoonPolicy.PreferPowerRoute(powerSurge, ownDot,
+                    dotButton.IsValid && Known(dotButton.Name), dragoonGcd);
+
+                ActionChoice DragoonAction(string name, params string[] upgrades) =>
+                    gcd ? Target(name, upgrades) : Resolve(m, name, upgrades);
+                ActionChoice DragoonFinish(string parent)
                 {
-                    if (area)
-                        action = First(Prev("Sonic Thrust") ? Target("Coerthan Torment") : default,
-                            Prev("Doom Spike","Draconian Fury") ? Target("Sonic Thrust") : default,
-                            Target("Doom Spike","Draconian Fury"));
-                    if (!action.IsValid)
-                    {
-                        action = First(Prev("Fang and Claw","Wheeling Thrust") ? Target("Drakesbane") : default,
-                            Prev("Full Thrust","Heavens' Thrust") ? Target("Fang and Claw") : default,
-                            Prev("Chaos Thrust","Chaotic Spring") ? Target("Wheeling Thrust") : default,
-                            Prev("Disembowel","Spiral Blow") ? Target("Chaos Thrust","Chaotic Spring") : default,
-                            Prev("Vorpal Thrust","Lance Barrage") ? Target("Full Thrust","Heavens' Thrust") : default,
-                            Prev("True Thrust","Raiden Thrust") && Remaining(2720) <= 12 ? Target("Disembowel","Spiral Blow") : default,
-                            Prev("True Thrust","Raiden Thrust") ? Target("Vorpal Thrust","Lance Barrage") : default,
-                            Target(firstName,"Raiden Thrust"));
-                    }
+                    // Both eligible positional rows morph to the same adjustment; the positional combo
+                    // remains the independent check for clients that expose a directly usable row.
+                    var adjusted = DragoonAction(parent, "Drakesbane");
+                    if (adjusted.Name == "Drakesbane") return adjusted;
+                    return DragoonAction("Drakesbane");
                 }
+
+                var nextDragoonGcd = default(ActionChoice);
+                if (area)
+                    nextDragoonGcd = First(Prev("Sonic Thrust") ? DragoonAction("Coerthan Torment") : default,
+                        Prev("Doom Spike", "Draconian Fury") ? DragoonAction("Sonic Thrust") : default,
+                        DragoonAction("Doom Spike", "Draconian Fury"));
+                if (!nextDragoonGcd.IsValid)
+                {
+                    var started = Prev("True Thrust", "Raiden Thrust");
+                    nextDragoonGcd = First(
+                        Prev("Fang and Claw") ? DragoonFinish("Fang and Claw") : default,
+                        Prev("Wheeling Thrust") ? DragoonFinish("Wheeling Thrust") : default,
+                        Prev("Full Thrust", "Heavens' Thrust") ? DragoonAction("Fang and Claw") : default,
+                        Prev("Chaos Thrust", "Chaotic Spring") ? DragoonAction("Wheeling Thrust") : default,
+                        Prev("Disembowel", "Spiral Blow") ? DragoonAction("Chaos Thrust", "Chaotic Spring") : default,
+                        Prev("Vorpal Thrust", "Lance Barrage") ? DragoonAction("Full Thrust", "Heavens' Thrust") : default,
+                        started && powerRoute ? DragoonAction("Disembowel", "Spiral Blow") : default,
+                        started ? DragoonAction("Vorpal Thrust", "Lance Barrage") : default,
+                        started && !powerRoute ? DragoonAction("Disembowel", "Spiral Blow") : default,
+                        DragoonAction(firstName, "Raiden Thrust"));
+                }
+
+                if (gcd)
+                    action = nextDragoonGcd;
                 else
                 {
-                    bool finisherNext = area && Known("Doom Spike")
-                        ? Prev("Sonic Thrust") && Enabled("Coerthan Torment")
-                        : Prev("Vorpal Thrust","Lance Barrage") && Enabled("Full Thrust") ||
-                          Prev("Fang and Claw","Wheeling Thrust") && Enabled("Drakesbane");
-                    bool powerSurgeNext = Remaining(2720) <= 0 &&
-                        (area && Known("Doom Spike")
-                            ? Prev("Doom Spike","Draconian Fury") && Enabled("Sonic Thrust")
-                            : Prev("True Thrust","Raiden Thrust") && Enabled("Disembowel"));
-                    action = First(!powerSurgeNext && XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(CooldownLeft("Battle Litany"))
+                    var powerSurgeNext = powerSurge <= 0 &&
+                        nextDragoonGcd.Name is ("Disembowel" or "Spiral Blow" or "Sonic Thrust");
+                    var inDragoonBurst = dragoon.LOTDTimer > 0 ||
+                        Remaining(XaiverDragoonPolicy.LanceCharge) > 0 ||
+                        Remaining(XaiverDragoonPolicy.BattleLitany) > 0;
+                    var diveSeconds = Remaining(XaiverDragoonPolicy.DiveReady);
+                    var starcrossSeconds = Remaining(XaiverDragoonPolicy.StarcrossReady);
+                    var riseSeconds = Remaining(XaiverDragoonPolicy.DragonsFlight);
+                    var nastrondSeconds = Remaining(XaiverDragoonPolicy.NastrondReady);
+                    var mirage = diveSeconds > 0 ? Target("Mirage Dive") : default;
+                    var starcross = starcrossSeconds > 0 ? Target("Starcross") : default;
+                    var rise = riseSeconds > 0 ? Target("Rise of the Dragon") : default;
+                    var nastrond = nastrondSeconds > 0 ? First(Target("Nastrond"),
+                        Target("Geirskogul", "Nastrond") is { Name: "Nastrond" } morph ? morph : default) : default;
+                    var focusNext = nextDragoonGcd.Name is "Raiden Thrust" or "Draconian Fury";
+                    var focusSpend = XaiverDragoonPolicy.ShouldSpendFocus(dragoon.FirstmindsFocusCount,
+                        focusNext, inDragoonBurst, Enabled("Lance Charge") || Enabled("Battle Litany") || Enabled("Geirskogul"))
+                        ? Target("Wyrmwind Thrust") : default;
+                    action = First(
+                        XaiverDragoonPolicy.HasExpiringFollowup(starcrossSeconds, dragoonGcd) ? starcross : default,
+                        XaiverDragoonPolicy.HasExpiringFollowup(riseSeconds, dragoonGcd) ? rise : default,
+                        XaiverDragoonPolicy.HasExpiringFollowup(nastrondSeconds, dragoonGcd) ? nastrond : default,
+                        XaiverDragoonPolicy.HasExpiringFollowup(diveSeconds, dragoonGcd) ? mirage : default,
+                        focusNext ? focusSpend : default,
+                        !powerSurgeNext && XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(CooldownLeft("Battle Litany"))
                             ? Around("Lance Charge") : default,
-                        !powerSurgeNext ? Around("Battle Litany") : default, finisherNext ? Around("Life Surge") : default,
-                        !powerSurgeNext ? First(Remaining(3844) > 0 ? Target("Nastrond") : default,
-                            Target("Geirskogul","Nastrond")) : default,
-                        dragoon.FirstmindsFocusCount >= 2 ? Target("Wyrmwind Thrust") : default,
-                        Target("Mirage Dive"), Target("Starcross"), Target("Rise of the Dragon"), Target("Jump","High Jump"));
+                        !powerSurgeNext ? Around("Battle Litany") : default,
+                        XaiverDragoonPolicy.MayUseLifeSurge(nextDragoonGcd.Name, actor.Level, Remaining(XaiverDragoonPolicy.LifeSurge) > 0)
+                            ? Around("Life Surge") : default,
+                        !powerSurgeNext ? Target("Geirskogul") : default,
+                        nastrond, starcross, rise, focusSpend, mirage, Target("Jump", "High Jump"));
                 }
                 break;
 
             case 30: // Ninja: never guess a mudra or take over a manually started one.
                 var ninja = Plugin.JobGauges.Get<NINGauge>();
-                if (Remaining(496) > 0 || Remaining(1186) > 0) return;
+                bool manualMudra = Remaining(496) > 0;
+                if (manualMudra) return;
                 var kassatsuRoute = area ? XaiverMudraRoute.Goka : XaiverMudraRoute.Hyosho;
                 bool CanBeginRoute(XaiverMudraRoute route)
                 {
@@ -401,6 +521,25 @@ internal sealed class MeleeAutoRotation
                 bool setupSuiton = suitonBurstTarget == 0 && XaiverMeleeLivePolicy.CanBeginSuiton(
                     CanBeginRoute(XaiverMudraRoute.Suiton), trick.IsValid, shadowWalker > 0, kassatsuActive,
                     trickRecastActive, trickLeft);
+                var ninjaBurst = Math.Max(Remaining(XaiverNinjaTenChiJin.TrickStatus, onTarget: true),
+                    Remaining(XaiverNinjaTenChiJin.KunaiStatus, onTarget: true));
+                var useTcjArea = area && distance <= XaiverNinjaTenChiJin.DotonDistance &&
+                    Remaining(XaiverNinjaTenChiJin.DotonStatus) <= 0 && CanTenChiJinRoute(true);
+                selectedTcjArea = useTcjArea;
+                var startTcj = weave && (useTcjArea || CanTenChiJinRoute(false)) &&
+                    XaiverNinjaTenChiJin.CanStart(actor.Level, manualMudra, kassatsuActive, area,
+                        trick.IsValid && (CanBeginRoute(XaiverMudraRoute.Suiton) || shadowWalker > 0),
+                        distance, ninjaBurst, trickLeft)
+                    ? Around("Ten Chi Jin") : default;
+                var finishTcj = weave && distance <= XaiverNinjaTenChiJin.MaxTargetDistance &&
+                    Remaining(XaiverNinjaTenChiJin.FinishStatus) > 0
+                    ? Target("Ten Chi Jin","Tenri Jindo") : default;
+                if (finishTcj.Name != "Tenri Jindo") finishTcj = default;
+                if (!near)
+                {
+                    action = First(finishTcj, startTcj);
+                    break;
+                }
                 if (gcd)
                 {
                     action = setupSuiton || kassatsuActive && kassatsuRouteEnabled ? default :
@@ -413,7 +552,7 @@ internal sealed class MeleeAutoRotation
                     var input = MudraInput(starter);
                     var jutsu = Resolve(m, "Ninjutsu", []);
                     bool holdMudraForStrike = XaiverMeleeLivePolicy.HoldNinjaMudraForStrike(
-                        trick.IsValid, suitonBurstTarget == enemy, shadowWalker, trickRecastActive);
+                        trick.IsValid, suitonBurstTarget == 0 || suitonBurstTarget == enemy, shadowWalker, trickRecastActive);
                     if (!action.IsValid && !holdMudraForStrike && (!kassatsuActive || powered || actor.Level < 76) &&
                         CanBeginRoute(route) && jutsu.IsValid && input.IsValid &&
                         (powered || (rows.TryGetValue(starter, out var root) && m->GetCurrentCharges(root) != 0)) &&
@@ -438,16 +577,19 @@ internal sealed class MeleeAutoRotation
                         !area ? Target("Bhavacakra","Zesho Meppo") : default,
                         Target("Hellfrog Medium","Deathfrog Medium")) : default;
                     var trickReady = XaiverMeleeLivePolicy.CanFinishSuitonBurst(trick.IsValid,
-                        suitonBurstTarget == enemy, shadowWalker > 0)
+                        suitonBurstTarget == 0 || suitonBurstTarget == enemy, shadowWalker > 0)
                         ? Target("Trick Attack","Kunai's Bane") : default;
                     var dokumori = XaiverMeleeLivePolicy.CanGainNinkiFromMug(ninja.Ninki) ?
                         Target("Mug","Dokumori") : default;
                     bool canLead = trickReady.IsValid && dokumori.IsValid &&
                         XaiverMeleeLivePolicy.CanLeadNinjaBurstWithDokumori(ninja.Ninki, shadowWalker,
                             weavesUsed, remaining, shortGcd);
+                    var meisui = XaiverNinjaTenChiJin.CanConvertShadowWalker(ninja.Ninki, shadowWalker, trick.IsValid, trickLeft)
+                        ? Around("Meisui") : default;
                     action = First(canLead ? dokumori : default, trickReady,
-                        Remaining(3851) > 0 ? Target("Tenri Jindo") : default,
+                        finishTcj, meisui,
                         XaiverMeleeLivePolicy.CanGainNinkiFromMug(ninja.Ninki) ? dokumori : ninkiSpend,
+                        startTcj,
                         !kassatsuActive && kassatsuRouteEnabled ? Around("Kassatsu") : default,
                         Target("Assassinate","Dream Within a Dream"), ninkiSpend);
                 }
@@ -575,6 +717,13 @@ internal sealed class MeleeAutoRotation
 
             case 41: // Viper: follow only known client-adjusted branches.
                 var viper = Plugin.JobGauges.Get<VPRGauge>();
+                bool ProcActive(uint id) => id != 0 && Remaining(id) > 0;
+                bool StarterProc(ActionChoice candidate) => candidate.IsValid &&
+                    ProcActive(XaiverViperProcPolicy.StarterBuff(candidate.Name));
+                bool FinisherProc(ActionChoice candidate) => candidate.IsValid &&
+                    ProcActive(XaiverViperProcPolicy.FinisherBuff(candidate.Name));
+                ActionChoice TwinProc(ActionChoice candidate) => candidate.IsValid &&
+                    ProcActive(XaiverViperProcPolicy.TwinBuff(candidate.Name)) ? candidate : default;
                 var hunters = Remaining(3668);
                 var swift = Remaining(3669);
                 var hunterRoute = area && Known("Steel Maw") ? "Hunter's Bite" : "Hunter's Sting";
@@ -642,32 +791,34 @@ internal sealed class MeleeAutoRotation
                             : Target("Reaving Fangs","Swiftskin's Sting","Flanksting Strike","Flanksbane Fang","Hindsting Strike","Hindsbane Fang");
                         var aCombo = a.IsValid && a.Name is not ("Steel Fangs" or "Steel Maw");
                         var bCombo = b.IsValid && b.Name is not ("Reaving Fangs" or "Reaving Maw");
-                        if (aCombo && bCombo && b.Name == swiftRoute && a.Name == hunterRoute &&
+                        // An adjusted finisher without its venom can still be usable at sync
+                        // or after a missed proc, but never displace the correct buffed finisher.
+                        if (FinisherProc(a)) action = a;
+                        else if (FinisherProc(b)) action = b;
+                        else if (aCombo && bCombo && b.Name == swiftRoute && a.Name == hunterRoute &&
                             swift < XaiverMeleeLivePolicy.ViperBuffFloorSeconds && swift <= hunters) action = b;
                         else if (aCombo) action = a;
                         else if (bCombo) action = b;
-                        else if (Remaining(3772) > 0 || Prev("Steel Fangs","Steel Maw")) action = First(b, a);
+                        else if (StarterProc(b)) action = b;
                         else action = First(a, b);
                     }
                 }
                 else
                 {
-                    var twinfang = First(Target("Twinfang","Twinfang Bite","Uncoiled Twinfang"),
-                        Around("Twinfang","Twinfang Thresh"));
-                    var twinblood = First(Target("Twinblood","Twinblood Bite","Uncoiled Twinblood"),
-                        Around("Twinblood","Twinblood Thresh"));
-                    var twinbloodEnhanced = Remaining(3658) > 0 || Remaining(3660) > 0;
+                    var twinfang = TwinProc(First(Target("Twinfang","Twinfang Bite","Uncoiled Twinfang"),
+                        Around("Twinfang","Twinfang Thresh")));
+                    var twinblood = TwinProc(First(Target("Twinblood","Twinblood Bite","Uncoiled Twinblood"),
+                        Around("Twinblood","Twinblood Thresh")));
                     var ire = XaiverMeleeLivePolicy.CanUseViperSerpentIre(viper.RattlingCoilStacks, actor.Level >= 88 ? 3 : 2,
                         Enabled("Uncoiled Fury"), viper.AnguineTribute > 0, Remaining(3671) > 0)
                         ? Around("Serpent's Ire") : default;
                     action = First(Target("Serpent's Tail","Death Rattle","First Legacy","Second Legacy","Third Legacy","Fourth Legacy"),
-                        Around("Serpent's Tail","Last Lash"), twinbloodEnhanced ? twinblood : twinfang,
-                        twinbloodEnhanced ? twinfang : twinblood, ire);
+                        Around("Serpent's Tail","Last Lash"), twinfang, twinblood, ire);
                 }
                 break;
         }
 
-        if (gcd && !action.IsValid)
+        if (gcd && !action.IsValid && near)
         {
             var fallback = job switch
             {
@@ -696,7 +847,14 @@ internal sealed class MeleeAutoRotation
                 lastWeaponskillId = action.Id;
                 lastWeaponskillAt = now;
             }
-            if (job == 30 && action.Name is ("Trick Attack" or "Kunai's Bane")) ClearSuitonBurst();
+            if (job == 30 && action.Id == XaiverNinjaTenChiJin.ActionRow)
+            {
+                tcjTarget = enemy;
+                tcjArea = selectedTcjArea;
+                tcjLastSubmitted = 0;
+                tcjPendingUntil = now + 1800;
+            }
+            if (job == 30 && action.Name is ("Trick Attack" or "Kunai's Bane" or "Meisui")) ClearSuitonBurst();
         }
     }
 

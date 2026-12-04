@@ -1,0 +1,52 @@
+namespace PromeRotation.Rebuilt.Engine;
+
+/// <summary>Exact Ninja PvE transformations; names overlap the ordinary Ninjutsu button.</summary>
+public static class XaiverNinjaTenChiJin
+{
+    public const uint ActionRow = 7403;
+    public const uint ActiveStatus = 1186;
+    public const uint FinishStatus = 3851;
+    public const uint TrickStatus = 2014;
+    public const uint KunaiStatus = 3906;
+    public const uint DotonStatus = 501;
+    public const uint Ten = 2259, Chi = 2261, Jin = 2263;
+    public const uint FumaTen = 18873, FumaJin = 18875, Katon = 18876, Raiton = 18877, Doton = 18880, Suiton = 18881;
+    public const float MaxTargetDistance = 20f;
+    public const float DotonDistance = 5f;
+
+    public static string? VariantName(uint row) => row switch
+    {
+        FumaTen or FumaJin => "Fuma Shuriken",
+        Katon => "Katon", Raiton => "Raiton", Doton => "Doton", Suiton => "Suiton", _ => null,
+    };
+
+    public static bool VerifyVariant(uint row, string name, uint category, bool pvp) =>
+        !pvp && category == 92 && VariantName(row) is { } native && native == name;
+
+    public static uint Slot(uint row) => row switch
+    {
+        FumaTen or Katon => Ten,
+        Raiton or Doton => Chi,
+        FumaJin or Suiton => Jin,
+        _ => 0,
+    };
+
+    public static bool CanStart(int level, bool mudraActive, bool kassatsu, bool area, bool canAlign,
+        float targetDistance, float burstSeconds, float? strikeRecast) =>
+        level >= 70 && !mudraActive && !kassatsu && float.IsFinite(targetDistance) &&
+        targetDistance <= MaxTargetDistance && (area || !canAlign || burstSeconds >= 4.5f ||
+            strikeRecast is > 22 and <= 60);
+
+    public static bool CanConvertShadowWalker(int ninki, float shadowWalker, bool strikeEnabled, float? strikeRecast) =>
+        ninki is >= 0 and <= 50 && shadowWalker > 0 &&
+        (!strikeEnabled || strikeRecast is > 18 and <= 60);
+
+    /// <summary>Never invent a stage. The client reveals permitted next actions in the three slots.</summary>
+    public static uint Next(uint ten, uint chi, uint jin, bool areaRoute, uint submitted)
+    {
+        var row = jin == Suiton ? Suiton : chi == Doton ? Doton :
+            chi == Raiton ? Raiton : ten == Katon ? Katon :
+            areaRoute && jin == FumaJin ? FumaJin : ten == FumaTen ? FumaTen : 0;
+        return row == submitted ? 0 : row;
+    }
+}
