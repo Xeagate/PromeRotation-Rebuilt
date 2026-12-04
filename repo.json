@@ -3,8 +3,8 @@
     "Author": "Xeagate",
     "Name": "XaiverRotation",
     "InternalName": "XaiverRotation",
-    "AssemblyVersion": "0.1.13.0",
-    "Description": "提供機工士及四坦克 PvE 自動循環預覽、吟遊詩人／舞者即時唯讀建議，以及其餘職業的離線實驗室。 預覽版：國際服遊戲內驗收尚未完成。",
+    "AssemblyVersion": "0.1.14.0",
+    "Description": "提供機工士、四坦克及吟遊詩人／舞者 PvE 自動循環預覽，以及其餘職業的離線實驗室。 預覽版：國際服遊戲內驗收尚未完成。",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/Xeagate/XaiverRotation",
     "Tags": [
@@ -22,8 +22,8 @@
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
-    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.13.0/XaiverRotation.zip",
-    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.13.0/XaiverRotation.zip",
-    "LastUpdate": 1796384911
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.14.0/XaiverRotation.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.14.0/XaiverRotation.zip",
+    "LastUpdate": 1796385073
   }
 ]
