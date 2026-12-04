@@ -75,7 +75,8 @@ internal sealed class StatusWindow : Window
             autoRotation.Start();
         }
         ImGui.TextWrapped(autoRotation.Status);
-        ImGui.TextWrapped("Close this window or enter /xaiver stop to stop.");
+        ImGui.TextWrapped("Hotbar macros: /xaiver start, /xaiver stop, /xaiver toggle.");
+        ImGui.TextWrapped("Closing this window stops automatic rotation.");
         ImGui.Separator();
         var client = Plugin.ClientState;
         ImGui.TextUnformatted($"Client login: {(client.IsLoggedIn ? "Connected" : "Not logged in")}");

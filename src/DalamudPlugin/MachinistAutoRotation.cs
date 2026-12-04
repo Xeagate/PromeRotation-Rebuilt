@@ -11,10 +11,13 @@ namespace Xaiver.Dalamud;
 
 internal sealed class MachinistAutoRotation
 {
+    // The adjusted PvE action sits outside the MCH Job column in the Action sheet.
+    private const uint ExcavatorRow = 36981;
     private static readonly string[] SkillNames =
     [
         "Split Shot", "Slug Shot", "Clean Shot", "Heated Split Shot", "Heated Slug Shot",
-        "Heated Clean Shot", "Heat Blast", "Blazing Shot", "Hypercharge", "Drill"
+        "Heated Clean Shot", "Heat Blast", "Blazing Shot", "Hypercharge", "Drill",
+        "Hot Shot", "Air Anchor", "Chain Saw", "Excavator"
     ];
 
     private readonly Dictionary<string, uint> skills = new(StringComparer.Ordinal);
@@ -37,9 +40,11 @@ internal sealed class MachinistAutoRotation
             skills.Clear();
             foreach (var action in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
             {
-                if (action.IsPvP || action.ClassJob.RowId != 31)
+                if (action.IsPvP || (action.ClassJob.RowId != 31 && action.RowId != ExcavatorRow))
                     continue;
                 var name = action.Name.ToString();
+                if (action.RowId == ExcavatorRow && name != "Excavator")
+                    throw new InvalidOperationException("Excavator action row changed.");
                 if (Array.IndexOf(SkillNames, name) >= 0 && !skills.TryAdd(name, action.RowId))
                     throw new InvalidOperationException($"Ambiguous action: {name}.");
             }
@@ -86,19 +91,24 @@ internal sealed class MachinistAutoRotation
 
         var gauge = Plugin.JobGauges.Get<MCHGauge>();
         var split = skills["Split Shot"];
+        var level = Plugin.ObjectTable.LocalPlayer?.Level ?? 0;
         if (manager->IsRecastTimerActive(ActionType.Action, split))
         {
-            if (!gauge.IsOverheated && gauge.Heat >= 50)
+            if (level >= 35 && !gauge.IsOverheated && gauge.Heat >= 50)
                 TryUse(manager, "Hypercharge", "Hypercharge", 0xE000_0000);
             return;
         }
 
-        if (gauge.IsOverheated && TryUse(manager, "Heat Blast", "Blazing Shot", targetId))
+        if (gauge.IsOverheated && level >= 35)
+        {
+            TryUse(manager, "Heat Blast", "Blazing Shot", targetId);
             return;
-        if (!gauge.IsOverheated && TryUse(manager, "Drill", "Drill", targetId))
+        }
+        if ((level >= 90 && TryUse(manager, "Chain Saw", "Excavator", targetId)) ||
+            (level >= 4 && TryUse(manager, "Hot Shot", "Air Anchor", targetId)) ||
+            (level >= 58 && TryUse(manager, "Drill", "Drill", targetId)))
             return;
 
-        var level = Plugin.ObjectTable.LocalPlayer?.Level ?? 0;
         if (manager->Combo.Timer > 0)
         {
             var previous = manager->Combo.Action;

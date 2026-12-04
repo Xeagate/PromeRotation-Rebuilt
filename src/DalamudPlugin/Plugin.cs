@@ -56,7 +56,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open XaiverRotation. Use /xaiver stop to stop automatic rotation."
+            HelpMessage = "Open XaiverRotation. /xaiver start, /xaiver stop, or /xaiver toggle controls automatic rotation."
         });
 
         PluginInterface.UiBuilder.Draw += windowSystem.Draw;
@@ -102,10 +102,31 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnCommand(string command, string arguments)
     {
-        if (string.Equals(arguments.Trim(), "stop", System.StringComparison.OrdinalIgnoreCase))
-            autoRotation.Stop();
-        else
-            ToggleMainUi();
+        switch (arguments.Trim().ToLowerInvariant())
+        {
+            case "start":
+                StartRotation();
+                break;
+            case "stop":
+                autoRotation.Stop();
+                break;
+            case "toggle":
+                if (autoRotation.IsRunning)
+                    autoRotation.Stop();
+                else
+                    StartRotation();
+                break;
+            case "":
+                ToggleMainUi();
+                break;
+        }
+    }
+
+    private void StartRotation()
+    {
+        statusWindow.IsOpen = true;
+        if (!autoRotation.IsRunning)
+            autoRotation.Start();
     }
 
     private void ToggleMainUi() => statusWindow.Toggle();
