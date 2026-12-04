@@ -17,14 +17,16 @@ public sealed class Configuration : IPluginConfiguration
 
     public bool MachinistAreaMode { get; set; }
     public bool RangedAreaMode { get; set; }
+    public bool MeleeAreaMode { get; set; }
     public bool TankAreaMode { get; set; }
 
-    internal bool AreaFor(uint job) => job == 31 ? MachinistAreaMode : job is 23 or 38 ? RangedAreaMode : TankAreaMode;
+    internal bool AreaFor(uint job) => job == 31 ? MachinistAreaMode : job is 23 or 38 ? RangedAreaMode : job is 20 or 22 or 30 or 34 or 39 or 41 ? MeleeAreaMode : TankAreaMode;
 
     internal void SetAreaFor(uint job, bool area)
     {
         if (job == 31) MachinistAreaMode = area;
         else if (job is 23 or 38) RangedAreaMode = area;
+        else if (job is 20 or 22 or 30 or 34 or 39 or 41) MeleeAreaMode = area;
         else TankAreaMode = area;
         Save();
     }

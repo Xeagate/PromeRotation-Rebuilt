@@ -1,13 +1,13 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.1.15</Version>
+    <Version>0.1.16</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>XaiverRotation</AssemblyName>
     <RootNamespace>Xaiver.Dalamud</RootNamespace>
     <Author>Xeagate</Author>
     <Name>XaiverRotation</Name>
     <Punchline>Dalamud API 15 的繁體中文戰鬥控制與職業實驗室。</Punchline>
-    <Description>提供機工士、四坦克及吟遊詩人／舞者 PvE 自動循環預覽，以及其餘職業的離線實驗室。</Description>
+    <Description>提供機工士、四坦克、遠敏及六近戰 PvE 自動循環預覽，以及其餘職業的離線實驗室。</Description>
     <RepoUrl>https://github.com/Xeagate/XaiverRotation</RepoUrl>
     <Tags>rotation;timeline;offline;preview</Tags>
     <DalamudApiLevel>15</DalamudApiLevel>

@@ -1,0 +1,386 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Game;
+using Dalamud.Game.ClientState.JobGauge.Types;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
+using FFXIVClientStructs.FFXIV.Client.Game;
+using PromeRotation.Rebuilt.Engine;
+using GameAction = Lumina.Excel.Sheets.Action;
+
+namespace Xaiver.Dalamud;
+
+internal sealed class MeleeAutoRotation
+{
+    private const ulong Self = 0xE000_0000;
+    private static readonly IReadOnlyDictionary<uint, string[]> Allowed = new Dictionary<uint, string[]>
+    {
+        [20] = ["Bootshine","Leaping Opo","Dragon Kick","True Strike","Rising Raptor","Twin Snakes","Snap Punch","Pouncing Coeurl","Demolish",
+            "Arm of the Destroyer","Shadow of the Destroyer","Four-point Fury","Rockbreaker","Masterful Blitz","Elixir Field","Elixir Burst",
+            "Flint Strike","Rising Phoenix","Celestial Revolution","Tornado Kick","Phantom Rush","Steel Peak","The Forbidden Chakra",
+            "Howling Fist","Enlightenment","Brotherhood","Riddle of Fire","Riddle of Wind"],
+        [22] = ["True Thrust","Raiden Thrust","Vorpal Thrust","Lance Barrage","Full Thrust","Heavens' Thrust","Disembowel","Spiral Blow",
+            "Chaos Thrust","Chaotic Spring","Fang and Claw","Wheeling Thrust","Drakesbane",
+            "Doom Spike","Draconian Fury","Sonic Thrust","Coerthan Torment","Lance Charge","Battle Litany","Geirskogul","Nastrond",
+            "Mirage Dive","Wyrmwind Thrust"],
+        [30] = ["Spinning Edge","Gust Slash","Aeolian Edge","Armor Crush","Death Blossom","Hakke Mujinsatsu","Ten","Chi","Ninjutsu",
+            "Fuma Shuriken","Raiton","Katon","Rabbit Medium","Bhavacakra","Hellfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi"],
+        [34] = ["Hakaze","Gyofu","Jinpu","Shifu","Gekko","Kasha","Yukikaze","Fuga","Fuko","Mangetsu","Oka",
+            "Iaijutsu","Higanbana","Tenka Goken","Midare Setsugekka","Tendo Goken","Tendo Setsugekka",
+            "Tsubame-gaeshi","Kaeshi: Goken","Kaeshi: Setsugekka","Tendo Kaeshi Goken","Tendo Kaeshi Setsugekka",
+            "Hissatsu: Shinten","Hissatsu: Kyuten","Hissatsu: Senei","Hissatsu: Guren","Meikyo Shisui","Ikishoten"],
+        [39] = ["Slice","Waxing Slice","Infernal Slice","Spinning Scythe","Nightmare Scythe","Shadow of Death","Whorl of Death",
+            "Soul Slice","Soul Scythe","Gibbet","Gallows","Guillotine","Blood Stalk","Grim Swathe","Gluttony",
+            "Enshroud","Void Reaping","Cross Reaping","Grim Reaping","Communio","Arcane Circle","Lemure's Slice","Lemure's Scythe"],
+        [41] = ["Steel Fangs","Reaving Fangs","Hunter's Sting","Swiftskin's Sting","Flanksting Strike","Flanksbane Fang","Hindsting Strike","Hindsbane Fang",
+            "Steel Maw","Reaving Maw","Hunter's Bite","Swiftskin's Bite","Jagged Maw","Bloodied Maw",
+            "Vicewinder","Vicepit","Hunter's Coil","Swiftskin's Coil","Hunter's Den","Swiftskin's Den","Uncoiled Fury",
+            "Twinfang","Twinblood","Twinfang Bite","Twinblood Bite","Twinfang Thresh","Twinblood Thresh","Uncoiled Twinfang","Uncoiled Twinblood",
+            "Reawaken","First Generation","Second Generation","Third Generation","Fourth Generation","Ouroboros","Serpent's Ire",
+            "Death Rattle","Last Lash","First Legacy","Second Legacy","Third Legacy","Fourth Legacy","Serpent's Tail"],
+    };
+    private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
+    private uint job;
+    private bool area;
+    private long nextAttempt;
+    private bool usedWeave;
+    private float lastRemaining;
+    private XaiverMudraProgress mudra;
+    private long mudraStart;
+    internal bool IsHalted { get; private set; }
+    public string Status { get; private set; } = "關閉";
+
+    public bool Start(uint selectedJob, bool areaMode)
+    {
+        if (!Allowed.TryGetValue(selectedJob, out var list))
+            return false;
+        rows.Clear();
+        var required = list.ToHashSet(StringComparer.Ordinal);
+        var baseJob = selectedJob switch { 20 => 2u, 22 => 4u, 30 => 29u, _ => selectedJob };
+        var ambiguous = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var a in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+            if (!a.IsPvP && (a.ClassJob.RowId == selectedJob || a.ClassJob.RowId == baseJob))
+            {
+                var name = a.Name.ToString();
+                if (required.Contains(name) && !rows.TryAdd(name, a.RowId))
+                    ambiguous.Add(name);
+            }
+        foreach (var name in ambiguous)
+            rows.Remove(name);
+        if (!rows.ContainsKey(list[0]))
+        {
+            Status = "無法驗證該近戰職業的起手技能，未啟動。";
+            return false;
+        }
+        job = selectedJob;
+        area = areaMode;
+        nextAttempt = 0;
+        usedWeave = false;
+        lastRemaining = 0;
+        mudra = XaiverMudraProgress.Inactive;
+        IsHalted = false;
+        Status = "已啟動近戰自動循環（預覽）。";
+        return true;
+    }
+
+    public void Stop(string reason) { Status = reason; mudra = XaiverMudraProgress.Inactive; IsHalted = false; }
+
+    public unsafe void Update(IPlayerCharacter actor, IBattleNpc target)
+    {
+        var now = Environment.TickCount64;
+        if (now < nextAttempt)
+            return;
+        nextAttempt = now + 100;
+        var m = ActionManager.Instance();
+        if (m == null || m->ActionQueued || !float.IsFinite(m->AnimationLock) || m->AnimationLock > 0 ||
+            (actor.StatusFlags & StatusFlags.IsCasting) != 0)
+            return;
+        var distance = Vector2.Distance(new(actor.Position.X, actor.Position.Z), new(target.Position.X, target.Position.Z)) -
+                       Math.Max(0, target.HitboxRadius);
+        if (!float.IsFinite(distance) || distance > (area ? 5 : 3.5f)) return;
+        var enemy = target.GameObjectId;
+        var source = actor.EntityId;
+        float Remaining(uint id, bool onTarget = false)
+        {
+            var statuses = onTarget ? target.StatusList : actor.StatusList;
+            foreach (var s in statuses)
+                if (s.StatusId == id && s.SourceId == source && float.IsFinite(s.RemainingTime) && s.RemainingTime > 0)
+                    return s.RemainingTime;
+            return 0;
+        }
+        bool Known(string name) => rows.ContainsKey(name);
+        bool Prev(params string[] names) => m->Combo.Timer > 0 &&
+            names.Any(n => rows.TryGetValue(n, out var id) && id == m->Combo.Action);
+        ActionChoice Target(string action, params string[] upgrades) => Ready(m, enemy, action, upgrades);
+        ActionChoice Around(string action, params string[] upgrades) => Ready(m, Self, action, upgrades);
+        ActionChoice Area(string action, params string[] upgrades) => area ? Around(action, upgrades) : default;
+        ActionChoice First(params ActionChoice[] actions) => actions.FirstOrDefault(a => a.IsValid);
+
+        if (job == 30 && mudra != XaiverMudraProgress.Inactive)
+        {
+            if (now - mudraStart > 4500)
+            {
+                Status = "未確認結印狀態，循環已停止。";
+                IsHalted = true;
+                return;
+            }
+            var jutsu = Resolve(m, "Ninjutsu", ["Fuma Shuriken","Raiton","Katon","Rabbit Medium"]);
+            if (!jutsu.IsValid) return;
+            var step = XaiverMeleeLivePolicy.NextMudra(mudra, area, jutsu.Name);
+            if (step == XaiverMudraDecision.Reject)
+            {
+                Status = "結印狀態與預期不符，循環已停止。";
+                IsHalted = true;
+            }
+            else if (step is XaiverMudraDecision.EnterTen or XaiverMudraDecision.EnterChi)
+            {
+                var input = Resolve(m, step == XaiverMudraDecision.EnterTen ? "Ten" : "Chi", []);
+                if (input.IsValid && m->GetActionStatus(ActionType.Action, input.Id, Self, false) == 0 &&
+                    Submit(m, input with { Target = Self }, 480))
+                    mudra = XaiverMudraProgress.AwaitingSecond;
+            }
+            else if (step == XaiverMudraDecision.Cast &&
+                     m->GetActionStatus(ActionType.Action, jutsu.Id, enemy) == 0 &&
+                     Submit(m, jutsu with { Target = enemy }, 650))
+                mudra = XaiverMudraProgress.Inactive;
+            return;
+        }
+
+        var firstName = Allowed[job][0];
+        var referenceId = rows[firstName];
+        bool gcd = !m->IsRecastTimerActive(ActionType.Action, referenceId);
+        var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, referenceId) - m->GetRecastTimeElapsed(ActionType.Action, referenceId);
+        if (!float.IsFinite(remaining)) return;
+        if (gcd || remaining > lastRemaining + 0.15f) usedWeave = false;
+        lastRemaining = remaining;
+        bool weave = !gcd && !usedWeave && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds;
+        if (!gcd && !weave) return;
+
+        ActionChoice action = default;
+        switch (job)
+        {
+            case 20: // Monk: observed forms and selective resource/burst actions.
+                var monk = Plugin.JobGauges.Get<MNKGauge>();
+                if (gcd)
+                {
+                    action = Target("Masterful Blitz", "Elixir Field","Elixir Burst","Flint Strike","Rising Phoenix","Celestial Revolution","Tornado Kick","Phantom Rush");
+                    if (!action.IsValid)
+                    {
+                        if (Remaining(109) > 0)
+                            action = First(Area("Rockbreaker"), Target(monk.CoeurlFury == 0 && Known("Demolish") ? "Demolish" : "Snap Punch", "Pouncing Coeurl"));
+                        else if (Remaining(108) > 0)
+                            action = First(Area("Four-point Fury"), Target(monk.RaptorFury == 0 && Known("Twin Snakes") ? "Twin Snakes" : "True Strike", "Rising Raptor"));
+                        else
+                            action = First(Area("Arm of the Destroyer", "Shadow of the Destroyer"),
+                                Target(monk.OpoOpoFury == 0 && Known("Dragon Kick") ? "Dragon Kick" : "Bootshine", "Leaping Opo"));
+                    }
+                }
+                else action = First(Around("Riddle of Fire"), Around("Brotherhood"), Around("Riddle of Wind"),
+                    monk.Chakra >= 5 ? First(area ? Target("Howling Fist","Enlightenment") : default,
+                        Target("Steel Peak","The Forbidden Chakra")) : default);
+                break;
+
+            case 22: // Dragoon: Power Surge route, positional combo branches and melee-safe weaves.
+                var dragoon = Plugin.JobGauges.Get<DRGGauge>();
+                if (gcd)
+                {
+                    if (area && Known("Doom Spike"))
+                        action = Prev("Sonic Thrust") && Known("Coerthan Torment") ? Target("Coerthan Torment") :
+                            Prev("Doom Spike","Draconian Fury") && Known("Sonic Thrust") ? Target("Sonic Thrust") :
+                            Target("Doom Spike","Draconian Fury");
+                    else if (Prev("Fang and Claw","Wheeling Thrust") && Known("Drakesbane")) action = Target("Drakesbane");
+                    else if (Prev("Full Thrust","Heavens' Thrust") && Known("Fang and Claw")) action = Target("Fang and Claw");
+                    else if (Prev("Chaos Thrust","Chaotic Spring") && Known("Wheeling Thrust")) action = Target("Wheeling Thrust");
+                    else if (Prev("Disembowel","Spiral Blow")) action = Target("Chaos Thrust","Chaotic Spring");
+                    else if (Prev("Vorpal Thrust","Lance Barrage") && Known("Full Thrust")) action = Target("Full Thrust","Heavens' Thrust");
+                    else if (Prev("True Thrust","Raiden Thrust") && Known("Vorpal Thrust"))
+                        action = Remaining(2720) <= 12 && Known("Disembowel") ? Target("Disembowel","Spiral Blow") :
+                              Target("Vorpal Thrust","Lance Barrage");
+                    else action = Target(firstName,"Raiden Thrust");
+                }
+                else action = First(Around("Lance Charge"), Around("Battle Litany"), Target("Geirskogul","Nastrond"),
+                    dragoon.FirstmindsFocusCount >= 2 ? Target("Wyrmwind Thrust") : default, Target("Mirage Dive"));
+                break;
+
+            case 30: // Ninja: never guess a mudra or take over a manually started one.
+                var ninja = Plugin.JobGauges.Get<NINGauge>();
+                if (Remaining(496) > 0 || Remaining(1186) > 0) return;
+                if (gcd)
+                {
+                    var starter = area ? "Chi" : "Ten";
+                    var input = Resolve(m, starter, []);
+                    var jutsu = Resolve(m, "Ninjutsu", []);
+                    if (Known("Ten") && Known("Chi") && jutsu.IsValid && input.IsValid &&
+                        m->GetCurrentCharges(input.Id) != 0 && m->GetActionStatus(ActionType.Action, input.Id, Self, false) == 0 &&
+                        Submit(m, input with { Target = Self }, 480))
+                    {
+                        mudra = XaiverMudraProgress.AwaitingFirst;
+                        mudraStart = now;
+                        return;
+                    }
+                    action = Target("Phantom Kamaitachi");
+                    if (!action.IsValid)
+                        action = area && Known("Death Blossom")
+                            ? Prev("Death Blossom") && Known("Hakke Mujinsatsu") ? Around("Hakke Mujinsatsu") : Around("Death Blossom")
+                            : Prev("Gust Slash") && Known("Aeolian Edge")
+                                ? Target(ninja.Kazematoi == 0 && Known("Armor Crush") ? "Armor Crush" : "Aeolian Edge")
+                                : Prev("Spinning Edge") && Known("Gust Slash") ? Target("Gust Slash") : Target(firstName);
+                }
+                else action = First(Target("Mug","Dokumori"), Target("Assassinate","Dream Within a Dream"),
+                    ninja.Ninki >= 50 ? First(Around("Bunshin"), area ? Target("Hellfrog Medium") : Target("Bhavacakra")) : default);
+                break;
+
+            case 34: // Samurai: keep Sen progression and only request named Iaijutsu results.
+                var sam = Plugin.JobGauges.Get<SAMGauge>();
+                if (gcd)
+                {
+                    action = Target("Tsubame-gaeshi","Kaeshi: Goken","Kaeshi: Setsugekka","Tendo Kaeshi Goken","Tendo Kaeshi Setsugekka");
+                    if (!action.IsValid && ((sam.HasGetsu && sam.HasKa && sam.HasSetsu) ||
+                        (area && (sam.HasGetsu ? 1 : 0) + (sam.HasKa ? 1 : 0) + (sam.HasSetsu ? 1 : 0) >= 2)))
+                        action = Target("Iaijutsu","Tenka Goken","Midare Setsugekka","Tendo Goken","Tendo Setsugekka");
+                    if (!action.IsValid && !area && Remaining(1228,true) <= 3 &&
+                        ((sam.HasGetsu ? 1 : 0) + (sam.HasKa ? 1 : 0) + (sam.HasSetsu ? 1 : 0)) == 1 &&
+                        Resolve(m,"Iaijutsu",["Higanbana"]).Name == "Higanbana")
+                        action = Target("Iaijutsu","Higanbana");
+                    if (!action.IsValid)
+                    {
+                        if (area && Known("Fuga"))
+                            action = Prev("Fuga","Fuko") && Known("Mangetsu")
+                                ? Around(!sam.HasKa && Known("Oka") ? "Oka" : "Mangetsu") : Around("Fuga","Fuko");
+                        else if (Prev("Jinpu") && Known("Gekko")) action = Target("Gekko");
+                        else if (Prev("Shifu") && Known("Kasha")) action = Target("Kasha");
+                        else if (Prev("Hakaze","Gyofu"))
+                            action = First(!sam.HasGetsu ? Target("Jinpu") : default,
+                                !sam.HasKa ? Target("Shifu") : default, !sam.HasSetsu ? Target("Yukikaze") : default, Target("Jinpu"));
+                        else action = Target(firstName,"Gyofu");
+                    }
+                }
+                else action = First(Around("Ikishoten"), sam.Kenki >= 25
+                    ? First(area ? Target("Hissatsu: Guren") : Target("Hissatsu: Senei"),
+                        area ? Around("Hissatsu: Kyuten") : Target("Hissatsu: Shinten")) : default);
+                break;
+
+            case 39: // Reaper: own Death's Design and observed Soul/Shroud states.
+                var reaper = Plugin.JobGauges.Get<RPRGauge>();
+                if (gcd)
+                {
+                    if (reaper.EnshroudedTimeRemaining > 0)
+                        action = First(reaper.LemureShroud == 1 ? Target("Communio") : default,
+                            Area("Guillotine","Grim Reaping"), Target("Gibbet","Void Reaping"), Target("Gallows","Cross Reaping"));
+                    else
+                    {
+                        if (Remaining(2587) > 0)
+                            action = First(Area("Guillotine"), Target("Gibbet"), Target("Gallows"));
+                        if (!action.IsValid && Remaining(2586,true) < 6)
+                            action = First(Area("Whorl of Death"), Target("Shadow of Death"));
+                        if (!action.IsValid && reaper.Soul <= 50)
+                            action = area ? Around("Soul Scythe") : Target("Soul Slice");
+                        if (!action.IsValid)
+                            action = area && Known("Spinning Scythe")
+                                ? Prev("Spinning Scythe") && Known("Nightmare Scythe") ? Around("Nightmare Scythe") : Around("Spinning Scythe")
+                                : Prev("Waxing Slice") && Known("Infernal Slice") ? Target("Infernal Slice") :
+                                  Prev("Slice") && Known("Waxing Slice") ? Target("Waxing Slice") : Target(firstName);
+                    }
+                }
+                else action = First(reaper.VoidShroud >= 2 ? First(Area("Lemure's Scythe"),Target("Lemure's Slice")) : default,
+                    Around("Arcane Circle"), reaper.Shroud >= 50 && reaper.EnshroudedTimeRemaining == 0 ? Around("Enshroud") : default,
+                    reaper.Soul >= 50 && reaper.EnshroudedTimeRemaining == 0 && Remaining(2587) == 0
+                        ? First(Target("Gluttony"), area ? Around("Grim Swathe") : Target("Blood Stalk")) : default);
+                break;
+
+            case 41: // Viper: follow only known client-adjusted branches.
+                var viper = Plugin.JobGauges.Get<VPRGauge>();
+                if (gcd)
+                {
+                    // Generations may be mapped onto both single-target and AoE hotbar roots.
+                    if (viper.AnguineTribute > 0)
+                        action = First(Target("Reawaken","Ouroboros"), Target("Steel Fangs","First Generation"),
+                            Target("Reaving Fangs","Second Generation"),Target("Hunter's Coil","Third Generation"),
+                            Target("Swiftskin's Coil","Fourth Generation"),Target("Steel Maw","First Generation"),
+                            Target("Reaving Maw","Second Generation"),Target("Hunter's Den","Third Generation"),
+                            Target("Swiftskin's Den","Fourth Generation"));
+                    if (viper.AnguineTribute > 0 && action.Name is not ("Ouroboros" or "First Generation" or "Second Generation" or "Third Generation" or "Fourth Generation"))
+                    {
+                        var generations = new[] { "First Generation","Second Generation","Third Generation","Fourth Generation" };
+                        action = new[] { Target("Steel Fangs",generations),Target("Reaving Fangs",generations),
+                            Target("Hunter's Coil",generations),Target("Swiftskin's Coil",generations),
+                            Target("Steel Maw",generations),Target("Reaving Maw",generations),
+                            Target("Hunter's Den",generations),Target("Swiftskin's Den",generations) }
+                            .FirstOrDefault(x=>x.IsValid && generations.Contains(x.Name));
+                        if (!action.IsValid) return;
+                    }
+                    if (!action.IsValid && viper.SerpentOffering >= 50) action = Target("Reawaken");
+                    if (!action.IsValid && viper.RattlingCoilStacks >= 3) action = Target("Uncoiled Fury");
+                    if (!action.IsValid)
+                    {
+                        var viceRoot = area ? "Vicepit" : "Vicewinder";
+                        var coilA = area ? "Hunter's Den" : "Hunter's Coil";
+                        var coilB = area ? "Swiftskin's Den" : "Swiftskin's Coil";
+                        var vice = area ? Around(viceRoot, coilA, coilB) : Target(viceRoot, coilA, coilB);
+                        if (vice.IsValid && vice.Name != viceRoot)
+                            action = vice;
+                        else if (viper.RattlingCoilStacks < 3)
+                        {
+                            var root = Resolve(m, viceRoot, []);
+                            var on = area ? Self : enemy;
+                            if (root.IsValid && m->GetCurrentCharges(root.Id) > 0 &&
+                                m->GetActionStatus(ActionType.Action, root.Id, on, false) == 0)
+                                action = root with { Target = on };
+                        }
+                    }
+                    if (!action.IsValid)
+                    {
+                        var a = area && Known("Steel Maw")
+                            ? Around("Steel Maw","Hunter's Bite","Jagged Maw","Bloodied Maw")
+                            : Target("Steel Fangs","Hunter's Sting","Flanksting Strike","Flanksbane Fang","Hindsting Strike","Hindsbane Fang");
+                        var b = area && Known("Reaving Maw")
+                            ? Around("Reaving Maw","Swiftskin's Bite","Jagged Maw","Bloodied Maw")
+                            : Target("Reaving Fangs","Swiftskin's Sting","Flanksting Strike","Flanksbane Fang","Hindsting Strike","Hindsbane Fang");
+                        if (a.IsValid && a.Name is not ("Steel Fangs" or "Steel Maw")) action = a;
+                        else if (b.IsValid && b.Name is not ("Reaving Fangs" or "Reaving Maw")) action = b;
+                        else if (Prev("Steel Fangs","Steel Maw")) action = First(b, a);
+                        else action = First(a, b);
+                    }
+                }
+                else action = First(Target("Serpent's Tail","Death Rattle","Last Lash","First Legacy","Second Legacy","Third Legacy","Fourth Legacy"),
+                    Target("Twinfang","Twinfang Bite","Twinfang Thresh","Uncoiled Twinfang"),
+                    Target("Twinblood","Twinblood Bite","Twinblood Thresh","Uncoiled Twinblood"),Around("Serpent's Ire"));
+                break;
+        }
+
+        if (action.IsValid && Submit(m, action, 600) && weave) usedWeave = true;
+    }
+
+    private unsafe ActionChoice Resolve(ActionManager* m, string baseName, string[] upgrades)
+    {
+        if (!rows.TryGetValue(baseName, out var row)) return default;
+        var adjusted = m->GetAdjustedActionId(row);
+        if (adjusted == row) return new(row, 0, baseName);
+        foreach (var name in upgrades)
+            if (rows.TryGetValue(name, out var allowed) && allowed == adjusted) return new(adjusted, 0, name);
+        return default;
+    }
+
+    private unsafe ActionChoice Ready(ActionManager* m, ulong target, string name, string[] upgrades)
+    {
+        var action = Resolve(m, name, upgrades);
+        return action.IsValid && m->GetActionStatus(ActionType.Action, action.Id, target) == 0
+            ? action with { Target = target } : default;
+    }
+
+    private unsafe bool Submit(ActionManager* m, ActionChoice action, long delay)
+    {
+        if (!action.IsValid || !m->UseAction(ActionType.Action, action.Id, action.Target)) return false;
+        nextAttempt = Environment.TickCount64 + delay;
+        Status = $"已送出：{UiZhTw.Label(action.Name)}";
+        return true;
+    }
+
+    private readonly record struct ActionChoice(uint Id, ulong Target, string Name)
+    {
+        public bool IsValid => Id != 0;
+    }
+}

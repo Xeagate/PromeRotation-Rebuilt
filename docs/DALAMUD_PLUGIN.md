@@ -1,6 +1,6 @@
 # XaiverRotation Dalamud API 15 preview
 
-XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Machinist, four tanks, Bard and Dancer have opt-in PvE action-submission previews. The other 14 jobs still use offline Job Lab scenarios. Installing and using third-party plugins remains subject to the game's rules.
+XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Machinist, four tanks, Bard, Dancer and six melee jobs have opt-in PvE action-submission previews. The other eight jobs still use offline Job Lab scenarios. Installing and using third-party plugins remains subject to the game's rules.
 
 ## Install once and get updates through Dalamud
 
@@ -35,8 +35,8 @@ These steps are for a local distribution, not an official plugin repository subm
 
 ## Compact Control and Job Lab
 
-- **Compact Control** can be opened from the workspace or with `/xaiver control`. It shows the current job, combat state and capability. Machinist, four tanks, Bard and Dancer offer Start/Stop. It shares the existing `/xaiver toggle` state; closing both control surfaces stops automatic rotation.
-- **Job Lab** shows all 21 jobs and clearly distinguishes manual-start Machinist, tanks, Bard and Dancer, and the 14 offline-only jobs. Tanks retain their offline scenarios too. For tanks, healers, melee and casters you can select a job, simulate action readiness, GCD/oGCD windows, single/multi-target and burst, and adjust a primary resource. Healers can switch a synthetic party HP sample. This does not read game state or send actions for those jobs.
+- **Compact Control** can be opened from the workspace or with `/xaiver control`. It shows the current job, combat state and capability. Machinist, four tanks, Bard, Dancer and six melee jobs offer Start/Stop. It shares the existing `/xaiver toggle` state; closing both control surfaces stops automatic rotation.
+- **Job Lab** shows all 21 jobs and clearly distinguishes manual-start Machinist, tanks, Bard/Dancer and melee, and the eight offline-only jobs. Tanks retain their offline scenarios too. For tanks, healers, melee and casters you can select a job, simulate action readiness, GCD/oGCD windows, single/multi-target and burst, and adjust a primary resource. Healers can switch a synthetic party HP sample. This does not read game state or send actions for those jobs.
 - This control layout takes inspiration from RotationSolverReborn's separation between its compact control and status/configuration views, without bundling its assets or code. The underlying offline policy work is from this repository's PRs #37–#40.
 
 ## Tank execution preview
@@ -44,6 +44,10 @@ These steps are for a local distribution, not an official plugin repository subm
 Paladin, Warrior, Dark Knight and Gunbreaker now share the /xaiver start, stop and toggle controls. Arm explicitly after entering PvE combat and selecting an enemy. The session is pinned to the actor, job, territory and target. It stops on combat loss, PvP, death, target change, job/territory change or closing both controls. It never changes targets, moves the player, enables tank stance, uses Provoke/Shirk, or automates defensive cooldowns. AoE mode is explicitly selected; the runner requires proximity and validates adjusted actions, gauge observations, recast readiness, and ActionManager status.
 
 This is a first DPS-oriented tank preview: ST/area combos, representative gauge spenders, and selected burst/follow-up actions only. Full openers, encounter planning, host range/timing behavior and all live game acceptance are still pending. See the official tank job guides for mechanics.
+
+## Melee execution preview
+
+The six melee jobs now use the same explicit PvE controller. Only approved, game-ready actions are requested. No positionals are handled by moving the player, no gap-closers are submitted, and no targets are switched. Viper uses known client-adjusted combo/generation actions, and the Ninja helper only submits a two-mudra Raiton or Katon sequence if the observed client state matches each step; it halts on unrecognised or stale sequences. Opener optimisation, positional strategy and real Global behaviour are still pending. Healers and casters remain offline-only.
 
 ## Appearance
 
