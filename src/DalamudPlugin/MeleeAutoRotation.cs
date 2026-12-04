@@ -293,10 +293,12 @@ internal sealed class MeleeAutoRotation
                     var brotherhood = Around("Brotherhood");
                     var alignBuffs = riddle.IsValid && brotherhood.IsValid && weavesUsed == 0 &&
                         !shortGcd && XaiverWeaveBudget.CanFitTwo(remaining);
-                    action = First(prepareBalance ? balance : default, alignBuffs ? brotherhood : default,
-                        riddle, brotherhood, balance, Around("Riddle of Wind"),
-                        monk.Chakra >= 5 ? First(area ? Target("Howling Fist","Enlightenment") : default,
-                            Target("Steel Peak","The Forbidden Chakra")) : default);
+                    var chakraSpend = monk.Chakra >= 5 ? First(area ? Target("Howling Fist","Enlightenment") : default,
+                        Target("Steel Peak","The Forbidden Chakra")) : default;
+                    var chakraAtRisk = XaiverMeleeLivePolicy.ShouldPrioritizeMonkChakra(monk.Chakra, Remaining(1182));
+                    action = First(chakraAtRisk ? chakraSpend : default,
+                        prepareBalance ? balance : default, alignBuffs ? brotherhood : default,
+                        riddle, brotherhood, balance, Around("Riddle of Wind"), chakraSpend);
                 }
                 break;
 
@@ -519,6 +521,10 @@ internal sealed class MeleeAutoRotation
                     var arcane = XaiverMeleeLivePolicy.CanUseReaperArcaneCircle(design, designCanRefresh, openerBuilder,
                         reaper.Soul, HasBuilderCharge("Soul Slice") || (area && HasBuilderCharge("Soul Scythe")))
                         ? Around("Arcane Circle") : default;
+                    var soulFiller = XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(reaper.Soul,
+                        CooldownLeft("Gluttony"), Enabled("Gluttony"))
+                        ? First(area ? Target("Grim Swathe") : default,
+                            Target("Blood Stalk","Unveiled Gibbet","Unveiled Gallows")) : default;
                     action = First(reaper.EnshroudedTimeRemaining > 0 ? Target("Sacrificium") : default,
                         reaper.VoidShroud >= 2 ? First(area ? Target("Grim Swathe","Lemure's Scythe") : default,
                             Target("Blood Stalk","Lemure's Slice")) : default,
@@ -527,8 +533,7 @@ internal sealed class MeleeAutoRotation
                             Remaining(3905), CooldownLeft("Arcane Circle"), Remaining(2599), designCanRefresh ? design : null,
                             hasSoulFinisher, Enabled("Perfectio") && Remaining(3860) > 0) ? Around("Enshroud") : default,
                         reaper.Soul >= 50 && reaper.EnshroudedTimeRemaining == 0 && !hasSoulFinisher
-                            ? First(Target("Gluttony"), area ? Target("Grim Swathe") :
-                                Target("Blood Stalk","Unveiled Gibbet","Unveiled Gallows")) : default);
+                            ? First(Target("Gluttony"), soulFiller) : default);
                 }
                 break;
 
@@ -616,9 +621,12 @@ internal sealed class MeleeAutoRotation
                     var twinblood = First(Target("Twinblood","Twinblood Bite","Uncoiled Twinblood"),
                         Around("Twinblood","Twinblood Thresh"));
                     var twinbloodEnhanced = Remaining(3658) > 0 || Remaining(3660) > 0;
+                    var ire = XaiverMeleeLivePolicy.CanUseViperSerpentIre(viper.RattlingCoilStacks, actor.Level >= 88 ? 3 : 2,
+                        Enabled("Uncoiled Fury"), viper.AnguineTribute > 0, Remaining(3671) > 0)
+                        ? Around("Serpent's Ire") : default;
                     action = First(Target("Serpent's Tail","Death Rattle","First Legacy","Second Legacy","Third Legacy","Fourth Legacy"),
                         Around("Serpent's Tail","Last Lash"), twinbloodEnhanced ? twinblood : twinfang,
-                        twinbloodEnhanced ? twinfang : twinblood, Around("Serpent's Ire"));
+                        twinbloodEnhanced ? twinfang : twinblood, ire);
                 }
                 break;
         }

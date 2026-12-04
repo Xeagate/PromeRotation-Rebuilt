@@ -44,6 +44,18 @@ public static class XaiverMeleeLivePolicy
     public static bool CanUseDragoonLanceCharge(float? litanyCooldown) =>
         litanyCooldown is not (> 0 and <= 6f);
 
+    public static bool ShouldPrioritizeMonkChakra(int chakra, float meditativeBrotherhoodSeconds) =>
+        meditativeBrotherhoodSeconds > 0 && chakra >= 8 ||
+        chakra > 5 && meditativeBrotherhoodSeconds is > 0 and <= 2.5f;
+
+    public static bool CanSpendReaperFillerSoul(int soul, float? gluttonyCooldown, bool gluttonyEnabled) =>
+        soul is >= 50 and <= 100 && (soul == 100 || !gluttonyEnabled ||
+            gluttonyCooldown is not (> 0 and <= ImminentBuffSeconds));
+
+    public static bool CanUseViperSerpentIre(int coils, int capacity, bool uncoiledEnabled,
+        bool reawakenActive, bool alreadyFree) =>
+        !reawakenActive && !alreadyFree && (!uncoiledEnabled || coils < capacity);
+
     public static bool CanLeadNinjaBurstWithDokumori(int ninki, float shadowWalkerSeconds,
         int weavesUsed, float gcdRemaining, bool shortGcd) =>
         CanGainNinkiFromMug(ninki) && shadowWalkerSeconds > 2.5f && weavesUsed == 0 &&

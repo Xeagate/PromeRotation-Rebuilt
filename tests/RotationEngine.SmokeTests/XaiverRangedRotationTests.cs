@@ -168,6 +168,25 @@ internal static class XaiverRangedRotationTests
                 .OffGcd != XaiverBardAction.WanderersMinuet)
             throw new Exception("Bard ignored the policy-selected early song transition.");
 
+        var overlappingBardWeaves = new HashSet<XaiverBardAction>
+        {
+            XaiverBardAction.BattleVoice, XaiverBardAction.RadiantFinale,
+            XaiverBardAction.RagingStrikes, XaiverBardAction.PitchPerfect, XaiverBardAction.Barrage,
+        };
+        XaiverBardAction ChooseBardWeave(XaiverBardMaintenance state, bool canWeave = true) =>
+            XaiverRangedRotation.EvaluateBard(true, true, false, false, canWeave,
+                false, 20, 3, false, overlappingBardWeaves, state).OffGcd;
+        if (ChooseBardWeave(heldFinale) != XaiverBardAction.BattleVoice ||
+            ChooseBardWeave(heldFinale, canWeave: false) != XaiverBardAction.None ||
+            ChooseBardWeave(heldFinale with { SongRemainingSeconds = 1 }) != XaiverBardAction.PitchPerfect)
+            throw new Exception("BRD must give an eligible Battle Voice the weave unless the song's proc expires.");
+
+        overlappingBardWeaves.Remove(XaiverBardAction.BattleVoice);
+        if (ChooseBardWeave(heldFinale with { BattleVoiceActive = true }) != XaiverBardAction.RadiantFinale ||
+            ChooseBardWeave(heldFinale with { BattleVoiceExpected = false }) != XaiverBardAction.RadiantFinale ||
+            ChooseBardWeave(heldFinale) != XaiverBardAction.RagingStrikes)
+            throw new Exception("BRD must prioritize Finale during Voice and not block an alternate weave while it waits.");
+
         var bardWeaveChoices = new HashSet<XaiverBardAction>
         {
             XaiverBardAction.EmpyrealArrow, XaiverBardAction.Sidewinder, XaiverBardAction.PitchPerfect,

@@ -9,6 +9,7 @@ XaiverMachinistPlannerTests.Run();
 XaiverStatusDurationTests.Run();
 XaiverMachinistLivePolicyTests.Run();
 XaiverMachinistBurstReplayTests.Run();
+XaiverBatteryPlannerTests.Run();
 XaiverRangedRotationTests.Run();
 XaiverTankRotationTests.Run();
 XaiverHealerRotationTests.Run();

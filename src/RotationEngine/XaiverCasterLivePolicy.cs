@@ -91,4 +91,20 @@ public static class XaiverCasterLivePolicy
             return true;
         return refill > 5 && searing <= refill + XaiverBurstWindow.PreparationSeconds;
     }
+
+    public static bool PreferBlackRedFinisher(int white, int black, bool verfireReady, bool verstoneReady, bool inEmbolden)
+    {
+        if (white is < 0 or > 100 || black is < 0 or > 100) return false;
+        // Outside burst, preserve the existing proc if doing so will not risk a 30-mana imbalance.
+        if (inEmbolden || Math.Abs(white - black) >= 19 || verfireReady == verstoneReady)
+            return black <= white;
+        return verstoneReady;
+    }
+
+    public static bool CanCompleteSummonerCrimsonStrike(float targetDistance, bool strikeReady) =>
+        strikeReady && float.IsFinite(targetDistance) && targetDistance <= 3;
+
+    public static bool IsSummonerDemiGcd(string? resolvedAction) =>
+        resolvedAction is "Astral Impulse" or "Astral Flare" or "Fountain of Fire" or "Brand of Purgatory"
+            or "Umbral Impulse" or "Umbral Flare";
 }

@@ -84,3 +84,10 @@
 
 - 展開的懸浮窗改成兩排：上排左邊是插件圖示、名稱和目前模式，右邊是一組設定／縮小／關閉；下排是滿寬的自動／手動／關閉。版本可在標題提示查看。
 - 右鍵標題或設定可切換鎖定；收合保留圖示、模式、展開、鎖定。維持 Xaiver 的原有配色選項、液態玻璃和拖曳／縮放；本次只重排介面，保留 0.1.53 的狀態列表修正。
+
+## 0.1.55 補充
+
+- 機工不再只看固定秒數。按當下的 GCD 長度、空氣錨／迴轉飛鋸／鑽頭冷卻、掘進機和已知可打的連段推算到下一輪野火前：目前派出後大約能回多少電，以及下一招是否會溢電。預測不當作已施放或已充電；狀態列會顯示當下的預測及女王未施放的已知原因。
+- 分開處理開場 60 電（掘進機後）、約一分鐘的 90 電（預估能在兩分鐘前重新蓄滿才派）、兩分鐘的 100 電（以實際量譜為準）。100 電且預估可回滿時，下個可用插技可先派女王；遊戲不允許時讓一個可用的不加電 GCD 創造機會，不反覆卡住。超荷的單插也先考慮合適的女王，再用雙將／將死。
+- 參照 [The Balance 機工兩分鐘 burst](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)、[RSR 女王施放](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs#L572-L622)與 [Prome 收錄 Miruku 的女王邏輯](https://github.com/MilkVio/MirukuACR-TC/blob/3a4f9299474e658e6a80b67cfb11036b9bca789e/MilkVio/DPS/Machinist/Action/OffGcd/%E6%9C%BA%E5%99%A8%E4%BA%BAOffGcd.cs)；實際停手、技能停用或延遲會偏離預測。
+- 其他職業的本批調整：吟遊先安排團隊增益，武僧及時花斗氣、鐮刀為即將就緒的 Gluttony 留靈魂、蝰蛇避免覆蓋免費 Reawaken，白魔依附近受傷隊員實際狀態判定團補、召喚確認半神替換、赤魔按量譜及觸發選擇終結。為獨立實作，沒有移植第三方原始碼。

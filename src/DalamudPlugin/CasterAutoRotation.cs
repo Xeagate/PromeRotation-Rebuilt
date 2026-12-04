@@ -27,7 +27,7 @@ internal sealed class CasterAutoRotation
             "Ruby Ruin","Ruby Ruin II","Ruby Ruin III","Ruby Rite","Topaz Ruin","Topaz Ruin II","Topaz Ruin III","Topaz Rite",
             "Emerald Ruin","Emerald Ruin II","Emerald Ruin III","Emerald Rite","Ruby Outburst","Ruby Disaster","Ruby Catastrophe",
             "Topaz Outburst","Topaz Disaster","Topaz Catastrophe","Emerald Outburst","Emerald Disaster","Emerald Catastrophe",
-            "Energy Drain","Energy Siphon","Fester","Necrotize","Painflare","Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut","Searing Light","Searing Flash","Summon Carbuncle","Astral Flow","Deathflare","Sunflare","Mountain Buster","Slipstream"],
+            "Energy Drain","Energy Siphon","Fester","Necrotize","Painflare","Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut","Searing Light","Searing Flash","Summon Carbuncle","Astral Flow","Deathflare","Sunflare","Mountain Buster","Slipstream","Crimson Strike"],
         [35] = ["Jolt","Jolt II","Jolt III","Verthunder","Verthunder III","Veraero","Veraero III","Verfire","Verstone",
             "Scatter","Impact","Verthunder II","Veraero II","Riposte","Enchanted Riposte","Zwerchhau","Enchanted Zwerchhau",
             "Redoublement","Enchanted Redoublement","Moulinet","Enchanted Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois",
@@ -219,11 +219,20 @@ internal sealed class CasterAutoRotation
                     if (petAbsent && XaiverCasterLivePolicy.CanRecoverCarbuncle(now - petAbsentSince,
                         lastCarbuncleAt == 0 ? long.MaxValue : now - lastCarbuncleAt))
                         choice = Around("Summon Carbuncle");
+                    // Complete a manually started Ifrit combo; never submit the movement action Crimson Cyclone.
+                    if (!choice.Valid && XaiverCasterLivePolicy.CanCompleteSummonerCrimsonStrike(targetDistance, Own(4403)))
+                        choice = To("Crimson Strike");
                     var slipstream = To("Astral Flow","Slipstream");
                     if (!choice.Valid && slipstream.Name == "Slipstream") choice = slipstream;
                     if (!choice.Valid && summoner.SummonTimerRemaining > 0)
-                        choice = Mode(To("Outburst","Tri-disaster","Astral Flare","Brand of Purgatory","Umbral Flare"),
-                            To("Ruin","Ruin II","Ruin III","Astral Impulse","Fountain of Fire","Umbral Impulse"));
+                    {
+                        var demiArea = area
+                            ? To("Outburst","Tri-disaster","Astral Flare","Brand of Purgatory","Umbral Flare") : default;
+                        var demiSingle = To("Ruin","Ruin II","Ruin III","Astral Impulse","Fountain of Fire","Umbral Impulse");
+                        // The summon timer alone does not turn a base filler into a demi spell.
+                        if (XaiverCasterLivePolicy.IsSummonerDemiGcd(demiArea.Name)) choice = demiArea;
+                        else if (XaiverCasterLivePolicy.IsSummonerDemiGcd(demiSingle.Name)) choice = demiSingle;
+                    }
                     if (!choice.Valid && summoner.AttunementCount > 0)
                         choice = Mode(To("Precious Brilliance","Ruby Outburst","Ruby Disaster","Ruby Catastrophe","Topaz Outburst",
                             "Topaz Disaster","Topaz Catastrophe","Emerald Outburst","Emerald Disaster","Emerald Catastrophe"),
@@ -275,8 +284,16 @@ internal sealed class CasterAutoRotation
                     var finish = To("Jolt","Scorch","Resolution");
                     if (finish.Name is not ("Scorch" or "Resolution")) finish = To("Scatter","Scorch","Resolution");
                     if (finish.Name is not ("Scorch" or "Resolution")) finish = default;
-                    choice = First(To("Scorch","Resolution"), finish,
-                        red.ManaStacks == 3 ? (blackMana ? To("Verflare") : To("Verholy")) : default);
+                    var manaFinisher = default(Spell);
+                    if (red.ManaStacks == 3)
+                    {
+                        var preferBlackFinisher = XaiverCasterLivePolicy.PreferBlackRedFinisher(
+                            red.WhiteMana, red.BlackMana, Own(1234), Own(1235), Own(1239));
+                        var verflare = To("Verflare");
+                        var verholy = To("Verholy");
+                        manaFinisher = preferBlackFinisher ? First(verflare, verholy) : First(verholy, verflare);
+                    }
+                    choice = First(To("Scorch","Resolution"), finish, manaFinisher);
                     if (!choice.Valid)
                     {
                         var meleeRange = swordplay ? 25 : 3;

@@ -6,6 +6,15 @@ PLUGIN = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin"
 
 
 class TankHealerBurstWiringTests(unittest.TestCase):
+    def test_medica_refresh_checks_nearby_injured_party_coverage(self):
+        source = (PLUGIN / "HealerAutoRotation.cs").read_text(encoding="utf-8")
+        coverage = source[source.index("private static bool NeedsMedicaCoverage"):source.index("public unsafe void Update")]
+        self.assertIn("Plugin.PartyList[i]?.GameObject is IPlayerCharacter ally && IsUncovered(ally)", coverage)
+        self.assertIn("distance <= 20", coverage)
+        self.assertIn("!ally.StatusList.Any(s => s.SourceId == actor.EntityId", coverage)
+        self.assertIn("(s.StatusId is 150 or 3880)", coverage)
+        self.assertIn('NeedsMedicaCoverage(actor) ? Center("Medica II","Medica III")', source)
+
     def test_tank_followups_follow_observed_procs_and_native_adjustments(self):
         source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
         self.assertIn("Own(BladeOfHonorReadyStatus)", source)

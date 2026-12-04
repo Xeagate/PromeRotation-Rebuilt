@@ -139,6 +139,28 @@ internal static class XaiverMeleeLivePolicyTests
             !XaiverMeleeLivePolicy.CanUseReaperArcaneCircle(0, false, false, 0, false))
             throw new Exception("RPR can hold Arcane for one available opener builder, not disabled or missing actions.");
 
+        if (!XaiverMeleeLivePolicy.ShouldPrioritizeMonkChakra(8, 10) ||
+            XaiverMeleeLivePolicy.ShouldPrioritizeMonkChakra(7, 10) ||
+            !XaiverMeleeLivePolicy.ShouldPrioritizeMonkChakra(6, 2.5f) ||
+            XaiverMeleeLivePolicy.ShouldPrioritizeMonkChakra(5, 2) ||
+            XaiverMeleeLivePolicy.ShouldPrioritizeMonkChakra(5, 0))
+            throw new Exception("MNK should spend before crowding or losing its temporary extra Chakra slots.");
+
+        if (XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(50, 8, true) ||
+            !XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(50, 8.1f, true) ||
+            !XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(100, 5, true) ||
+            !XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(50, 5, false) ||
+            !XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(50, null, true) ||
+            XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(49, null, false))
+            throw new Exception("RPR should reserve Soul for real near-ready Gluttony without forcing cap or a disabled cooldown.");
+
+        if (!XaiverMeleeLivePolicy.CanUseViperSerpentIre(1, 2, true, false, false) ||
+            XaiverMeleeLivePolicy.CanUseViperSerpentIre(2, 2, true, false, false) ||
+            !XaiverMeleeLivePolicy.CanUseViperSerpentIre(2, 2, false, false, false) ||
+            XaiverMeleeLivePolicy.CanUseViperSerpentIre(2, 3, true, true, false) ||
+            XaiverMeleeLivePolicy.CanUseViperSerpentIre(0, 3, true, false, true))
+            throw new Exception("VPR should not overwrite a free Reawaken or a coil at cap unless the user disabled the coil spender.");
+
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)
             if (XaiverMeleeLivePolicy.ViperTributeAction(90, 4 - i) != generations[i] ||

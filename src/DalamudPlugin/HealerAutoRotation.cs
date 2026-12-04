@@ -159,6 +159,28 @@ internal sealed class HealerAutoRotation
         }
     }
 
+    private static bool NeedsMedicaCoverage(IPlayerCharacter actor)
+    {
+        // Medica II/III affect the nearby party, not just the caster whose HoT may differ.
+        if (IsUncovered(actor)) return true;
+        for (var i = 0; i < Math.Min(Plugin.PartyList.Length, 8); i++)
+            if (Plugin.PartyList[i]?.GameObject is IPlayerCharacter ally && IsUncovered(ally))
+                return true;
+        return false;
+
+        bool IsUncovered(IPlayerCharacter ally)
+        {
+            if (!ally.IsTargetable || ally.CurrentHp == 0 || ally.MaxHp == 0 ||
+                (ulong)ally.CurrentHp * 100 >= (ulong)ally.MaxHp * 70 ||
+                (ally.StatusFlags & StatusFlags.Hostile) != 0)
+                return false;
+            var distance = Vector3.Distance(actor.Position, ally.Position);
+            return float.IsFinite(distance) && distance <= 20 &&
+                   !ally.StatusList.Any(s => s.SourceId == actor.EntityId &&
+                       (s.StatusId is 150 or 3880) && (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 2));
+        }
+    }
+
     public unsafe void Update(IPlayerCharacter actor, IBattleNpc enemy)
     {
         var now = Environment.TickCount64;
@@ -286,8 +308,7 @@ internal sealed class HealerAutoRotation
             var single = First(lilies > 0 ? Ready("Afflatus Solace",t) : default, Ready("Cure II",t), Ready("Cure",t));
             return group
                 ? First(lilies > 0 ? Center("Afflatus Rapture") : default,
-                    !actor.StatusList.Any(s => s.SourceId == actor.EntityId && s.RemainingTime > 2 &&
-                        s.StatusId is 150 or 3880) ? Center("Medica II","Medica III") : default,
+                    NeedsMedicaCoverage(actor) ? Center("Medica II","Medica III") : default,
                     Center("Medica"), single)
                 : single;
         }

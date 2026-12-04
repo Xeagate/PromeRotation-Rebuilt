@@ -75,23 +75,25 @@ public static class XaiverRangedRotation
         var offGcd = XaiverBardAction.None;
         if (canWeave)
         {
-            if ((repertoire == 3 || (repertoire is 1 or 2 && maintenance?.SongRemainingSeconds is > 0 and <= 3)) &&
-                ready.Contains(XaiverBardAction.PitchPerfect))
+            var pitchReady = ready.Contains(XaiverBardAction.PitchPerfect);
+            var waitingForVoice = maintenance is { BattleVoiceExpected: true, BattleVoiceActive: false };
+            // Preserve the last Minuet spend and song handoff. Otherwise, use legal weaves
+            // for the ready party buffs before personal buffs and routine damage abilities.
+            if (pitchReady && repertoire is >= 1 and <= 3 && maintenance?.SongRemainingSeconds is > 0 and <= 3)
                 offGcd = XaiverBardAction.PitchPerfect;
             else if (maintenance is { SongRemainingSeconds: not null, NextSong: not XaiverBardAction.None } &&
                      ready.Contains(maintenance.NextSong))
                 offGcd = maintenance.NextSong;
-            else if (ready.Contains(XaiverBardAction.RagingStrikes))
-                offGcd = XaiverBardAction.RagingStrikes;
             else if (ready.Contains(XaiverBardAction.BattleVoice))
                 offGcd = XaiverBardAction.BattleVoice;
-            else if (maintenance is not { BattleVoiceExpected: true, BattleVoiceActive: false })
-            {
-                if (ready.Contains(XaiverBardAction.RadiantFinale))
-                    offGcd = XaiverBardAction.RadiantFinale;
-                else if (ready.Contains(XaiverBardAction.Barrage))
-                    offGcd = XaiverBardAction.Barrage;
-            }
+            else if (!waitingForVoice && ready.Contains(XaiverBardAction.RadiantFinale))
+                offGcd = XaiverBardAction.RadiantFinale;
+            else if (ready.Contains(XaiverBardAction.RagingStrikes))
+                offGcd = XaiverBardAction.RagingStrikes;
+            else if (pitchReady && repertoire == 3)
+                offGcd = XaiverBardAction.PitchPerfect;
+            else if (!waitingForVoice && ready.Contains(XaiverBardAction.Barrage))
+                offGcd = XaiverBardAction.Barrage;
             if (offGcd == XaiverBardAction.None)
             {
                 var charge = SelectMode(ready, areaMode, XaiverBardAction.AreaCharge, XaiverBardAction.SingleCharge);

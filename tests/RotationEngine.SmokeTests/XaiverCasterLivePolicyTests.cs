@@ -100,5 +100,22 @@ internal static class XaiverCasterLivePolicyTests
             !XaiverCasterLivePolicy.ShouldUseSummonerSearingLight(0, 6000, false, 0) ||
             XaiverCasterLivePolicy.ShouldUseSummonerSearingLight(2, 7000, true, 8))
             throw new Exception("Searing Light should prioritize the live burst while bounding unaligned drift.");
+        if (XaiverCasterLivePolicy.PreferBlackRedFinisher(60, 55, true, false, false) ||
+            !XaiverCasterLivePolicy.PreferBlackRedFinisher(55, 60, false, true, false) ||
+            !XaiverCasterLivePolicy.PreferBlackRedFinisher(70, 51, true, false, false) ||
+            !XaiverCasterLivePolicy.PreferBlackRedFinisher(60, 55, true, false, true) ||
+            !XaiverCasterLivePolicy.PreferBlackRedFinisher(60, 55, false, false, false) ||
+            XaiverCasterLivePolicy.PreferBlackRedFinisher(-1, 55, false, true, false))
+            throw new Exception("RDM must preserve a proc unless burst/mana balance has priority.");
+        if (!XaiverCasterLivePolicy.CanCompleteSummonerCrimsonStrike(3, true) ||
+            XaiverCasterLivePolicy.CanCompleteSummonerCrimsonStrike(3.1f, true) ||
+            XaiverCasterLivePolicy.CanCompleteSummonerCrimsonStrike(2, false) ||
+            XaiverCasterLivePolicy.CanCompleteSummonerCrimsonStrike(float.NaN, true) ||
+            !XaiverCasterLivePolicy.IsSummonerDemiGcd("Brand of Purgatory") ||
+            !XaiverCasterLivePolicy.IsSummonerDemiGcd("Umbral Impulse") ||
+            XaiverCasterLivePolicy.IsSummonerDemiGcd("Tri-disaster") ||
+            XaiverCasterLivePolicy.IsSummonerDemiGcd("Ruin III") ||
+            XaiverCasterLivePolicy.IsSummonerDemiGcd(null))
+            throw new Exception("SMN completion and demi lanes require confirmed legal actions.");
     }
 }
