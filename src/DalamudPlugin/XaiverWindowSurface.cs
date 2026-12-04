@@ -51,14 +51,16 @@ internal static class XaiverWindowSurface
     internal static void DrawGlass(GlassworkHost host, float amount)
     {
         var look = host.Look;
-        if (Plugin.UsesNativeGlass)
+        var native = Plugin.UsesNativeGlass;
+        if (native && AppearanceCatalog.IsLiquidPalette(look.Name) && !Plugin.HasGlassAccentOverride)
         {
             host.DrawWindowBackground(NativeRadius, 0.5f, look.IsLight);
             return;
         }
-        var material = GlassMaterial.ForAppearance(look.IsLight).WithAmount(amount).WithStyle(in look.Glass);
+        var material = GlassMaterial.ForAppearance(look.IsLight)
+            .WithAmount(native ? 0.5f : amount).WithStyle(in look.Glass);
         material.Tint = look.Background.WithAlpha(1f);
-        material.TintAmount = MathF.Max(material.TintAmount, 0.72f);
+        material.TintAmount = MathF.Max(material.TintAmount, native ? 0.60f : 0.72f);
         material = material.Scaled(host.Scale);
         host.Glass.DrawWindowBackground(in material, ImGui.GetStyle().WindowRounding);
     }

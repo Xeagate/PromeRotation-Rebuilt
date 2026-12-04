@@ -1,5 +1,4 @@
 using Dalamud.Game.ClientState.Conditions;
-using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.Types;
 using PromeRotation.Rebuilt.Engine;
 
@@ -36,10 +35,9 @@ internal sealed class CombatAutoRotation
         if (!Plugin.RotationEnabledFor(job))
             return "此職業未設定 PvE 預設。";
         if (!Plugin.Condition[ConditionFlag.InCombat]) return "尚未進入戰鬥。請先手動攻擊目標，再按啟動。";
-        if (Plugin.TargetManager.Target is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy ||
-            (enemy.StatusFlags & StatusFlags.Hostile) == 0)
-            return "尚未選取存活且可攻擊的敵方目標。";
-        return TankAutoRotation.TryObserve(out candidate, out _, out _) ? null : "目前無法確認戰鬥狀態。";
+        if (Plugin.TargetManager.Target is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 })
+            return "請選取存活、可鎖定的戰鬥目標。";
+        return XaiverPveTarget.TryObserve(out candidate, out _, out _) ? null : "遊戲未將目前目標判定為可攻擊的敵方。";
     }
 
     public void Start(bool areaMode)
@@ -126,7 +124,7 @@ internal sealed class CombatAutoRotation
             return;
         }
         // TryObserve rejects PvP, missing actor/target, and out-of-combat conditions.
-        if (!TankAutoRotation.TryObserve(out var current, out var actor, out var target) ||
+        if (!XaiverPveTarget.TryObserve(out var current, out var actor, out var target) ||
             !session.CanContinue(current, true, false, true))
         {
             Stop("角色、目標、區域或戰鬥狀態已變更，自動循環已停止。");

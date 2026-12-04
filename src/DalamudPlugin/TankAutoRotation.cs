@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Game;
-using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.ClientState.Objects.SubKinds;
@@ -40,23 +39,6 @@ internal sealed class TankAutoRotation
     private bool usedWeave;
     private float lastRemaining;
     public string Status { get; private set; } = "關閉";
-
-    public static bool TryObserve(out XaiverAutoRun run, out IPlayerCharacter? actor, out IBattleNpc? target)
-    {
-        run = default;
-        actor = null;
-        target = null;
-        if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP ||
-            !Plugin.Condition[ConditionFlag.InCombat] ||
-            Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } player ||
-            Plugin.TargetManager.Target is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy ||
-            (enemy.StatusFlags & StatusFlags.Hostile) == 0)
-            return false;
-        actor = player;
-        target = enemy;
-        run = new(player.ClassJob.RowId, player.GameObjectId, enemy.GameObjectId, Plugin.ClientState.TerritoryType);
-        return run.IsValid;
-    }
 
     public bool Start(uint jobRow, bool areaMode)
     {

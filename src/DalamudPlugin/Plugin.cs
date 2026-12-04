@@ -63,6 +63,7 @@ public sealed class Plugin : IDalamudPlugin
     internal static bool RotationEnabledFor(uint job) => skillConfiguration?.RotationEnabledFor(job) == true;
 
     internal static bool UsesNativeGlass => skillConfiguration?.UseNativeGlass == true;
+    internal static bool HasGlassAccentOverride => skillConfiguration?.AppearanceAccent is > 0 and <= 0xFFFFFF;
 
     internal static XaiverActionTrace Trace { get; } = new();
 

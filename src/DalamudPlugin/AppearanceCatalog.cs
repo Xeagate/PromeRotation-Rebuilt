@@ -29,7 +29,42 @@ internal static class AppearanceCatalog
     internal const int Day = 1;
     internal const int Night = 2;
 
-    internal static Look ResolveNative(int variant) => variant == Day ? Look.LiquidLight() : Look.Liquid();
+    internal static bool IsLiquidPalette(string name) =>
+        string.Equals(name, "Liquid", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(name, "Liquid Light", StringComparison.OrdinalIgnoreCase);
+
+    internal static Look ResolveNative(string? storedName, int variant, uint accent)
+    {
+        var palette = ResolveDisplay(storedName, variant, accent);
+        var liquid = palette.IsLight ? Look.LiquidLight() : Look.Liquid();
+        if (IsLiquidPalette(palette.Name) && accent == 0) return liquid;
+
+        // Keep Liquid's actual materials, layout and motion; take color tokens from the selected palette.
+        liquid.Name = palette.Name;
+        liquid.Accent = palette.Accent;
+        liquid.OnAccent = palette.OnAccent;
+        liquid.Label = palette.Label;
+        liquid.SecondaryLabel = palette.SecondaryLabel;
+        liquid.TertiaryLabel = palette.TertiaryLabel;
+        liquid.Background = palette.Background;
+        liquid.SecondaryBackground = palette.SecondaryBackground;
+        liquid.TertiaryBackground = palette.TertiaryBackground;
+        liquid.Fill = palette.Fill;
+        liquid.SecondaryFill = palette.SecondaryFill;
+        liquid.Separator = palette.Separator;
+        liquid.Destructive = palette.Destructive;
+        liquid.Success = palette.Success;
+        liquid.Warning = palette.Warning;
+        liquid.Info = palette.Info;
+        liquid.Link = palette.Link;
+        liquid.ShadowColor = palette.ShadowColor;
+        liquid.FocusRing = palette.FocusRing;
+        liquid.ToggleOn = palette.ToggleOn;
+        liquid.ToggleOff = palette.ToggleOff;
+        liquid.InkOverLight = palette.InkOverLight;
+        liquid.InkOverDark = palette.InkOverDark;
+        return liquid;
+    }
 
     internal static Look ResolveDisplay(string? storedName, int variant, uint accent)
     {
