@@ -1,12 +1,12 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <AssemblyName>XaiverRotation</AssemblyName>
     <RootNamespace>Xaiver.Dalamud</RootNamespace>
     <Author>Xeagate</Author>
     <Name>XaiverRotation (Read-only Preview)</Name>
-    <Punchline>Offline ACR research and timeline preview shell.</Punchline>
-    <Description>A read-only Dalamud API 15 shell for the independent Xaiver offline engine. This preview displays integration status only; it does not submit actions, move the player, or automate gameplay.</Description>
+    <Punchline>Read-only Machinist gauge guidance and offline previews.</Punchline>
+    <Description>Displays live Machinist resource hints in a Dalamud API 15 window. Skill readiness is checked by the player.</Description>
     <RepoUrl>https://github.com/Xeagate/XaiverRotation</RepoUrl>
     <Tags>rotation;timeline;offline;preview</Tags>
     <DalamudApiLevel>15</DalamudApiLevel>

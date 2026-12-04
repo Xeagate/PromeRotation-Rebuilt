@@ -6,6 +6,17 @@ internal static class XaiverMachinistPlannerTests
 {
     public static void Run()
     {
+        if (XaiverMachinistGaugeAdvice.ForHeat(100, 49, false) is not null ||
+            XaiverMachinistGaugeAdvice.ForHeat(29, 50, false) is not null ||
+            XaiverMachinistGaugeAdvice.ForHeat(30, 50, false)?.Contains("Hypercharge") != true ||
+            XaiverMachinistGaugeAdvice.ForHeat(67, 100, true)?.Contains("Heat Blast") != true ||
+            XaiverMachinistGaugeAdvice.ForHeat(68, 100, true)?.Contains("Blazing Shot") != true ||
+            XaiverMachinistGaugeAdvice.ForBattery(100, 49, false) is not null ||
+            XaiverMachinistGaugeAdvice.ForBattery(100, 100, true) is not null ||
+            XaiverMachinistGaugeAdvice.ForBattery(79, 50, false)?.Contains("Rook Autoturret") != true ||
+            XaiverMachinistGaugeAdvice.ForBattery(80, 50, false)?.Contains("Automaton Queen") != true)
+            throw new Exception("MCH live gauge advice failed a resource or level boundary.");
+
         var planner = new XaiverMachinistPlanner();
         var baseline = new XaiverMachinistState(
             true, true, 1, true, 40, 20,

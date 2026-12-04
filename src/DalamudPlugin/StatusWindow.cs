@@ -1,5 +1,6 @@
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Objects.Types;
 using System.Numerics;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
@@ -72,12 +73,26 @@ internal sealed class StatusWindow : Window
                         ImGui.BulletText($"Overheat remaining: {System.Math.Max(0, (int)overheatMs) / 1000.0:F1}s");
                         ImGui.BulletText($"Robot active: {gauge.IsRobotActive}");
                         ImGui.BulletText($"Summon remaining: {System.Math.Max(0, (int)summonMs) / 1000.0:F1}s");
-                        ImGui.TextUnformatted("Live resource observations (not action readiness)");
+                        ImGui.TextUnformatted("Live MCH resource guidance");
                         if (liveHeat == 100)
                             ImGui.TextWrapped("Heat is capped; further generation may be lost.");
                         if (liveBattery == 100)
                             ImGui.TextWrapped("Battery is capped; further generation may be lost.");
-                        ImGui.TextWrapped("Skill cooldowns, charges and valid enemy count are not verified. No live skill recommendation is available.");
+                        if (Plugin.Condition[ConditionFlag.InCombat] &&
+                            Plugin.TargetManager.Target is IBattleNpc { IsTargetable: true, CurrentHp: > 0 })
+                        {
+                            var heatAdvice = XaiverMachinistGaugeAdvice.ForHeat(player.Level, liveHeat, gauge.IsOverheated);
+                            var batteryAdvice = XaiverMachinistGaugeAdvice.ForBattery(player.Level, liveBattery, gauge.IsRobotActive);
+                            if (heatAdvice is not null) ImGui.TextWrapped(heatAdvice);
+                            if (batteryAdvice is not null) ImGui.TextWrapped(batteryAdvice);
+                            if (heatAdvice is null && batteryAdvice is null)
+                                ImGui.TextUnformatted("No resource-based suggestion at the moment.");
+                            ImGui.TextWrapped("Gauge-based hints. Check your target, range, and hotbar for actual skill readiness.");
+                        }
+                        else
+                        {
+                            ImGui.TextWrapped("Enter PvE combat and select a living, targetable battle NPC to see gauge-based hints.");
+                        }
                         if (ImGui.Button("Copy live resources to synthetic preview"))
                         {
                             heat = liveHeat;
