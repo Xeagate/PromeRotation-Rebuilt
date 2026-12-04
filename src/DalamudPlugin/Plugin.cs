@@ -98,8 +98,8 @@ public sealed class Plugin : IDalamudPlugin
         settingsWindow = new SettingsWindow(Configuration, glasswork);
         controlWindow = new ControlWindow(Configuration, autoRotation, glasswork, () => statusWindow.IsOpen = true);
         actionHud = new ActionHudWindow(glasswork);
-        floatingControl = new FloatingControlWindow(autoRotation, glasswork, StartRotation,
-            () => controlWindow.IsOpen = true, () => settingsWindow.IsOpen = true, () => SetFloating(false));
+        floatingControl = new FloatingControlWindow(Configuration, autoRotation, glasswork, StartRotation,
+            () => settingsWindow.IsOpen = true, () => SetFloating(false));
         floatingControl.IsOpen = Configuration.FloatingControlVisible;
         statusWindow.ToggleFloating = () => SetFloating(!floatingControl.IsOpen);
         settingsWindow.SetFloating = SetFloating;
