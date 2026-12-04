@@ -6,6 +6,12 @@ internal static class XaiverWeaveBudgetTests
 {
     internal static void Run()
     {
+        if (!XaiverWeaveBudget.ObservedNewCycle(1.85f, .65f) ||
+            XaiverWeaveBudget.ObservedNewCycle(1.65f, 1.9f) ||
+            XaiverWeaveBudget.ObservedNewCycle(.72f, .65f) ||
+            XaiverWeaveBudget.ObservedNewCycle(float.NaN, .65f))
+            throw new Exception("A native GCD restart may be observed after animation lock; a small timer jitter is not a restart.");
+
         if (!XaiverWeaveBudget.CanWeave(0, 1.75f, false) ||
             !XaiverWeaveBudget.CanWeave(1, 0.96f, false) ||
             XaiverWeaveBudget.CanWeave(2, 1.2f, false) ||

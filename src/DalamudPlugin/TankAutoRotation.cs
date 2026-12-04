@@ -22,11 +22,15 @@ internal sealed class TankAutoRotation
     private const uint BloodfestStatus = 5051;
     private const int DefensiveMpReserve = 3000;
     private const uint ScornStatus = 3837;
+    private const uint DarkKnightBloodWeaponStatus = 742;
+    private const uint DarkKnightSaltedEarthStatus = 749;
+    private const uint DarkKnightLowDeliriumStatus = 1972;
+    private const uint DarkKnightEnhancedDeliriumStatus = 3836;
     private const uint BladeOfHonorReadyStatus = 3831;
     private const uint ReadyToReignStatus = 3840;
     private const uint ReadyToBreakStatus = 3886;
     private static readonly string[] Swords =
-        ["Fast Blade","Riot Blade","Rage of Halone","Royal Authority","Total Eclipse","Prominence",
+        ["Fast Blade","Riot Blade","Rage of Halone","Royal Authority","Total Eclipse","Prominence","Shield Lob",
          "Holy Spirit","Holy Circle","Confiteor","Blade of Faith","Blade of Truth","Blade of Valor",
          "Atonement","Supplication","Sepulchre","Goring Blade","Fight or Flight","Requiescat","Imperator","Blade of Honor",
          "Circle of Scorn","Spirits Within","Expiacion"];
@@ -37,7 +41,8 @@ internal sealed class TankAutoRotation
     private static readonly string[] Greatswords =
         ["Hard Slash","Syphon Strike","Souleater","Unleash","Stalwart Soul","Bloodspiller","Quietus","Scarlet Delirium",
          "Comeuppance","Torcleaver","Impalement","Flood of Darkness","Flood of Shadow","Edge of Darkness","Edge of Shadow",
-         "Blood Weapon","Delirium","Carve and Spit","Abyssal Drain","Living Shadow","Disesteem","Shadowbringer"];
+         "Blood Weapon","Delirium","Carve and Spit","Abyssal Drain","Living Shadow","Disesteem","Shadowbringer",
+         "Salted Earth","Salt and Darkness","Unmend"];
     private static readonly string[] Gunblades =
         ["Keen Edge","Brutal Shell","Solid Barrel","Demon Slice","Demon Slaughter","Burst Strike","Fated Circle",
          "Gnashing Fang","Savage Claw","Wicked Talon","Double Down","Continuation","Jugular Rip","Abdomen Tear",
@@ -48,7 +53,7 @@ internal sealed class TankAutoRotation
     private bool area;
     private long nextAttempt;
     private int weavesUsed;
-    private float lastRemaining;
+    private float lastGcdElapsed;
     public string Status { get; private set; } = "關閉";
 
     public bool Start(uint jobRow, bool areaMode)
@@ -70,9 +75,12 @@ internal sealed class TankAutoRotation
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
         foreach (var a in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
         {
-            if (a.IsPvP || (a.ClassJob.RowId != jobRow && a.ClassJob.RowId != baseJob))
-                continue;
+            if (a.IsPvP) continue;
             var name = a.Name.ToString();
+            if (a.ClassJob.RowId != jobRow && a.ClassJob.RowId != baseJob &&
+                !(a.ClassJob.RowId == 0 && XaiverTankActionRows.IsKnownTransformation(
+                    jobRow, a.RowId, a.ClassJobCategory.RowId, name)))
+                continue;
             if (expected.Contains(name) && !rows.TryAdd(name, a.RowId))
                 ambiguous.Add(name);
         }
@@ -86,7 +94,7 @@ internal sealed class TankAutoRotation
         area = areaMode;
         nextAttempt = 0;
         weavesUsed = 0;
-        lastRemaining = 0;
+        lastGcdElapsed = 0;
         Status = area ? "已啟動坦克群怪模式（預覽）。" : "已啟動坦克單體模式（預覽）。";
         return true;
     }
@@ -98,10 +106,13 @@ internal sealed class TankAutoRotation
         var now = Environment.TickCount64;
         if (now < nextAttempt)
             return;
-        nextAttempt = now + 100;
         var m = ActionManager.Instance();
         if (m == null || m->ActionQueued || !float.IsFinite(m->AnimationLock) || m->AnimationLock > 0)
+        {
+            nextAttempt = now + 16;
             return;
+        }
+        nextAttempt = now + 30;
         var first = job switch
         {
             XaiverTankJob.Paladin => "Fast Blade", XaiverTankJob.Warrior => "Heavy Swing",
@@ -115,8 +126,11 @@ internal sealed class TankAutoRotation
         }
         // A manually selected anchor must be close for self-centred attacks.
         var separation = Vector2.Distance(new(actor.Position.X, actor.Position.Z), new(target.Position.X, target.Position.Z));
-        var near = float.IsFinite(separation) && separation <= 5 + Math.Max(0, target.HitboxRadius);
-        if (!near)
+        var toHitbox = Math.Max(0, separation - Math.Max(0, target.HitboxRadius));
+        var near = float.IsFinite(toHitbox) && toHitbox <= 5;
+        var paladinRanged = job == XaiverTankJob.Paladin && float.IsFinite(toHitbox) && toHitbox <= 25;
+        var darkKnightRanged = job == XaiverTankJob.DarkKnight && float.IsFinite(toHitbox) && toHitbox <= 20;
+        if (!near && !paladinRanged && !darkKnightRanged)
         {
             Status = "目標不在近戰範圍，請靠近後再試。";
             return;
@@ -127,9 +141,9 @@ internal sealed class TankAutoRotation
         var remaining = cycle - elapsed;
         if (!float.IsFinite(remaining))
             return;
-        if (gcd || (elapsed <= 0.25f && remaining > lastRemaining + 0.5f))
+        if (gcd || XaiverWeaveBudget.ObservedNewCycle(lastGcdElapsed, elapsed))
             weavesUsed = 0;
-        lastRemaining = remaining;
+        lastGcdElapsed = elapsed;
         var weave = !gcd && XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortGcd: XaiverWeaveBudget.IsShortCycle(cycle), animationLock: m->AnimationLock);
         if (!gcd && !weave)
             return;
@@ -152,6 +166,20 @@ internal sealed class TankAutoRotation
         bool Prior(string name) => rows.GetValueOrDefault(name) is uint row && row != 0 && previous == row;
         ResolvedAction Ready(string name, ulong on, params string[] upgrades) =>
             GetReady(m, on, name, false, upgrades);
+        ResolvedAction PaladinRanked(string parent, string upgrade, int unlockLevel)
+        {
+            if (actor.Level < unlockLevel)
+                return Ready(parent, singleTarget);
+            if (!rows.TryGetValue(parent, out var baseRow) || !rows.TryGetValue(upgrade, out var upgradedRow) ||
+                !Plugin.AllowsSkill(baseRow, upgradedRow))
+                return default;
+            var adjusted = Ready(parent, singleTarget, upgrade);
+            if (adjusted.Name == upgrade) return adjusted;
+            // Some native slot queries expose only the current rank row. Validate it directly,
+            // including recast, all native action status checks, and both skill switches.
+            var direct = Ready(upgrade, singleTarget);
+            return direct.Name == upgrade ? direct : adjusted;
+        }
         float EnabledCooldown(string name)
         {
             var action = Resolve(m, name, []);
@@ -170,23 +198,24 @@ internal sealed class TankAutoRotation
         {
             case XaiverTankJob.Paladin:
                 gauge = Plugin.JobGauges.Get<PLDGauge>().OathGauge;
-                single = Prior("Riot Blade") ? Ready("Rage of Halone", singleTarget, "Royal Authority") :
+                single = Prior("Riot Blade") ? PaladinRanked("Rage of Halone", "Royal Authority", 60) :
                     Prior("Fast Blade") && Known("Riot Blade") ? Ready("Riot Blade", singleTarget) : Ready(first, singleTarget);
-                group = Prior("Total Eclipse") && Known("Prominence") ? Ready("Prominence", Self) : Ready("Total Eclipse", Self);
+                if (near)
+                    group = Prior("Total Eclipse") && Known("Prominence") ? Ready("Prominence", Self) : Ready("Total Eclipse", Self);
                 if (gcd)
                 {
                     var spell = Ready("Confiteor", singleTarget, "Blade of Faith", "Blade of Truth", "Blade of Valor");
                     if (spell.IsValid && Submit(m, spell)) return;
                     var recast = ActionManager.GetAdjustedRecastTime(ActionType.Action, gcdReference) / 1000f;
-                    if (XaiverTankBurstPreparation.MayUseGoringBlade(area, Remaining(GoringBladeReadyStatus),
+                    if (near && XaiverTankBurstPreparation.MayUseGoringBlade(area, Remaining(GoringBladeReadyStatus),
                         Own(FightOrFlightStatus), recast) && Submit(m, Ready("Goring Blade", singleTarget))) return;
-                    var follow = Ready("Atonement", singleTarget, "Supplication", "Sepulchre");
+                    var follow = near && !area ? Ready("Atonement", singleTarget, "Supplication", "Sepulchre") : default;
                     if (follow.IsValid && Submit(m, follow)) return;
                 }
                 if (Own(2673) || Own(1368))
                 {
                     Add(XaiverTankIntent.HolySpirit, "Holy Spirit", singleTarget);
-                    Add(XaiverTankIntent.HolyCircle, "Holy Circle", Self);
+                    if (near) Add(XaiverTankIntent.HolyCircle, "Holy Circle", Self);
                 }
                 var fightOrFlight = rows.GetValueOrDefault("Fight or Flight");
                 var alignMagicBurst = fightOrFlight != 0 && Plugin.AllowsSkill(fightOrFlight);
@@ -196,12 +225,21 @@ internal sealed class TankAutoRotation
                 {
                     honor = Ready("Requiescat", singleTarget, "Blade of Honor");
                     if (!honor.IsValid) honor = Ready("Imperator", singleTarget, "Blade of Honor");
+                    if (honor.Name != "Blade of Honor") honor = Ready("Blade of Honor", singleTarget);
                 }
                 if (weave && TryOffGcd(m, honor.Name == "Blade of Honor" ? honor : default,
                     Ready("Fight or Flight", Self),
-                    !alignMagicBurst || Own(FightOrFlightStatus) ? Ready("Requiescat", singleTarget, "Imperator") : default,
-                    Ready("Circle of Scorn", Self),
-                    Ready("Spirits Within", singleTarget, "Expiacion"))) return;
+                    !alignMagicBurst || Own(FightOrFlightStatus) ? PaladinRanked("Requiescat", "Imperator", 96) : default,
+                    near ? Ready("Circle of Scorn", Self) : default,
+                    PaladinRanked("Spirits Within", "Expiacion", 86))) return;
+                if (!near)
+                {
+                    if (gcd && (Submit(m, choices.GetValueOrDefault(XaiverTankIntent.HolySpirit)) ||
+                                (toHitbox <= 20 && (target.StatusFlags & StatusFlags.InCombat) != 0 &&
+                                 Submit(m, Ready("Shield Lob", singleTarget))))) return;
+                    if (gcd) Status = "目標在近戰範圍外，目前沒有可用的遠距技能。";
+                    return;
+                }
                 break;
 
             case XaiverTankJob.Warrior:
@@ -245,26 +283,71 @@ internal sealed class TankAutoRotation
             case XaiverTankJob.DarkKnight:
                 var dark = Plugin.JobGauges.Get<DRKGauge>();
                 gauge = dark.Blood;
+                if (gauge > 100) return;
                 darkArts = dark.HasDarkArts;
-                free = Own(1972) || dark.DeliriumComboStep > 0;
-                single = Prior("Syphon Strike") ? Ready("Souleater", singleTarget) :
-                    Prior("Hard Slash") && Known("Syphon Strike") ? Ready("Syphon Strike", singleTarget) : Ready(first, singleTarget);
-                group = Prior("Unleash") && Known("Stalwart Soul") ? Ready("Stalwart Soul", Self) : Ready("Unleash", Self);
-                if (gcd && Own(ScornStatus) && Submit(m, Ready("Disesteem", singleTarget))) return;
-                Add(XaiverTankIntent.Bloodspiller, "Bloodspiller", singleTarget, "Scarlet Delirium", "Comeuppance", "Torcleaver");
-                Add(XaiverTankIntent.Quietus, "Quietus", Self, "Impalement");
-                Add(XaiverTankIntent.Edge, "Edge of Darkness", singleTarget, "Edge of Shadow");
-                Add(XaiverTankIntent.Flood, "Flood of Darkness", singleTarget, "Flood of Shadow");
-                var darkside = dark.DarksideTimeRemaining > 0;
-                if (!choices.ContainsKey(XaiverTankIntent.Edge) && choices.TryGetValue(XaiverTankIntent.Flood, out var syncedFlood))
-                    choices[XaiverTankIntent.Edge] = syncedFlood;
-                if (weave && XaiverTankBurstPreparation.ShouldApplyDarkside(darkside, mp, darkArts, DefensiveMpReserve) &&
-                    TryOffGcd(m, choices.GetValueOrDefault(area ? XaiverTankIntent.Flood : XaiverTankIntent.Edge),
-                        choices.GetValueOrDefault(XaiverTankIntent.Edge))) return;
+                var darksideSeconds = dark.DarksideTimeRemaining / 1000f;
+                var shadowActive = dark.ShadowTimeRemaining > 0;
+                var shadowCooldown = actor.Level >= 80 ? EnabledCooldown("Living Shadow") : float.PositiveInfinity;
+                float partySeconds = 0;
+                foreach (var status in actor.StatusList)
+                    partySeconds = XaiverBurstWindow.SelectObservedPartyBuffSeconds(partySeconds, status.StatusId, status.RemainingTime);
+                var darkBurst = shadowActive || partySeconds > 0;
+                var bloodWeapon = Own(DarkKnightBloodWeaponStatus);
+                var lowDelirium = Own(DarkKnightLowDeliriumStatus);
+                var enhancedDelirium = Own(DarkKnightEnhancedDeliriumStatus);
+                var cut = near ? Ready("Bloodspiller", singleTarget, "Scarlet Delirium", "Comeuppance", "Torcleaver") : default;
+                var sweep = near ? Ready("Quietus", Self, "Impalement") : default;
+                free = XaiverDarkKnightPolicy.HasFreeDelirium(lowDelirium, enhancedDelirium,
+                    cut.Name is "Scarlet Delirium" or "Comeuppance" or "Torcleaver" || sweep.Name == "Impalement");
+                single = near && Prior("Syphon Strike") ? Ready("Souleater", singleTarget) :
+                    near && Prior("Hard Slash") && Known("Syphon Strike") ? Ready("Syphon Strike", singleTarget) :
+                    near ? Ready(first, singleTarget) : default;
+                if (!single.IsValid && near)
+                    single = Ready(first, singleTarget);
+                if (!single.IsValid && darkKnightRanged)
+                    single = Ready("Unmend", singleTarget);
+                group = near ? (Prior("Unleash") && Known("Stalwart Soul")
+                    ? Ready("Stalwart Soul", Self) : Ready("Unleash", Self)) : default;
+
+                var scornSeconds = Remaining(ScornStatus);
+                // Never break a confirmed enhanced three-step combo unless the separate Scorn proc is expiring.
+                if (gcd && scornSeconds > 0 &&
+                    (area || cut.Name is not ("Comeuppance" or "Torcleaver") || scornSeconds <= 3) &&
+                    Submit(m, Ready("Disesteem", singleTarget))) return;
+                var nextFiller = area && group.IsValid ? group.Name : single.Name;
+                var bloodOnNext = (bloodWeapon ? 10 : 0) +
+                    (nextFiller is "Souleater" or "Stalwart Soul" ? 20 : 0);
+                if (XaiverDarkKnightPolicy.MaySpendBlood(gauge, free, darkBurst, shadowCooldown, bloodOnNext))
+                {
+                    if (cut.IsValid) choices[XaiverTankIntent.Bloodspiller] = cut;
+                    if (sweep.IsValid) choices[XaiverTankIntent.Quietus] = sweep;
+                }
+
+                var carve = near ? Ready("Carve and Spit", singleTarget) : default;
+                var drain = area || !near || actor.Level < 60 ? Ready("Abyssal Drain", singleTarget) : default;
+                var reserve = XaiverDarkKnightPolicy.MitigationReserve(actor.Level);
+                var nextMp = (bloodWeapon || free ? 600 : 0) +
+                    (nextFiller is "Syphon Strike" or "Stalwart Soul" ? 600 : 0) + (carve.IsValid || drain.IsValid ? 600 : 0);
+                var edge = Ready("Edge of Darkness", singleTarget, "Edge of Shadow");
+                var flood = Ready("Flood of Darkness", singleTarget, "Flood of Shadow");
+                var spendMp = area && flood.IsValid ? flood : edge.IsValid ? edge : flood;
+                var maySpendMp = XaiverDarkKnightPolicy.MaySpendMp(mp, reserve, darkArts, darkBurst,
+                    darksideSeconds, shadowCooldown, nextMp);
+                if (weave && maySpendMp && (darksideSeconds <= 3 || mp + nextMp > 10_000) &&
+                    TryOffGcd(m, spendMp)) return;
+
+                var shadow = darksideSeconds > 0 ? GetReady(m, singleTarget, "Shadowbringer", true, []) : default;
+                if (shadow.IsValid && !XaiverDarkKnightPolicy.MaySpendShadowbringer(
+                    (int)m->GetCurrentCharges(shadow.Id), (int)ActionManager.GetMaxCharges(shadow.Id, actor.Level),
+                    darkBurst, shadowCooldown)) shadow = default;
+                var saltReady = near && Own(DarkKnightSaltedEarthStatus);
+                var saltFollowup = saltReady && actor.Level >= 86 ? Ready("Salt and Darkness", Self) : default;
+                var salt = near && !saltReady ? Ready("Salted Earth", Self) : default;
+                var delirium = near && !bloodWeapon && !lowDelirium && !enhancedDelirium
+                    ? Ready("Blood Weapon", Self, "Delirium") : default;
                 if (weave && TryOffGcd(m, Ready("Living Shadow", Self),
-                    Ready("Blood Weapon", Self, "Delirium"),
-                    darkside ? GetReady(m, singleTarget, "Shadowbringer", true, []) : default,
-                    area ? Ready("Abyssal Drain", singleTarget) : default, Ready("Carve and Spit", singleTarget))) return;
+                    saltFollowup, delirium, salt,
+                    shadow, drain, carve, maySpendMp ? spendMp : default)) return;
                 break;
 
             case XaiverTankJob.Gunbreaker:

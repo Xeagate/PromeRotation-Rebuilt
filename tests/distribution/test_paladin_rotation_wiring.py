@@ -1,0 +1,28 @@
+import unittest
+from pathlib import Path
+
+
+SOURCE = (Path(__file__).resolve().parents[2] / "src/DalamudPlugin/TankAutoRotation.cs").read_text(encoding="utf-8")
+PALADIN = SOURCE[SOURCE.index("case XaiverTankJob.Paladin:"):SOURCE.index("case XaiverTankJob.Warrior:")]
+
+
+class PaladinRotationWiringTests(unittest.TestCase):
+    def test_ranged_pve_does_not_need_melee_or_send_unanchored_aoe(self):
+        self.assertIn("job == XaiverTankJob.Paladin && float.IsFinite(toHitbox) && toHitbox <= 25", SOURCE)
+        self.assertIn('if (near) Add(XaiverTankIntent.HolyCircle, "Holy Circle", Self)', PALADIN)
+        self.assertIn('near ? Ready("Circle of Scorn", Self)', PALADIN)
+        self.assertIn('Submit(m, choices.GetValueOrDefault(XaiverTankIntent.HolySpirit))', PALADIN)
+        self.assertIn("toHitbox <= 20 && (target.StatusFlags & StatusFlags.InCombat) != 0", PALADIN)
+        self.assertIn('Submit(m, Ready("Shield Lob", singleTarget))', PALADIN)
+
+    def test_paladin_ranked_actions_respect_sync_and_both_switches(self):
+        self.assertIn('PaladinRanked("Rage of Halone", "Royal Authority", 60)', PALADIN)
+        self.assertIn('PaladinRanked("Requiescat", "Imperator", 96)', PALADIN)
+        self.assertIn('PaladinRanked("Spirits Within", "Expiacion", 86)', PALADIN)
+        self.assertIn("if (actor.Level < unlockLevel)", SOURCE)
+        self.assertIn("!Plugin.AllowsSkill(baseRow, upgradedRow)", SOURCE)
+        self.assertIn("var direct = Ready(upgrade, singleTarget);", SOURCE)
+
+    def test_single_target_sword_oath_filler_does_not_preempt_manual_aoe(self):
+        self.assertIn('near && !area ? Ready("Atonement", singleTarget', PALADIN)
+        self.assertIn('Ready("Confiteor", singleTarget, "Blade of Faith", "Blade of Truth", "Blade of Valor")', PALADIN)

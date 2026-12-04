@@ -12,6 +12,7 @@ XaiverMachinistBurstReplayTests.Run();
 XaiverBatteryPlannerTests.Run();
 XaiverRangedRotationTests.Run();
 XaiverTankRotationTests.Run();
+XaiverTankActionRowsTests.Run();
 XaiverHealerRotationTests.Run();
 XaiverCasterRotationTests.Run();
 XaiverMeleeRotationTests.Run();

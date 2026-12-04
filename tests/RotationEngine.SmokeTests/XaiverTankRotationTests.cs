@@ -56,6 +56,27 @@ internal static class XaiverTankRotationTests
         AssertPlan(warrior with { Gauge = 51 }, XaiverTankIntent.BeastAreaSpender, XaiverTankIntent.None);
         AssertPlan(warrior with { Gauge = 0, FreeGaugeSpender = true }, XaiverTankIntent.BeastAreaSpender, XaiverTankIntent.None);
 
+        if (!XaiverDarkKnightPolicy.HasFreeDelirium(true, false, false) ||
+            !XaiverDarkKnightPolicy.HasFreeDelirium(false, true, false) ||
+            !XaiverDarkKnightPolicy.HasFreeDelirium(false, false, true) ||
+            XaiverDarkKnightPolicy.HasFreeDelirium(false, false, false) ||
+            !XaiverDarkKnightPolicy.MaySpendBlood(0, true, false, 4, 0) ||
+            XaiverDarkKnightPolicy.MaySpendBlood(50, false, false, 4, 30) ||
+            !XaiverDarkKnightPolicy.MaySpendBlood(90, false, false, 4, 20) ||
+            !XaiverDarkKnightPolicy.MaySpendBlood(50, false, true, 4, 0))
+            throw new Exception("Free Delirium starts at zero Blood, while paid spend is reserved only when safe.");
+        if (XaiverDarkKnightPolicy.MitigationReserve(69) != 0 || XaiverDarkKnightPolicy.MitigationReserve(70) != 3000 ||
+            !XaiverDarkKnightPolicy.MaySpendMp(3000, 0, false, false, 0, 5, 0) ||
+            XaiverDarkKnightPolicy.MaySpendMp(3000, 3000, false, true, 0, 5, 0) ||
+            !XaiverDarkKnightPolicy.MaySpendMp(3000, 3000, true, true, 20, 5, 0) ||
+            XaiverDarkKnightPolicy.MaySpendMp(8000, 3000, false, false, 30, 5, 600) ||
+            !XaiverDarkKnightPolicy.MaySpendMp(9800, 3000, false, false, 30, 5, 600))
+            throw new Exception("Darkside, imminent MP overcap, and level-synced mitigation reserves must remain independent.");
+        if (XaiverDarkKnightPolicy.MaySpendShadowbringer(1, 2, false, 15) ||
+            !XaiverDarkKnightPolicy.MaySpendShadowbringer(2, 2, false, 15) ||
+            !XaiverDarkKnightPolicy.MaySpendShadowbringer(1, 2, true, 15) ||
+            !XaiverDarkKnightPolicy.MaySpendShadowbringer(1, 2, false, 90))
+            throw new Exception("Shadowbringer should bank a lone charge only while a measured burst is too close to recharge.");
         var darkKnight = state with { Job = XaiverTankJob.DarkKnight, SelfMitigationNeeded = false, Mp = 5999, ReservedMp = 3000 };
         AssertPlan(darkKnight, XaiverTankIntent.Quietus, XaiverTankIntent.None);
         AssertPlan(darkKnight with { Gauge = 49, Mp = 6000 }, XaiverTankIntent.AreaCombo, XaiverTankIntent.Flood);

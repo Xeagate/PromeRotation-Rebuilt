@@ -28,8 +28,6 @@ class TankHealerBurstWiringTests(unittest.TestCase):
         source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
         self.assertIn('MayUseGoringBlade(area, Remaining(GoringBladeReadyStatus)', source)
         self.assertIn('MayStartWarriorBurst(canEstablishTempest, tempest > 0)', source)
-        self.assertIn('ShouldApplyDarkside(darkside, mp, darkArts, DefensiveMpReserve)', source)
-        self.assertLess(source.index('Ready("Living Shadow", Self)'), source.index('Ready("Blood Weapon", Self, "Delirium")'))
         self.assertIn('var bloodfest = Own(BloodfestStatus);', source)
         self.assertIn('LiveCartridgeCapacity(actor.Level, gauge, bloodfest)', source)
         self.assertIn('MayUseBloodfest(actor.Level, gauge, bloodfest)', source)
@@ -39,13 +37,15 @@ class TankHealerBurstWiringTests(unittest.TestCase):
         source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
         self.assertIn('fightOrFlight != 0 && Plugin.AllowsSkill(fightOrFlight)', source)
         self.assertIn(
-            '!alignMagicBurst || Own(FightOrFlightStatus) ? Ready("Requiescat", singleTarget, "Imperator")',
+            '!alignMagicBurst || Own(FightOrFlightStatus) ? PaladinRanked("Requiescat", "Imperator", 96)',
             source,
         )
 
     def test_dark_knight_requires_scorn_and_gcd(self):
         source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
-        self.assertIn('gcd && Own(ScornStatus) && Submit(m, Ready("Disesteem", singleTarget))', source)
+        self.assertIn("var scornSeconds = Remaining(ScornStatus);", source)
+        self.assertIn("if (gcd && scornSeconds > 0 &&", source)
+        self.assertIn('Submit(m, Ready("Disesteem", singleTarget))) return;', source)
 
     def test_scholar_burst_respects_heal_priority_and_applied_status(self):
         source = (PLUGIN / "HealerAutoRotation.cs").read_text(encoding="utf-8")

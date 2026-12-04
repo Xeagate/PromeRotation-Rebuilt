@@ -21,6 +21,12 @@ public static class XaiverWeaveBudget
         => CanWeave(0, gcdRemaining, false, 0, firstActionLock) &&
            CanWeave(1, gcdRemaining - firstActionLock - RetryMilliseconds / 1000f, false, 0, secondActionLock);
 
+    // A queued/manual weaponskill may become visible only after animation lock has cleared.
+    // Detect the clock restart without requiring an observation in the first 250ms of the new GCD.
+    public static bool ObservedNewCycle(float previousElapsed, float elapsed) =>
+        float.IsFinite(previousElapsed) && float.IsFinite(elapsed) &&
+        elapsed >= 0 && previousElapsed - elapsed > .25f;
+
     public static bool IsShortCycle(float cycleSeconds)
         => !float.IsFinite(cycleSeconds) || cycleSeconds < ShortCycleSeconds;
 }
