@@ -20,5 +20,50 @@ internal static class XaiverActionTraceTests
             throw new Exception("The icon must press and release, then fade, without repeating on old or missing actions.");
         history.Clear();
         if (history.NewestFirst().Count != 0) throw new Exception("Combat history leaked between sessions.");
+        TestTimeline();
+    }
+
+    private static void TestTimeline()
+    {
+        var timeline = new XaiverCombatTimeline(capacity: 2);
+        var trace = new XaiverActionTrace(onAccepted: timeline.RecordAccepted);
+        timeline.ObserveCombat(42, 9, false, 1_000);
+        trace.Accepted(42, "Out of combat", 1_500);
+        if (timeline.Snapshot().Entries.Count != 0) throw new Exception("Timeline recorded outside active combat.");
+
+        timeline.ObserveCombat(42, 9, true, 2_000);
+        trace.Accepted(0, "Invalid", 2_010);
+        trace.Accepted(11, "First", 2_250);
+        timeline.ObserveCombat(42, 9, true, 2_500);
+        trace.Accepted(12, "Second", 2_500);
+        trace.Clear(); // Stopping/re-arming the solver must not clear the fight or restart its clock.
+        trace.Accepted(13, "Third", 3_125);
+        trace.Accepted(14, "Stale pre-fight entry", 1_999);
+        var active = timeline.Snapshot();
+        if (!active.InCombat || !active.Entries.SequenceEqual(new XaiverCombatTimelineEntry[]
+            {
+                new(13, "Third", 1_125),
+                new(12, "Second", 500),
+            }))
+            throw new Exception("Timeline times, ordering, cap or session isolation regressed.");
+
+        timeline.ObserveCombat(42, 9, false, 3_200);
+        trace.Accepted(14, "After fight", 3_300);
+        var complete = timeline.Snapshot();
+        if (complete.InCombat || !complete.Entries.SequenceEqual(active.Entries))
+            throw new Exception("A completed fight should remain visible without accepting later entries.");
+
+        timeline.ObserveCombat(42, 9, true, 5_000);
+        if (timeline.Snapshot().Entries.Count != 0)
+            throw new Exception("The next fight must start with an empty timeline.");
+        trace.Accepted(15, "New fight", 5_010);
+        timeline.ObserveCombat(42, 10, false, 5_050);
+        if (timeline.Snapshot().InCombat || timeline.Snapshot().Entries.Count != 0)
+            throw new Exception("A new territory should not inherit the previous fight's timeline.");
+        timeline.ObserveCombat(42, 10, true, 5_100);
+        trace.Accepted(16, "New territory", 5_120);
+        timeline.ObserveCombat(0, 0, false, 0);
+        if (timeline.Snapshot().Entries.Count != 0)
+            throw new Exception("The timeline must clear when the client is no longer eligible.");
     }
 }

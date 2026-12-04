@@ -11,6 +11,14 @@ public static class XaiverViperTiming
         recentWeaponskill is "First Generation" or "Second Generation" or "Third Generation" or "Fourth Generation" ||
         measuredSpecialCycle is float cycle && float.IsFinite(cycle) && cycle > 0 && XaiverWeaveBudget.IsShortCycle(cycle);
 
+    public static string? ExpectedGeneration(int level, int tribute, byte dreadStage, bool reawakened)
+    {
+        if (!reawakened) return null;
+        var expected = XaiverMeleeLivePolicy.ViperTributeAction(level, tribute);
+        return (dreadStage, expected) is (7, "First Generation") or (8, "Second Generation") or
+            (9, "Third Generation") or (10, "Fourth Generation") || expected == "Ouroboros" ? expected : null;
+    }
+
     // Parents confirmed by the official Viper guide. When Reawakened, AoE
     // and single-target parent buttons both lead to the same targeted action.
     public static (string? Primary, string? Alternate) GenerationRoots(string expected) => expected switch

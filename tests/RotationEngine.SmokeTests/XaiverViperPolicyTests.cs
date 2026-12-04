@@ -1,0 +1,72 @@
+using PromeRotation.Rebuilt.Engine;
+
+namespace PromeRotation.Rebuilt.SmokeTests;
+
+internal static class XaiverViperPolicyTests
+{
+    public static void Run()
+    {
+        var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
+        for (var i = 0; i < generations.Length; i++)
+        {
+            byte stage = (byte)(7 + i);
+            if (XaiverViperTiming.ExpectedGeneration(90, 4 - i, stage, true) != generations[i] ||
+                XaiverViperTiming.ExpectedGeneration(96, 5 - i, stage, true) != generations[i] ||
+                XaiverViperTiming.ExpectedGeneration(100, 5 - i, stage, false) is not null)
+                throw new Exception($"Viper native generation stage did not agree with synced tribute at index {i}.");
+        }
+        if (XaiverViperTiming.ExpectedGeneration(95, 1, 10, true) != "Fourth Generation" ||
+            XaiverViperTiming.ExpectedGeneration(96, 1, 11, true) != "Ouroboros" ||
+            XaiverViperTiming.ExpectedGeneration(96, 3, 8, true) is not null ||
+            XaiverViperTiming.ExpectedGeneration(89, 4, 7, true) is not null)
+            throw new Exception("Viper should never infer a different Generation from a transient gauge.");
+
+        if (XaiverViperProcPolicy.TailAtStage(1, false) != "Death Rattle" ||
+            XaiverViperProcPolicy.TailAtStage(2, false) != "Last Lash" ||
+            XaiverViperProcPolicy.TailAtStage(1, true) is not null ||
+            XaiverViperProcPolicy.TailAtStage(6, true) != "Fourth Legacy" ||
+            XaiverViperProcPolicy.TailAtStage(6, false) is not null ||
+            XaiverViperProcPolicy.TwinStage(7) != ("Twinfang Bite", "Twinblood Bite") ||
+            XaiverViperProcPolicy.TwinStage(8) != ("Twinfang Thresh", "Twinblood Thresh") ||
+            XaiverViperProcPolicy.TwinStage(9) != ("Uncoiled Twinfang", "Uncoiled Twinblood"))
+            throw new Exception("Viper proc lanes must match the observed Serpent gauge.");
+
+        if (!XaiverViperProcPolicy.CanRecoverUnbuffedTwin(false, false, 2000) ||
+            XaiverViperProcPolicy.CanRecoverUnbuffedTwin(false, false, 1999) ||
+            XaiverViperProcPolicy.CanRecoverUnbuffedTwin(true, false, 4300) ||
+            !XaiverViperProcPolicy.CanRecoverLateFollowup(false, 600) ||
+            XaiverViperProcPolicy.CanRecoverLateFollowup(false, 601) ||
+            XaiverViperProcPolicy.CanRecoverLateFollowup(true, 10) ||
+            !XaiverViperProcPolicy.OpensTwinStage("Uncoiled Fury", 9) ||
+            XaiverViperProcPolicy.OpensTwinStage("Swiftskin's Coil", 8) ||
+            !XaiverViperProcPolicy.OpensTwinStage("Hunter's Den", 8) ||
+            !XaiverViperProcPolicy.IsBasicContinuation("Bloodied Maw") ||
+            XaiverViperProcPolicy.IsBasicContinuation("Reaving Maw"))
+            throw new Exception("Viper recovery must be bounded, without swapping a known venom or repeating a late weave.");
+
+        if (!XaiverViperProcPolicy.HasSafeReawakenWindow(100, 0, 4, true, 25, 25, 25, 2.5f) ||
+            XaiverViperProcPolicy.HasSafeReawakenWindow(50, 0, 45, true, 25, 25, 25, 2.5f) ||
+            !XaiverViperProcPolicy.HasSafeReawakenWindow(50, 0, 46, true, 25, 25, 25, 2.5f) ||
+            XaiverViperProcPolicy.HasSafeReawakenWindow(50, 10, 4, true, 10, 25, 25, 2.5f) ||
+            XaiverViperProcPolicy.HasSafeReawakenWindow(100, 0, 4, true, 25, 25, 15, 2.5f) ||
+            !XaiverViperProcPolicy.HasSafeReawakenWindow(0, 10, 4, true, 25, 25, 0, 2.5f))
+            throw new Exception("Viper must reserve a real buff window and protect a live, expiring combo.");
+        if (!XaiverViperProcPolicy.ShouldSpendViperCoil(2, 3, 25, 25, 0, 100) ||
+            XaiverViperProcPolicy.ShouldSpendViperCoil(1, 3, 25, 25, 0, 100) ||
+            XaiverViperProcPolicy.ShouldSpendViperCoil(3, 3, 25, 25, 5, 100) ||
+            XaiverViperProcPolicy.CanInsertVice(7.5f, 10))
+            throw new Exception("Vice and Uncoiled spend require the right window and protect Ready to Reawaken.");
+
+        if (XaiverViperProcPolicy.PreferSecondFinisher(true, false, false, true) ||
+            !XaiverViperProcPolicy.PreferSecondFinisher(true, true, false, true) ||
+            !XaiverViperProcPolicy.PreferSwiftSecondStep(1, 25, true, false) ||
+            XaiverViperProcPolicy.PreferSwiftSecondStep(25, 1, false, true) ||
+            XaiverViperProcPolicy.PreferSwiftCoil(5, 25, false, true) ||
+            !XaiverViperProcPolicy.PreferSwiftCoil(20, 25, false, true) ||
+            XaiverViperProcPolicy.PreferSteelStarter(false) || !XaiverViperProcPolicy.PreferSteelStarter(true) ||
+            XaiverViperProcPolicy.Positional("Jagged Maw") != 0 ||
+            XaiverViperProcPolicy.Positional("Hunter's Coil") != 1 ||
+            XaiverViperProcPolicy.Positional("Hindsbane Fang") != 2)
+            throw new Exception("Viper preserves venom and urgent buffs before using position to break equivalent choices.");
+    }
+}

@@ -509,7 +509,8 @@ internal sealed class TankAutoRotation
 
     private unsafe bool Submit(ActionManager* manager, ResolvedAction action, bool weave = false)
     {
-        if (!action.IsValid || !Plugin.AllowsSkill(action.Id) || !manager->UseAction(ActionType.Action, action.Id, action.Target))
+        if (!action.IsValid || !Plugin.AllowsSkill(action.Id) || Plugin.TrainingBlocksSubmission(action.Id, action.Name) ||
+            !manager->UseAction(ActionType.Action, action.Id, action.Target))
             return false;
         nextAttempt = Environment.TickCount64 + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
         if (!weave) weavesUsed = 0;

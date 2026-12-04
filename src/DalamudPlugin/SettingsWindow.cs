@@ -38,7 +38,9 @@ internal sealed class SettingsWindow : Window
 
     internal Action? OpenControl { get; set; }
     internal Action? OpenShortcuts { get; set; }
+    internal Action? OpenTimeline { get; set; }
     internal Action<bool>? SetFloating { get; set; }
+    internal Action<bool>? ChangeTrainingMode { get; set; }
     internal Look SelectedLook { get; private set; }
 
     public override void Draw()
@@ -104,7 +106,19 @@ internal sealed class SettingsWindow : Window
             configuration.Save();
         }
         ImGui.TextWrapped("自動只選已交戰的 PvE 敵人，不主動開怪。手動會依你自行切換的敵方目標執行循環。");
+        ImGui.Separator();
+        var training = configuration.TrainingMode;
+        if (ImGui.Checkbox("練習模式：只提示、不代打", ref training)) ChangeTrainingMode?.Invoke(training);
+        ImGui.TextWrapped("在戰鬥中由技能 HUD 顯示當下可用建議，不會送出技能。切換此設定會先停止循環；請重新選擇自動或手動選敵。");
+        var trueNorth = configuration.UseTrueNorthForPositionals;
+        if (ImGui.Checkbox("近戰：身位不符時使用真北", ref trueNorth))
+        {
+            configuration.UseTrueNorthForPositionals = trueNorth;
+            configuration.Save();
+        }
         if (ImGui.Button("查看快捷列巨集")) OpenShortcuts?.Invoke();
+        ImGui.SameLine();
+        if (ImGui.Button("開啟戰鬥時間軸")) OpenTimeline?.Invoke();
     }
 
     private void DrawDisplay()

@@ -57,6 +57,7 @@ internal sealed class RangedAutoRotation
     {
         if (!Plugin.AllowsSkill(action.Row) || (action.Charged && manager->GetCurrentCharges(action.Row) == 0) ||
             manager->GetActionStatus(ActionType.Action, action.Row, action.Target, !action.Charged) != 0 ||
+            Plugin.TrainingBlocksSubmission(action.Row, action.Name) ||
             !manager->UseAction(ActionType.Action, action.Row, action.Target))
             return false;
         nextAttempt = Environment.TickCount64 + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);

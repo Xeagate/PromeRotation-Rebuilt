@@ -6,11 +6,13 @@ public sealed class XaiverActionTrace
 {
     private readonly Queue<XaiverActionTraceEntry> entries = new();
     private readonly int capacity;
+    private readonly Action<XaiverActionTraceEntry>? onAccepted;
 
-    public XaiverActionTrace(int capacity = 6)
+    public XaiverActionTrace(int capacity = 6, Action<XaiverActionTraceEntry>? onAccepted = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(capacity, 1);
         this.capacity = capacity;
+        this.onAccepted = onAccepted;
     }
 
     public void Clear() => entries.Clear();
@@ -19,7 +21,9 @@ public sealed class XaiverActionTrace
     {
         if (row == 0 || string.IsNullOrWhiteSpace(name)) return;
         if (entries.Count == capacity) entries.Dequeue();
-        entries.Enqueue(new(row, name, now));
+        var entry = new XaiverActionTraceEntry(row, name, now);
+        entries.Enqueue(entry);
+        onAccepted?.Invoke(entry);
     }
 
     public IReadOnlyList<XaiverActionTraceEntry> NewestFirst() => entries.Reverse().ToArray();

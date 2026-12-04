@@ -76,6 +76,7 @@ internal sealed class CombatAutoRotation
     private bool ActivateSession(XaiverAutoRun candidate, IBattleNpc current)
     {
         Plugin.Trace.Clear();
+        Plugin.TrainingHint.Clear();
         if (candidate.Job == 31)
         {
             machinist.Start(area, current);
@@ -145,6 +146,7 @@ internal sealed class CombatAutoRotation
     private void ResetSession(string reason)
     {
         session = default;
+        Plugin.TrainingHint.Clear();
         activeEnemy = null;
         nextAutoSelection = 0;
         nextInitialTargetCheck = 0;
@@ -218,9 +220,11 @@ internal sealed class CombatAutoRotation
             (AutomaticTargeting && !XaiverTargetSelector.CanContinueAuto(actor, target)))
         {
             waitingForTarget = true;
+            Plugin.TrainingHint.Clear();
             return;
         }
         waitingForTarget = false;
+        if (session.Target != target.GameObjectId) Plugin.TrainingHint.Clear();
         session = session with { Target = target.GameObjectId };
 
         if (session.Job == 31)

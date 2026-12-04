@@ -4,6 +4,7 @@ using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Interface.Utility;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
@@ -74,7 +75,20 @@ public sealed class Plugin : IDalamudPlugin
     internal static bool UsesNativeGlass => skillConfiguration?.UseNativeGlass == true;
     internal static bool HasGlassAccentOverride => skillConfiguration?.AppearanceAccent is > 0 and <= 0xFFFFFF;
 
-    internal static XaiverActionTrace Trace { get; } = new();
+    private static XaiverCombatTimeline Timeline { get; } = new();
+    internal static XaiverActionTrace Trace { get; } = new(onAccepted: Timeline.RecordAccepted);
+    internal static XaiverTrainingHint TrainingHint { get; } = new();
+    internal static bool IsTraining => skillConfiguration?.TrainingMode == true;
+    internal static bool UseTrueNorthForPositionals => skillConfiguration?.UseTrueNorthForPositionals == true;
+
+    // In training every native submission boundary exits before the native call.
+    // A suggestion never advances an accepted-action counter or updates the sent trace.
+    internal static bool TrainingBlocksSubmission(uint row, string label)
+    {
+        if (!IsTraining) return false;
+        TrainingHint.Observe(row, label, System.Environment.TickCount64);
+        return true;
+    }
     internal static bool ShowsSkillPressFeedback => skillConfiguration?.ShowSkillPressFeedback ?? true;
 
     public Configuration Configuration { get; }
@@ -86,6 +100,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SettingsWindow settingsWindow;
     private readonly ControlWindow controlWindow;
     private readonly ActionHudWindow actionHud;
+    private readonly ActionTimelineWindow actionTimeline;
     private readonly FloatingControlWindow floatingControl;
     private readonly CombatAutoRotation autoRotation = new();
 
@@ -108,11 +123,14 @@ public sealed class Plugin : IDalamudPlugin
         settingsWindow = new SettingsWindow(Configuration, glasswork);
         controlWindow = new ControlWindow(Configuration, autoRotation, glasswork, () => statusWindow.IsOpen = true);
         actionHud = new ActionHudWindow(glasswork);
+        actionTimeline = new ActionTimelineWindow(glasswork, Timeline);
+        settingsWindow.OpenTimeline = () => actionTimeline.IsOpen = true;
         floatingControl = new FloatingControlWindow(Configuration, autoRotation, glasswork, StartRotation,
             () => settingsWindow.IsOpen = true, () => SetFloating(false));
         floatingControl.IsOpen = Configuration.FloatingControlVisible;
         statusWindow.ToggleFloating = () => SetFloating(!floatingControl.IsOpen);
         settingsWindow.SetFloating = SetFloating;
+        settingsWindow.ChangeTrainingMode = SetTrainingMode;
         statusWindow.OpenControl = () => controlWindow.IsOpen = true;
         statusWindow.OpenSettings = () => settingsWindow.IsOpen = true;
         statusWindow.ToggleHud = () => actionHud.Toggle();
@@ -121,6 +139,7 @@ public sealed class Plugin : IDalamudPlugin
         settingsWindow.OpenControl = () => controlWindow.IsOpen = true;
         settingsWindow.OpenShortcuts = statusWindow.OpenShortcuts;
         windowSystem.AddWindow(actionHud);
+        windowSystem.AddWindow(actionTimeline);
         windowSystem.AddWindow(floatingControl);
         windowSystem.AddWindow(controlWindow);
         windowSystem.AddWindow(statusWindow);
@@ -128,7 +147,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停；/xaiver hud：技能顯示；/xaiver hotkeys：快捷列巨集；/xaiver float：懸浮窗；/xaiver card：占星向手動選擇的焦點隊友發一張攻擊卡。"
+            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停；/xaiver hud：技能顯示；/xaiver timeline：戰鬥時間軸；/xaiver hotkeys：快捷列巨集；/xaiver float：懸浮窗；/xaiver card：占星向手動選擇的焦點隊友發一張攻擊卡。"
         });
 
         PluginInterface.UiBuilder.Draw += DrawWindows;
@@ -156,7 +175,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void DrawWindows()
     {
-        if (!statusWindow.IsOpen && !settingsWindow.IsOpen && !controlWindow.IsOpen && !actionHud.IsOpen && !floatingControl.IsOpen)
+        if (!statusWindow.IsOpen && !settingsWindow.IsOpen && !controlWindow.IsOpen && !actionHud.IsOpen && !actionTimeline.IsOpen && !floatingControl.IsOpen)
             return;
 
         var look = settingsWindow.SelectedLook;
@@ -168,6 +187,7 @@ public sealed class Plugin : IDalamudPlugin
         SetBackground(settingsWindow);
         SetBackground(controlWindow);
         SetBackground(actionHud);
+        SetBackground(actionTimeline);
         // The floating controller has its own dark Liquid profile, independent of the other windows.
         floatingControl.Flags |= ImGuiWindowFlags.NoBackground;
         glasswork.BeginFrame();
@@ -235,15 +255,22 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnFrameworkUpdate(IFramework framework)
     {
+        if (ClientState.IsLoggedIn && !ClientState.IsPvP && ObjectTable.LocalPlayer is { } timelineActor)
+            Timeline.ObserveCombat(timelineActor.GameObjectId, ClientState.TerritoryType,
+                Condition[ConditionFlag.InCombat], System.Environment.TickCount64);
+        else
+            Timeline.ObserveCombat(0, 0, false, 0);
         if (!autoRotation.IsEnabled)
             return;
-        if (!statusWindow.IsOpen && !controlWindow.IsOpen && !floatingControl.IsOpen)
+        if (!statusWindow.IsOpen && !controlWindow.IsOpen && !floatingControl.IsOpen &&
+            !(IsTraining && actionHud.IsOpen))
         {
             autoRotation.Stop("所有 Xaiver 控制視窗都已關閉，自動循環已停止。");
             return;
         }
         try
         {
+            TrainingHint.BeginFrame();
             autoRotation.Update();
         }
         catch (System.Exception ex)
@@ -265,6 +292,9 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "hud":
                 actionHud.Toggle();
+                break;
+            case "timeline":
+                actionTimeline.Toggle();
                 break;
             case "settings":
                 settingsWindow.IsOpen = true;
@@ -293,6 +323,17 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    private void SetTrainingMode(bool enabled)
+    {
+        if (Configuration.TrainingMode == enabled) return;
+        autoRotation.Stop("練習模式已切換；請重新選擇控制模式。");
+        Trace.Clear();
+        TrainingHint.Clear();
+        Configuration.TrainingMode = enabled;
+        Configuration.Save();
+        if (enabled) actionHud.IsOpen = true;
+    }
+
     private void SetFloating(bool visible)
     {
         floatingControl.IsOpen = visible;
@@ -301,7 +342,8 @@ public sealed class Plugin : IDalamudPlugin
             Configuration.FloatingControlVisible = visible;
             Configuration.Save();
         }
-        if (!visible && autoRotation.IsEnabled && !statusWindow.IsOpen && !controlWindow.IsOpen)
+        if (!visible && autoRotation.IsEnabled && !statusWindow.IsOpen && !controlWindow.IsOpen &&
+            !(IsTraining && actionHud.IsOpen))
             autoRotation.Stop("已隱藏最後一個控制視窗，自動循環已停止。");
     }
 
@@ -311,6 +353,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (!controlWindow.IsOpen && !floatingControl.IsOpen)
             statusWindow.IsOpen = true;
+        if (IsTraining) actionHud.IsOpen = true;
         autoRotation.Start(Configuration.AreaFor(ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0), automatic);
     }
 

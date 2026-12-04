@@ -523,7 +523,8 @@ internal sealed class CasterAutoRotation
                 break;
         }
 
-        if (!choice.Valid || !Plugin.AllowsSkill(choice.Row)) return;
+        if (!choice.Valid || !Plugin.AllowsSkill(choice.Row) ||
+            Plugin.TrainingBlocksSubmission(choice.Row, choice.Name)) return;
         if (XaiverCasterLivePolicy.IsSelfGroundBuff(job, choice.Row, choice.Name))
         {
             // Both PvE actions are zero-range ground effects; submit to the current player's feet, without a reticle.

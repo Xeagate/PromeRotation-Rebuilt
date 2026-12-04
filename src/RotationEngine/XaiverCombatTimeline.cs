@@ -1,0 +1,54 @@
+namespace PromeRotation.Rebuilt.Engine;
+
+public readonly record struct XaiverCombatTimelineEntry(uint Row, string Name, long ElapsedMilliseconds);
+
+public sealed record XaiverCombatTimelineSnapshot(bool InCombat, IReadOnlyList<XaiverCombatTimelineEntry> Entries);
+
+/// <summary>Recent accepted Xaiver submissions in the current or just-completed observed PvE fight.</summary>
+public sealed class XaiverCombatTimeline(int capacity = 512)
+{
+    private readonly int limit = Math.Max(1, capacity);
+    private readonly Queue<XaiverCombatTimelineEntry> entries = new();
+    private readonly object sync = new();
+    private ulong actor;
+    private uint territory;
+    private bool active;
+    private long started;
+
+    public void ObserveCombat(ulong actorId, uint territoryId, bool inCombat, long now)
+    {
+        lock (sync)
+        {
+            if (actorId == 0 || territoryId == 0 || actor != actorId || territory != territoryId)
+            {
+                entries.Clear();
+                active = false;
+                actor = actorId;
+                territory = territoryId;
+            }
+            if (actorId == 0 || territoryId == 0) return;
+            if (inCombat && !active)
+            {
+                entries.Clear();
+                started = now;
+            }
+            active = inCombat;
+        }
+    }
+
+    public void RecordAccepted(XaiverActionTraceEntry action)
+    {
+        lock (sync)
+        {
+            if (!active || action.Tick < started || action.Row == 0 || string.IsNullOrWhiteSpace(action.Name)) return;
+            if (entries.Count == limit) entries.Dequeue();
+            entries.Enqueue(new(action.Row, action.Name, action.Tick - started));
+        }
+    }
+
+    public XaiverCombatTimelineSnapshot Snapshot()
+    {
+        lock (sync)
+            return new(active, entries.Reverse().ToArray());
+    }
+}

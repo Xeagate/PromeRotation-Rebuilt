@@ -56,7 +56,7 @@ internal static class ControlWidgets
         ImGui.TextUnformatted(jobName);
         ImGui.SameLine();
         ImGui.TextDisabled(Plugin.ClientState.IsPvP ? "PvP・已停用" :
-            rotation.IsRunning ? "循環執行中" : rotation.IsEnabled ? "已選模式・待戰鬥或目標" : Plugin.Condition[ConditionFlag.InCombat] ? "戰鬥中・待啟動" : "非戰鬥中");
+            rotation.IsRunning ? (Plugin.IsTraining ? "練習中・只提示" : "循環執行中") : rotation.IsEnabled ? "已選模式・待戰鬥或目標" : Plugin.Condition[ConditionFlag.InCombat] ? "戰鬥中・待啟動" : "非戰鬥中");
         ImGui.TextWrapped($"目標：{targetName}");
     }
 
@@ -104,6 +104,24 @@ internal static class ControlWidgets
 
     public static void DrawTrace(bool compact)
     {
+        if (Plugin.IsTraining)
+        {
+            ImGui.TextDisabled("練習模式・不會送出技能");
+            if (Plugin.TrainingHint.Read(Environment.TickCount64) is { } hint)
+            {
+                var action = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English);
+                if (action.TryGetRow(hint.Row, out var iconRow) && iconRow.Icon != 0 &&
+                    Plugin.Textures.TryGetFromGameIcon(new GameIconLookup((uint)iconRow.Icon), out var icon) &&
+                    icon.TryGetWrap(out var iconWrap, out _))
+                {
+                    ImGui.Image(iconWrap.Handle, new Vector2(compact ? 34f : 48f));
+                    ImGui.SameLine();
+                }
+                ImGui.TextWrapped($"建議：{UiZhTw.Label(hint.Name)}");
+            }
+            else ImGui.TextDisabled("等待可用技能或戰鬥目標。");
+            return;
+        }
         var trace = Plugin.Trace.NewestFirst();
         if (trace.Count == 0)
         {

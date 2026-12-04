@@ -293,7 +293,8 @@ internal sealed class HealerAutoRotation
                 _ => default,
             });
 
-        if (!action.Valid || !Plugin.AllowsSkill(action.Row) || !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
+        if (!action.Valid || !Plugin.AllowsSkill(action.Row) || Plugin.TrainingBlocksSubmission(action.Row, action.Name) ||
+            !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
         nextAttempt = now + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
         if (job == 40)
         {

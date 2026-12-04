@@ -969,7 +969,8 @@ internal sealed class MachinistAutoRotation
 
     private unsafe bool SubmitAction(ActionManager* manager, uint action, string label, ulong target)
     {
-        if (!Plugin.AllowsSkill(action) || !manager->UseAction(ActionType.Action, action, target))
+        if (!Plugin.AllowsSkill(action) || Plugin.TrainingBlocksSubmission(action, label) ||
+            !manager->UseAction(ActionType.Action, action, target))
             return false;
         Plugin.Trace.Accepted(action, label, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(label)}。";

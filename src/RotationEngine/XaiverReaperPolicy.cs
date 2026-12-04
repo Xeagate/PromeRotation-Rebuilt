@@ -18,6 +18,11 @@ public static class XaiverReaperPolicy
     public const uint PerfectioParata = 3860;
     public const uint IdealHost = 3905;
 
+    // Blood Stalk is usable at 50 and Grim Swathe at 55; Enhanced Avatar first
+    // makes them commit a Soul Reaver follow-up at level 70.
+    public static bool CanStartSoulSpender(int syncedLevel, bool reaverFinisherEnabled) =>
+        syncedLevel >= 50 && (syncedLevel < 70 || reaverFinisherEnabled);
+
     public static bool IsReaping(string? action) => action is "Void Reaping" or "Cross Reaping" or "Grim Reaping";
 
     public static bool UseSingleWeave(float observedCycle, string? latestWeaponskill) =>

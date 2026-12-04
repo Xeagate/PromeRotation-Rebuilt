@@ -268,6 +268,7 @@ internal static class XaiverMeleeLivePolicyTests
             XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(1, true, 0, 10, 10))
             throw new Exception("SAM should establish buffs before Higanbana without waiting on disabled routes.");
 
+        XaiverViperPolicyTests.Run();
         if (XaiverViperTiming.CandidatePollMilliseconds != 25 || XaiverViperTiming.AfterAcceptedMilliseconds != 90 ||
             XaiverViperTiming.AfterAcceptedMilliseconds <= XaiverViperTiming.CandidatePollMilliseconds)
             throw new Exception("VPR fast polling must retain a separate post-accept allowance for native confirmation.");
@@ -298,6 +299,14 @@ internal static class XaiverMeleeLivePolicyTests
             XaiverMeleeFinisherTargets.ForKaeshi("Kaeshi: Setsugekka") != XaiverMeleeFinisherTarget.Enemy ||
             XaiverMeleeFinisherTargets.ForKaeshi("Kaeshi: Namikiri") != XaiverMeleeFinisherTarget.None)
             throw new Exception("MNK/SAM transformed buttons must use the actual variant's target, never a placeholder.");
+
+        if (XaiverReaperPolicy.CanStartSoulSpender(49, false) ||
+            !XaiverReaperPolicy.CanStartSoulSpender(50, false) ||
+            !XaiverReaperPolicy.CanStartSoulSpender(55, false) ||
+            !XaiverReaperPolicy.CanStartSoulSpender(69, false) ||
+            XaiverReaperPolicy.CanStartSoulSpender(70, false) ||
+            !XaiverReaperPolicy.CanStartSoulSpender(70, true))
+            throw new Exception("RPR can spend Soul before Enhanced Avatar; at and above 70 it needs a permitted Soul Reaver finisher.");
 
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)
