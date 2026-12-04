@@ -17,6 +17,8 @@ internal sealed class FloatingControlWindow : Window
     private uint Lavender => Palette(0xFFECC6DB, glasswork.Look.Accent, .94f);
     private uint Ink => Palette(0xFFF6EDF2, glasswork.Look.Label, 1f);
     private uint MutedInk => Palette(0xFFD9B7CB, glasswork.Look.SecondaryLabel, 1f);
+    private bool Ornate => !configuration.FloatingFollowTheme ||
+        AppearanceCatalog.FamilyOf(glasswork.Look.Name) == AppearanceCatalog.Amethyst;
 
     private uint Palette(uint legacy, Glasswork.Color color, float alpha) =>
         configuration.FloatingFollowTheme ? color.WithAlpha(alpha).ToAbgr() : legacy;
@@ -75,7 +77,7 @@ internal sealed class FloatingControlWindow : Window
 
         var shell = GlassMaterial.Tinted(Tint(0x170E19, glasswork.Look.Background), .54f)
             .WithAmount(.43f).Scaled(layout.Scale);
-        glasswork.Glass.DrawWindowBackground(in shell, 10 * layout.Scale);
+        glasswork.Glass.DrawWindowBackground(in shell, 24 * layout.Scale);
         DrawFrame(layout, glasswork.Glass.CanRecord());
 
         var top = ImGui.GetCursorPosY() + layout.EdgeClearance;
@@ -109,15 +111,15 @@ internal sealed class FloatingControlWindow : Window
         var count = 0;
         if (collapsed)
         {
-            AddPill(shapes, ref count, ref cursor, layout.CompactIconWidth, pillHeight, layout.Gap, 8 * scale);
+            AddPill(shapes, ref count, ref cursor, layout.CompactIconWidth, pillHeight, layout.Gap);
             cursor.X += layout.AvailableCompactRailWidth(width) + layout.Gap;
-            AddPill(shapes, ref count, ref cursor, action, pillHeight, layout.Gap, 8 * scale);
-            AddPill(shapes, ref count, ref cursor, action, pillHeight, layout.Gap, 8 * scale);
+            AddPill(shapes, ref count, ref cursor, action, pillHeight, layout.Gap);
+            AddPill(shapes, ref count, ref cursor, action, pillHeight, layout.Gap);
         }
         else
         {
-            cursor.X += layout.AvailableBrandWidth(width) + layout.Gap;
-            AddPill(shapes, ref count, ref cursor, layout.CommandGroupWidth, pillHeight, 0, pillHeight * .5f);
+            AddPill(shapes, ref count, ref cursor, layout.AvailableBrandWidth(width), pillHeight, layout.Gap);
+            AddPill(shapes, ref count, ref cursor, layout.CommandGroupWidth, pillHeight, 0);
         }
 
         var glass = GlassMaterial.Tinted(Tint(0x322039, glasswork.Look.SecondaryBackground), .34f).WithAmount(.37f);
@@ -131,14 +133,13 @@ internal sealed class FloatingControlWindow : Window
         var railLeft = collapsed ? layout.CompactIconWidth + layout.Gap : 0;
         var railWidth = collapsed ? layout.AvailableCompactRailWidth(width) : width;
         var rail = GlassShape.FromRect(origin + new Vector2(railLeft, railOffset),
-            new Vector2(railWidth, layout.RailHeight), 7 * scale);
+            new Vector2(railWidth, layout.RailHeight), layout.RailHeight * .5f);
         return (header, glasswork.Glass.TryDraw(draw, in rail, in glass));
     }
 
-    private static void AddPill(Span<GlassShape> shapes, ref int count, ref Vector2 cursor,
-        float width, float height, float gap, float radius)
+    private static void AddPill(Span<GlassShape> shapes, ref int count, ref Vector2 cursor, float width, float height, float gap)
     {
-        shapes[count++] = GlassShape.FromRect(cursor, new Vector2(width, height), radius);
+        shapes[count++] = GlassShape.FromRect(cursor, new Vector2(width, height), height * .5f);
         cursor.X += width + gap;
     }
 
@@ -147,11 +148,18 @@ internal sealed class FloatingControlWindow : Window
         var scale = layout.Scale;
         var draw = ImGui.GetWindowDrawList();
         var start = ImGui.GetWindowPos();
-        var end = start + ImGui.GetWindowSize();
-        var radius = 10 * scale;
-        draw.AddRectFilled(start + new Vector2(scale), end - new Vector2(scale),
-            Palette(glass ? 0x7D130D14u : 0xF5130D14u, glasswork.Look.Background, glass ? .46f : .95f), radius);
-        Outline(start + new Vector2(scale), end - new Vector2(scale), SoftGold, radius, scale);
+        var size = ImGui.GetWindowSize();
+        var end = start + size;
+        var radius = Math.Min(23 * scale, size.Y * .45f);
+        draw.AddRectFilled(start + new Vector2(2 * scale), end - new Vector2(2 * scale), Palette(glass ? 0x78130D14u : 0xF5130D14u, glasswork.Look.Background, glass ? .44f : .95f), radius);
+        Outline(start + new Vector2(3 * scale), end - new Vector2(3 * scale), Gold, radius, 1.1f * scale);
+        Outline(start + new Vector2(7 * scale), end - new Vector2(7 * scale), SoftGold, radius - 4 * scale);
+        var middle = start.X + size.X * .5f;
+        if (Ornate)
+        {
+            Ornament(new Vector2(middle, start.Y + 7 * scale), scale, size.X);
+            Ornament(new Vector2(middle, end.Y - 7 * scale), scale, size.X);
+        }
     }
 
     private void DrawCompactRow(XaiverFloatingLayout layout, bool headerGlass, bool railGlass)
@@ -188,7 +196,7 @@ internal sealed class FloatingControlWindow : Window
         var scale = layout.Scale;
         var brand = layout.AvailableBrandWidth(ImGui.GetContentRegionAvail().X);
         var start = ImGui.GetCursorScreenPos();
-        ImGui.InvisibleButton("XaiverRotation##Move", new Vector2(brand, layout.HeaderHeight));
+        Pill("XaiverRotation##Move", brand, layout.HeaderHeight, scale, glass, out _);
         CaptureHeaderDrag();
 
         var middle = start.Y + layout.HeaderHeight * .5f;
@@ -219,7 +227,7 @@ internal sealed class FloatingControlWindow : Window
         var radius = (max.Y - min.Y) * .5f;
         draw.AddRectFilled(min, max, Palette(glass ? 0x6C281A2Au : 0xEF281A2Au,
             glasswork.Look.SecondaryBackground, glass ? .45f : .94f), radius);
-        Outline(min, max, SoftGold, radius, scale);
+        Outline(min, max, Gold, radius, scale);
         for (var i = 0; i < 3; i++)
         {
             if (i > 0)
@@ -348,8 +356,8 @@ internal sealed class FloatingControlWindow : Window
         var start = ImGui.GetCursorScreenPos();
         var height = layout.RailHeight;
         var end = start + new Vector2(width, height);
-        draw.AddRectFilled(start, end, Palette(glass ? 0x61211423u : 0xF3211423u, glasswork.Look.SecondaryBackground, glass ? .42f : .96f), 7 * scale);
-        Outline(start, end, SoftGold, 7 * scale, scale);
+        draw.AddRectFilled(start, end, Palette(glass ? 0x61211423u : 0xF3211423u, glasswork.Look.SecondaryBackground, glass ? .42f : .96f), height * .5f);
+        Outline(start, end, Gold, height * .5f, 1.1f * scale);
 
         var selected = rotation.SelectedMode;
         var inset = layout.ModeRailInset;
@@ -375,10 +383,24 @@ internal sealed class FloatingControlWindow : Window
                 var fill = highlight
                     ? Palette(glass ? 0xBB864C73u : 0xFF6F3D56u, highlightBackground, glass ? .84f : 1f)
                     : Palette(0x99413244, glasswork.Look.Fill, .58f);
-                draw.AddRectFilled(pillMin, pillMax, fill, 5 * scale);
-                if (ImGui.IsItemFocused()) Outline(pillMin, pillMax, Lavender, 5 * scale);
+                draw.AddRectFilled(pillMin, pillMax, fill, height * .5f);
+                if (highlight)
+                {
+                    Outline(pillMin - new Vector2(scale), pillMax + new Vector2(scale), Palette(0x887F3CF0, glasswork.Look.Accent, .43f), height * .5f, 3 * scale);
+                    Outline(pillMin, pillMax, Palette(0xFFF388E9, glasswork.Look.Accent, .95f), height * .5f, 1.4f * scale);
+                    draw.AddLine(new Vector2(pillMin.X + cellWidth * .26f, pillMax.Y - scale),
+                        new Vector2(pillMin.X + cellWidth * .68f, pillMax.Y - scale), Palette(0xAAFAD1FF, glasswork.Look.Label, .63f), scale);
+                }
+                else if (ImGui.IsItemFocused()) Outline(pillMin, pillMax, Lavender, height * .5f);
             }
-            DrawCentered(Modes[i], (min + max) * .5f, highlight ? Ink : MutedInk);
+            var center = (min + max) * .5f;
+            if (mode == XaiverFloatingMode.Off && cellWidth >= ImGui.CalcTextSize(Modes[i]).X + 24 * scale)
+            {
+                var textWidth = ImGui.CalcTextSize(Modes[i]).X;
+                DrawPower(center - new Vector2(textWidth * .5f + 2 * scale, 0), scale, highlight ? Ink : MutedInk);
+                center.X += 9 * scale;
+            }
+            DrawCentered(Modes[i], center, highlight ? Ink : MutedInk);
             if (ImGui.IsItemHovered())
             {
                 var help = mode switch
@@ -400,14 +422,52 @@ internal sealed class FloatingControlWindow : Window
         center = start + size * .5f;
         var min = start + new Vector2(0, 4 * scale);
         var max = start + size - new Vector2(0, 4 * scale);
-        var radius = Math.Min(8 * scale, (max.Y - min.Y) * .5f);
+        var radius = (max.Y - min.Y) * .5f;
         var fill = glass
             ? ImGui.IsItemActive() ? 0xA8422641u : ImGui.IsItemHovered() ? 0x78372637u : 0x50281A2Au
             : ImGui.IsItemActive() ? 0xF7422641u : ImGui.IsItemHovered() ? 0xF1372637u : 0xED281A2Au;
         var token = ImGui.IsItemActive() || ImGui.IsItemHovered() ? glasswork.Look.TertiaryBackground : glasswork.Look.SecondaryBackground;
         ImGui.GetWindowDrawList().AddRectFilled(min, max, Palette(fill, token, glass ? .40f : .94f), radius);
-        Outline(min, max, ImGui.IsItemFocused() ? Lavender : SoftGold, radius, scale);
+        Outline(min, max, ImGui.IsItemFocused() ? Lavender : Gold, radius, scale);
         return pressed;
+    }
+
+    private void Ornament(Vector2 at, float scale, float windowWidth)
+    {
+        var draw = ImGui.GetWindowDrawList();
+        var wing = Math.Min(66 * scale, windowWidth * .18f);
+        foreach (var sign in new[] { -1f, 1f })
+        {
+            var tip = at + new Vector2(sign * wing, 0);
+            var shoulder = at + new Vector2(sign * 20 * scale, -3 * scale);
+            draw.AddLine(tip, shoulder, Gold, Math.Max(1, scale));
+            draw.AddLine(shoulder, at + new Vector2(sign * 6 * scale, 0), Gold, Math.Max(1, scale));
+            draw.AddLine(tip, at + new Vector2(sign * 10 * scale, 2 * scale), SoftGold, Math.Max(1, scale));
+        }
+        Diamond(at, scale);
+    }
+
+    private static void DrawPower(Vector2 center, float scale, uint color)
+    {
+        var draw = ImGui.GetWindowDrawList();
+        for (var i = 0; i < 12; i++)
+        {
+            var a = -MathF.PI / 3 + i * MathF.PI * 5 / 36;
+            var b = a + MathF.PI * 5 / 36;
+            draw.AddLine(center + 5 * scale * new Vector2(MathF.Cos(a), MathF.Sin(a)),
+                center + 5 * scale * new Vector2(MathF.Cos(b), MathF.Sin(b)), color, 1.2f * scale);
+        }
+        draw.AddLine(center, center - new Vector2(0, 6 * scale), color, 1.2f * scale);
+    }
+
+    private void Diamond(Vector2 at, float scale)
+    {
+        var draw = ImGui.GetWindowDrawList();
+        var x = new Vector2(7 * scale, 0);
+        var y = new Vector2(0, 6 * scale);
+        draw.AddTriangleFilled(at - x, at - y, at + x, Lavender);
+        draw.AddTriangleFilled(at - x, at + x, at + y, 0xFF956791);
+        draw.AddLine(at - y, at + y, 0xFFD1A6D2, Math.Max(1, scale));
     }
 
     private void DrawLock(Vector2 center, float scale, bool locked)

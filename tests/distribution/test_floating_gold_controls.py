@@ -55,4 +55,14 @@ class FloatingGoldControls(unittest.TestCase):
         self.assertIn("if (clicked) openSettings();", commands)
         self.assertIn("if (clicked) SetCollapsed(true, layout);", commands)
         self.assertIn("if (clicked) hide();", commands)
-        self.assertNotIn("Ornament(", src)
+
+    def test_original_glass_chrome_does_not_depend_on_button_arrangement(self):
+        src = (Path(__file__).parents[2] / "src/DalamudPlugin/FloatingControlWindow.cs").read_text()
+        self.assertIn("AppearanceCatalog.FamilyOf(glasswork.Look.Name) == AppearanceCatalog.Amethyst", src)
+        self.assertIn("DrawWindowBackground(in shell, 24 * layout.Scale)", src)
+        self.assertIn("Outline(start + new Vector2(7 * scale)", src)
+        self.assertEqual(src.count("private void Ornament("), 1)
+        self.assertEqual(src.count("Ornament(new Vector2(middle,"), 2)
+        self.assertIn("new Vector2(railWidth, layout.RailHeight), layout.RailHeight * .5f", src)
+        self.assertIn("Palette(0xFFF388E9, glasswork.Look.Accent, .95f)", src)
+        self.assertIn("layout.AvailableBrandWidth(width), pillHeight, layout.Gap", src)
