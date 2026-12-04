@@ -80,7 +80,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             var config = new SafeFontConfig
             {
-                FontNo = 1, // Explicit Traditional Chinese face, regardless of client UI language.
+                FontNo = 3, // Noto Sans CJK TC in Dalamud’s NotoSansCJK-Regular collection.
                 SizePx = UiBuilder.DefaultFontSizePx,
                 GlyphRanges = ImGuiHelpers.CreateImGuiRangesFrom(UiZhTw.FontRanges()),
             };

@@ -24,10 +24,10 @@ internal static class ControlWidgets
     public static void DrawMode(CombatAutoRotation rotation, Configuration config)
     {
         var job = XaiverRoleLab.Find(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0);
-        var eligible = Plugin.ClientState.IsLoggedIn && !Plugin.ClientState.IsPvP &&
-                       job.Capability == XaiverJobCapability.ManualStart;
-        var configured = eligible && config.RotationEnabledFor(job.Row);
-        var mayStart = configured && TankAutoRotation.TryObserve(out _, out _, out _);
+        var blocked = rotation.IsRunning ? null : CombatAutoRotation.StartBlockedReason(out _);
+        var mayStart = blocked is null;
+        var configured = Plugin.ClientState.IsLoggedIn && !Plugin.ClientState.IsPvP &&
+            job.Capability == XaiverJobCapability.ManualStart && config.RotationEnabledFor(job.Row);
         var area = rotation.IsRunning ? rotation.AreaMode : config.AreaFor(job.Row);
         ImGui.BeginDisabled(!configured || rotation.IsRunning);
         if (ImGui.RadioButton("單體", !area) && area) config.SetAreaFor(job.Row, false);
@@ -44,12 +44,7 @@ internal static class ControlWidgets
             ImGui.BeginDisabled(!mayStart);
             if (ImGui.Button("對目前目標啟動", new Vector2(-1, 32))) rotation.Start(config.AreaFor(job.Row));
             ImGui.EndDisabled();
-            if (!eligible)
-                ImGui.TextDisabled("這個職業或目前內容沒有可啟動的循環。");
-            else if (!configured)
-                ImGui.TextDisabled("請先設定此職業的 PvE 預設。");
-            else if (!mayStart)
-                ImGui.TextDisabled("請進入 PvE 戰鬥並選取敵方目標。");
+            if (blocked is not null) ImGui.TextWrapped(blocked);
         }
     }
 

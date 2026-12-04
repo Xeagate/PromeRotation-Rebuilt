@@ -1,3 +1,6 @@
+using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Game.ClientState.Objects.Types;
 using PromeRotation.Rebuilt.Engine;
 
 namespace Xaiver.Dalamud;
@@ -20,24 +23,33 @@ internal sealed class CombatAutoRotation
     public uint ActiveJob => session.Job;
     public string Status => IsRunning ? (session.Job == 31 ? machinist.Status : session.Job is 23 or 38 ? ranged.Status : XaiverRoleLab.Find(session.Job).Role == "Melee" ? melee.Status : XaiverRoleLab.Find(session.Job).Role == "Caster" ? caster.Status : XaiverRoleLab.Find(session.Job).Role == "Healer" ? healer.Status : tank.Status) : status;
 
+    internal static string? StartBlockedReason(out XaiverAutoRun candidate)
+    {
+        candidate = default;
+        if (!Plugin.ClientState.IsLoggedIn) return "尚未登入遊戲。";
+        if (Plugin.ClientState.IsPvP) return "PvP 不支援自動循環。";
+        if (Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } player)
+            return "無法取得存活的玩家角色。";
+        var job = player.ClassJob.RowId;
+        if (XaiverRoleLab.Find(job).Capability != XaiverJobCapability.ManualStart)
+            return "此職業尚未支援自動循環。";
+        if (!Plugin.RotationEnabledFor(job))
+            return "此職業未設定 PvE 預設。";
+        if (!Plugin.Condition[ConditionFlag.InCombat]) return "尚未進入戰鬥。";
+        if (Plugin.TargetManager.Target is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy ||
+            (enemy.StatusFlags & StatusFlags.Hostile) == 0)
+            return "尚未選取存活且可攻擊的敵方目標。";
+        return TankAutoRotation.TryObserve(out candidate, out _, out _) ? null : "目前無法確認戰鬥狀態。";
+    }
+
     public void Start(bool areaMode)
     {
         if (IsRunning)
             return;
-        if (!TankAutoRotation.TryObserve(out var candidate, out _, out _))
+        var reason = StartBlockedReason(out var candidate);
+        if (reason is not null)
         {
-            status = "請以支援的職業進入 PvE 戰鬥並選取可攻擊的目標。";
-            return;
-        }
-        if (XaiverRoleLab.Find(candidate.Job).Capability != XaiverJobCapability.ManualStart)
-        {
-            status = "這個職業尚未支援自動循環。";
-            return;
-        }
-
-        if (!Plugin.RotationEnabledFor(candidate.Job))
-        {
-            status = "此職業未設定 PvE 預設，自動循環尚未啟用。";
+            status = reason;
             return;
         }
 

@@ -23,8 +23,8 @@ https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json
 - **職業預設**：依職能點選職業圖示，獨立設定 PvE 循環與單體／群怪。PvP 不支援。
 - **職業與循環**：選擇職業，機工士也在同一份清單中，選取後可設定野火、過熱與群怪的離線模擬。
 - **技能**：選職業後，點選圖示可逐項控制是否允許自動施放，不影響手動操作。更改目前職業時，循環會先停止。
-- `/xaiver control`：開啟小型控制，分為「基本」、「技能」和「資源」。
-- `/xaiver hotkeys`：開啟快捷列巨集頁，可複製指令，不會直接執行。
+- `/xaiver control`：開啟小型控制，分為「基本」、「技能」、「資源」和「判定」。
+- `/xaiver hotkeys`：開啟快捷列巨集頁。上方可直接啟動或停止循環，下方按鈕只複製指令。
 - `/xaiver hud`：顯示技能 HUD，不會單獨啟動循環。
 - **顯示 → 外觀**：調整 Glasswork 配色。
 

@@ -43,6 +43,7 @@ internal sealed class ControlWindow : Window
                 DrawTab("基本", DrawBasic);
                 DrawTab("技能", () => skillPanel.Draw(configuration, rotation));
                 DrawTab("資源", DrawResources);
+                DrawTab("判定", () => XaiverDecisionPanel.Draw(rotation));
             }
             finally { ImGui.EndTabBar(); }
         }

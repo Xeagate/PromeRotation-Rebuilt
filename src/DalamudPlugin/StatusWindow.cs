@@ -39,7 +39,7 @@ internal sealed class StatusWindow : Window
         ("總覽", "主頁 戰鬥 目前職業 公共冷卻 gcd 版本"),
         ("職業與循環", "技能循環 職業實驗室 預設 配置 近戰 遠敏 法系 坦克 治療 機工士 熱量 電量 野火 過熱 模擬"),
         ("技能", "最近技能 記錄 公共冷卻 gcd HUD"),
-        ("自動與目標", "目標 啟停 單體 群怪 aoe 小型控制 巨集 toggle"),
+        ("自動與目標", "目標 啟停 單體 群怪 判定 佇列 aoe 小型控制 巨集 toggle"),
         ("外觀", "介面 Glasswork 字型 配色 顯示"),
         ("診斷", "進階資料 連線 回歸 ACR"),
         ("快捷列巨集", "熱鍵 快捷鍵 指令 複製 toggle"),
@@ -155,7 +155,13 @@ internal sealed class StatusWindow : Window
 
     private void DrawShortcuts()
     {
-        ImGui.TextWrapped("按一下複製指令，再貼到遊戲的使用者巨集，拖到快捷列。這裡不會執行指令。");
+        ImGui.TextUnformatted("直接啟停");
+        ControlWidgets.Header(autoRotation);
+        ControlWidgets.DrawMode(autoRotation, configuration);
+        ImGui.TextWrapped(autoRotation.Status);
+        ImGui.Separator();
+        ImGui.TextUnformatted("複製巨集");
+        ImGui.TextWrapped("下方按鈕只複製指令。貼到遊戲的使用者巨集後，就能拖到快捷列。");
         if (ImGui.BeginTable("XaiverCommands", 3, ImGuiTableFlags.SizingStretchSame))
         {
             try
@@ -254,6 +260,25 @@ internal sealed class StatusWindow : Window
     }
 
     private void DrawTargetRules()
+    {
+        if (!ImGui.BeginTabBar("XaiverAutoTabs")) return;
+        try
+        {
+            if (ImGui.BeginTabItem("控制"))
+            {
+                try { DrawTargetControls(); }
+                finally { ImGui.EndTabItem(); }
+            }
+            if (ImGui.BeginTabItem("判定"))
+            {
+                try { XaiverDecisionPanel.Draw(autoRotation); }
+                finally { ImGui.EndTabItem(); }
+            }
+        }
+        finally { ImGui.EndTabBar(); }
+    }
+
+    private void DrawTargetControls()
     {
         ImGui.TextUnformatted("目標與啟停");
         ControlWidgets.Header(autoRotation);

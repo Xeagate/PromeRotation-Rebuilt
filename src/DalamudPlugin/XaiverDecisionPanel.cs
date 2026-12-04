@@ -1,0 +1,87 @@
+using System;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Objects.Enums;
+using FFXIVClientStructs.FFXIV.Client.Game;
+
+namespace Xaiver.Dalamud;
+
+internal static class XaiverDecisionPanel
+{
+    internal static void Draw(CombatAutoRotation rotation)
+    {
+        ImGui.TextUnformatted("循環判定・即時快照");
+        ImGui.TextWrapped(rotation.IsRunning ? rotation.Status :
+            CombatAutoRotation.StartBlockedReason(out _) ?? "啟動條件已通過，等待手動啟動。");
+        ImGui.Separator();
+        var columns = ImGui.GetContentRegionAvail().X >= 555 ? 2 : 1;
+        if (!ImGui.BeginTable("XaiverDecisionCards", columns, ImGuiTableFlags.SizingStretchSame))
+            return;
+        try
+        {
+            ImGui.TableNextColumn();
+            using (var card = new DecisionCard("判定鏈", 188))
+            {
+                if (card.Visible)
+                {
+                    ControlWidgets.Header(rotation);
+                    ImGui.BulletText($"循環啟動：{UiZhTw.YesNo(rotation.IsRunning)}");
+                    ImGui.BulletText($"戰鬥中：{UiZhTw.YesNo(Plugin.Condition[ConditionFlag.InCombat])}");
+                    var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+                    ImGui.BulletText($"已設定 PvE 預設：{UiZhTw.YesNo(Plugin.RotationEnabledFor(job))}");
+                    var reason = CombatAutoRotation.StartBlockedReason(out _);
+                    ImGui.BulletText(reason is null ? "啟動條件：通過" : $"啟動條件：{reason}");
+                }
+            }
+            ImGui.TableNextColumn();
+            using (var card = new DecisionCard("技能佇列與施放時機", 188))
+            {
+                if (card.Visible) DrawTiming();
+            }
+        }
+        finally { ImGui.EndTable(); }
+        ImGui.Spacing();
+        if (ImGui.CollapsingHeader("最近送出的技能", ImGuiTreeNodeFlags.DefaultOpen))
+            ControlWidgets.DrawTrace(compact: false);
+    }
+
+    private static unsafe void DrawTiming()
+    {
+        var player = Plugin.ObjectTable.LocalPlayer;
+        var manager = ActionManager.Instance();
+        if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP || player is null ||
+            manager == null)
+        {
+            ImGui.TextDisabled("目前沒有可讀取的 PvE 戰鬥資料。");
+            return;
+        }
+        ControlWidgets.GcdBar();
+        ImGui.BulletText($"遊戲技能佇列：{(manager->ActionQueued ? "有待執行技能" : "空")}");
+        ImGui.BulletText($"詠唱中：{UiZhTw.YesNo((player.StatusFlags & StatusFlags.IsCasting) != 0)}");
+        var animation = manager->AnimationLock;
+        ImGui.BulletText(float.IsFinite(animation) ? $"動畫鎖：{MathF.Max(0, animation):F2} 秒" : "動畫鎖：—");
+        ImGui.TextWrapped("佇列是遊戲讀值，不等於 Xaiver 的下一個動作。");
+    }
+
+    private readonly struct DecisionCard : IDisposable
+    {
+        internal DecisionCard(string label, float height)
+        {
+            ImGui.PushID(label);
+            Visible = ImGui.BeginChild("##Card", new Vector2(0, height), true);
+            if (Visible)
+            {
+                ImGui.TextUnformatted(label);
+                ImGui.Separator();
+            }
+        }
+
+        internal bool Visible { get; }
+        public void Dispose()
+        {
+            ImGui.EndChild();
+            ImGui.PopID();
+        }
+    }
+}

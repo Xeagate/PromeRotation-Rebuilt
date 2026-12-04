@@ -94,6 +94,9 @@ The independently written runtime policy separates the GCD lane, oGCD candidates
 
 ### 介面與操作
 
-小型控制依「基本」、「技能」、「資源」分頁；設定中的「小型控制」可獨立隱藏 GCD 條和技能紀錄。技能分頁與主視窗共用各職業的技能設定。資源只顯示即時遊戲讀值。 `/xaiver hotkeys` 只提供可複製的遊戲巨集指令，不攔截鍵盤也不直接施放。
+小型控制依「基本」、「技能」、「資源」分頁；設定中的「小型控制」可獨立隱藏 GCD 條和技能紀錄。技能分頁與主視窗共用各職業的技能設定。資源只顯示即時遊戲讀值。 `/xaiver hotkeys` 開啟快捷列巨集頁。上方的啟動／停止按鈕與小型控制共用相同的 PvE 條件，下方按鈕只複製指令，不攔截鍵盤。
 
 介面分工參照 [PromeRotation 官方 RotationTemplate](https://github.com/PromeRotation/RotationTemplate/tree/35ad850a0530c8f81d453cf95c746317dded759f/initACR/Init/UI) 的 QT、設定、熱鍵三個介面範例。Xaiver 自行實作，不引用其外部 ACR 框架、原始碼或資產。未移植高難／日隨模式或其他超出目前循環設定的開關。
+
+
+「判定」顯示和啟動按鈕相同的擋下原因，並讀取目前公共冷卻、詠唱狀態、動畫鎖、遊戲技能佇列及最近送出的遊戲技能。此頁唯讀，不預測下一個動作，也不把送出當成命中。
