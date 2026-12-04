@@ -70,6 +70,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SettingsWindow settingsWindow;
     private readonly ControlWindow controlWindow;
     private readonly ActionHudWindow actionHud;
+    private readonly FloatingControlWindow floatingControl;
     private readonly CombatAutoRotation autoRotation = new();
 
     public Plugin()
@@ -91,6 +92,11 @@ public sealed class Plugin : IDalamudPlugin
         settingsWindow = new SettingsWindow(Configuration, glasswork);
         controlWindow = new ControlWindow(Configuration, autoRotation, glasswork, () => statusWindow.IsOpen = true);
         actionHud = new ActionHudWindow(glasswork);
+        floatingControl = new FloatingControlWindow(autoRotation, glasswork, StartRotation,
+            () => controlWindow.IsOpen = true, () => settingsWindow.IsOpen = true, () => SetFloating(false));
+        floatingControl.IsOpen = Configuration.FloatingControlVisible;
+        statusWindow.ToggleFloating = () => SetFloating(!floatingControl.IsOpen);
+        settingsWindow.SetFloating = SetFloating;
         statusWindow.OpenControl = () => controlWindow.IsOpen = true;
         statusWindow.OpenSettings = () => settingsWindow.IsOpen = true;
         statusWindow.ToggleHud = () => actionHud.Toggle();
@@ -99,13 +105,14 @@ public sealed class Plugin : IDalamudPlugin
         settingsWindow.OpenControl = () => controlWindow.IsOpen = true;
         settingsWindow.OpenShortcuts = statusWindow.OpenShortcuts;
         windowSystem.AddWindow(actionHud);
+        windowSystem.AddWindow(floatingControl);
         windowSystem.AddWindow(controlWindow);
         windowSystem.AddWindow(statusWindow);
         windowSystem.AddWindow(settingsWindow);
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停；/xaiver hud：技能顯示；/xaiver hotkeys：快捷列巨集。"
+            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停；/xaiver hud：技能顯示；/xaiver hotkeys：快捷列巨集；/xaiver float：懸浮窗。"
         });
 
         PluginInterface.UiBuilder.Draw += DrawWindows;
@@ -133,7 +140,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void DrawWindows()
     {
-        if (!statusWindow.IsOpen && !settingsWindow.IsOpen && !controlWindow.IsOpen && !actionHud.IsOpen)
+        if (!statusWindow.IsOpen && !settingsWindow.IsOpen && !controlWindow.IsOpen && !actionHud.IsOpen && !floatingControl.IsOpen)
             return;
 
         var look = settingsWindow.SelectedLook;
@@ -178,9 +185,9 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (!autoRotation.IsRunning)
             return;
-        if (!statusWindow.IsOpen && !controlWindow.IsOpen)
+        if (!statusWindow.IsOpen && !controlWindow.IsOpen && !floatingControl.IsOpen)
         {
-            autoRotation.Stop("兩個 Xaiver 控制視窗都已關閉，自動循環已停止。");
+            autoRotation.Stop("所有 Xaiver 控制視窗都已關閉，自動循環已停止。");
             return;
         }
         try
@@ -200,6 +207,9 @@ public sealed class Plugin : IDalamudPlugin
         {
             case "control":
                 controlWindow.Toggle();
+                break;
+            case "float":
+                SetFloating(!floatingControl.IsOpen);
                 break;
             case "hud":
                 actionHud.Toggle();
@@ -228,9 +238,21 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    private void SetFloating(bool visible)
+    {
+        floatingControl.IsOpen = visible;
+        if (Configuration.FloatingControlVisible != visible)
+        {
+            Configuration.FloatingControlVisible = visible;
+            Configuration.Save();
+        }
+        if (!visible && autoRotation.IsRunning && !statusWindow.IsOpen && !controlWindow.IsOpen)
+            autoRotation.Stop("已隱藏最後一個控制視窗，自動循環已停止。");
+    }
+
     private void StartRotation()
     {
-        if (!controlWindow.IsOpen)
+        if (!controlWindow.IsOpen && !floatingControl.IsOpen)
             statusWindow.IsOpen = true;
         if (!autoRotation.IsRunning)
             autoRotation.Start(Configuration.AreaFor(ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0));

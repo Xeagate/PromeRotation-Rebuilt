@@ -33,6 +33,7 @@ internal sealed class SettingsWindow : Window
 
     internal Action? OpenControl { get; set; }
     internal Action? OpenShortcuts { get; set; }
+    internal Action<bool>? SetFloating { get; set; }
     internal Look SelectedLook { get; private set; }
 
     public override void Draw()
@@ -61,6 +62,11 @@ internal sealed class SettingsWindow : Window
 
     private void DrawDisplay()
     {
+        ImGui.TextUnformatted("戰鬥懸浮窗");
+        var floating = configuration.FloatingControlVisible;
+        if (ImGui.Checkbox("顯示懸浮窗", ref floating)) SetFloating?.Invoke(floating);
+        ImGui.TextWrapped("可拖動狀態文字移動懸浮窗；關閉最後一個控制視窗會停止循環。");
+        ImGui.Separator();
         ImGui.TextUnformatted("介面主題");
         if (ImGui.BeginTable("XaiverThemeModes", 3, ImGuiTableFlags.SizingStretchSame))
         {

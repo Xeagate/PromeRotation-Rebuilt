@@ -25,6 +25,7 @@ https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json
 - **技能**：選職業後，點選圖示可逐項控制是否允許自動施放，不影響手動操作。更改目前職業時，循環會先停止。
 - `/xaiver control`：開啟小型控制，分為「基本」、「技能」、「資源」和「判定」。
 - `/xaiver hotkeys`：開啟快捷列巨集頁。上方可直接啟動或停止循環，下方按鈕只複製指令。
+- `/xaiver float`：開關戰鬥懸浮窗；可以拖動，也可以直接啟停循環。
 - `/xaiver hud`：顯示技能 HUD，不會單獨啟動循環。
 - **設定 → 顯示**：切換原版、日間、夜間與強調色；仍可選擇 Glasswork 外觀。
 

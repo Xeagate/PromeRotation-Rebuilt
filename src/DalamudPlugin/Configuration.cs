@@ -49,6 +49,7 @@ public sealed class Configuration : IPluginConfiguration
         Save();
     }
 
+    public bool FloatingControlVisible { get; set; }
     public bool QuickShowCooldown { get; set; } = true;
     public bool QuickShowTrace { get; set; } = true;
 

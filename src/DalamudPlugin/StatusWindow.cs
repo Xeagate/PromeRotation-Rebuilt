@@ -32,6 +32,7 @@ internal sealed class StatusWindow : Window
     internal System.Action? OpenControl { get; set; }
     internal System.Action? OpenSettings { get; set; }
     internal System.Action? ToggleHud { get; set; }
+    internal System.Action? ToggleFloating { get; set; }
     private int page;
     private string filter = "";
     private static readonly (string Name, string Keywords)[] Pages =
@@ -119,6 +120,7 @@ internal sealed class StatusWindow : Window
                     ImGui.TextDisabled("找不到相符分頁。");
                 ImGui.Separator();
                 if (ImGui.Button("小型控制", new Vector2(-1, 0))) OpenControl?.Invoke();
+                if (ImGui.Button("懸浮窗", new Vector2(-1, 0))) ToggleFloating?.Invoke();
                 if (ImGui.Button("技能 HUD", new Vector2(-1, 0))) ToggleHud?.Invoke();
                 if (ImGui.Button("外觀設定", new Vector2(-1, 0))) OpenSettings?.Invoke();
             }
