@@ -13,16 +13,20 @@ internal sealed class MachinistAutoRotation
 {
     // The adjusted PvE action sits outside the MCH Job column in the Action sheet.
     private const uint ExcavatorRow = 36981;
+    private const ulong NoExplicitTarget = 0xE000_0000;
+    private const float MinimumWeaveSeconds = 0.9f;
     private static readonly string[] SkillNames =
     [
         "Split Shot", "Slug Shot", "Clean Shot", "Heated Split Shot", "Heated Slug Shot",
         "Heated Clean Shot", "Heat Blast", "Blazing Shot", "Hypercharge", "Drill",
-        "Hot Shot", "Air Anchor", "Chain Saw", "Excavator"
+        "Hot Shot", "Air Anchor", "Chain Saw", "Excavator", "Rook Autoturret", "Automaton Queen",
+        "Gauss Round", "Double Check", "Ricochet", "Checkmate"
     ];
 
     private readonly Dictionary<string, uint> skills = new(StringComparer.Ordinal);
     private ulong targetId;
     private long nextAttempt;
+    private bool usedWeave;
 
     public bool IsRunning => targetId != 0;
     public string Status { get; private set; } = "Off";
@@ -54,6 +58,7 @@ internal sealed class MachinistAutoRotation
 
             targetId = target.GameObjectId;
             nextAttempt = 0;
+            usedWeave = false;
             Status = "Active on the current target.";
         }
         catch (Exception ex)
@@ -91,13 +96,19 @@ internal sealed class MachinistAutoRotation
 
         var gauge = Plugin.JobGauges.Get<MCHGauge>();
         var split = skills["Split Shot"];
+        var adjustedSplit = manager->GetAdjustedActionId(split);
+        if (adjustedSplit != split && adjustedSplit != skills["Heated Split Shot"])
+            return;
         var level = Plugin.ObjectTable.LocalPlayer?.Level ?? 0;
-        if (manager->IsRecastTimerActive(ActionType.Action, split))
+        if (manager->IsRecastTimerActive(ActionType.Action, adjustedSplit))
         {
-            if (level >= 35 && !gauge.IsOverheated && gauge.Heat >= 50)
-                TryUse(manager, "Hypercharge", "Hypercharge", 0xE000_0000);
+            var remaining = manager->GetRecastTime(ActionType.Action, adjustedSplit) -
+                manager->GetRecastTimeElapsed(ActionType.Action, adjustedSplit);
+            if (!usedWeave && float.IsFinite(remaining) && remaining >= MinimumWeaveSeconds)
+                usedWeave = TryWeave(manager, gauge, level);
             return;
         }
+        usedWeave = false;
 
         if (gauge.IsOverheated && level >= 35)
         {
@@ -126,12 +137,26 @@ internal sealed class MachinistAutoRotation
         TryUse(manager, "Split Shot", "Heated Split Shot", targetId);
     }
 
-    private unsafe bool TryUse(ActionManager* manager, string baseName, string upgradeName, ulong target)
+    private unsafe bool TryWeave(ActionManager* manager, MCHGauge gauge, int level)
+    {
+        if (level >= 40 && !gauge.IsRobotActive && gauge.Battery is >= 80 and <= 100 &&
+            TryUse(manager, "Rook Autoturret", "Automaton Queen", NoExplicitTarget))
+            return true;
+        if (level >= 35 && !gauge.IsOverheated && gauge.Heat is >= 50 and <= 100 &&
+            TryUse(manager, "Hypercharge", "Hypercharge", NoExplicitTarget))
+            return true;
+        return (level >= 15 && TryUse(manager, "Gauss Round", "Double Check", targetId, charged: true)) ||
+               (level >= 50 && TryUse(manager, "Ricochet", "Checkmate", targetId, charged: true));
+    }
+
+    private unsafe bool TryUse(ActionManager* manager, string baseName, string upgradeName, ulong target, bool charged = false)
     {
         var action = manager->GetAdjustedActionId(skills[baseName]);
-        if ((action != skills[baseName] && action != skills[upgradeName]) ||
-            manager->IsRecastTimerActive(ActionType.Action, action) ||
-            manager->GetActionStatus(ActionType.Action, action, target) != 0 ||
+        if (action != skills[baseName] && action != skills[upgradeName])
+            return false;
+        if (charged ? manager->GetCurrentCharges(action) == 0 : manager->IsRecastTimerActive(ActionType.Action, action))
+            return false;
+        if (manager->GetActionStatus(ActionType.Action, action, target, !charged) != 0 ||
             !manager->UseAction(ActionType.Action, action, target))
             return false;
 
