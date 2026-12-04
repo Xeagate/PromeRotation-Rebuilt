@@ -43,4 +43,31 @@ public static class XaiverCasterLivePolicy
         var discounted = Math.Min(hearts, casts);
         return mp < discounted * 800 + (casts - discounted) * 1600;
     }
+
+    public static bool CanContinueRedAoe(int manaStacks, bool nativeComboMatches, float targetDistance) =>
+        manaStacks is >= 0 and <= 2 && (manaStacks > 0 || nativeComboMatches) &&
+        float.IsFinite(targetDistance) && targetDistance <= 8;
+
+    public static bool CanEnterBlackAoeFire(int level, int mp, int hearts)
+    {
+        if (level is < 18 or > 100 || mp is < 0 or > 10000 || hearts is < 0 or > 3) return false;
+        // No Heart generator below 58. Reserve extra MP for the shorter, non-Heart Fire/Flare sequence.
+        if (level >= 58) return hearts > 0 && mp >= 2400;
+        if (level >= 50) return mp >= 3800;
+        return mp >= 3000;
+    }
+
+    // Caller has already observed zero charges. The group total spans all charges, not one.
+    public static float? ReadNextMuseCharge(int maxCharges, float total, float elapsed)
+    {
+        if (maxCharges is < 1 or > 3 || !float.IsFinite(total) || !float.IsFinite(elapsed) ||
+            total <= 0 || elapsed < 0) return null;
+        var perCharge = total / maxCharges;
+        if (perCharge is < 5 or > 180 || elapsed > perCharge) return null;
+        return perCharge - elapsed;
+    }
+
+    public static bool ShouldDrawMotifForMuse(int castMilliseconds, float? secondsToCharge) =>
+        castMilliseconds is >= 0 and <= 10000 && secondsToCharge is { } seconds &&
+        float.IsFinite(seconds) && seconds >= 0 && seconds <= castMilliseconds / 1000f + 1;
 }

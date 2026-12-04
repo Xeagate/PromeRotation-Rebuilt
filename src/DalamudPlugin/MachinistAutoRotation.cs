@@ -149,6 +149,9 @@ internal sealed class MachinistAutoRotation
         var wildfireRemaining = ReadOwnStatus(target, player.EntityId, WildfireStatus);
         var wildfire = XaiverBurstWindow.Forecast(AreaMode || level < 45
             ? null : ReadEnabledRecast(manager, "Wildfire"), wildfireRemaining);
+        var partyBuffSeconds = 0f;
+        foreach (var status in player.StatusList)
+            partyBuffSeconds = XaiverBurstWindow.SelectObservedPartyBuffSeconds(partyBuffSeconds, status.StatusId, status.RemainingTime);
         BurstStatus = wildfire.Phase switch
         {
             XaiverBurstPhase.Active => $"野火剩 {wildfire.ActiveSeconds:F1} 秒",
@@ -157,13 +160,15 @@ internal sealed class MachinistAutoRotation
             XaiverBurstPhase.Building => $"野火冷卻 {wildfire.SecondsToWindow:F1} 秒",
             _ => ""
         };
+        if (partyBuffSeconds > 0)
+            BurstStatus += $" 團隊增益最長剩 {partyBuffSeconds:F1} 秒。";
         if (manager->IsRecastTimerActive(ActionType.Action, adjustedSplit))
         {
             var remaining = manager->GetRecastTime(ActionType.Action, adjustedSplit) -
                 manager->GetRecastTimeElapsed(ActionType.Action, adjustedSplit);
             if (!usedWeave && float.IsFinite(remaining) && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds)
                 usedWeave = TryWeave(manager, gauge, level, remaining, now,
-                    wildfireRemaining, freeHypercharge, fullMetalReady, reassembled, wildfire);
+                    wildfireRemaining, freeHypercharge, fullMetalReady, reassembled, wildfire, partyBuffSeconds);
             return;
         }
         usedWeave = false;
@@ -221,7 +226,7 @@ internal sealed class MachinistAutoRotation
 
     private unsafe bool TryWeave(ActionManager* manager, MCHGauge gauge, int level,
         float remaining, long now, float wildfireRemaining, bool freeHypercharge, bool fullMetalReady, bool reassembled,
-        XaiverBurstForecast wildfire)
+        XaiverBurstForecast wildfire, float partyBuffSeconds)
     {
         var barrelRecast = ReadEnabledRecast(manager, "Barrel Stabilizer");
         var fullMetalEnabled = skills.TryGetValue("Full Metal Field", out var fullMetalRow) && Plugin.AllowsSkill(fullMetalRow);
@@ -281,23 +286,24 @@ internal sealed class MachinistAutoRotation
         if (level >= 40 && !gauge.IsRobotActive &&
             XaiverMachinistLivePolicy.ShouldDeployRobot(wildfire, gauge.Battery,
                 AreaMode ? 0 : EstimateNextBatteryGain(manager, level, gauge.IsOverheated, fullMetalReady), AreaMode,
-                wildfire.Phase == XaiverBurstPhase.Preparing && wildfire.SecondsToWindow is > 0 and <= 3.5f) &&
+                partyBuffSeconds >= 7 ||
+                (wildfire.Phase == XaiverBurstPhase.Preparing && wildfire.SecondsToWindow is > 0 and <= 3.5f)) &&
             TryUse(manager, "Rook Autoturret", "Automaton Queen", NoExplicitTarget))
             return true;
         if (canHypercharge &&
             TryUse(manager, "Hypercharge", "Hypercharge", NoExplicitTarget))
             return true;
-        return (level >= 15 && TryDamageCharge(manager, level, wildfire, "Gauss Round", "Double Check")) ||
-               (level >= 50 && TryDamageCharge(manager, level, wildfire, "Ricochet", "Checkmate"));
+        return (level >= 15 && TryDamageCharge(manager, level, wildfire, partyBuffSeconds, "Gauss Round", "Double Check")) ||
+               (level >= 50 && TryDamageCharge(manager, level, wildfire, partyBuffSeconds, "Ricochet", "Checkmate"));
     }
 
     private unsafe bool TryDamageCharge(ActionManager* manager, int level, XaiverBurstForecast window,
-        string baseName, string upgradeName)
+        float partyBuffSeconds, string baseName, string upgradeName)
     {
         var action = ResolveAction(manager, baseName, upgradeName, 0);
         if (action == 0) return false;
 
-        if (window.Phase == XaiverBurstPhase.Preparing)
+        if (partyBuffSeconds < 1 && window.Phase == XaiverBurstPhase.Preparing)
         {
             var maximum = (int)ActionManager.GetMaxCharges(action, (uint)level);
             var charges = (int)manager->GetCurrentCharges(action);

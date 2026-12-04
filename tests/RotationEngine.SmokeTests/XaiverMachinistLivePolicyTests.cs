@@ -75,6 +75,10 @@ internal static class XaiverMachinistLivePolicyTests
             XaiverBurstWindow.DamageSlots(7.2f, 1.2f, 1.5f) != 4 ||
             XaiverBurstWindow.DamageSlots(0.1f, 0.2f, 1.5f) != 0 ||
             XaiverBurstWindow.DamageSlots(8, 1, float.NaN) != 0 ||
+            XaiverBurstWindow.SelectObservedPartyBuffSeconds(3, 1878, 12) != 12 ||
+            XaiverBurstWindow.SelectObservedPartyBuffSeconds(12, 141, 6) != 12 ||
+            XaiverBurstWindow.SelectObservedPartyBuffSeconds(12, 49, 20) != 12 ||
+            XaiverBurstWindow.SelectObservedPartyBuffSeconds(0, 1822, float.NaN) != 0 ||
             !XaiverBurstWindow.ShouldReserveCharge(XaiverBurstWindow.Forecast(4, 0), 1, 2, 5) ||
             XaiverBurstWindow.ShouldReserveCharge(XaiverBurstWindow.Forecast(4, 0), 1, 2, 3) ||
             XaiverBurstWindow.ShouldReserveCharge(invalid, 1, 2, 7) ||

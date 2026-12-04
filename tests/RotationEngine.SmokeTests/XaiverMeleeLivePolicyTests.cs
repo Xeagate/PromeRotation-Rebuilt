@@ -57,6 +57,30 @@ internal static class XaiverMeleeLivePolicyTests
             XaiverMeleeLivePolicy.SamuraiAoeFinisher(30, 20, false, true) != "Mangetsu")
             throw new Exception("SAM AoE must maintain Fugetsu/Fuka before selecting a missing Sen.");
 
+        foreach (var (route, second, enter, result, wrong) in new[]
+        {
+            (XaiverMudraRoute.Hyosho, "Jin", XaiverMudraDecision.EnterJin, "Hyosho Ranryu", "Goka Mekkyaku"),
+            (XaiverMudraRoute.Goka, "Ten", XaiverMudraDecision.EnterTen, "Goka Mekkyaku", "Katon"),
+        })
+        {
+            if (XaiverMeleeLivePolicy.MudraStarter(route) != "Chi" ||
+                XaiverMeleeLivePolicy.MudraSecond(route) != second ||
+                XaiverMeleeLivePolicy.MudraResult(route) != result ||
+                XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingFirst, route, "Ninjutsu") != XaiverMudraDecision.Wait ||
+                XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingFirst, route, result) != XaiverMudraDecision.Reject ||
+                XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingFirst, route, "Fuma Shuriken") != enter ||
+                XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingSecond, route, "Fuma Shuriken") != XaiverMudraDecision.Wait ||
+                XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingSecond, route, result) != XaiverMudraDecision.Cast ||
+                XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingSecond, route, wrong) != XaiverMudraDecision.Reject ||
+                XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingSecond, route, "Rabbit Medium") != XaiverMudraDecision.Reject)
+                throw new Exception("Kassatsu routes must confirm both observed forms and refuse substitutions.");
+        }
+        if (!XaiverMeleeLivePolicy.IsVerifiedMudraId("Jin", 18807) ||
+            !XaiverMeleeLivePolicy.IsVerifiedMudraId("Chi", 2261) ||
+            XaiverMeleeLivePolicy.IsVerifiedMudraId("Jin", 18805) ||
+            XaiverMeleeLivePolicy.IsVerifiedMudraId("Ten", 0))
+            throw new Exception("Mudra substitutions are limited to the verified same-name PvE rows.");
+
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)
             if (XaiverMeleeLivePolicy.ViperTributeAction(90, 4 - i) != generations[i] ||

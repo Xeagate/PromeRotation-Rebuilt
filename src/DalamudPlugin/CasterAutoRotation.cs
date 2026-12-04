@@ -157,10 +157,20 @@ internal sealed class CasterAutoRotation
                     }
                     else if (black.InUmbralIce)
                     {
-                        if (black.UmbralHearts < 3)
-                            choice = area ? To("Freeze") : To("Blizzard IV");
-                        if (!choice.Valid)
-                            choice = First(area ? To("Fire II","High Fire II") : To("Fire III"), polyglot, To("Blizzard"));
+                        if (area)
+                        {
+                            // Leaving Ice too early wastes the discounted Flare pair or strands the Fire phase at low MP.
+                            if (XaiverCasterLivePolicy.CanEnterBlackAoeFire(actor.Level, mp, black.UmbralHearts))
+                                choice = To("Fire II","High Fire II");
+                            if (!choice.Valid)
+                                choice = First(To("Freeze"), To("Blizzard II","High Blizzard II"), To("Blizzard IV"),
+                                    polyglot, To("Blizzard"));
+                        }
+                        else
+                        {
+                            if (black.UmbralHearts < 3) choice = To("Blizzard IV");
+                            if (!choice.Valid) choice = First(To("Fire III"), polyglot, To("Blizzard"));
+                        }
                     }
                     else choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"), To("Blizzard"), To("Fire"));
                 }
@@ -230,14 +240,18 @@ internal sealed class CasterAutoRotation
                     var blackMana = XaiverCasterLivePolicy.PreferBlackMana(red.WhiteMana, red.BlackMana);
                     // Verholy grants White Mana; Verflare grants Black Mana.
                     var finish = To("Jolt","Scorch","Resolution");
+                    if (finish.Name is not ("Scorch" or "Resolution")) finish = To("Scatter","Scorch","Resolution");
                     if (finish.Name is not ("Scorch" or "Resolution")) finish = default;
                     choice = First(To("Scorch","Resolution"), finish,
                         red.ManaStacks == 3 ? (blackMana ? To("Verflare") : To("Verholy")) : default);
                     if (!choice.Valid)
                     {
                         var meleeRange = swordplay ? 25 : 3;
-                        if (targetDistance <= 8 && (Prev("Enchanted Moulinet") || Prev("Enchanted Moulinet Deux")))
-                            choice = To("Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois");
+                        var aoeContinuation = XaiverCasterLivePolicy.CanContinueRedAoe(red.ManaStacks,
+                            Prev("Enchanted Moulinet") || Prev("Enchanted Moulinet Deux"), targetDistance)
+                            ? To("Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois") : default;
+                        if (aoeContinuation.Name is "Enchanted Moulinet Deux" or "Enchanted Moulinet Trois")
+                            choice = aoeContinuation;
                         else if (targetDistance <= meleeRange && Prev("Enchanted Zwerchhau"))
                             choice = To("Redoublement","Enchanted Redoublement");
                         else if (targetDistance <= meleeRange && Prev("Enchanted Riposte"))
@@ -293,6 +307,24 @@ internal sealed class CasterAutoRotation
 
             case 42:
                 var painter = Plugin.JobGauges.Get<PCTGauge>();
+                Spell Motif(bool drawn, string museRoot, string? specificMuse, string motif, params string[] variants)
+                {
+                    if (drawn) return default;
+                    var draw = Around(motif, variants);
+                    if (!draw.Valid) return default;
+                    var muse = specificMuse ?? (draw.Name switch
+                    {
+                        "Creature Motif" or "Pom Motif" => "Pom Muse",
+                        "Wing Motif" => "Winged Muse",
+                        "Claw Motif" => "Clawed Muse",
+                        "Maw Motif" => "Fanged Muse",
+                        _ => null,
+                    });
+                    if (muse is null) return default;
+                    var secondsToMuse = TimeToNextMuseCharge(m, actor.Level, museRoot, muse);
+                    var castMilliseconds = ActionManager.GetAdjustedCastTime(ActionType.Action, draw.Row);
+                    return XaiverCasterLivePolicy.ShouldDrawMotifForMuse(castMilliseconds, secondsToMuse) ? draw : default;
+                }
                 if (gcd)
                 {
                     var rainbow = To("Rainbow Drip");
@@ -301,17 +333,18 @@ internal sealed class CasterAutoRotation
                     choice = First(To("Star Prism"), rainbow, To("Hammer Stamp","Hammer Brush","Polishing Hammer"),
                         painter.Paint >= 5 || !stationary ? First(To("Comet in Black"),To("Holy in White")) : To("Comet in Black"));
                     if (!choice.Valid && XaiverCasterLivePolicy.CanDrawPictoMotif(stationary, Own(3685), Own(3688)))
-                        choice = First(!painter.WeaponMotifDrawn ? Around("Weapon Motif","Hammer Motif") : default,
-                            !painter.LandscapeMotifDrawn ? Around("Landscape Motif","Starry Sky Motif") : default,
-                            !painter.CreatureMotifDrawn ? Around("Creature Motif","Pom Motif","Wing Motif","Claw Motif","Maw Motif") : default);
+                        choice = First(Motif(painter.WeaponMotifDrawn, "Steel Muse", "Striking Muse", "Weapon Motif","Hammer Motif"),
+                            Motif(painter.LandscapeMotifDrawn, "Scenic Muse", "Starry Muse", "Landscape Motif","Starry Sky Motif"),
+                            Motif(painter.CreatureMotifDrawn, "Living Muse", null, "Creature Motif","Pom Motif","Wing Motif","Claw Motif","Maw Motif"));
                     if (!choice.Valid)
                         choice = Mode(First(To("Blizzard II in Cyan","Stone II in Yellow","Thunder II in Magenta"),
                             To("Fire II in Red","Aero II in Green","Water II in Blue")),
                             First(To("Blizzard in Cyan","Stone in Yellow","Thunder in Magenta"),To("Fire in Red","Aero in Green","Water in Blue")));
                 }
                 else choice = First(painter.LandscapeMotifDrawn ? Around("Scenic Muse","Starry Muse") : default,
-                    painter.WeaponMotifDrawn ? Around("Steel Muse","Striking Muse") : default,
-                    painter.CreatureMotifDrawn ? To("Living Muse","Pom Muse","Winged Muse","Clawed Muse","Fanged Muse") : default,
+                    painter.WeaponMotifDrawn ? Ready(m, Self, "Steel Muse", stationary, ["Striking Muse"], charged: true) : default,
+                    painter.CreatureMotifDrawn ? Ready(m, enemy, "Living Muse", stationary,
+                        ["Pom Muse","Winged Muse","Clawed Muse","Fanged Muse"], charged: true) : default,
                     painter.MooglePortraitReady ? To("Mog of the Ages") : default,
                     painter.MadeenPortraitReady ? To("Retribution of the Madeen") : default,
                     XaiverCasterLivePolicy.CanSpendSubtractivePalette(painter.PalleteGauge, Own(3690), Own(3674), Own(3691))
@@ -327,14 +360,28 @@ internal sealed class CasterAutoRotation
         Status = $"已送出：{UiZhTw.Label(choice.Name)}";
     }
 
-    private unsafe Spell Ready(ActionManager* m, ulong target, string baseName, bool stationary, string[] upgrades)
+    private unsafe float? TimeToNextMuseCharge(ActionManager* m, uint level, string museRoot, string muse)
+    {
+        if (!rows.TryGetValue(museRoot, out var root) || !rows.TryGetValue(muse, out var row) ||
+            !Plugin.AllowsSkill(root, row)) return null;
+        var charges = (int)m->GetCurrentCharges(row);
+        var maxCharges = muse == "Starry Muse" ? 1 : (int)ActionManager.GetMaxCharges(row, level);
+        if (maxCharges is < 1 or > 3 || charges < 0 || charges > maxCharges) return null;
+        if ((muse != "Starry Muse" && charges > 0) || !m->IsRecastTimerActive(ActionType.Action, row)) return 0;
+        // Use the ActionManager's adjusted recast total so level-synced charge traits are reflected.
+        return XaiverCasterLivePolicy.ReadNextMuseCharge(maxCharges, m->GetRecastTime(ActionType.Action, row),
+            m->GetRecastTimeElapsed(ActionType.Action, row));
+    }
+
+    private unsafe Spell Ready(ActionManager* m, ulong target, string baseName, bool stationary, string[] upgrades, bool charged = false)
     {
         if (!rows.TryGetValue(baseName, out var row)) return default;
         var adjusted = m->GetAdjustedActionId(row);
         if (!Plugin.AllowsSkill(row, adjusted)) return default;
         var name = adjusted == row ? baseName : upgrades.FirstOrDefault(x => rows.TryGetValue(x,out var id) && adjusted == id);
         if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action,adjusted), stationary) ||
-            m->GetActionStatus(ActionType.Action, adjusted, target) != 0)
+            (charged && m->GetCurrentCharges(adjusted) == 0) ||
+            m->GetActionStatus(ActionType.Action, adjusted, target, !charged) != 0)
             return default;
         return new(adjusted, target, name);
     }

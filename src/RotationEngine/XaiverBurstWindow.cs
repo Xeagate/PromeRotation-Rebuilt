@@ -40,6 +40,16 @@ public static class XaiverBurstWindow
         return first < 0 ? 0 : 1 + (int)MathF.Floor(first / intervalSeconds);
     }
 
+    // Longest remaining measured party damage/critical buff; no extrapolation to a future raid window.
+    // Status identifiers cover visible effects received by the player, not target debuffs or estimates.
+    public static float SelectObservedPartyBuffSeconds(float best, uint statusId, float remaining)
+    {
+        if (statusId is not (141 or 786 or 1185 or 1239 or 1822 or 1878 or 2599 or 2703 or 2722 or 3685) ||
+            !float.IsFinite(remaining) || remaining is <= 0 or > 60)
+            return best;
+        return MathF.Max(best, remaining);
+    }
+
     public static bool ShouldReserveCharge(XaiverBurstForecast window, int charges, int maxCharges,
         float? secondsToNextCharge, float maximumHoldSeconds = 5)
     {

@@ -1,7 +1,9 @@
 namespace PromeRotation.Rebuilt.Engine;
 
 public enum XaiverMudraProgress { Inactive, AwaitingFirst, AwaitingSecond, AwaitingSingle }
-public enum XaiverMudraDecision { Wait, EnterTen, EnterChi, Cast, Reject }
+public enum XaiverMudraDecision { Wait, EnterTen, EnterChi, Cast, Reject, EnterJin }
+
+public enum XaiverMudraRoute { Fuma, Raiton, Katon, Hyosho, Goka }
 
 public static class XaiverMeleeLivePolicy
 {
@@ -63,22 +65,60 @@ public static class XaiverMeleeLivePolicy
         };
     }
 
+    public static string MudraStarter(XaiverMudraRoute route) =>
+        route is XaiverMudraRoute.Katon or XaiverMudraRoute.Hyosho or XaiverMudraRoute.Goka ? "Chi" : "Ten";
+
+    public static string? MudraSecond(XaiverMudraRoute route) => route switch
+    {
+        XaiverMudraRoute.Fuma => null,
+        XaiverMudraRoute.Raiton => "Chi",
+        XaiverMudraRoute.Hyosho => "Jin",
+        _ => "Ten",
+    };
+
+    public static string MudraResult(XaiverMudraRoute route) => route switch
+    {
+        XaiverMudraRoute.Fuma => "Fuma Shuriken",
+        XaiverMudraRoute.Raiton => "Raiton",
+        XaiverMudraRoute.Katon => "Katon",
+        XaiverMudraRoute.Hyosho => "Hyosho Ranryu",
+        _ => "Goka Mekkyaku",
+    };
+
+    public static bool IsVerifiedMudraId(string name, uint id) => name switch
+    {
+        "Ten" => id is 2259 or 18805,
+        "Chi" => id is 2261 or 18806,
+        "Jin" => id is 2263 or 18807,
+        _ => false,
+    };
+
     /// <summary>Requires the actual client-adjusted spell at each confirmed mudra boundary.</summary>
-    public static XaiverMudraDecision NextMudra(XaiverMudraProgress progress, bool area, string observed)
+    public static XaiverMudraDecision NextMudra(XaiverMudraProgress progress, XaiverMudraRoute route, string observed)
     {
         if (observed == "Rabbit Medium") return XaiverMudraDecision.Reject;
         return progress switch
         {
-            XaiverMudraProgress.AwaitingSingle when observed == "Fuma Shuriken" => XaiverMudraDecision.Cast,
+            XaiverMudraProgress.AwaitingSingle when observed == MudraResult(route) && route == XaiverMudraRoute.Fuma
+                => XaiverMudraDecision.Cast,
             XaiverMudraProgress.AwaitingSingle when observed == "Ninjutsu" => XaiverMudraDecision.Wait,
-            XaiverMudraProgress.AwaitingFirst when observed == "Fuma Shuriken" =>
-                area ? XaiverMudraDecision.EnterTen : XaiverMudraDecision.EnterChi,
-            XaiverMudraProgress.AwaitingSecond when observed == (area ? "Katon" : "Raiton") =>
-                XaiverMudraDecision.Cast,
+            XaiverMudraProgress.AwaitingFirst when observed == "Fuma Shuriken" => MudraSecond(route) switch
+            {
+                "Ten" => XaiverMudraDecision.EnterTen,
+                "Chi" => XaiverMudraDecision.EnterChi,
+                "Jin" => XaiverMudraDecision.EnterJin,
+                _ => XaiverMudraDecision.Reject,
+            },
+            XaiverMudraProgress.AwaitingSecond when observed == MudraResult(route) && route != XaiverMudraRoute.Fuma
+                => XaiverMudraDecision.Cast,
             XaiverMudraProgress.AwaitingFirst when observed == "Ninjutsu" => XaiverMudraDecision.Wait,
             XaiverMudraProgress.AwaitingSecond when observed == "Fuma Shuriken" => XaiverMudraDecision.Wait,
             XaiverMudraProgress.Inactive => XaiverMudraDecision.Wait,
             _ => XaiverMudraDecision.Reject,
         };
     }
+
+    public static XaiverMudraDecision NextMudra(XaiverMudraProgress progress, bool area, string observed) =>
+        NextMudra(progress, progress == XaiverMudraProgress.AwaitingSingle ? XaiverMudraRoute.Fuma :
+            area ? XaiverMudraRoute.Katon : XaiverMudraRoute.Raiton, observed);
 }

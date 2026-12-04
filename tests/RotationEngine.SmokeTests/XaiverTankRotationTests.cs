@@ -6,6 +6,18 @@ internal static class XaiverTankRotationTests
 {
     public static void Run()
     {
+        if (!XaiverTankBurstPreparation.MaySpendInfuriate(50, 1, 2, false, true, false, true) ||
+            XaiverTankBurstPreparation.MaySpendInfuriate(51, 1, 2, false, true, false, true) ||
+            XaiverTankBurstPreparation.MaySpendInfuriate(50, 2, 2, true, false, false, true) ||
+            XaiverTankBurstPreparation.MaySpendInfuriate(20, 1, 2, false, false, false, true))
+            throw new Exception("Infuriate burst charge or gauge guard regressed.");
+        if (!XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, false, 3, 5) ||
+            XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, false, 3, float.PositiveInfinity) ||
+            XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, false, 3, 6) ||
+            XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(1, 3, false, 3, 5) ||
+            XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, true, 3, 5))
+            throw new Exception("Bloodfest preparation requires real cooldowns, space to create and no active No Mercy.");
+
         var state = new XaiverTankCombatState(XaiverTankJob.Paladin, true, true, true, true, true,
             true, 50, 100, 1000, 0, false, false, true, false);
         var ready = new HashSet<XaiverTankIntent>(Enum.GetValues<XaiverTankIntent>());

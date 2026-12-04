@@ -63,5 +63,26 @@ internal static class XaiverCasterLivePolicyTests
             XaiverCasterLivePolicy.CanBridgeBlackFlareStar(799, 0, 3) ||
             XaiverCasterLivePolicy.CanBridgeBlackFlareStar(1600, 0, 2))
             throw new Exception("Flare should bridge to six Soul only when Fire IVs cannot afford to do so.");
+        if (!XaiverCasterLivePolicy.CanContinueRedAoe(2, false, 8f) ||
+            !XaiverCasterLivePolicy.CanContinueRedAoe(0, true, 8f) ||
+            XaiverCasterLivePolicy.CanContinueRedAoe(0, false, 8f) ||
+            XaiverCasterLivePolicy.CanContinueRedAoe(3, true, 8f) ||
+            XaiverCasterLivePolicy.CanContinueRedAoe(1, true, 8.1f))
+            throw new Exception("RDM may continue an adjusted AoE combo at native range, not reset a finished combo.");
+        if (!XaiverCasterLivePolicy.CanEnterBlackAoeFire(100, 2400, 1) ||
+            XaiverCasterLivePolicy.CanEnterBlackAoeFire(100, 2399, 3) ||
+            XaiverCasterLivePolicy.CanEnterBlackAoeFire(100, 10000, 0) ||
+            !XaiverCasterLivePolicy.CanEnterBlackAoeFire(50, 3800, 0) ||
+            XaiverCasterLivePolicy.CanEnterBlackAoeFire(50, 3799, 0) ||
+            !XaiverCasterLivePolicy.CanEnterBlackAoeFire(25, 3000, 0))
+            throw new Exception("BLM should not leave Ice without the available MP and level-appropriate Hearts.");
+        if (XaiverCasterLivePolicy.ReadNextMuseCharge(2, 120, 58) != 2 ||
+            XaiverCasterLivePolicy.ReadNextMuseCharge(1, 120, 116) != 4 ||
+            XaiverCasterLivePolicy.ReadNextMuseCharge(2, 120, 61).HasValue ||
+            XaiverCasterLivePolicy.ReadNextMuseCharge(2, float.NaN, 0).HasValue ||
+            !XaiverCasterLivePolicy.ShouldDrawMotifForMuse(3000, 4) ||
+            XaiverCasterLivePolicy.ShouldDrawMotifForMuse(3000, 4.01f) ||
+            XaiverCasterLivePolicy.ShouldDrawMotifForMuse(3000, null))
+            throw new Exception("Drawing a motif requires the Muse to be ready or nearly available.");
     }
 }

@@ -20,6 +20,13 @@ internal sealed class HealerAutoRotation
     private const uint ImpactImminentStatus = 3882;
     private static readonly uint[] WhiteMageDots = [143, 144, 1871]; // Aero, Aero II, Dia
     private static readonly uint[] ScholarDots = [179, 189, 1895]; // Bio, Bio II, Biolysis
+    private static readonly uint[] SageDots = [2614, 2615, 2616, 3897]; // Dosis tiers and Dyskrasia, same-source mutually exclusive
+    private static readonly Dictionary<uint,string> SageEukrasiaRows = new()
+    {
+        [24290] = "Eukrasia", [24291] = "Eukrasian Diagnosis", [24292] = "Eukrasian Prognosis",
+        [24293] = "Eukrasian Dosis", [24308] = "Eukrasian Dosis II", [24314] = "Eukrasian Dosis III",
+        [37032] = "Eukrasian Dyskrasia", [37034] = "Eukrasian Prognosis II"
+    };
     private static readonly uint[] AstrologianDots = [838, 843, 1881]; // Combust tiers
     private static readonly Dictionary<uint,string[]> Allowed = new()
     {
@@ -39,7 +46,7 @@ internal sealed class HealerAutoRotation
     private uint job;
     private bool area, seenPosition, usedWeave;
     private Vector3 lastPosition;
-    private long movingUntil, nextAttempt;
+    private long movingUntil, nextAttempt, sageEukrasiaPendingUntil;
     private float lastRemaining;
     public string Status { get; private set; } = "關閉";
 
@@ -55,6 +62,11 @@ internal sealed class HealerAutoRotation
             // Lucid Dreaming is a healer role action outside the job row; its live status checks unlock.
             if (row.IsPvP) continue;
             var name = row.Name.ToString();
+            if (selectedJob == 40 && SageEukrasiaRows.TryGetValue(row.RowId, out var requiredName) && name == requiredName)
+            {
+                rows.TryAdd(name, row.RowId);
+                continue;
+            }
             if (name != "Lucid Dreaming" && row.ClassJob.RowId != selectedJob && row.ClassJob.RowId != baseJob) continue;
             if (allowed.Contains(name) && !rows.TryAdd(name,row.RowId)) duplicates.Add(name);
         }
@@ -65,7 +77,7 @@ internal sealed class HealerAutoRotation
             return false;
         }
         job = selectedJob; area = areaMode; seenPosition = false; usedWeave = false;
-        movingUntil = nextAttempt = 0; lastRemaining = 0;
+        movingUntil = nextAttempt = sageEukrasiaPendingUntil = 0; lastRemaining = 0;
         Status = "已啟動治療優先循環（預覽）。";
         return true;
     }
@@ -165,9 +177,7 @@ internal sealed class HealerAutoRotation
                     Enemy("Ruin II")),
                 33 => First(MaintainDot(AstrologianDots, "Combust","Combust II","Combust III"),
                     area ? Enemy("Gravity","Gravity II") : default, Enemy("Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic")),
-                _ => First(distance <= 6 ? Enemy("Phlegma","Phlegma II","Phlegma III") : default,
-                    area ? TouchEnemy("Dyskrasia","Dyskrasia II") : default, Enemy("Dosis","Dosis II","Dosis III"),
-                    Plugin.JobGauges.Get<SGEGauge>().Addersting > 0 ? Enemy("Toxikon","Toxikon II") : default),
+                _ => ChooseSageDamage(),
             };
         }
         else
@@ -183,6 +193,13 @@ internal sealed class HealerAutoRotation
 
         if (!action.Valid || !Plugin.AllowsSkill(action.Row) || !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
         nextAttempt = now + 600;
+        if (job == 40)
+        {
+            if (action.Name == "Eukrasia")
+                sageEukrasiaPendingUntil = now + 4_000;
+            else if (action.Name.StartsWith("Eukrasian ", StringComparison.Ordinal))
+                sageEukrasiaPendingUntil = 0;
+        }
         if (weave) usedWeave = true;
         Plugin.Trace.Accepted(action.Row, action.Name, now);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";
@@ -228,6 +245,40 @@ internal sealed class HealerAutoRotation
             return group ? First(Center("Helios"), Ready("Benefic II",t), Ready("Benefic",t))
                 : First(Ready("Benefic II",t), Ready("Benefic",t));
         }
+        Spell ChooseSageDamage()
+        {
+            var sage = Plugin.JobGauges.Get<SGEGauge>();
+            // Only consume an Eukrasia sent by this adapter. Do not spend a manually prepared state.
+            if (sage.Eukrasia)
+                return now < sageEukrasiaPendingUntil ? ChooseSageDot(true) : default;
+            if (now < sageEukrasiaPendingUntil) return default; // submitted does not mean the status is present
+            return First(ChooseSageDot(false),
+                distance <= 6 ? Enemy("Phlegma","Phlegma II","Phlegma III") : default,
+                area ? TouchEnemy("Dyskrasia","Dyskrasia II") : default, Enemy("Dosis","Dosis II","Dosis III"),
+                sage.Addersting > 0 ? Enemy("Toxikon","Toxikon II") : default);
+        }
+        Spell ChooseSageDot(bool armed)
+        {
+            if (!canDamage || enemy.MaxHp == 0 || (double)enemy.CurrentHp / enemy.MaxHp < 0.30) return default;
+            if (enemy.StatusList.Any(s => s.SourceId == actor.EntityId &&
+                Array.IndexOf(SageDots, s.StatusId) >= 0 && (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 2.5f)))
+                return default;
+            var areaDot = area && actor.Level >= 82 && distance <= 5;
+            var parent = areaDot ? "Dyskrasia II" : "Dosis";
+            if (!rows.TryGetValue(parent, out var baseRow)) return default;
+            var names = areaDot ? new[] { "Eukrasian Dyskrasia" } :
+                new[] { "Eukrasian Dosis","Eukrasian Dosis II","Eukrasian Dosis III" };
+            if (armed)
+            {
+                var chosen = Ready(parent, areaDot ? Self : to, names);
+                return chosen.Name != null && names.Contains(chosen.Name) ? chosen : default;
+            }
+            var desired = areaDot ? names[0] : actor.Level >= 82 ? names[2] : actor.Level >= 72 ? names[1] : names[0];
+            if (actor.Level < 30 || actor.CurrentMp < 400 || !rows.TryGetValue(desired, out var final) ||
+                !Plugin.AllowsSkill(baseRow, final))
+                return default;
+            return Center("Eukrasia");
+        }
         Spell ChooseSage(ulong t, bool group)
         {
             var sage = Plugin.JobGauges.Get<SGEGauge>();
@@ -235,7 +286,14 @@ internal sealed class HealerAutoRotation
                 ? First(group ? Center("Ixochole") : default, Ready("Druochole",t))
                 : Center("Rhizomata");
             // A manually armed Eukrasia state is not consumed by this preview.
-            if (sage.Eukrasia) return default;
+            if (sage.Eukrasia)
+            {
+                if (now >= sageEukrasiaPendingUntil) return default;
+                var shield = group ? Center("Prognosis","Eukrasian Prognosis","Eukrasian Prognosis II") :
+                    Ready("Diagnosis",t,"Eukrasian Diagnosis");
+                return shield.Name is "Eukrasian Prognosis" or "Eukrasian Prognosis II" or "Eukrasian Diagnosis"
+                    ? shield : default;
+            }
             return group ? First(Center("Prognosis"), Ready("Diagnosis",t)) : Ready("Diagnosis",t);
         }
     }
