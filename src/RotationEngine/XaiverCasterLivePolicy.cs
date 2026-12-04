@@ -181,4 +181,20 @@ public static class XaiverCasterLivePolicy
         inspiration && float.IsFinite(windowSeconds) && windowSeconds is > 0 and <= 7.5f &&
         adjustedCastMilliseconds is >= 0 and <= 4000 && windowSeconds >= adjustedCastMilliseconds / 1000f + 0.2f &&
         float.IsFinite(hammerSeconds) && (hammerSeconds == 0 || hammerSeconds > 4);
+
+    public static bool IsSummonerTranceActive(uint level, int timerMilliseconds, bool verifiedMorph) =>
+        level >= 58 && timerMilliseconds > 0 && verifiedMorph;
+
+    public static string RedJoltRoot(uint level) => level >= 84 ? "Jolt III" : level >= 62 ? "Jolt II" : "Jolt";
+
+    public static string? RedAreaRoot(uint level) => level >= 66 ? "Impact" : level >= 15 ? "Scatter" : null;
+
+    public static string? BlackThunderRoot(uint level, bool area, bool thunderQuestUnlocked)
+    {
+        if (area) return level >= 92 ? "High Thunder II" : level >= 64 ? "Thunder IV" :
+            level >= 26 ? "Thunder II" : null;
+        if (level >= 92 && thunderQuestUnlocked) return "High Thunder";
+        if (level >= 45 && thunderQuestUnlocked) return "Thunder III";
+        return level >= 6 ? "Thunder" : null;
+    }
 }

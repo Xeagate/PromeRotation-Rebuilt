@@ -18,9 +18,17 @@ internal sealed class TankAutoRotation
     private const ulong Self = 0xE000_0000;
     private const uint FightOrFlightStatus = 76;
     private const uint GoringBladeReadyStatus = 3847;
+    private const uint ConfiteorReadyStatus = 3019;
+    private const uint AtonementReadyStatus = 1902;
+    private const uint SupplicationReadyStatus = 3827;
+    private const uint SepulchreReadyStatus = 3828;
     private const uint SurgingTempestStatus = 2677;
     private const uint WarriorRuinationReadyStatus = 3834;
     private const uint WarriorWrathfulStatus = 3901;
+    private const uint GunbreakerReadyToRipStatus = 1842;
+    private const uint GunbreakerReadyToTearStatus = 1843;
+    private const uint GunbreakerReadyToGougeStatus = 1844;
+    private const uint GunbreakerReadyToBlastStatus = 2686;
     private const uint GunbreakerReadyToRazeStatus = 3839;
     private const uint BloodfestStatus = 5051;
     private const int DefensiveMpReserve = 3000;
@@ -38,7 +46,7 @@ internal sealed class TankAutoRotation
          "Atonement","Supplication","Sepulchre","Goring Blade","Fight or Flight","Requiescat","Imperator","Blade of Honor",
          "Circle of Scorn","Spirits Within","Expiacion"];
     private static readonly string[] Axes =
-        ["Heavy Swing","Maim","Storm's Path","Storm's Eye","Overpower","Mythril Tempest","Inner Beast","Fell Cleave",
+        ["Heavy Swing","Maim","Storm's Path","Storm's Eye","Overpower","Mythril Tempest","Tomahawk","Inner Beast","Fell Cleave",
          "Steel Cyclone","Decimate","Inner Chaos","Chaotic Cyclone","Berserk","Inner Release","Infuriate","Upheaval","Orogeny",
          "Primal Rend","Primal Ruination","Primal Wrath"];
     private static readonly string[] Greatswords =
@@ -47,7 +55,7 @@ internal sealed class TankAutoRotation
          "Blood Weapon","Delirium","Carve and Spit","Abyssal Drain","Living Shadow","Disesteem","Shadowbringer",
          "Salted Earth","Salt and Darkness","Unmend"];
     private static readonly string[] Gunblades =
-        ["Keen Edge","Brutal Shell","Solid Barrel","Demon Slice","Demon Slaughter","Burst Strike","Fated Circle",
+        ["Keen Edge","Brutal Shell","Solid Barrel","Demon Slice","Demon Slaughter","Burst Strike","Fated Circle","Lightning Shot",
          "Gnashing Fang","Savage Claw","Wicked Talon","Double Down","Continuation","Jugular Rip","Abdomen Tear",
          "Eye Gouge","Hypervelocity","Fated Brand","No Mercy","Danger Zone","Blasting Zone","Bow Shock","Sonic Break","Bloodfest","Reign of Beasts","Noble Blood","Lion Heart"];
 
@@ -133,7 +141,9 @@ internal sealed class TankAutoRotation
         var near = float.IsFinite(toHitbox) && toHitbox <= 5;
         var paladinRanged = job == XaiverTankJob.Paladin && float.IsFinite(toHitbox) && toHitbox <= 25;
         var darkKnightRanged = job == XaiverTankJob.DarkKnight && float.IsFinite(toHitbox) && toHitbox <= 20;
-        if (!near && !paladinRanged && !darkKnightRanged)
+        var canUseShortRangedAnchor = (job is XaiverTankJob.Warrior or XaiverTankJob.Gunbreaker) &&
+            XaiverTankBurstPreparation.MayUseRangedAnchor(toHitbox, 20, (target.StatusFlags & StatusFlags.InCombat) != 0);
+        if (!near && !paladinRanged && !darkKnightRanged && !canUseShortRangedAnchor)
         {
             Status = "目標不在近戰範圍，請靠近後再試。";
             return;
@@ -169,19 +179,30 @@ internal sealed class TankAutoRotation
         bool Prior(string name) => rows.GetValueOrDefault(name) is uint row && row != 0 && previous == row;
         ResolvedAction Ready(string name, ulong on, params string[] upgrades) =>
             GetReady(m, on, name, false, upgrades);
-        ResolvedAction PaladinRanked(string parent, string upgrade, int unlockLevel)
+        ResolvedAction RankedReady(string parent, string upgrade, int unlockLevel, ulong on)
         {
             if (actor.Level < unlockLevel)
-                return Ready(parent, singleTarget);
+                return Ready(parent, on);
+            return ProvenFollowup(parent, upgrade, on);
+        }
+        ResolvedAction ProvenFollowup(string parent, string upgrade, ulong on)
+        {
+            // Use the alternate exact row only after the caller proves the rank/proc/stage.
+            // The native status API still validates range, unlocks, recast, and the target.
             if (!rows.TryGetValue(parent, out var baseRow) || !rows.TryGetValue(upgrade, out var upgradedRow) ||
                 !Plugin.AllowsSkill(baseRow, upgradedRow))
                 return default;
-            var adjusted = Ready(parent, singleTarget, upgrade);
+            var adjusted = Ready(parent, on, upgrade);
             if (adjusted.Name == upgrade) return adjusted;
-            // Some native slot queries expose only the current rank row. Validate it directly,
-            // including recast, all native action status checks, and both skill switches.
-            var direct = Ready(upgrade, singleTarget);
-            return direct.Name == upgrade ? direct : adjusted;
+            var direct = Ready(upgrade, on);
+            return direct.Name == upgrade ? direct : default;
+        }
+        ResolvedAction RangedAnchor() =>
+            canUseShortRangedAnchor ? Ready(job == XaiverTankJob.Warrior ? "Tomahawk" : "Lightning Shot", singleTarget) : default;
+        if (!near && canUseShortRangedAnchor)
+        {
+            if (gcd && !Submit(m, RangedAnchor())) Status = "目前沒有可用的坦克遠距技能。";
+            return;
         }
         float EnabledCooldown(string name)
         {
@@ -201,18 +222,30 @@ internal sealed class TankAutoRotation
         {
             case XaiverTankJob.Paladin:
                 gauge = Plugin.JobGauges.Get<PLDGauge>().OathGauge;
-                single = Prior("Riot Blade") ? PaladinRanked("Rage of Halone", "Royal Authority", 60) :
+                single = Prior("Riot Blade") ? RankedReady("Rage of Halone", "Royal Authority", 60, singleTarget) :
                     Prior("Fast Blade") && Known("Riot Blade") ? Ready("Riot Blade", singleTarget) : Ready(first, singleTarget);
                 if (near)
                     group = Prior("Total Eclipse") && Known("Prominence") ? Ready("Prominence", Self) : Ready("Total Eclipse", Self);
                 if (gcd)
                 {
                     var spell = Ready("Confiteor", singleTarget, "Blade of Faith", "Blade of Truth", "Blade of Valor");
+                    if (spell.Name is not ("Blade of Faith" or "Blade of Truth" or "Blade of Valor"))
+                    {
+                        // Sustained combo history can recover a stale hotbar adjustment without guessing a blade.
+                        var expectedBlade = Prior("Confiteor") ? "Blade of Faith" : Prior("Blade of Faith") ? "Blade of Truth"
+                            : Prior("Blade of Truth") ? "Blade of Valor" : null;
+                        spell = expectedBlade is not null && actor.Level >= 90 ? ProvenFollowup("Confiteor", expectedBlade, singleTarget) :
+                            Own(ConfiteorReadyStatus) ? Ready("Confiteor", singleTarget) : default;
+                    }
                     if (spell.IsValid && Submit(m, spell)) return;
                     var recast = ActionManager.GetAdjustedRecastTime(ActionType.Action, gcdReference) / 1000f;
                     if (near && XaiverTankBurstPreparation.MayUseGoringBlade(area, Remaining(GoringBladeReadyStatus),
                         Own(FightOrFlightStatus), recast) && Submit(m, Ready("Goring Blade", singleTarget))) return;
-                    var follow = near && !area ? Ready("Atonement", singleTarget, "Supplication", "Sepulchre") : default;
+                    var follow = near && !area
+                        ? Own(SepulchreReadyStatus) ? ProvenFollowup("Atonement", "Sepulchre", singleTarget) :
+                          Own(SupplicationReadyStatus) ? ProvenFollowup("Atonement", "Supplication", singleTarget) :
+                          Own(AtonementReadyStatus) ? Ready("Atonement", singleTarget) : default
+                        : default;
                     if (follow.IsValid && Submit(m, follow)) return;
                 }
                 if (Own(2673) || Own(1368))
@@ -232,9 +265,9 @@ internal sealed class TankAutoRotation
                 }
                 if (weave && TryOffGcd(m, honor.Name == "Blade of Honor" ? honor : default,
                     Ready("Fight or Flight", Self),
-                    !alignMagicBurst || Own(FightOrFlightStatus) ? PaladinRanked("Requiescat", "Imperator", 96) : default,
+                    !alignMagicBurst || Own(FightOrFlightStatus) ? RankedReady("Requiescat", "Imperator", 96, singleTarget) : default,
                     near ? Ready("Circle of Scorn", Self) : default,
-                    PaladinRanked("Spirits Within", "Expiacion", 86))) return;
+                    RankedReady("Spirits Within", "Expiacion", 86, singleTarget))) return;
                 if (!near)
                 {
                     if (gcd && (Submit(m, choices.GetValueOrDefault(XaiverTankIntent.HolySpirit)) ||
@@ -359,7 +392,7 @@ internal sealed class TankAutoRotation
                 var saltFollowup = saltReady && actor.Level >= 86 ? Ready("Salt and Darkness", Self) : default;
                 var salt = near && !saltReady ? Ready("Salted Earth", Self) : default;
                 var delirium = near && !bloodWeapon && !lowDelirium && !enhancedDelirium
-                    ? Ready("Blood Weapon", Self, "Delirium") : default;
+                    ? RankedReady("Blood Weapon", "Delirium", 68, Self) : default;
                 if (weave && TryOffGcd(m, Ready("Living Shadow", Self),
                     saltFollowup, delirium, salt,
                     shadow, drain, carve, maySpendMp ? spendMp : default)) return;
@@ -374,15 +407,14 @@ internal sealed class TankAutoRotation
                 single = Prior("Brutal Shell") ? Ready("Solid Barrel", singleTarget) :
                     Prior("Keen Edge") && Known("Brutal Shell") ? Ready("Brutal Shell", singleTarget) : Ready(first, singleTarget);
                 group = Prior("Demon Slice") && Known("Demon Slaughter") ? Ready("Demon Slaughter", Self) : Ready("Demon Slice", Self);
-                if (gcd && gun.AmmoComboStep != 0)
-                {
-                    var chain = Ready("Gnashing Fang", singleTarget, "Savage Claw", "Wicked Talon");
-                    if ((chain.Name is "Savage Claw" or "Wicked Talon") && Submit(m, chain)) return;
-                }
                 if (gcd)
                 {
-                    // The public gauge documents AmmoComboStep only for Gnashing Fang.
-                    // The exact native transformation is sufficient evidence for the Reign follow-up.
+                    // The native ammo step includes BOTH chains: 1/2 Gnashing and 3/4 Reign.
+                    if (XaiverTankBurstPreparation.GunbreakerNativeCombo(gun.AmmoComboStep) is { } comboState &&
+                        Submit(m, ProvenFollowup(comboState.Root, comboState.Next, singleTarget))) return;
+                    // During a state-list lag, only an exact adjusted follow-up may be used.
+                    var fangChain = Ready("Gnashing Fang", singleTarget, "Savage Claw", "Wicked Talon");
+                    if ((fangChain.Name is "Savage Claw" or "Wicked Talon") && Submit(m, fangChain)) return;
                     var reignChain = Ready("Reign of Beasts", singleTarget, "Noble Blood", "Lion Heart");
                     if ((reignChain.Name is "Noble Blood" or "Lion Heart") && Submit(m, reignChain)) return;
                 }
@@ -419,13 +451,26 @@ internal sealed class TankAutoRotation
                 // Bloodfest draws from the current hostile target and produces additional temporary cartridges.
                 var refill = XaiverTankBurstPreparation.MayUseBloodfest(actor.Level, gauge, bloodfest)
                     ? Ready("Bloodfest", singleTarget) : default;
-                var brand = weave && Own(GunbreakerReadyToRazeStatus)
-                    ? Ready("Continuation", Self, "Fated Brand") : default;
-                if (weave && TryOffGcd(m, brand.Name == "Fated Brand" ? brand : default,
-                    Ready("Continuation", singleTarget, "Jugular Rip", "Abdomen Tear", "Eye Gouge", "Hypervelocity"), refill,
-                    burst ? default : Ready("No Mercy", Self),
-                    Ready("Danger Zone", singleTarget, "Blasting Zone"),
-                    Ready("Bow Shock", Self))) return;
+                if (weave)
+                {
+                    ResolvedAction ReadyContinuation(uint proc, string actionName, ulong on) =>
+                        Own(proc) ? ProvenFollowup("Continuation", actionName, on) : default;
+                    var comboGenerator = area && Prior("Demon Slice") ? Resolve(m, "Demon Slaughter", []) :
+                        Prior("Brutal Shell") ? Resolve(m, "Solid Barrel", []) : default;
+                    var generatorTarget = comboGenerator.Name == "Demon Slaughter" ? Self : singleTarget;
+                    var generatorNext = comboGenerator.IsValid && gun.AmmoComboStep == 0 &&
+                        m->GetActionStatus(ActionType.Action, comboGenerator.Id, generatorTarget, false) == 0;
+                    var delayNoMercy = XaiverTankBurstPreparation.ShouldDelayNoMercyForCartridge(
+                        actor.Level, gauge, refill.IsValid, generatorNext);
+                    if (TryOffGcd(m, ReadyContinuation(GunbreakerReadyToRazeStatus, "Fated Brand", Self),
+                        ReadyContinuation(GunbreakerReadyToRipStatus, "Jugular Rip", singleTarget),
+                        ReadyContinuation(GunbreakerReadyToTearStatus, "Abdomen Tear", singleTarget),
+                        ReadyContinuation(GunbreakerReadyToGougeStatus, "Eye Gouge", singleTarget),
+                        ReadyContinuation(GunbreakerReadyToBlastStatus, "Hypervelocity", singleTarget),
+                        refill, burst || delayNoMercy ? default : Ready("No Mercy", Self),
+                        Ready("Danger Zone", singleTarget, "Blasting Zone"),
+                        Ready("Bow Shock", Self))) return;
+                }
                 break;
         }
 
@@ -452,7 +497,10 @@ internal sealed class TankAutoRotation
         if (gcd)
         {
             if (!choices.TryGetValue(plan.Gcd, out var action))
+            {
+                if (Submit(m, RangedAnchor())) return;
                 Status = "公共冷卻已就緒，但沒有可用的坦克技能。請檢查距離、等級同步和技能開關。";
+            }
             else if (!Submit(m, action))
                 Status = "遊戲未接受技能，請檢查目標距離與目前狀態。";
         }

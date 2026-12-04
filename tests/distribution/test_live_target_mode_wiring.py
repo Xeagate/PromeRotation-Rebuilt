@@ -8,7 +8,7 @@ class LiveTargetModeWiring(unittest.TestCase):
         driver = (d / "CombatAutoRotation.cs").read_text()
         selector = (d / "XaiverTargetSelector.cs").read_text()
         self.assertIn("XaiverTargetSelector.Select(actor, XaiverTargetPriority.Manual, session.Target)", driver)
-        self.assertIn("XaiverTargetSelector.Select(actor, Plugin.AutoTargetPriority, session.Target)", driver)
+        self.assertIn("XaiverTargetSelector.Select(actor, Plugin.AutoTargetPriority, session.Target, dragonLine)", driver)
         self.assertIn("session = session with { Target = target.GameObjectId };", driver)
         self.assertIn("machinist.Update(actor, target)", driver)
         self.assertIn("ranged.Update(area, target)", driver)

@@ -8,6 +8,7 @@ using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using PromeRotation.Rebuilt.Engine;
 using GameAction = Lumina.Excel.Sheets.Action;
 
@@ -41,6 +42,7 @@ internal sealed class CasterAutoRotation
             "Hammer Stamp","Hammer Brush","Polishing Hammer","Star Prism","Rainbow Drip"],
     };
     private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
+    private readonly Dictionary<uint, uint> unlockLinks = new();
     private readonly Dictionary<string, HashSet<uint>> pinnedMorphRows = new(StringComparer.Ordinal);
     private uint job;
     private bool area;
@@ -57,6 +59,7 @@ internal sealed class CasterAutoRotation
     {
         if (!Allowed.TryGetValue(selectedJob, out var names)) return false;
         rows.Clear();
+        unlockLinks.Clear();
         pinnedMorphRows.Clear();
         var baseJob = selectedJob == 25 ? 7u : selectedJob == 27 ? 26u : selectedJob;
         var allowed = names.ToHashSet(StringComparer.Ordinal);
@@ -66,6 +69,8 @@ internal sealed class CasterAutoRotation
             if (row.IsPvP) continue;
             var name = row.Name.ToString();
             if (!allowed.Contains(name)) continue;
+            if (row.ClassJob.RowId == selectedJob || row.ClassJob.RowId == baseJob)
+                unlockLinks[row.RowId] = row.UnlockLink.RowId;
             if (row.ClassJob.RowId == 0 &&
                 XaiverCasterActionBindings.MatchesMorph(selectedJob, row.RowId, row.ClassJobCategory.RowId, name))
             {
@@ -123,7 +128,8 @@ internal sealed class CasterAutoRotation
         var stationary = now >= movingUntil;
         var enemy = target.GameObjectId;
         var singleRoot = job == 27 ? XaiverCasterLivePolicy.SummonerSingleRoot(actor.Level) : null;
-        var gcdReference = singleRoot is not null && rows.TryGetValue(singleRoot, out var learnedGcd)
+        var referenceName = job == 35 ? XaiverCasterLivePolicy.RedJoltRoot(actor.Level) : singleRoot;
+        var gcdReference = referenceName is not null && rows.TryGetValue(referenceName, out var learnedGcd)
             ? learnedGcd : rows[Allowed[job][0]];
         var gcd = !m->IsRecastTimerActive(ActionType.Action, gcdReference);
         var recast = gcd ? 0f : m->GetRecastTime(ActionType.Action, gcdReference);
@@ -158,7 +164,34 @@ internal sealed class CasterAutoRotation
                 m->GetRecastTimeElapsed(ActionType.Action, row);
             return float.IsFinite(left) && left >= 0 ? left : null;
         }
+        bool CanUseQuestAbility(string action)
+        {
+            if (!rows.TryGetValue(action, out var row) || !Plugin.AllowsSkill(row) ||
+                !unlockLinks.TryGetValue(row, out var link)) return false;
+            if (link == 0) return true;
+            var ui = UIState.Instance();
+            return ui != null && ui->IsUnlockLinkUnlockedOrQuestCompleted(link);
+        }
         Spell To(string a, params string[] f) => Ready(m, enemy, a, stationary, f);
+        Spell RankedEnemy(string learned, string original, params string[] subsequent)
+        {
+            // Do not consume a pending exact combo/proc with a raw learned filler just
+            // because only the older root exposed the morph on this client.
+            if (subsequent.Length > 0)
+            {
+                var transformed = IsAdjusted(learned, subsequent) ? To(learned, subsequent) : default;
+                if (transformed.Valid && subsequent.Contains(transformed.Name, StringComparer.Ordinal))
+                    return transformed;
+                transformed = learned != original && IsAdjusted(original, subsequent)
+                    ? To(original, subsequent) : default;
+                if (transformed.Valid && subsequent.Contains(transformed.Name, StringComparer.Ordinal))
+                    return transformed;
+            }
+            var direct = To(learned, subsequent);
+            if (direct.Valid || learned == original) return direct;
+            var verifiedForms = subsequent.Prepend(learned).ToArray();
+            return IsAdjusted(original, verifiedForms) ? To(original, verifiedForms) : default;
+        }
         Spell Around(string a, params string[] f) => Ready(m, Self, a, stationary, f);
         Spell First(params Spell[] xs) => xs.FirstOrDefault(s => s.Valid);
         Spell Mode(Spell aoe, Spell single) => area && aoe.Valid ? aoe : single;
@@ -171,14 +204,26 @@ internal sealed class CasterAutoRotation
             case 25:
                 var black = Plugin.JobGauges.Get<BLMGauge>();
                 var cap = actor.Level >= 98 ? 3 : actor.Level >= 80 ? 2 : 1;
+                var fireArea = actor.Level >= 82 ? "High Fire II" : "Fire II";
+                var iceArea = actor.Level >= 82 ? "High Blizzard II" : "Blizzard II";
+                var iceTransitionAvailable = area
+                    ? actor.Level >= 12 && CanUseQuestAbility(iceArea)
+                    : actor.Level >= 35 && CanUseQuestAbility("Blizzard III");
+                var fireTransitionAvailable = area
+                    ? actor.Level >= 18 && CanUseQuestAbility(fireArea)
+                    : actor.Level >= 35 && CanUseQuestAbility("Fire III");
                 if (gcd)
                 {
                     var polyglot = black.PolyglotStacks > 0
                         ? Mode(To("Foul"), First(To("Xenoglossy"), To("Foul"))) : default;
                     var thunderUp = target.StatusList.Any(s => s.SourceId == actor.EntityId &&
                         s.StatusId is 161 or 162 or 163 or 1210 or 3871 or 3872 && s.RemainingTime > 3);
+                    var singleThunder = XaiverCasterLivePolicy.BlackThunderRoot(actor.Level, false,
+                        CanUseQuestAbility("Thunder III"));
+                    var areaThunder = XaiverCasterLivePolicy.BlackThunderRoot(actor.Level, true, true);
                     var thunder = Own(3870) && !thunderUp
-                        ? Mode(To("Thunder II","Thunder IV","High Thunder II"), To("Thunder","Thunder III","High Thunder"))
+                        ? Mode(areaThunder is not null ? RankedEnemy(areaThunder, "Thunder II") : default,
+                            singleThunder is not null ? RankedEnemy(singleThunder, "Thunder") : default)
                         : default;
                     if (black.InAstralFire && black.AstralSoulStacks >= 6 && To("Flare Star") is { Valid: true } flareStar)
                         choice = flareStar;
@@ -194,13 +239,13 @@ internal sealed class CasterAutoRotation
                         if (paradox.Name == "Paradox") choice = paradox;
                         if (!choice.Valid && mp >= 800)
                             choice = area
-                                ? First(To("Flare"), To("Fire II","High Fire II"))
+                                ? First(To("Flare"), RankedEnemy(fireArea, "Fire II"))
                                 : First(XaiverCasterLivePolicy.CanBridgeBlackFlareStar(mp, black.UmbralHearts, black.AstralSoulStacks)
                                         ? To("Flare") : default,
                                     mp <= 1900 ? To("Despair") : default, To("Fire IV"), To("Fire"));
                         if (!choice.Valid)
-                            choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"),
-                                actor.Level < 35 ? To("Blizzard") : default, polyglot);
+                            choice = First(area ? RankedEnemy(iceArea, "Blizzard II") : To("Blizzard III"),
+                                To("Blizzard"), polyglot);
                     }
                     else if (black.InUmbralIce)
                     {
@@ -208,27 +253,28 @@ internal sealed class CasterAutoRotation
                         {
                             // Leaving Ice too early wastes the discounted Flare pair or strands the Fire phase at low MP.
                             var canGenerateHearts = actor.Level >= 58 &&
-                                (EnabledRecast("Freeze").HasValue || EnabledRecast("Blizzard IV").HasValue);
+                                (CanUseQuestAbility("Freeze") || CanUseQuestAbility("Blizzard IV"));
                             if (XaiverCasterLivePolicy.CanEnterBlackAoeFire(actor.Level, mp, black.UmbralHearts, canGenerateHearts))
-                                choice = To("Fire II","High Fire II");
+                                choice = First(RankedEnemy(fireArea, "Fire II"), To("Fire"));
                             if (!choice.Valid)
-                                choice = First(To("Freeze"), To("Blizzard IV"), To("Blizzard II","High Blizzard II"),
+                                choice = First(To("Freeze"), To("Blizzard IV"), RankedEnemy(iceArea, "Blizzard II"),
                                     polyglot, To("Blizzard"));
                         }
                         else
                         {
-                            var canGenerateHearts = actor.Level >= 58 && EnabledRecast("Blizzard IV").HasValue;
+                            var canGenerateHearts = actor.Level >= 58 && CanUseQuestAbility("Blizzard IV");
                             if (canGenerateHearts && black.UmbralHearts < 3) choice = To("Blizzard IV");
                             if (!choice.Valid && XaiverCasterLivePolicy.CanEnterBlackSingleFire(
                                 actor.Level, mp, black.UmbralHearts, canGenerateHearts))
-                                choice = actor.Level < 35 ? To("Fire") : To("Fire III");
+                                choice = actor.Level < 35 ? To("Fire") : First(To("Fire III"), To("Fire"));
                             if (!choice.Valid) choice = First(To("Blizzard"), To("Blizzard III"), polyglot);
                         }
                     }
-                    else choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"), To("Blizzard"), To("Fire"));
+                    else choice = First(area ? RankedEnemy(iceArea, "Blizzard II") : To("Blizzard III"), To("Blizzard"), To("Fire"));
                 }
-                else choice = First(actor.Level is >= 4 and < 35 &&
-                        (black.InAstralFire && mp < 800 || black.InUmbralIce &&
+                else choice = First(actor.Level >= 4 &&
+                        (black.InAstralFire && !iceTransitionAvailable && mp < 800 ||
+                            black.InUmbralIce && !fireTransitionAvailable &&
                             XaiverCasterLivePolicy.CanEnterBlackSingleFire(actor.Level, mp, black.UmbralHearts, false))
                             ? Around("Transpose") : default,
                     black.InAstralFire && XaiverCasterLivePolicy.ShouldSpendBlackManafont(
@@ -243,10 +289,11 @@ internal sealed class CasterAutoRotation
                 var multi = XaiverCasterLivePolicy.SummonerAreaRoot(actor.Level);
                 string[] demiSingle = ["Astral Impulse", "Fountain of Fire", "Umbral Impulse"];
                 string[] demiArea = ["Astral Flare", "Brand of Purgatory", "Umbral Flare"];
-                var demiMorph = actor.Level >= 70 &&
+                var demiMorph = actor.Level >= 58 &&
                     (IsAdjusted(single, demiSingle) || IsAdjusted("Ruin", demiSingle) ||
                         multi is not null && (IsAdjusted(multi, demiArea) || IsAdjusted("Outburst", demiArea)));
-                var demiCurrentlyActive = demiMorph && summoner.SummonTimerRemaining > 0;
+                var demiCurrentlyActive = XaiverCasterLivePolicy.IsSummonerTranceActive(
+                    actor.Level, summoner.SummonTimerRemaining, demiMorph);
                 Spell SmnSelf(string action) => Ready(m, actor.GameObjectId, action, stationary, []);
                 Spell DemiSpell(string learned, string original, string[] variants)
                 {
@@ -363,12 +410,17 @@ internal sealed class CasterAutoRotation
                 bool Prev(string key) => RowMatches(key, previous);
                 var swordplay = Own(3875);
                 var redMeleeArea = area && actor.Level >= 52;
+                var joltRank = XaiverCasterLivePolicy.RedJoltRoot(actor.Level);
+                var areaRank = XaiverCasterLivePolicy.RedAreaRoot(actor.Level);
+                var thunderRank = actor.Level >= 82 ? "Verthunder III" : "Verthunder";
+                var aeroRank = actor.Level >= 82 ? "Veraero III" : "Veraero";
                 if (gcd)
                 {
                     var blackMana = XaiverCasterLivePolicy.PreferBlackMana(red.WhiteMana, red.BlackMana);
                     // Verholy grants White Mana; Verflare grants Black Mana.
-                    var finish = To("Jolt","Scorch","Resolution");
-                    if (finish.Name is not ("Scorch" or "Resolution")) finish = To("Scatter","Scorch","Resolution");
+                    var finish = RankedEnemy(joltRank,"Jolt","Scorch","Resolution");
+                    if (finish.Name is not ("Scorch" or "Resolution") && areaRank is not null)
+                        finish = RankedEnemy(areaRank,"Scatter","Scorch","Resolution");
                     if (finish.Name is not ("Scorch" or "Resolution")) finish = default;
                     var manaFinisher = default(Spell);
                     if (red.ManaStacks == 3)
@@ -403,23 +455,25 @@ internal sealed class CasterAutoRotation
                     {
                         var dualcast = Own(1249) || Own(167);
                         var acceleration = Own(1238);
-                        var grand = area ? To("Scatter","Impact","Grand Impact") : To("Jolt","Jolt II","Jolt III","Grand Impact");
+                        var grand = area && areaRank is not null
+                            ? RankedEnemy(areaRank, "Scatter", "Grand Impact") : RankedEnemy(joltRank, "Jolt", "Grand Impact");
                         Spell Instant(Spell action) => action.Valid &&
                             XaiverCasterLivePolicy.CanSpendRedInstantSetup(dualcast, acceleration,
                                 ActionManager.GetAdjustedCastTime(ActionType.Action, action.Row)) ? action : default;
                         if (grand.Name == "Grand Impact") choice = grand;
                         else if (area)
-                            choice = First(Instant(To("Scatter","Impact")),
+                            choice = First(areaRank is not null ? Instant(RankedEnemy(areaRank, "Scatter")) : default,
                                 blackMana ? To("Verthunder II") : To("Veraero II"),
-                                blackMana ? To("Veraero II") : To("Verthunder II"), To("Scatter","Impact"));
+                                blackMana ? To("Veraero II") : To("Verthunder II"),
+                                areaRank is not null ? RankedEnemy(areaRank, "Scatter") : default);
                         if (!choice.Valid && (dualcast || acceleration))
                             choice = blackMana
-                                ? First(Instant(To("Verthunder","Verthunder III")), Instant(To("Veraero","Veraero III")))
-                                : First(Instant(To("Veraero","Veraero III")), Instant(To("Verthunder","Verthunder III")));
+                                ? First(Instant(RankedEnemy(thunderRank,"Verthunder")), Instant(RankedEnemy(aeroRank,"Veraero")))
+                                : First(Instant(RankedEnemy(aeroRank,"Veraero")), Instant(RankedEnemy(thunderRank,"Verthunder")));
                         if (!choice.Valid)
                             choice = First(blackMana ? To("Verfire") : To("Verstone"),
                                 blackMana ? To("Verstone") : To("Verfire"), grand,
-                                To("Jolt","Jolt II","Jolt III","Grand Impact"));
+                                RankedEnemy(joltRank, "Jolt", "Grand Impact"));
                     }
                 }
                 else
@@ -432,8 +486,9 @@ internal sealed class CasterAutoRotation
                     var comboInProgress = red.ManaStacks > 0 ||
                         Prev("Enchanted Riposte") || Prev("Enchanted Zwerchhau") ||
                         Prev("Enchanted Moulinet") || Prev("Enchanted Moulinet Deux") ||
-                        IsAdjusted("Jolt","Scorch","Resolution") || IsAdjusted("Scatter","Scorch","Resolution") ||
-                        IsAdjusted("Scorch","Resolution");
+                        IsAdjusted(joltRank,"Scorch","Resolution") || IsAdjusted("Jolt","Scorch","Resolution") ||
+                        areaRank is not null && IsAdjusted(areaRank,"Scorch","Resolution") ||
+                        IsAdjusted("Scatter","Scorch","Resolution") || IsAdjusted("Scorch","Resolution");
                     var paidComboReady = XaiverCasterLivePolicy.CanBeginRedMelee(red.WhiteMana, red.BlackMana,
                         targetDistance, redMeleeArea, level: actor.Level);
                     var swordplayRange = targetDistance <= (redMeleeArea ? 8 : 25);

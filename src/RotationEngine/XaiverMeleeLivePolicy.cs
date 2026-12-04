@@ -94,6 +94,18 @@ public static class XaiverMeleeLivePolicy
     // Null means the player can't establish that buff through an enabled route.
     // Leave enough observed buff uptime for the Iaijutsu cast instead of
     // committing an unbuffed 60-second damage-over-time effect.
+    public static string? ExpiringMonkReply(float fireSeconds, bool fireReady, float windSeconds, bool windReady)
+    {
+        bool fire = fireReady && fireSeconds is > 0 and <= 3f;
+        bool wind = windReady && windSeconds is > 0 and <= 3f;
+        return wind && (!fire || windSeconds < fireSeconds) ? "Wind's Reply" : fire ? "Fire's Reply" : null;
+    }
+
+    public static bool CanStartSamuraiOgi(float ogiSeconds, float? fugetsuSeconds, float? fukaSeconds) =>
+        (fugetsuSeconds is null or > 2f) && (fukaSeconds is null or > 2f) ||
+        // Do not lose the native Ogi proc if the player cannot establish both buffs in time.
+        ogiSeconds is > 0 and <= 6f;
+
     public static bool CanRefreshSamuraiHiganbana(int sen, bool area, float dotSeconds,
         float? fugetsuSeconds, float? fukaSeconds) =>
         sen == 1 && !area && dotSeconds is >= 0 and <= 3f &&

@@ -2,6 +2,10 @@ namespace PromeRotation.Rebuilt.Engine;
 
 public static class XaiverDragoonPolicy
 {
+    // The AoE line has a native 10-yalm range; do not widen other melee paths.
+    public static bool CanUseOuterLine(bool area, bool near, float enemyDistance) =>
+        area && !near && float.IsFinite(enemyDistance) && enemyDistance is >= 0 and <= 10f;
+
     public const uint PowerSurge = 2720;
     public const uint LegacyPowerSurge = 120;
     public const uint ChaosThrust = 118;

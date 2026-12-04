@@ -16,13 +16,18 @@ class PaladinRotationWiringTests(unittest.TestCase):
         self.assertIn('Submit(m, Ready("Shield Lob", singleTarget))', PALADIN)
 
     def test_paladin_ranked_actions_respect_sync_and_both_switches(self):
-        self.assertIn('PaladinRanked("Rage of Halone", "Royal Authority", 60)', PALADIN)
-        self.assertIn('PaladinRanked("Requiescat", "Imperator", 96)', PALADIN)
-        self.assertIn('PaladinRanked("Spirits Within", "Expiacion", 86)', PALADIN)
+        self.assertIn('RankedReady("Rage of Halone", "Royal Authority", 60, singleTarget)', PALADIN)
+        self.assertIn('RankedReady("Requiescat", "Imperator", 96, singleTarget)', PALADIN)
+        self.assertIn('RankedReady("Spirits Within", "Expiacion", 86, singleTarget)', PALADIN)
         self.assertIn("if (actor.Level < unlockLevel)", SOURCE)
         self.assertIn("!Plugin.AllowsSkill(baseRow, upgradedRow)", SOURCE)
-        self.assertIn("var direct = Ready(upgrade, singleTarget);", SOURCE)
+        self.assertIn("var direct = Ready(upgrade, on);", SOURCE)
 
     def test_single_target_sword_oath_filler_does_not_preempt_manual_aoe(self):
-        self.assertIn('near && !area ? Ready("Atonement", singleTarget', PALADIN)
+        self.assertIn("var follow = near && !area", PALADIN)
+        self.assertIn('Own(AtonementReadyStatus) ? Ready("Atonement", singleTarget)', PALADIN)
+        self.assertIn('Own(SupplicationReadyStatus) ? ProvenFollowup("Atonement", "Supplication", singleTarget)', PALADIN)
+        self.assertIn('Own(SepulchreReadyStatus) ? ProvenFollowup("Atonement", "Sepulchre", singleTarget)', PALADIN)
+        self.assertIn('Prior("Blade of Faith") ? "Blade of Truth"', PALADIN)
+        self.assertIn('Own(ConfiteorReadyStatus) ? Ready("Confiteor", singleTarget)', PALADIN)
         self.assertIn('Ready("Confiteor", singleTarget, "Blade of Faith", "Blade of Truth", "Blade of Valor")', PALADIN)

@@ -36,10 +36,13 @@ internal sealed class RangedAutoRotation
         var now = Environment.TickCount64;
         if (now < nextAttempt)
             return;
-        nextAttempt = now + 100;
         var m = ActionManager.Instance();
         if (m == null || m->ActionQueued || !float.IsFinite(m->AnimationLock) || m->AnimationLock > 0)
+        {
+            nextAttempt = now + 16;
             return;
+        }
+        nextAttempt = now + 30;
 
         policy.Refresh(area, automatic: true, explicitTarget: target);
         if (policy.GcdWindow || policy.GcdRemaining > lastRemaining + 0.15f)
@@ -55,8 +58,8 @@ internal sealed class RangedAutoRotation
 
     private unsafe bool Submit(ActionManager* manager, RangedLivePreview.Candidate action, bool weave = false)
     {
-        if (!Plugin.AllowsSkill(action.Row) || (action.Charged && manager->GetCurrentCharges(action.Row) == 0) ||
-            manager->GetActionStatus(ActionType.Action, action.Row, action.Target, !action.Charged) != 0 ||
+        if (!Plugin.AllowsSkill(action.Row) ||
+            !RangedLivePreview.IsCandidateReady(manager, action.Row, action.Target, action.Charged) ||
             Plugin.TrainingBlocksSubmission(action.Row, action.Name) ||
             !manager->UseAction(ActionType.Action, action.Row, action.Target))
             return false;

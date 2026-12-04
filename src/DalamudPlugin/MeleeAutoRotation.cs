@@ -211,7 +211,8 @@ internal sealed class MeleeAutoRotation
                        Math.Max(0, target.HitboxRadius);
         if (!float.IsFinite(distance)) return;
         var near = distance <= (area ? 5 : 3.5f);
-        if (!near && job != 30 && !(reaperTiming && distance <= 25)) return;
+        var dragoonOuterLine = job == 22 && XaiverDragoonPolicy.CanUseOuterLine(area, near, distance);
+        if (!near && job != 30 && !(reaperTiming && distance <= 25) && !dragoonOuterLine) return;
         var enemy = target.GameObjectId;
         var source = actor.EntityId;
         float Remaining(uint id, bool onTarget = false)
@@ -440,6 +441,16 @@ internal sealed class MeleeAutoRotation
                         if (m->GetActionStatus(ActionType.Action, blitz.Id, on) == 0)
                             action = blitz with { Target = on };
                     }
+                    var fireReply = Target("Fire's Reply");
+                    var windReply = Target("Wind's Reply");
+                    if (!action.IsValid)
+                        action = XaiverMeleeLivePolicy.ExpiringMonkReply(Remaining(3843), fireReply.IsValid,
+                            Remaining(3842), windReply.IsValid) switch
+                        {
+                            "Fire's Reply" => fireReply,
+                            "Wind's Reply" => windReply,
+                            _ => default,
+                        };
                     if (!action.IsValid && perfectBalance && Known("Masterful Blitz"))
                     {
                         bool HasBeast(BeastChakra kind) =>
@@ -453,7 +464,7 @@ internal sealed class MeleeAutoRotation
                         if (!action.IsValid) return;
                     }
                     if (!action.IsValid)
-                        action = First(Target("Fire's Reply"), Target("Wind's Reply"),
+                        action = First(fireReply, windReply,
                             Remaining(2513) > 0 ? Opo() :
                             Remaining(109) > 0 ? Coeurl() : Remaining(108) > 0 ? Raptor() : Opo());
                 }
@@ -485,6 +496,15 @@ internal sealed class MeleeAutoRotation
                 break;
 
             case 22: // Dragoon: share the observed weaponskill route between GCDs and their setup.
+                if (dragoonOuterLine)
+                {
+                    if (!gcd) return;
+                    action = First(Prev("Sonic Thrust") ? Target("Coerthan Torment") : default,
+                        Prev("Doom Spike", "Draconian Fury") ? Target("Sonic Thrust") : default,
+                        Target("Doom Spike", "Draconian Fury"));
+                    if (!action.IsValid) return;
+                    break;
+                }
                 var dragoon = Plugin.JobGauges.Get<DRGGauge>();
                 var dragoonGcd = ActionManager.GetAdjustedRecastTime(ActionType.Action, referenceId) / 1000f;
                 var powerSurge = Math.Max(Remaining(XaiverDragoonPolicy.PowerSurge),
@@ -726,6 +746,10 @@ internal sealed class MeleeAutoRotation
                 var sam = Plugin.JobGauges.Get<SAMGauge>();
                 var fugetsu = Remaining(1298);
                 var fuka = Remaining(1299);
+                float? maintainedFugetsu = Enabled("Jinpu") || (Enabled("Meikyo Shisui") && Enabled("Gekko")) ||
+                    (area && Enabled("Mangetsu")) ? fugetsu : null;
+                float? maintainedFuka = Enabled("Shifu") || (Enabled("Meikyo Shisui") && Enabled("Kasha")) ||
+                    (area && Enabled("Oka")) ? fuka : null;
                 var samAoeFinisher = XaiverMeleeLivePolicy.SamuraiAoeFinisher(fugetsu, fuka, sam.HasGetsu, sam.HasKa);
                 ActionChoice SamAoeFinisher() => First(Around(samAoeFinisher),
                     Around(samAoeFinisher == "Oka" ? "Mangetsu" : "Oka"));
@@ -752,11 +776,12 @@ internal sealed class MeleeAutoRotation
                     if (!action.IsValid && ogi.Name == "Kaeshi: Namikiri") action = ogi;
                     var sen = (sam.HasGetsu ? 1 : 0) + (sam.HasKa ? 1 : 0) + (sam.HasSetsu ? 1 : 0);
                     if (!action.IsValid && XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(sen, area, Remaining(1228,true),
-                            Enabled("Jinpu") || (Enabled("Meikyo Shisui") && Enabled("Gekko")) ? fugetsu : null,
-                            Enabled("Shifu") || (Enabled("Meikyo Shisui") && Enabled("Kasha")) ? fuka : null) &&
+                            maintainedFugetsu, maintainedFuka) &&
                         Resolve(m,"Iaijutsu",["Higanbana"]).Name == "Higanbana")
                         action = Target("Iaijutsu","Higanbana");
-                    if (!action.IsValid) action = ogi;
+                    if (!action.IsValid && ogi.Name == "Ogi Namikiri" &&
+                        XaiverMeleeLivePolicy.CanStartSamuraiOgi(Remaining(2959), maintainedFugetsu, maintainedFuka))
+                        action = ogi;
                     if (!action.IsValid && (sen == 3 || (area && sen >= 2)))
                         action = First(Target("Iaijutsu","Midare Setsugekka","Tendo Setsugekka"),
                             Around("Iaijutsu","Tenka Goken","Tendo Goken"));

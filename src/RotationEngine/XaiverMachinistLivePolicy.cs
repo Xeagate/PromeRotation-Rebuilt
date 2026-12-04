@@ -15,6 +15,9 @@ public enum XaiverMachinistBurstDecision
 /// <summary>Policy only: inputs describe one observed target and one legal weave window.</summary>
 public static class XaiverMachinistLivePolicy
 {
+    public static bool ShouldWaitForOverheatShot(long unavailableMilliseconds) =>
+        unavailableMilliseconds is >= 0 and < 300;
+
     public const float MinimumWeaveSeconds = 0.9f;
     private const float LatestBurstLeadSeconds = 1.4f;
 

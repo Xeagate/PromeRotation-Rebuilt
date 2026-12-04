@@ -6,6 +6,11 @@ internal static class XaiverMachinistLivePolicyTests
 {
     public static void Run()
     {
+        if (!XaiverMachinistLivePolicy.ShouldWaitForOverheatShot(0) ||
+            !XaiverMachinistLivePolicy.ShouldWaitForOverheatShot(299) ||
+            XaiverMachinistLivePolicy.ShouldWaitForOverheatShot(300) ||
+            XaiverMachinistLivePolicy.ShouldWaitForOverheatShot(-1))
+            throw new Exception("A failed Overheat shot should only reserve a bounded native-confirmation window.");
         static XaiverMachinistBurstDecision Step(float gcd = 1.2f, bool area = false, int level = 100,
             int heat = 50, bool overheated = false, bool wildfire = true, bool hypercharge = true,
             bool pending = false, float debuff = 0, bool free = false, bool fullMetal = false,

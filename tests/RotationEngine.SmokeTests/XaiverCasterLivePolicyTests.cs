@@ -211,5 +211,27 @@ internal static class XaiverCasterLivePolicyTests
             XaiverCasterLivePolicy.ShouldProtectPictoHyperphantasia(5, false, 10, 1100) ||
             XaiverCasterLivePolicy.ShouldProtectPictoHyperphantasia(5, true, 4, 1100))
             throw new Exception("Only protect late Hyperphantasia with Inspiration, without sacrificing a near-expiry Hammer.");
+        if (!XaiverCasterLivePolicy.IsSummonerTranceActive(58, 10000, true) ||
+            !XaiverCasterLivePolicy.IsSummonerTranceActive(69, 10000, true) ||
+            !XaiverCasterLivePolicy.IsSummonerTranceActive(70, 10000, true) ||
+            XaiverCasterLivePolicy.IsSummonerTranceActive(57, 10000, true) ||
+            XaiverCasterLivePolicy.IsSummonerTranceActive(58, 0, true) ||
+            XaiverCasterLivePolicy.IsSummonerTranceActive(58, 10000, false))
+            throw new Exception("Dreadwyrm Trance morphs must work from 58, but only under a live native trance.");
+        if (XaiverCasterLivePolicy.RedJoltRoot(61) != "Jolt" ||
+            XaiverCasterLivePolicy.RedJoltRoot(62) != "Jolt II" ||
+            XaiverCasterLivePolicy.RedJoltRoot(84) != "Jolt III" ||
+            XaiverCasterLivePolicy.RedAreaRoot(14) != null ||
+            XaiverCasterLivePolicy.RedAreaRoot(65) != "Scatter" ||
+            XaiverCasterLivePolicy.RedAreaRoot(66) != "Impact")
+            throw new Exception("RDM uses real learned Jolt and AoE trait breakpoints.");
+        if (XaiverCasterLivePolicy.BlackThunderRoot(5, false, true) != null ||
+            XaiverCasterLivePolicy.BlackThunderRoot(25, true, true) != null ||
+            XaiverCasterLivePolicy.BlackThunderRoot(26, true, true) != "Thunder II" ||
+            XaiverCasterLivePolicy.BlackThunderRoot(64, true, true) != "Thunder IV" ||
+            XaiverCasterLivePolicy.BlackThunderRoot(92, true, true) != "High Thunder II" ||
+            XaiverCasterLivePolicy.BlackThunderRoot(92, false, false) != "Thunder" ||
+            XaiverCasterLivePolicy.BlackThunderRoot(92, false, true) != "High Thunder")
+            throw new Exception("BLM learned Thunder ranks must respect sync and quest availability.");
     }
 }

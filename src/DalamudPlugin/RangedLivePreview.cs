@@ -447,12 +447,20 @@ internal sealed class RangedLivePreview
             {
                 if (!actions.TryGetValue(known, out var allowed) || adjusted != allowed)
                     continue;
-                if ((!charged || manager->GetCurrentCharges(adjusted) > 0) &&
-                    manager->GetActionStatus(ActionType.Action, adjusted, target, !charged) == 0)
+                if (IsCandidateReady(manager, adjusted, target, charged))
                     return new(adjusted, target, known, charged);
             }
         }
         return null;
+    }
+
+    internal static unsafe bool IsCandidateReady(ActionManager* manager, uint row, ulong target, bool charged)
+    {
+        // The standard native result is authoritative even if the charge counter lags.
+        // A verified partial charge can ignore only recast, never targeting or other game checks.
+        return manager->GetActionStatus(ActionType.Action, row, target) == 0 ||
+            (charged && manager->GetCurrentCharges(row) > 0 &&
+             manager->GetActionStatus(ActionType.Action, row, target, false) == 0);
     }
 
     private static unsafe bool ActionReadyWithin(ActionManager* manager, Dictionary<string, uint> actions,

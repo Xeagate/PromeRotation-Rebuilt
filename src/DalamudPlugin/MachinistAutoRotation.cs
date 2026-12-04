@@ -47,6 +47,7 @@ internal sealed class MachinistAutoRotation
     private int weavesUsed;
     private float lastGcdElapsed;
     private bool shortAcceptedCycle;
+    private long overheatShotUnavailableSince;
     private bool? lastDamageWasFirst;
     private long wildfirePendingUntil;
     private long wildfireObservedUntil;
@@ -130,6 +131,7 @@ internal sealed class MachinistAutoRotation
             weavesUsed = 0;
             lastGcdElapsed = 0;
             shortAcceptedCycle = false;
+            overheatShotUnavailableSince = 0;
             lastDamageWasFirst = null;
             wildfirePendingUntil = 0;
             wildfireObservedUntil = 0;
@@ -377,20 +379,29 @@ internal sealed class MachinistAutoRotation
         {
             if (XaiverMachinistLivePolicy.IsExcavatorExpiring(excavatorRemaining, true) &&
                 TrySawTool(manager, level, XaiverMachinistSawForm.Excavator))
+            {
+                overheatShotUnavailableSince = 0;
                 return;
+            }
             var preferArea = UseAreaOverheat(level);
             if ((preferArea && TryUse(manager, "Auto Crossbow", "Auto Crossbow", targetId)) ||
                 TryUse(manager, "Heat Blast", "Blazing Shot", targetId))
             {
                 shortAcceptedCycle = true;
+                overheatShotUnavailableSince = 0;
                 return;
             }
 
-            // An enabled shot might be waiting for the client to publish its adjusted row.
-            // When the user explicitly disables both short shots, do not idle through Overheat.
+            // Give a delayed native shot row a short chance to settle, but don't idle through
+            // all of Overheat if the game keeps rejecting it. The fallback still uses native checks.
             if (HasEnabledOverheatShot(level))
-                return;
+            {
+                if (overheatShotUnavailableSince == 0) overheatShotUnavailableSince = now;
+                if (Plugin.IsTraining || XaiverMachinistLivePolicy.ShouldWaitForOverheatShot(now - overheatShotUnavailableSince))
+                    return;
+            }
         }
+        else overheatShotUnavailableSince = 0;
         // If the known next GCD would spill, a ready non-generator can create one more
         // weave opportunity. Never delay damage repeatedly or override a disabled Queen.
         if (level >= 80 && !gauge.IsRobotActive && now >= queenPendingUntil && !postponedBatteryTool &&

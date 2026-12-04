@@ -35,6 +35,22 @@ public static class XaiverTankBurstPreparation
     public static bool ShouldApplyDarkside(bool hasDarkside, int mp, bool darkArts, int defensiveReserve) =>
         !hasDarkside && (darkArts || (defensiveReserve is >= 0 and <= 7000 && mp >= defensiveReserve + 3000));
 
+    public static (string Root, string Next)? GunbreakerNativeCombo(int ammoComboStep) => ammoComboStep switch
+    {
+        1 => ("Gnashing Fang", "Savage Claw"),
+        2 => ("Gnashing Fang", "Wicked Talon"),
+        3 => ("Reign of Beasts", "Noble Blood"),
+        4 => ("Reign of Beasts", "Lion Heart"),
+        _ => null,
+    };
+
+    public static bool ShouldDelayNoMercyForCartridge(int level, int ammo, bool refillReady, bool provenGeneratorNext) =>
+        level >= 30 && ammo == 0 && !refillReady && provenGeneratorNext;
+
+    public static bool MayUseRangedAnchor(float hitboxDistance, float maxRange, bool targetAlreadyFighting) =>
+        targetAlreadyFighting && float.IsFinite(hitboxDistance) && float.IsFinite(maxRange) &&
+        hitboxDistance >= 0 && maxRange is > 0 and <= 25 && hitboxDistance <= maxRange;
+
     // This is for banking Hypervelocity/Fated Brand under No Mercy, NOT for making room for Bloodfest itself.
     public static bool ShouldCreateCartridgeSpace(int gauge, int capacity,
         bool noMercyActive, float noMercyCooldown, float bloodfestCooldown)

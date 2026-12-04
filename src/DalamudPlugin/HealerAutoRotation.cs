@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Game;
+using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
@@ -193,8 +194,12 @@ internal sealed class HealerAutoRotation
         }
     }
 
-    public unsafe void Update(IPlayerCharacter actor, IBattleNpc enemy)
+    public unsafe void Update(IPlayerCharacter actor, IBattleNpc? enemy)
     {
+        if (!Plugin.Condition[ConditionFlag.InCombat] || !Allowed.TryGetValue(job, out var names) ||
+            !rows.TryGetValue(names[0], out var row)) return;
+        if (enemy is not { IsTargetable: true, CurrentHp: > 0, GameObjectId: not 0 }) enemy = null;
+
         var now = Environment.TickCount64;
         var pos = actor.Position;
         var delta = Vector3.DistanceSquared(pos, lastPosition);
@@ -210,7 +215,6 @@ internal sealed class HealerAutoRotation
         }
         nextAttempt = now + 30;
         var stationary = now >= movingUntil;
-        var row = rows[Allowed[job][0]];
         var gcd = !manager->IsRecastTimerActive(ActionType.Action, row);
         var recast = gcd ? 0f : manager->GetRecastTime(ActionType.Action, row);
         var elapsed = gcd ? 0f : manager->GetRecastTimeElapsed(ActionType.Action, row);
@@ -228,18 +232,20 @@ internal sealed class HealerAutoRotation
         if (!gcd && !weave) return;
 
         var need = GetNeed(actor);
-        var to = enemy.GameObjectId;
-        var distance = Vector2.Distance(new(pos.X,pos.Z), new(enemy.Position.X,enemy.Position.Z)) -
-                       Math.Max(0, enemy.HitboxRadius);
-        if (!float.IsFinite(distance)) return;
-        var canDamage = distance <= 25;
+        var to = enemy?.GameObjectId ?? 0;
+        var distance = enemy is { } hostile
+            ? Vector2.Distance(new(pos.X,pos.Z), new(hostile.Position.X,hostile.Position.Z)) -
+              Math.Max(0, hostile.HitboxRadius)
+            : float.PositiveInfinity;
+        var hasEnemy = enemy is not null && float.IsFinite(distance);
+        var canDamage = hasEnemy && distance <= 25;
         Spell Ready(string name, ulong target, params string[] upgrades) => Resolve(manager, target, name, upgrades, stationary);
         Spell First(params Spell[] xs) => xs.FirstOrDefault(x => x.Valid);
         Spell Enemy(string name, params string[] upgrades) => canDamage ? Ready(name,to,upgrades) : default;
         Spell MaintainDot(uint[] statuses, string root, params string[] upgrades)
         {
             // HP is a conservative near-death heuristic, not an estimate of encounter duration.
-            if (area || !canDamage || enemy.MaxHp == 0 || (double)enemy.CurrentHp / enemy.MaxHp < 0.30)
+            if (area || !canDamage || enemy is null || enemy.MaxHp == 0 || (double)enemy.CurrentHp / enemy.MaxHp < 0.30)
                 return default;
             foreach (var s in enemy.StatusList)
                 if (s.SourceId == actor.EntityId && Array.IndexOf(statuses, s.StatusId) >= 0 &&
@@ -265,6 +271,12 @@ internal sealed class HealerAutoRotation
                 _ => ChooseSage(t, need.Group, need.TargetHpPercent),
             };
             // Do not spend a damage GCD while a party member still needs healing.
+        }
+        else if (!hasEnemy)
+        {
+            // No hostile anchor: only the existing self/party triage lane is allowed.
+            // No offensive, card, or routine MP/resource prep can reach native submission here.
+            return;
         }
         else if (gcd)
         {
@@ -324,7 +336,7 @@ internal sealed class HealerAutoRotation
             var lilies = Plugin.JobGauges.Get<WHMGauge>().Lily;
             if (!gcd)
                 return First(XaiverHealerLivePolicy.UseBenediction(hp) ? Ready("Benediction",t) : default,
-                    group ? Center("Assize") : default, Ready("Tetragrammaton",t));
+                    group && hasEnemy ? Center("Assize") : default, Ready("Tetragrammaton",t));
             var single = First(lilies > 0 ? Ready("Afflatus Solace",t) : default, Ready("Cure II",t), Ready("Cure",t));
             return group
                 ? First(lilies > 0 ? Center("Afflatus Rapture") : default,
@@ -350,7 +362,7 @@ internal sealed class HealerAutoRotation
             bool Active(float duration) => float.IsFinite(duration) && duration > 0;
             var awaitingImpact = actor.StatusList.Any(s => s.SourceId == actor.EntityId &&
                 s.StatusId == ImpactImminentStatus && Active(s.RemainingTime));
-            var alreadyChained = enemy.StatusList.Any(s =>
+            var alreadyChained = enemy is null || enemy.StatusList.Any(s =>
                 s.StatusId == ChainStratagemStatus && Active(s.RemainingTime));
             return First(awaitingImpact ? Enemy("Baneful Impaction") : default,
                 !alreadyChained ? Enemy("Chain Stratagem") : default,
@@ -436,7 +448,7 @@ internal sealed class HealerAutoRotation
         }
         Spell ChooseSageDot(bool armed)
         {
-            if (!canDamage || enemy.MaxHp == 0 || (double)enemy.CurrentHp / enemy.MaxHp < 0.30) return default;
+            if (!canDamage || enemy is null || enemy.MaxHp == 0 || (double)enemy.CurrentHp / enemy.MaxHp < 0.30) return default;
             if (enemy.StatusList.Any(s => s.SourceId == actor.EntityId &&
                 Array.IndexOf(SageDots, s.StatusId) >= 0 && (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 2.5f)))
                 return default;

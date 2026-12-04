@@ -42,6 +42,24 @@ internal static class XaiverTankRotationTests
             XaiverTankBurstPreparation.ShouldApplyDarkside(true, 10000, false, 3000) ||
             XaiverTankBurstPreparation.ShouldApplyDarkside(false, 5999, false, 3000))
             throw new Exception("Initial Darkside must preserve the MP reserve and accept free Dark Arts.");
+        if (XaiverTankBurstPreparation.GunbreakerNativeCombo(1) != ("Gnashing Fang", "Savage Claw") ||
+            XaiverTankBurstPreparation.GunbreakerNativeCombo(2) != ("Gnashing Fang", "Wicked Talon") ||
+            XaiverTankBurstPreparation.GunbreakerNativeCombo(3) != ("Reign of Beasts", "Noble Blood") ||
+            XaiverTankBurstPreparation.GunbreakerNativeCombo(4) != ("Reign of Beasts", "Lion Heart") ||
+            XaiverTankBurstPreparation.GunbreakerNativeCombo(0) != null ||
+            XaiverTankBurstPreparation.GunbreakerNativeCombo(5) != null)
+            throw new Exception("Do not conflate the four committed ammo steps or guess a missing chain.");
+        if (!XaiverTankBurstPreparation.ShouldDelayNoMercyForCartridge(30, 0, false, true) ||
+            XaiverTankBurstPreparation.ShouldDelayNoMercyForCartridge(90, 1, false, true) ||
+            XaiverTankBurstPreparation.ShouldDelayNoMercyForCartridge(90, 0, true, true) ||
+            XaiverTankBurstPreparation.ShouldDelayNoMercyForCartridge(90, 0, false, false) ||
+            XaiverTankBurstPreparation.ShouldDelayNoMercyForCartridge(29, 0, false, true))
+            throw new Exception("Only wait for the next observed cartridge-generating GCD, never for an assumed chain.");
+        if (!XaiverTankBurstPreparation.MayUseRangedAnchor(20, 20, true) ||
+            XaiverTankBurstPreparation.MayUseRangedAnchor(20.05f, 20, true) ||
+            XaiverTankBurstPreparation.MayUseRangedAnchor(10, 20, false) ||
+            XaiverTankBurstPreparation.MayUseRangedAnchor(float.NaN, 20, true))
+            throw new Exception("The ranged fallback must not pull an unattacked target or extend native range.");
         if (!XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, false, 3, 5) ||
             XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, false, 3, float.PositiveInfinity) ||
             XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, false, 3, 6) ||

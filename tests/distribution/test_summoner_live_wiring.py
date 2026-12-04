@@ -12,7 +12,8 @@ class SummonerLiveWiring(unittest.TestCase):
 
     def test_filler_and_recast_use_learned_rank(self):
         self.assertIn("SummonerSingleRoot(actor.Level)", self.caster)
-        self.assertIn("rows.TryGetValue(singleRoot, out var learnedGcd)", self.caster)
+        self.assertIn("var referenceName = job == 35 ? XaiverCasterLivePolicy.RedJoltRoot(actor.Level) : singleRoot", self.caster)
+        self.assertIn("rows.TryGetValue(referenceName, out var learnedGcd)", self.caster)
         self.assertIn("Mode(multi is not null ? To(multi) : default, To(single))", self.smn)
 
     def test_pet_recovery_targets_player_and_keeps_native_phase_gate(self):
@@ -27,3 +28,9 @@ class SummonerLiveWiring(unittest.TestCase):
         self.assertIn('IsAdjusted("Aethercharge", demis)', self.smn)
         self.assertIn("if (IsAdjusted(learned, variants)) return To(learned, variants)", self.smn)
         self.assertIn("choice = SmnSelf(trance)", self.smn)
+
+
+    def test_dreadwyrm_trance_accepts_confirmed_morph_before_bahamut_trait(self):
+        self.assertIn("IsSummonerTranceActive(", self.smn)
+        self.assertIn("actor.Level, summoner.SummonTimerRemaining, demiMorph", self.smn)
+        self.assertNotIn("var demiMorph = actor.Level >= 70", self.smn)

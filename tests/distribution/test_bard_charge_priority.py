@@ -21,5 +21,7 @@ class BardChargePriority(unittest.TestCase):
         self.assertLess(priorities.index("ready.Contains(XaiverBardAction.EmpyrealArrow)"),
                         priorities.index("ready.Contains(XaiverBardAction.BattleVoice)"))
         runner = (SRC / "DalamudPlugin/RangedAutoRotation.cs").read_text()
+        preview = (SRC / "DalamudPlugin/RangedLivePreview.cs").read_text()
         self.assertIn("XaiverWeaveBudget.CanWeave", runner)
-        self.assertIn("manager->GetActionStatus", runner)
+        self.assertIn("RangedLivePreview.IsCandidateReady(manager, action.Row, action.Target, action.Charged)", runner)
+        self.assertIn("manager->GetActionStatus(ActionType.Action, row, target) == 0", preview)

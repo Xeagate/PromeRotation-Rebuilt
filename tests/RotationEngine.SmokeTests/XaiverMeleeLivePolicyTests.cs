@@ -308,6 +308,25 @@ internal static class XaiverMeleeLivePolicyTests
             !XaiverReaperPolicy.CanStartSoulSpender(70, true))
             throw new Exception("RPR can spend Soul before Enhanced Avatar; at and above 70 it needs a permitted Soul Reaver finisher.");
 
+        if (XaiverMeleeLivePolicy.ExpiringMonkReply(10, true, 2, true) != "Wind's Reply" ||
+            XaiverMeleeLivePolicy.ExpiringMonkReply(2, true, 1, false) != "Fire's Reply" ||
+            XaiverMeleeLivePolicy.ExpiringMonkReply(0, true, 4, true) is not null)
+            throw new Exception("MNK must protect the shorter observed, natively available Reply.");
+
+        if (XaiverMeleeLivePolicy.CanStartSamuraiOgi(25, 0, 0) ||
+            !XaiverMeleeLivePolicy.CanStartSamuraiOgi(6, 0, 0) ||
+            !XaiverMeleeLivePolicy.CanStartSamuraiOgi(25, 15, 15) ||
+            !XaiverMeleeLivePolicy.CanStartSamuraiOgi(25, null, 15) ||
+            XaiverMeleeLivePolicy.CanStartSamuraiOgi(0, 5, 1))
+            throw new Exception("SAM should establish enabled self-buffs before Ogi without forfeiting an expiring proc.");
+
+        if (!XaiverDragoonPolicy.CanUseOuterLine(true, false, 8) ||
+            !XaiverDragoonPolicy.CanUseOuterLine(true, false, 10) ||
+            XaiverDragoonPolicy.CanUseOuterLine(true, false, 10.1f) ||
+            XaiverDragoonPolicy.CanUseOuterLine(false, false, 8) ||
+            XaiverDragoonPolicy.CanUseOuterLine(true, true, 4))
+            throw new Exception("Dragoon outer reach applies only to an explicitly enabled AoE line.");
+
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)
             if (XaiverMeleeLivePolicy.ViperTributeAction(90, 4 - i) != generations[i] ||

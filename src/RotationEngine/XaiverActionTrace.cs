@@ -15,7 +15,13 @@ public sealed class XaiverActionTrace
         this.onAccepted = onAccepted;
     }
 
-    public void Clear() => entries.Clear();
+    public long LatestAcceptedAt { get; private set; }
+
+    public void Clear()
+    {
+        entries.Clear();
+        LatestAcceptedAt = 0;
+    }
 
     public void Accepted(uint row, string name, long now)
     {
@@ -23,6 +29,7 @@ public sealed class XaiverActionTrace
         if (entries.Count == capacity) entries.Dequeue();
         var entry = new XaiverActionTraceEntry(row, name, now);
         entries.Enqueue(entry);
+        LatestAcceptedAt = Math.Max(LatestAcceptedAt, now);
         onAccepted?.Invoke(entry);
     }
 

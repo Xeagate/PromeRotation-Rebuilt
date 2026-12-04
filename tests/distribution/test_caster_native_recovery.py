@@ -1,0 +1,37 @@
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class CasterNativeRecovery(unittest.TestCase):
+    def setUp(self):
+        self.caster = (ROOT / "src/DalamudPlugin/CasterAutoRotation.cs").read_text()
+        self.blm = self.caster.split("case 25:", 1)[1].split("case 27:", 1)[0]
+        self.rdm = self.caster.split("case 35:", 1)[1].split("case 42:", 1)[0]
+        self.pct = self.caster.split("case 42:", 1)[1].split("if (!choice.Valid ||", 1)[0]
+
+    def test_blm_checks_quest_unlocked_not_row_presence_and_can_change_element(self):
+        self.assertIn("IsUnlockLinkUnlockedOrQuestCompleted(link)", self.caster)
+        self.assertIn('CanUseQuestAbility("Blizzard IV")', self.blm)
+        self.assertNotIn('EnabledRecast("Blizzard IV").HasValue', self.blm)
+        self.assertIn('!iceTransitionAvailable', self.blm)
+        self.assertIn('!fireTransitionAvailable', self.blm)
+        self.assertIn('First(To("Fire III"), To("Fire"))', self.blm)
+
+    def test_rdm_uses_learned_rows_and_requires_native_adjustment_for_old_roots(self):
+        self.assertIn('RankedEnemy(joltRank, "Jolt", "Grand Impact")', self.rdm)
+        self.assertIn('RankedEnemy(areaRank, "Scatter")', self.rdm)
+        self.assertIn('RankedEnemy(thunderRank,"Verthunder")', self.rdm)
+        self.assertIn("IsAdjusted(original, verifiedForms) ? To(original, verifiedForms)", self.caster)
+        ranked = self.caster.split("Spell RankedEnemy(", 1)[1].split("Spell Around(", 1)[0]
+        self.assertLess(ranked.index("IsAdjusted(original, subsequent)"), ranked.index("var direct = To(learned"))
+        self.assertIn("subsequent.Contains(transformed.Name, StringComparer.Ordinal)", ranked)
+
+    def test_pictomancer_retains_native_ink_recovery_and_training_gate(self):
+        self.assertIn("if (!choice.Valid) choice = inks;", self.pct)
+        self.assertIn('First(To("Blizzard in Cyan"', self.pct)
+        guard = self.caster.index("Plugin.TrainingBlocksSubmission(choice.Row, choice.Name)")
+        self.assertLess(guard, self.caster.index("m->UseActionLocation"))
+        self.assertLess(guard, self.caster.index("m->UseAction("))

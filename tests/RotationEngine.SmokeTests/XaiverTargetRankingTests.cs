@@ -28,6 +28,14 @@ internal static class XaiverTargetRankingTests
             XaiverTargetRanking.AllowsAutoCandidate(true, true, 25.1f))
             throw new Exception("Auto target eligibility must require nearby enemies actively engaged with our group.");
 
+        if (!XaiverTargetRanking.AllowsEngagedDummy(true, true, true, 541, 0) ||
+            XaiverTargetRanking.AllowsEngagedDummy(false, true, true, 541, 0) ||
+            XaiverTargetRanking.AllowsEngagedDummy(true, false, true, 541, 0) ||
+            XaiverTargetRanking.AllowsEngagedDummy(true, true, false, 541, 0) ||
+            XaiverTargetRanking.AllowsEngagedDummy(true, true, true, 540, 0) ||
+            XaiverTargetRanking.AllowsEngagedDummy(true, true, true, 541, 99))
+            throw new Exception("Dummy exception must remain restricted to the explicitly selected fighting PvE dummy.");
+
         static void Expect(XaiverTargetPriority mode, XaiverTargetSample candidate,
             XaiverTargetSample incumbent, ulong previous, bool want)
         {

@@ -83,3 +83,19 @@ class HealerRotationAvailabilityTests(unittest.TestCase):
         self.assertIn('now < sageEukrasiaPendingUntil ? ChooseSageDot(true) : default, phlegma, toxikon', held)
         self.assertNotIn('Enemy("Dosis"', held)
         self.assertNotIn('TouchEnemy(', held)
+
+    def test_anchor_loss_keeps_native_reactive_healing_only_in_combat(self):
+        start = SOURCE.index('public unsafe void Update(IPlayerCharacter actor, IBattleNpc? enemy)')
+        flow = SOURCE[start:]
+        self.assertIn('!Plugin.Condition[ConditionFlag.InCombat]', flow)
+        self.assertIn('if (enemy is not { IsTargetable: true, CurrentHp: > 0, GameObjectId: not 0 }) enemy = null;', flow)
+        self.assertIn('var hasEnemy = enemy is not null && float.IsFinite(distance);', flow)
+        triage = flow.index('if (need.Target != 0)')
+        stop = flow.index('else if (!hasEnemy)', triage)
+        offense = flow.index('else if (gcd)', stop)
+        self.assertIn('return;', flow[stop:offense])
+        self.assertIn('var t = need.Target;', flow[triage:stop])
+        self.assertIn('group && hasEnemy ? Center("Assize")', flow)
+        submit = flow.index('manager->UseAction(ActionType.Action, action.Row, action.Target)')
+        self.assertLess(flow.index('Plugin.TrainingBlocksSubmission(action.Row, action.Name)'), submit)
+        self.assertIn('m->GetActionStatus(ActionType.Action, adjusted, target) != 0', flow)

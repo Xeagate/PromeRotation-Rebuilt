@@ -19,7 +19,7 @@ class TankHealerBurstWiringTests(unittest.TestCase):
         source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
         self.assertIn("Own(BladeOfHonorReadyStatus)", source)
         self.assertIn('honor.Name == "Blade of Honor" ? honor : default', source)
-        self.assertLess(source.index('chain.Name is "Savage Claw" or "Wicked Talon"'),
+        self.assertLess(source.index('fangChain.Name is "Savage Claw" or "Wicked Talon"'),
                         source.index("Remaining(ReadyToReignStatus)"))
         self.assertIn('reignChain.Name is "Noble Blood" or "Lion Heart"', source)
         self.assertIn("Remaining(ReadyToBreakStatus)", source)
@@ -37,7 +37,7 @@ class TankHealerBurstWiringTests(unittest.TestCase):
         source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
         self.assertIn('fightOrFlight != 0 && Plugin.AllowsSkill(fightOrFlight)', source)
         self.assertIn(
-            '!alignMagicBurst || Own(FightOrFlightStatus) ? PaladinRanked("Requiescat", "Imperator", 96)',
+            '!alignMagicBurst || Own(FightOrFlightStatus) ? RankedReady("Requiescat", "Imperator", 96, singleTarget)',
             source,
         )
 
@@ -60,7 +60,7 @@ class TankHealerBurstWiringTests(unittest.TestCase):
         damage = source[source.index("else if (gcd)"):source.index("action = First(actor.CurrentMp")]
         for family in ("WhiteMageDots", "ScholarDots", "AstrologianDots"):
             self.assertIn(f"MaintainDot({family},", damage)
-        self.assertIn("if (area || !canDamage || enemy.MaxHp == 0", source)
+        self.assertIn("if (area || !canDamage || enemy is null || enemy.MaxHp == 0", source)
         self.assertIn("s.SourceId == actor.EntityId && Array.IndexOf(statuses, s.StatusId) >= 0", source)
         self.assertIn("!float.IsFinite(s.RemainingTime) || s.RemainingTime > 2.5f", source)
         self.assertIn("return Enemy(root, upgrades)", source)

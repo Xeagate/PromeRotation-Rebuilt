@@ -16,15 +16,16 @@ class WarriorGunbreakerProcWiringTests(unittest.TestCase):
         self.assertNotIn('Submit(m, Ready("Primal Rend", singleTarget))', WAR)
 
     def test_fated_brand_is_self_centered_not_a_targeted_continuation(self):
-        self.assertIn('weave && Own(GunbreakerReadyToRazeStatus)', GNB)
-        self.assertIn('Ready("Continuation", Self, "Fated Brand")', GNB)
-        self.assertIn('brand.Name == "Fated Brand" ? brand : default', GNB)
+        self.assertIn('ReadyContinuation(GunbreakerReadyToRazeStatus, "Fated Brand", Self)', GNB)
+        self.assertIn('ReadyContinuation(GunbreakerReadyToBlastStatus, "Hypervelocity", singleTarget)', GNB)
+        self.assertIn('Own(proc) ? ProvenFollowup("Continuation", actionName, on)', GNB)
 
     def test_gunbreaker_protects_expiring_procs_after_active_chains(self):
         chain = GNB.index('reignChain.Name is "Noble Blood" or "Lion Heart"')
         reign = GNB.index("ProcExpiresBeforeNextGcd(reignSeconds, nextGcd)")
         sonic = GNB.index("ProcExpiresBeforeNextGcd(sonicSeconds, nextGcd)")
         double = GNB.index("Submit(m, choices.GetValueOrDefault(XaiverTankIntent.DoubleDown))")
+        self.assertLess(GNB.index("GunbreakerNativeCombo(gun.AmmoComboStep)"), chain)
         self.assertLess(chain, reign)
         self.assertLess(reign, sonic)
         self.assertLess(sonic, double)

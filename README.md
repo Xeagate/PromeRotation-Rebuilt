@@ -32,7 +32,7 @@ https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json
 - **設定 → 詩人歌軸**：可分別設定三首歌換歌前預計唱多久。
 - **設定 → 顯示**：切換原版、日間、夜間與整體配色；預設使用實色背景，也可開啟半透明背景。「液態玻璃」與主題配色可分開切換，所有配色都能使用原生玻璃材質。以「流光」搭配「主題原色」可還原原版 Liquid 效果。
 
-[21 職業與 RSR／PromeRotation 程式碼對照及實測清單](docs/audit-070/README.md)
+[21 職業與 RSR／PromeRotation 程式碼對照及實測清單](docs/audit-070/README.md) · [v0.1.71 循環穩定性與驗收清單](docs/PVE_ROTATION_STABILITY_071.md)
 
 ## 離線工具與開發
 

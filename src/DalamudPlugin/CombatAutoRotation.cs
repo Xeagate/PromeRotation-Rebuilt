@@ -18,20 +18,48 @@ internal sealed class CombatAutoRotation
     private XaiverAutoRun session;
     private bool area;
     private bool waitingForTarget;
+    private bool supportSession;
     private long nextAutoSelection;
     private IBattleNpc? activeEnemy;
     private readonly XaiverFloatingControlState mode = new();
     private (uint Job, ulong Actor, uint Territory) armed;
     private long nextInitialTargetCheck;
+    private long targetReadyAt;
     public XaiverFloatingMode SelectedMode => mode.Selected;
     public bool AutomaticTargeting => SelectedMode == XaiverFloatingMode.Auto;
     public bool IsEnabled => mode.IsEnabled;
     private string status = "關閉";
 
-    public bool IsRunning => session.IsValid;
+    public bool IsRunning => session.IsValid || supportSession;
     public bool AreaMode => area;
     public uint ActiveJob => IsEnabled ? armed.Job : 0;
-    public string Status => waitingForTarget ? "等待目前模式可攻擊的 PvE 目標。" : IsRunning ? (session.Job == 31 ? (string.IsNullOrEmpty(machinist.BurstStatus) ? machinist.Status : $"{machinist.Status} {machinist.BurstStatus}") : session.Job is 23 or 38 ? ranged.Status : XaiverRoleLab.Find(session.Job).Role == "Melee" ? melee.Status : XaiverRoleLab.Find(session.Job).Role == "Caster" ? caster.Status : XaiverRoleLab.Find(session.Job).Role == "Healer" ? healer.Status : tank.Status) : status;
+    public string Status
+    {
+        get
+        {
+            if (waitingForTarget)
+                return supportSession ? $"沒有可攻擊目標，僅處理隊伍治療。{healer.Status}"
+                    : AutomaticTargeting ? "等待已交戰且在範圍內的敵人；也可用手動模式選敵。"
+                    : "等待你選擇可攻擊的 PvE 目標。";
+            if (!IsRunning) return status;
+            if (Plugin.IsTraining) return "練習模式：只提示，不會送出技能。";
+
+            var executorStatus = session.Job == 31
+                ? (string.IsNullOrEmpty(machinist.BurstStatus) ? machinist.Status : $"{machinist.Status} {machinist.BurstStatus}")
+                : session.Job is 23 or 38 ? ranged.Status
+                : XaiverRoleLab.Find(session.Job).Role switch
+                {
+                    "Melee" => melee.Status,
+                    "Caster" => caster.Status,
+                    "Healer" => healer.Status,
+                    _ => tank.Status
+                };
+            var lastActivity = Math.Max(targetReadyAt, Plugin.Trace.LatestAcceptedAt);
+            if (lastActivity > 0 && Environment.TickCount64 - lastActivity >= 8_000)
+                return $"已有目標，但 8 秒未送出技能。請檢查距離、同步等級及技能開關。{executorStatus}";
+            return executorStatus;
+        }
+    }
 
     internal static string? StartBlockedReason() => ReadArmContext(out _);
 
@@ -73,13 +101,22 @@ internal sealed class CombatAutoRotation
         // Update is the only path to arm a job executor. A click never casts or initiates combat.
     }
 
-    private bool ActivateSession(XaiverAutoRun candidate, IBattleNpc current)
+    private bool ActivateSession(XaiverAutoRun candidate, IBattleNpc? current)
     {
+        var isHealer = XaiverRoleLab.Find(candidate.Job).Role == "Healer";
+        // Target-less sessions exist only for healer triage, and never run an attack executor.
+        if (current is null ? !isHealer || candidate.Target != 0 || candidate.Actor == 0 || candidate.Territory == 0
+            : !candidate.IsValid || candidate.Target != current.GameObjectId)
+        {
+            status = "目前戰鬥角色或目標資料不完整。";
+            return false;
+        }
         Plugin.Trace.Clear();
         Plugin.TrainingHint.Clear();
         if (candidate.Job == 31)
         {
-            machinist.Start(area, current);
+            if (current is not { } mchTarget) return false;
+            machinist.Start(area, mchTarget);
             if (!machinist.IsRunning)
             {
                 status = machinist.Status;
@@ -124,7 +161,9 @@ internal sealed class CombatAutoRotation
             return false;
         }
         session = candidate;
+        supportSession = isHealer;
         activeEnemy = current;
+        targetReadyAt = current is not null ? Environment.TickCount64 : 0;
         nextAutoSelection = 0;
         waitingForTarget = false;
         return true;
@@ -146,8 +185,10 @@ internal sealed class CombatAutoRotation
     private void ResetSession(string reason)
     {
         session = default;
+        supportSession = false;
         Plugin.TrainingHint.Clear();
         activeEnemy = null;
+        targetReadyAt = 0;
         nextAutoSelection = 0;
         nextInitialTargetCheck = 0;
         waitingForTarget = false;
@@ -184,22 +225,23 @@ internal sealed class CombatAutoRotation
         }
 
         var now = Environment.TickCount64;
+        var dragonLine = armed.Job == 22 && area;
         if (!IsRunning)
         {
             if (now < nextInitialTargetCheck) return;
             nextInitialTargetCheck = now + 250;
             var first = XaiverTargetSelector.Select(actor,
-                AutomaticTargeting ? Plugin.AutoTargetPriority : XaiverTargetPriority.Manual, 0);
-            if (first == null)
+                AutomaticTargeting ? Plugin.AutoTargetPriority : XaiverTargetPriority.Manual, 0, dragonLine);
+            if (first == null && XaiverRoleLab.Find(armed.Job).Role != "Healer")
             {
                 waitingForTarget = true;
                 return;
             }
 
-            var next = new XaiverAutoRun(armed.Job, armed.Actor, first.GameObjectId, armed.Territory);
-            if (!next.IsValid || !ActivateSession(next, first))
+            var next = new XaiverAutoRun(armed.Job, armed.Actor, first?.GameObjectId ?? 0, armed.Territory);
+            if (!ActivateSession(next, first))
             {
-                Stop(next.IsValid ? status : "目前戰鬥目標資料不完整。");
+                Stop(status);
                 return;
             }
         }
@@ -212,19 +254,24 @@ internal sealed class CombatAutoRotation
             // Keep a confirmed Wildfire/mudra sequence together unless its target is no longer eligible.
             var keepTarget = session.Job == 31 && machinist.KeepTargetForWildfire ||
                              session.Job == 30 && melee.KeepTargetForMudra;
-            if (!keepTarget || activeEnemy is not { } existing || !XaiverTargetSelector.CanContinueAuto(actor, existing))
-                activeEnemy = XaiverTargetSelector.Select(actor, Plugin.AutoTargetPriority, session.Target);
+            if (!keepTarget || activeEnemy is not { } existing || !XaiverTargetSelector.CanContinueAuto(actor, existing, dragonLine))
+                activeEnemy = XaiverTargetSelector.Select(actor, Plugin.AutoTargetPriority, session.Target, dragonLine);
         }
 
         if (activeEnemy is not { IsTargetable: true, CurrentHp: > 0 } target ||
-            (AutomaticTargeting && !XaiverTargetSelector.CanContinueAuto(actor, target)))
+            (AutomaticTargeting && !XaiverTargetSelector.CanContinueAuto(actor, target, dragonLine)))
         {
+            if (!waitingForTarget) Plugin.TrainingHint.Clear();
             waitingForTarget = true;
-            Plugin.TrainingHint.Clear();
+            if (supportSession) healer.Update(actor, null);
             return;
         }
+        if (waitingForTarget || session.Target != target.GameObjectId)
+        {
+            Plugin.TrainingHint.Clear();
+            targetReadyAt = now;
+        }
         waitingForTarget = false;
-        if (session.Target != target.GameObjectId) Plugin.TrainingHint.Clear();
         session = session with { Target = target.GameObjectId };
 
         if (session.Job == 31)
