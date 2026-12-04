@@ -47,7 +47,7 @@ internal sealed class RangedAutoRotation
 
     private unsafe bool Submit(ActionManager* manager, RangedLivePreview.Candidate action)
     {
-        if ((action.Charged && manager->GetCurrentCharges(action.Row) == 0) ||
+        if (!Plugin.AllowsSkill(action.Row) || (action.Charged && manager->GetCurrentCharges(action.Row) == 0) ||
             manager->GetActionStatus(ActionType.Action, action.Row, action.Target, !action.Charged) != 0 ||
             !manager->UseAction(ActionType.Action, action.Row, action.Target))
             return false;

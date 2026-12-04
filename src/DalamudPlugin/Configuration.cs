@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Dalamud.Configuration;
 
 namespace Xaiver.Dalamud;
@@ -12,6 +13,8 @@ public enum RotationProvider
 public sealed class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 2;
+
+    public Dictionary<uint, HashSet<uint>> DisabledSkillsByJob { get; set; } = new();
 
     public string Appearance { get; set; } = "Neutral";
 

@@ -16,6 +16,7 @@ internal sealed class StatusWindow : Window
     private readonly Configuration configuration;
     private readonly CombatAutoRotation autoRotation;
     private readonly GlassworkHost glasswork;
+    private readonly XaiverSkillPanel skillPanel = new();
     private readonly RangedLivePreview rangedPreview = new();
     private bool rangedPreviewArea;
     private uint labJob = 21;
@@ -187,7 +188,8 @@ internal sealed class StatusWindow : Window
         ControlWidgets.GcdBar();
         if (ImGui.Button("顯示／隱藏技能 HUD")) ToggleHud?.Invoke();
         ImGui.Separator();
-        ControlWidgets.DrawTrace(compact: false);
+        skillPanel.Draw(configuration, autoRotation);
+        if (ImGui.CollapsingHeader("最近送出的技能")) ControlWidgets.DrawTrace(compact: false);
     }
 
     private void DrawAppearance()

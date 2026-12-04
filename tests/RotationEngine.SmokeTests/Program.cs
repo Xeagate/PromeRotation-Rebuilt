@@ -19,6 +19,7 @@ XaiverMeleeLivePolicyTests.Run();
 XaiverCasterLivePolicyTests.Run();
 XaiverActionTraceTests.Run();
 XaiverHealerLivePolicyTests.Run();
+XaiverSkillSwitchTests.Run();
 XaiverSemanticRotationTests.Run();
 foreach (var healer in new[] { "WHM", "SCH", "AST", "SGE" })
 {

@@ -158,7 +158,7 @@ internal sealed class HealerAutoRotation
                 _ => default,
             };
 
-        if (!action.Valid || !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
+        if (!action.Valid || !Plugin.AllowsSkill(action.Row) || !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
         nextAttempt = now + 600;
         if (weave) usedWeave = true;
         Plugin.Trace.Accepted(action.Row, action.Name, now);
@@ -203,6 +203,7 @@ internal sealed class HealerAutoRotation
     {
         if (!rows.TryGetValue(key, out var baseRow)) return default;
         var adjusted = m->GetAdjustedActionId(baseRow);
+        if (!Plugin.AllowsSkill(baseRow, adjusted)) return default;
         var name = adjusted == baseRow ? key : upgrades.FirstOrDefault(a => rows.TryGetValue(a, out var r) && adjusted == r);
         if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action, adjusted),stationary) ||
             m->GetActionStatus(ActionType.Action, adjusted, target) != 0) return default;

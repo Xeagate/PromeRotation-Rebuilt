@@ -86,3 +86,7 @@ The plugin build requires the .NET 10 SDK and Dalamud development references. CI
 ## References
 
 The independently written runtime policy separates the GCD lane, oGCD candidates, and final action readiness. Architecture references: [PromeRotation RotationTemplate](https://github.com/PromeRotation/RotationTemplate), [RotationSolverReborn](https://github.com/FFXIV-CombatReborn/RotationSolverReborn). Mechanics: [official Machinist job guide](https://na.finalfantasyxiv.com/jobguide/machinist/). Binding inputs: [XIVAPI Wildfire status](https://v2.xivapi.com/api/sheet/Status/861?fields=Name) and [Bioblaster status](https://v2.xivapi.com/api/sheet/Status/1866?fields=Name). No upstream rotation source was copied.
+
+### 按職業設定技能
+
+開啟 Xaiver 主視窗的「技能」頁，選擇職業（預設跟隨目前職業），從可展開的分類選取技能圖示，在右側勾選「允許自動施放」。停用狀態按職業及技能分開保存，不會影響手動施放。調整目前職業的設定時會停止正在運作的循環，請重新啟動。技能列表是遊戲資料，不代表所有列出的技能都有自動施放邏輯；不顯示道具、PvP 或系統指令。國際服遊戲內驗收尚未完成。

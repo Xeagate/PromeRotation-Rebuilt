@@ -229,7 +229,7 @@ internal sealed class CasterAutoRotation
                 break;
         }
 
-        if (!choice.Valid || !m->UseAction(ActionType.Action, choice.Row, choice.Target)) return;
+        if (!choice.Valid || !Plugin.AllowsSkill(choice.Row) || !m->UseAction(ActionType.Action, choice.Row, choice.Target)) return;
         nextAttempt = now + 600;
         if (weave) usedWeave = true;
         Plugin.Trace.Accepted(choice.Row, choice.Name, now);
@@ -240,6 +240,7 @@ internal sealed class CasterAutoRotation
     {
         if (!rows.TryGetValue(baseName, out var row)) return default;
         var adjusted = m->GetAdjustedActionId(row);
+        if (!Plugin.AllowsSkill(row, adjusted)) return default;
         var name = adjusted == row ? baseName : upgrades.FirstOrDefault(x => rows.TryGetValue(x,out var id) && adjusted == id);
         if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action,adjusted), stationary) ||
             m->GetActionStatus(ActionType.Action, adjusted, target) != 0)

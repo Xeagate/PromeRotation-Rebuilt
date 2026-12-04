@@ -53,6 +53,11 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static ITextureProvider Textures { get; private set; } = null!;
 
+    private static Configuration? skillConfiguration;
+
+    internal static bool AllowsSkill(uint row, uint adjusted = 0) => XaiverSkillSwitches.Allows(
+        skillConfiguration?.DisabledSkillsByJob, ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0, row, adjusted);
+
     internal static XaiverActionTrace Trace { get; } = new();
 
     public Configuration Configuration { get; }
@@ -68,6 +73,7 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        skillConfiguration = Configuration;
         uiFont = PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(toolkit =>
         {
             var config = new SafeFontConfig

@@ -226,6 +226,8 @@ internal sealed class RangedLivePreview
             if (automatic && onTarget == NoExplicitTarget && (!float.IsFinite(distance) ||
                 distance > (kind is XaiverDancerAction.StandardStep or XaiverDancerAction.TechnicalStep or
                     XaiverDancerAction.FinishingMove or XaiverDancerAction.Tillana ? 15 : 5))) return;
+            if (automatic && kind is XaiverDancerAction.StandardStep or XaiverDancerAction.TechnicalStep &&
+                !XaiverSkillPanel.DanceSequenceEnabled(kind == XaiverDancerAction.TechnicalStep)) return;
             if (TryReady(manager, actions, onTarget, false, names) is { } label)
                 labels[kind] = label;
         }
@@ -284,6 +286,7 @@ internal sealed class RangedLivePreview
             if (!actions.TryGetValue(name, out var row))
                 continue;
             var adjusted = manager->GetAdjustedActionId(row);
+            if (!Plugin.AllowsSkill(row, adjusted)) continue;
             foreach (var known in names)
             {
                 if (!actions.TryGetValue(known, out var allowed) || adjusted != allowed)
@@ -314,7 +317,7 @@ internal sealed class RangedLivePreview
     private static unsafe Candidate? FindVerifiedStep(ActionManager* manager, uint rowId, string name)
     {
         var sheet = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English);
-        if (!sheet.TryGetRow(rowId, out var row) || row.IsPvP || row.Name.ToString() != name)
+        if (!Plugin.AllowsSkill(rowId) || !sheet.TryGetRow(rowId, out var row) || row.IsPvP || row.Name.ToString() != name)
             return null;
         return manager->GetActionStatus(ActionType.Action, rowId, NoExplicitTarget) == 0
             ? new Candidate(rowId, NoExplicitTarget, name, false) : null;
@@ -328,7 +331,7 @@ internal sealed class RangedLivePreview
             if (!actions.TryGetValue(baseName, out var start))
                 continue;
             var adjusted = manager->GetAdjustedActionId(start);
-            if (!sheet.TryGetRow(adjusted, out var row) || row.IsPvP)
+            if (!Plugin.AllowsSkill(start, adjusted) || !sheet.TryGetRow(adjusted, out var row) || row.IsPvP)
                 continue;
             var name = row.Name.ToString();
             if (name is "Standard Finish" or "Double Standard Finish" or "Technical Finish" or "Quadruple Technical Finish")

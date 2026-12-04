@@ -200,7 +200,7 @@ internal sealed class MachinistAutoRotation
     private unsafe bool TryUse(ActionManager* manager, string baseName, string upgradeName, ulong target, bool charged = false)
     {
         var action = GetReadyAction(manager, baseName, upgradeName, target, charged);
-        if (action == 0 || !manager->UseAction(ActionType.Action, action, target))
+        if (action == 0 || !Plugin.AllowsSkill(action) || !manager->UseAction(ActionType.Action, action, target))
             return false;
 
         var label = action == skills[baseName] ? baseName : upgradeName;
@@ -213,7 +213,9 @@ internal sealed class MachinistAutoRotation
     private unsafe uint GetReadyAction(ActionManager* manager, string baseName, string upgradeName,
         ulong target, bool charged)
     {
-        var action = manager->GetAdjustedActionId(skills[baseName]);
+        var baseRow = skills[baseName];
+        var action = manager->GetAdjustedActionId(baseRow);
+        if (!Plugin.AllowsSkill(baseRow, action)) return 0;
         if (action == 0 || (action != skills[baseName] && action != skills[upgradeName]))
             return 0;
         if (charged ? manager->GetCurrentCharges(action) == 0 : manager->IsRecastTimerActive(ActionType.Action, action))

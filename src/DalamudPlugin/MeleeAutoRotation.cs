@@ -213,7 +213,9 @@ internal sealed class MeleeAutoRotation
                     var starter = area ? "Chi" : "Ten";
                     var input = Resolve(m, starter, []);
                     var jutsu = Resolve(m, "Ninjutsu", []);
-                    if (Known("Ten") && Known("Chi") && jutsu.IsValid && input.IsValid &&
+                    if (rows.TryGetValue("Ten", out var ten) && rows.TryGetValue("Chi", out var chi) &&
+                        rows.TryGetValue(area ? "Katon" : "Raiton", out var result) &&
+                        Plugin.AllowsSkill(ten, chi) && Plugin.AllowsSkill(result) && jutsu.IsValid && input.IsValid &&
                         m->GetCurrentCharges(input.Id) != 0 && m->GetActionStatus(ActionType.Action, input.Id, Self, false) == 0 &&
                         Submit(m, input with { Target = Self }, 480))
                     {
@@ -358,6 +360,7 @@ internal sealed class MeleeAutoRotation
     {
         if (!rows.TryGetValue(baseName, out var row)) return default;
         var adjusted = m->GetAdjustedActionId(row);
+        if (!Plugin.AllowsSkill(row, adjusted)) return default;
         if (adjusted == row) return new(row, 0, baseName);
         foreach (var name in upgrades)
             if (rows.TryGetValue(name, out var allowed) && allowed == adjusted) return new(adjusted, 0, name);
@@ -373,7 +376,7 @@ internal sealed class MeleeAutoRotation
 
     private unsafe bool Submit(ActionManager* m, ActionChoice action, long delay)
     {
-        if (!action.IsValid || !m->UseAction(ActionType.Action, action.Id, action.Target)) return false;
+        if (!action.IsValid || !Plugin.AllowsSkill(action.Id) || !m->UseAction(ActionType.Action, action.Id, action.Target)) return false;
         nextAttempt = Environment.TickCount64 + delay;
         Plugin.Trace.Accepted(action.Id, action.Name, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";

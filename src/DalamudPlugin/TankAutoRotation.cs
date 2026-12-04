@@ -274,6 +274,7 @@ internal sealed class TankAutoRotation
         if (!rows.TryGetValue(name, out var baseId))
             return default;
         var adjusted = manager->GetAdjustedActionId(baseId);
+        if (!Plugin.AllowsSkill(baseId, adjusted)) return default;
         if (adjusted == baseId)
             return new(adjusted, 0, name);
         foreach (var upgrade in upgrades)
@@ -294,7 +295,7 @@ internal sealed class TankAutoRotation
 
     private unsafe bool Submit(ActionManager* manager, ResolvedAction action)
     {
-        if (!action.IsValid || !manager->UseAction(ActionType.Action, action.Id, action.Target))
+        if (!action.IsValid || !Plugin.AllowsSkill(action.Id) || !manager->UseAction(ActionType.Action, action.Id, action.Target))
             return false;
         nextAttempt = Environment.TickCount64 + 600;
         Plugin.Trace.Accepted(action.Id, action.Name, Environment.TickCount64);
