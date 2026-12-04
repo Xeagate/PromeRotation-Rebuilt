@@ -41,6 +41,12 @@ public sealed class Configuration : IPluginConfiguration
     public bool CasterAreaMode { get; set; }
     public bool HealerAreaMode { get; set; }
     public bool TankAreaMode { get; set; }
+    public int BardMinuetSeconds { get; set; } = XaiverBardSongDurations.DefaultMinuet;
+    public int BardBalladSeconds { get; set; } = XaiverBardSongDurations.DefaultBallad;
+    public int BardPaeonSeconds { get; set; } = XaiverBardSongDurations.DefaultPaeon;
+
+    internal XaiverBardSongDurations BardSongDurations =>
+        new XaiverBardSongDurations(BardMinuetSeconds, BardBalladSeconds, BardPaeonSeconds).Normalize();
 
     internal bool AreaFor(uint job) => AreaModeByJob is not null && AreaModeByJob.TryGetValue(job, out var area)
         ? area : job == 31 ? MachinistAreaMode : job is 23 or 38 ? RangedAreaMode : job is 20 or 22 or 30 or 34 or 39 or 41 ? MeleeAreaMode : job is 25 or 27 or 35 or 42 ? CasterAreaMode : job is 24 or 28 or 33 or 40 ? HealerAreaMode : TankAreaMode;

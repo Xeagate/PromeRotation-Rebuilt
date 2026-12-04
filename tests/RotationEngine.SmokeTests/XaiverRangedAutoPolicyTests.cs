@@ -57,6 +57,19 @@ internal static class XaiverRangedAutoPolicyTests
             XaiverRangedAutoPolicy.SongTransition("ArmysPaeon", "ArmysPaeonLastPlayed", 12, all) != XaiverBardAction.WanderersMinuet ||
             XaiverRangedAutoPolicy.SongTransition("ArmysPaeon", "ArmysPaeonLastPlayed", 12.01, all) != XaiverBardAction.None)
             throw new Exception("Bard did not observe song-specific early transition timing.");
+        var custom = new XaiverBardSongDurations(40, 35, 45);
+        if (XaiverRangedAutoPolicy.SongTransition("WanderersMinuet", "WanderersMinuetLastPlayed", 5, all, custom) != XaiverBardAction.MagesBallad ||
+            XaiverRangedAutoPolicy.SongTransition("WanderersMinuet", "WanderersMinuetLastPlayed", 5.01, all, custom) != XaiverBardAction.None ||
+            XaiverRangedAutoPolicy.SongTransition("MagesBallad", "MagesBalladLastPlayed", 10, all, custom) != XaiverBardAction.ArmysPaeon ||
+            XaiverRangedAutoPolicy.SongTransition("MagesBallad", "MagesBalladLastPlayed", 10.01, all, custom) != XaiverBardAction.None ||
+            XaiverRangedAutoPolicy.SongTransition("ArmysPaeon", "ArmysPaeonLastPlayed", 1, all, custom) != XaiverBardAction.None ||
+            XaiverRangedAutoPolicy.SongTransition("ArmysPaeon", "ArmysPaeonLastPlayed", 0, all, custom) != XaiverBardAction.WanderersMinuet)
+            throw new Exception("Independent song durations must use elapsed time through the real transition entry point.");
+        if (new XaiverBardSongDurations(0, 37, 99).Normalize() != new XaiverBardSongDurations(42, 37, 33) ||
+            XaiverRangedAutoPolicy.SongTransition("WanderersMinuet", "WanderersMinuetLastPlayed", 46, all, custom) != XaiverBardAction.None ||
+            XaiverRangedAutoPolicy.SongTransition("WanderersMinuet", "WanderersMinuetLastPlayed", 5,
+                new HashSet<XaiverBardAction> { XaiverBardAction.ArmysPaeon }, custom) != XaiverBardAction.None)
+            throw new Exception("Invalid durations, timers and unavailable next songs must not trigger an early switch.");
         var synced = new HashSet<XaiverBardAction> { XaiverBardAction.MagesBallad };
         if (XaiverRangedAutoPolicy.SongTransition("None", "MagesBalladLastPlayed", 0, synced) != XaiverBardAction.MagesBallad ||
             XaiverRangedAutoPolicy.SongTransition("MagesBallad", "MagesBalladLastPlayed", 1, synced) != XaiverBardAction.None)

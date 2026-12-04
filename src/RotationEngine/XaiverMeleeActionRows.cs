@@ -30,6 +30,7 @@ public static class XaiverMeleeActionRows
         [16491] = new(30, 92, "Goka Mekkyaku"),
         [2270] = new(30, 92, "Doton"),
         [2271] = new(30, 92, "Suiton"),
+        [2269] = new(30, 92, "Huton"),
         [2272] = new(30, 92, "Rabbit Medium"),
         [36960] = new(30, 92, "Zesho Meppo"),
         [36959] = new(30, 92, "Deathfrog Medium"),

@@ -192,26 +192,47 @@ internal static class XaiverRangedRotationTests
             XaiverBardAction.EmpyrealArrow, XaiverBardAction.Sidewinder, XaiverBardAction.PitchPerfect,
             XaiverBardAction.AreaCharge, XaiverBardAction.SingleCharge,
         };
-        foreach (var (ballad, capped, repertoire, expected) in new[]
-        {
-            (false, false, 0, XaiverBardAction.EmpyrealArrow),
-            (false, true, 0, XaiverBardAction.EmpyrealArrow),
-            (true, false, 0, XaiverBardAction.EmpyrealArrow),
-            (true, true, 0, XaiverBardAction.AreaCharge),
-            (false, false, 3, XaiverBardAction.PitchPerfect),
-        })
+        foreach (var (capped, repertoire) in new[] { (false, 0), (true, 0), (false, 3) })
         {
             if (XaiverRangedRotation.EvaluateBard(true, true, true, false, true, true, 40, repertoire,
-                    capped, bardWeaveChoices, new(BalladRepertoire: ballad)).OffGcd != expected)
-                throw new Exception("Bard must protect song Repertoire and avoid drifting Empyreal behind flexible charges.");
+                    capped, bardWeaveChoices).OffGcd != XaiverBardAction.EmpyrealArrow)
+                throw new Exception("Bard must not drift Empyreal behind flexible charges.");
         }
+        overlappingBardWeaves.UnionWith(new[] { XaiverBardAction.EmpyrealArrow,
+            XaiverBardAction.BattleVoice, XaiverBardAction.MagesBallad, XaiverBardAction.SingleCharge });
+        var contest = heldFinale with { NextSong = XaiverBardAction.MagesBallad, SongRemainingSeconds = 1,
+            SharedChargeCappingSoon = true };
+        if (ChooseBardWeave(contest) != XaiverBardAction.EmpyrealArrow ||
+            ChooseBardWeave(contest, canWeave: false) != XaiverBardAction.None)
+            throw new Exception("Ready Empyreal must win even against song, buffs, expiring pitch and early cap, but not bypass weave.");
+        overlappingBardWeaves.Remove(XaiverBardAction.EmpyrealArrow);
+        if (ChooseBardWeave(contest with { SongRemainingSeconds = 10 }) != XaiverBardAction.PitchPerfect)
+            throw new Exception("Pitch Perfect must finish before a custom early Minuet handoff.");
+
+        if (!XaiverBardChargePolicy.ShouldSpendBeforeCap(2, 3, 8) ||
+            !XaiverBardChargePolicy.ShouldSpendBeforeCap(1, 2, 7.5f) ||
+            !XaiverBardChargePolicy.ShouldSpendBeforeCap(3, 3, null) ||
+            XaiverBardChargePolicy.ShouldSpendBeforeCap(2, 3, 8.01f) ||
+            XaiverBardChargePolicy.ShouldSpendBeforeCap(1, 3, 7) ||
+            XaiverBardChargePolicy.ShouldSpendBeforeCap(0, 3, 0) ||
+            XaiverBardChargePolicy.ShouldSpendBeforeCap(2, 3, float.NaN) ||
+            XaiverBardChargePolicy.ShouldSpendBeforeCap(2, 3, null))
+            throw new Exception("Bard must use the exact eight-second horizon only for the last available charge space.");
         bardWeaveChoices.Remove(XaiverBardAction.EmpyrealArrow);
+        var imminentCap = new XaiverBardMaintenance(SharedChargeCappingSoon: true);
+        if (XaiverRangedRotation.EvaluateBard(true, true, true, false, true, false, 40, 0, false,
+                bardWeaveChoices, imminentCap).OffGcd != XaiverBardAction.AreaCharge ||
+            XaiverRangedRotation.EvaluateBard(true, true, false, false, true, false, 40, 0, false,
+                bardWeaveChoices, imminentCap).OffGcd != XaiverBardAction.SingleCharge ||
+            XaiverRangedRotation.EvaluateBard(true, true, true, false, true, false, 40, 0, false,
+                bardWeaveChoices).OffGcd != XaiverBardAction.Sidewinder)
+            throw new Exception("Bard early overcap must choose the enabled single/AoE spender before routine damage.");
         bardWeaveChoices.Remove(XaiverBardAction.AreaCharge);
         bardWeaveChoices.Remove(XaiverBardAction.SingleCharge);
         if (XaiverRangedRotation.EvaluateBard(true, true, true, false, true, true, 40, 0, true,
-                bardWeaveChoices, new(BalladRepertoire: true)).OffGcd != XaiverBardAction.Sidewinder ||
+                bardWeaveChoices).OffGcd != XaiverBardAction.Sidewinder ||
             XaiverRangedRotation.EvaluateBard(true, true, true, false, false, true, 40, 0, true,
-                bardWeaveChoices, new(BalladRepertoire: true)).OffGcd != XaiverBardAction.None)
+                bardWeaveChoices).OffGcd != XaiverBardAction.None)
             throw new Exception("Bard must fall back when capped charge and Empyreal are unavailable, never bypassing weave.");
 
         var preTech = new HashSet<XaiverDancerAction>

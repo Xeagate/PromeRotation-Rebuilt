@@ -1,0 +1,25 @@
+import unittest
+from pathlib import Path
+
+
+SRC = Path(__file__).resolve().parents[2] / "src"
+
+
+class BardChargePriority(unittest.TestCase):
+    def test_live_feed_uses_native_charge_group_and_adjusted_spender(self):
+        live = (SRC / "DalamudPlugin/RangedLivePreview.cs").read_text()
+        self.assertIn('Add(XaiverBardAction.SingleCharge, "Heartbreak Shot", "Bloodletter")', live)
+        self.assertIn("ActionManager.GetMaxCharges(chargedRow, level)", live)
+        self.assertIn("manager->GetCurrentCharges(chargedRow)", live)
+        self.assertIn("detail->Total - detail->Elapsed", live)
+        self.assertIn("SharedChargeCappingSoon: chargeCappingSoon", live)
+
+    def test_empyreal_first_still_uses_the_native_weave_budget(self):
+        rules = (SRC / "RotationEngine/XaiverRangedRotation.cs").read_text()
+        priorities = rules.split("var offGcd = XaiverBardAction.None;", 1)[1].split("return new(gcd, offGcd);", 1)[0]
+        self.assertIn("if (canWeave)", priorities)
+        self.assertLess(priorities.index("ready.Contains(XaiverBardAction.EmpyrealArrow)"),
+                        priorities.index("ready.Contains(XaiverBardAction.BattleVoice)"))
+        runner = (SRC / "DalamudPlugin/RangedAutoRotation.cs").read_text()
+        self.assertIn("XaiverWeaveBudget.CanWeave", runner)
+        self.assertIn("manager->GetActionStatus", runner)

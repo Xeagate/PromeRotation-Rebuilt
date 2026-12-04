@@ -48,9 +48,20 @@ public static class XaiverNinjaTenChiJin
     /// <summary>Never invent a stage. The client reveals permitted next actions in the three slots.</summary>
     public static uint Next(uint ten, uint chi, uint jin, bool areaRoute, uint submitted)
     {
-        var row = jin == Suiton ? Suiton : chi == Doton ? Doton :
-            chi == Raiton ? Raiton : ten == Katon ? Katon :
-            areaRoute && jin == FumaJin ? FumaJin : ten == FumaTen ? FumaTen : 0;
-        return row == submitted ? 0 : row;
+        if (areaRoute)
+            return submitted switch
+            {
+                0 when jin == FumaJin => FumaJin,
+                FumaJin when ten == Katon => Katon,
+                Katon when chi == Doton => Doton,
+                _ => 0,
+            };
+        return submitted switch
+        {
+            0 when ten == FumaTen => FumaTen,
+            FumaTen when chi == Raiton => Raiton,
+            Raiton when jin == Suiton => Suiton,
+            _ => 0,
+        };
     }
 }

@@ -26,6 +26,49 @@ internal static class XaiverNinjaTenChiJinTests
             Tcj.Next(2259, 2261, 2263, true, 0) != 0)
             throw new Exception("Only follow the native single-target or AoE stage; unchanged slots must not cause a duplicate send.");
 
+        if (Tcj.Next(0, 18877, 18881, false, 0) != 0 ||
+            Tcj.Next(0, 18877, 18881, false, 18873) != 18877 ||
+            Tcj.Next(0, 18880, 18881, true, 18876) != 18880 ||
+            Tcj.Next(0, 18880, 18881, false, 18877) != 18881 ||
+            Tcj.Next(0, 0, 18881, false, 18881) != 0)
+            throw new Exception("Native slots may not skip expected transitions or cross the selected route.");
+
+        if (!XaiverNinjaBurstPolicy.CanUseKassatsu(true, true, 0) ||
+            !XaiverNinjaBurstPolicy.CanUseKassatsu(false, false, 0) ||
+            !XaiverNinjaBurstPolicy.CanUseKassatsu(true, false, 10) ||
+            XaiverNinjaBurstPolicy.CanUseKassatsu(true, false, 0) ||
+            XaiverNinjaBurstPolicy.CanUseKassatsu(true, false, 2.5f))
+            throw new Exception("Kassatsu aligns to Shadow Walker or active vulnerability, with no disabled-route stall.");
+
+        if (XaiverNinjaBurstPolicy.CanSpendMudra(1, true, false, false, 0) ||
+            !XaiverNinjaBurstPolicy.CanSpendMudra(2, true, false, false, 0) ||
+            !XaiverNinjaBurstPolicy.CanSpendMudra(1, true, true, false, 0) ||
+            !XaiverNinjaBurstPolicy.CanSpendMudra(0, true, false, true, 0) ||
+            !XaiverNinjaBurstPolicy.CanSpendMudra(1, true, false, false, 6) ||
+            XaiverNinjaBurstPolicy.CanSpendMudra(0, false, false, false, 0))
+            throw new Exception("Preserve one mudra outside enabled burst setup, not during Kassatsu or active burst.");
+
+        if (!XaiverNinjaBurstPolicy.KeepsSuitonPin(20, 21, 15, false, false) ||
+            !XaiverNinjaBurstPolicy.KeepsSuitonPin(20, 21, 0, true, false) ||
+            XaiverNinjaBurstPolicy.KeepsSuitonPin(20, 21, 0, false, false) ||
+            XaiverNinjaBurstPolicy.KeepsSuitonPin(20, 21, 15, false, true))
+            throw new Exception("A target change cannot turn a pending pinned setup into an unpinned free proc.");
+
+        if (!XaiverNinjaBurstPolicy.IsNinjutsuGcd(2271) || !XaiverNinjaBurstPolicy.IsNinjutsuGcd(18881) ||
+            !XaiverNinjaBurstPolicy.IsNinjutsuGcd(2269) || XaiverNinjaBurstPolicy.IsNinjutsuGcd(2261) ||
+            !XaiverWeaveBudget.CanWeave(0, 1.5f - XaiverNinjaBurstPolicy.AfterNinjutsuMilliseconds / 1000f, true) ||
+            XaiverWeaveBudget.CanWeave(1, 1.5f, true))
+            throw new Exception("Track actual Ninjutsu windows and never enable two short-cycle weaves.");
+
+        var huton = XaiverMudraRoute.Huton;
+        if (XaiverMeleeLivePolicy.MudraStarter(huton) != "Jin" ||
+            XaiverMeleeLivePolicy.MudraSecond(huton) != "Chi" ||
+            XaiverMeleeLivePolicy.MudraThird(huton) != "Ten" ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingSecond, huton, "Raiton") != XaiverMudraDecision.EnterTen ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingThird, huton, "Huton") != XaiverMudraDecision.Cast ||
+            XaiverMeleeLivePolicy.NextMudra(XaiverMudraProgress.AwaitingThird, huton, "Suiton") != XaiverMudraDecision.Reject)
+            throw new Exception("AoE shadow preparation must confirm Jin, Chi, Ten, and the real Huton row.");
+
         if (!Tcj.HoldForKassatsu(true, true, false, false, null) ||
             !Tcj.HoldForKassatsu(true, false, true, false, 60) ||
             !Tcj.HoldForKassatsu(false, false, false, true, 59) ||

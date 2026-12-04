@@ -19,8 +19,8 @@ public enum XaiverDancerAction
 public sealed record XaiverBardMaintenance(
     double? OwnPoisonSeconds = null, double? OwnWindSeconds = null, bool TargetWillLiveForDots = false,
     double? SongRemainingSeconds = null, XaiverBardAction NextSong = XaiverBardAction.None,
-    bool BattleVoiceExpected = false, bool BattleVoiceActive = false, bool BalladRepertoire = false,
-    bool MidcycleApexWindow = false);
+    bool BattleVoiceExpected = false, bool BattleVoiceActive = false,
+    bool MidcycleApexWindow = false, bool SharedChargeCappingSoon = false);
 
 public sealed record XaiverDancerTiming(
     bool DevilmentExpected = false, bool FlourishWouldOverwrite = false,
@@ -80,9 +80,13 @@ public static class XaiverRangedRotation
         {
             var pitchReady = ready.Contains(XaiverBardAction.PitchPerfect);
             var waitingForVoice = maintenance is { BattleVoiceExpected: true, BattleVoiceActive: false };
-            // Preserve the last Minuet spend and song handoff. Otherwise, use legal weaves
-            // for the ready party buffs before personal buffs and routine damage abilities.
-            if (pitchReady && repertoire is >= 1 and <= 3 && maintenance?.SongRemainingSeconds is > 0 and <= 3)
+            // Empyreal's fixed 15s recast must not drift behind flexible weaves,
+            // including a song handoff, a party buff, or an already-capped charge.
+            if (ready.Contains(XaiverBardAction.EmpyrealArrow))
+                offGcd = XaiverBardAction.EmpyrealArrow;
+            else if (pitchReady && repertoire is >= 1 and <= 3 &&
+                (maintenance?.SongRemainingSeconds is > 0 and <= 3 ||
+                    maintenance is { SongRemainingSeconds: > 0, NextSong: XaiverBardAction.MagesBallad }))
                 offGcd = XaiverBardAction.PitchPerfect;
             else if (maintenance is { SongRemainingSeconds: not null, NextSong: not XaiverBardAction.None } &&
                      ready.Contains(maintenance.NextSong))
@@ -100,13 +104,8 @@ public static class XaiverRangedRotation
             if (offGcd == XaiverBardAction.None)
             {
                 var charge = SelectMode(ready, areaMode, XaiverBardAction.AreaCharge, XaiverBardAction.SingleCharge);
-                // Make room for the guaranteed Ballad charge progress, but otherwise don't let
-                // spending flexible charges continually drift Empyreal's fixed short cooldown.
-                if (sharedChargesAtCap && maintenance?.BalladRepertoire == true && charge != XaiverBardAction.None)
-                    offGcd = charge;
-                else if (ready.Contains(XaiverBardAction.EmpyrealArrow))
-                    offGcd = XaiverBardAction.EmpyrealArrow;
-                else if (sharedChargesAtCap && charge != XaiverBardAction.None)
+                if ((sharedChargesAtCap || maintenance?.SharedChargeCappingSoon == true) &&
+                    charge != XaiverBardAction.None)
                     offGcd = charge;
                 else if (ready.Contains(XaiverBardAction.Sidewinder))
                     offGcd = XaiverBardAction.Sidewinder;

@@ -68,6 +68,8 @@ public sealed class Plugin : IDalamudPlugin
         skillConfiguration?.DisabledSkillsByJob, ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0, row, adjusted);
 
     internal static bool RotationEnabledFor(uint job) => skillConfiguration?.RotationEnabledFor(job) == true;
+    internal static XaiverBardSongDurations BardSongDurations =>
+        skillConfiguration?.BardSongDurations ?? XaiverBardSongDurations.Default;
 
     internal static bool UsesNativeGlass => skillConfiguration?.UseNativeGlass == true;
     internal static bool HasGlassAccentOverride => skillConfiguration?.AppearanceAccent is > 0 and <= 0xFFFFFF;

@@ -51,8 +51,41 @@ internal sealed class SettingsWindow : Window
             DrawTab("通用", DrawGeneral);
             DrawTab("顯示", DrawDisplay);
             DrawTab("小型控制", DrawQuickPanelSettings);
+            DrawTab("詩人歌軸", DrawBardSongSettings);
         }
         finally { ImGui.EndTabBar(); }
+    }
+
+    private void DrawBardSongSettings()
+    {
+        ImGui.TextUnformatted("吟遊詩人：各首歌曲預計持續時間");
+        ImGui.TextWrapped("設定每首歌唱了幾秒才換下一首，不是歌曲剩餘秒數。只有下一首歌已解鎖、開啟且可插技時才會換歌。");
+        var plan = configuration.BardSongDurations;
+        var minuet = plan.WanderersMinuet;
+        var ballad = plan.MagesBallad;
+        var paeon = plan.ArmysPaeon;
+        var changed = ImGui.SliderInt("放浪神的小步舞曲（秒）", ref minuet,
+            XaiverBardSongDurations.MinSeconds, XaiverBardSongDurations.MaxSeconds);
+        changed |= ImGui.SliderInt("賢者的敘事謠（秒）", ref ballad,
+            XaiverBardSongDurations.MinSeconds, XaiverBardSongDurations.MaxSeconds);
+        changed |= ImGui.SliderInt("軍神的讚美歌（秒）", ref paeon,
+            XaiverBardSongDurations.MinSeconds, XaiverBardSongDurations.MaxSeconds);
+        if (ImGui.Button("還原預設歌軸"))
+        {
+            minuet = XaiverBardSongDurations.DefaultMinuet;
+            ballad = XaiverBardSongDurations.DefaultBallad;
+            paeon = XaiverBardSongDurations.DefaultPaeon;
+            changed = true;
+        }
+        if (changed)
+        {
+            var normalized = new XaiverBardSongDurations(minuet, ballad, paeon).Normalize();
+            configuration.BardMinuetSeconds = normalized.WanderersMinuet;
+            configuration.BardBalladSeconds = normalized.MagesBallad;
+            configuration.BardPaeonSeconds = normalized.ArmysPaeon;
+            configuration.Save();
+        }
+        ImGui.TextWrapped("預設依序為 42、42、33 秒。下一首未完成冷卻時，會繼續唱目前的歌；若歌曲已結束，才從已可用的歌曲選擇。");
     }
 
     private void DrawGeneral()

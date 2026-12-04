@@ -3,7 +3,7 @@ namespace PromeRotation.Rebuilt.Engine;
 public enum XaiverMudraProgress { Inactive, AwaitingFirst, AwaitingSecond, AwaitingSingle, AwaitingThird }
 public enum XaiverMudraDecision { Wait, EnterTen, EnterChi, Cast, Reject, EnterJin }
 
-public enum XaiverMudraRoute { Fuma, Raiton, Katon, Hyosho, Goka, Suiton }
+public enum XaiverMudraRoute { Fuma, Raiton, Katon, Hyosho, Goka, Suiton, Huton }
 
 public static class XaiverMeleeLivePolicy
 {
@@ -120,19 +120,23 @@ public static class XaiverMeleeLivePolicy
         };
     }
 
-    public static string MudraStarter(XaiverMudraRoute route) =>
-        route is XaiverMudraRoute.Katon or XaiverMudraRoute.Hyosho or XaiverMudraRoute.Goka ? "Chi" : "Ten";
+    public static string MudraStarter(XaiverMudraRoute route) => route switch
+    {
+        XaiverMudraRoute.Huton => "Jin",
+        XaiverMudraRoute.Katon or XaiverMudraRoute.Hyosho or XaiverMudraRoute.Goka => "Chi",
+        _ => "Ten",
+    };
 
     public static string? MudraSecond(XaiverMudraRoute route) => route switch
     {
         XaiverMudraRoute.Fuma => null,
-        XaiverMudraRoute.Raiton or XaiverMudraRoute.Suiton => "Chi",
+        XaiverMudraRoute.Raiton or XaiverMudraRoute.Suiton or XaiverMudraRoute.Huton => "Chi",
         XaiverMudraRoute.Hyosho => "Jin",
         _ => "Ten",
     };
 
     public static string? MudraThird(XaiverMudraRoute route) =>
-        route == XaiverMudraRoute.Suiton ? "Jin" : null;
+        route switch { XaiverMudraRoute.Suiton => "Jin", XaiverMudraRoute.Huton => "Ten", _ => null };
 
     public static bool CanBeginSuiton(bool routeEnabled, bool strikeEnabled, bool hasShadowWalker,
         bool hasKassatsu, bool strikeRecastActive, float? strikeRecastLeft) =>
@@ -149,6 +153,7 @@ public static class XaiverMeleeLivePolicy
         XaiverMudraRoute.Katon => "Katon",
         XaiverMudraRoute.Hyosho => "Hyosho Ranryu",
         XaiverMudraRoute.Suiton => "Suiton",
+        XaiverMudraRoute.Huton => "Huton",
         _ => "Goka Mekkyaku",
     };
 
@@ -176,13 +181,13 @@ public static class XaiverMeleeLivePolicy
                 "Jin" => XaiverMudraDecision.EnterJin,
                 _ => XaiverMudraDecision.Reject,
             },
-            XaiverMudraProgress.AwaitingSecond when route == XaiverMudraRoute.Suiton && observed == "Raiton"
-                => XaiverMudraDecision.EnterJin,
+            XaiverMudraProgress.AwaitingSecond when MudraThird(route) is not null && observed == "Raiton"
+                => route == XaiverMudraRoute.Suiton ? XaiverMudraDecision.EnterJin : XaiverMudraDecision.EnterTen,
             XaiverMudraProgress.AwaitingSecond when observed == MudraResult(route) &&
-                route is not (XaiverMudraRoute.Fuma or XaiverMudraRoute.Suiton) => XaiverMudraDecision.Cast,
-            XaiverMudraProgress.AwaitingThird when route == XaiverMudraRoute.Suiton && observed == "Suiton"
+                route != XaiverMudraRoute.Fuma && MudraThird(route) is null => XaiverMudraDecision.Cast,
+            XaiverMudraProgress.AwaitingThird when MudraThird(route) is not null && observed == MudraResult(route)
                 => XaiverMudraDecision.Cast,
-            XaiverMudraProgress.AwaitingThird when route == XaiverMudraRoute.Suiton && observed == "Raiton"
+            XaiverMudraProgress.AwaitingThird when MudraThird(route) is not null && observed == "Raiton"
                 => XaiverMudraDecision.Wait,
             XaiverMudraProgress.AwaitingFirst when observed == "Ninjutsu" => XaiverMudraDecision.Wait,
             XaiverMudraProgress.AwaitingSecond when observed == "Fuma Shuriken" => XaiverMudraDecision.Wait,

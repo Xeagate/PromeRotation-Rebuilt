@@ -101,7 +101,10 @@ internal sealed class RangedLivePreview
             TryReadyProc(manager, actions, target, "Apex Arrow", "Blast Arrow", requiresReplacement: true) is { } blast)
             labels[XaiverBardAction.BlastArrow] = blast;
         Add(XaiverBardAction.PitchPerfect, "Pitch Perfect");
-        Add(XaiverBardAction.SingleCharge, "Bloodletter", "Heartbreak Shot");
+        if (level >= 92)
+            Add(XaiverBardAction.SingleCharge, "Heartbreak Shot", "Bloodletter");
+        else
+            Add(XaiverBardAction.SingleCharge, "Bloodletter");
         Add(XaiverBardAction.AreaCharge, "Rain of Death");
 
         if (automatic)
@@ -131,12 +134,20 @@ internal sealed class RangedLivePreview
         GcdWindow = gcd;
         GcdRemaining = remaining;
         ShortGcd = shortGcd || XaiverRangedAutoPolicy.IsBardFullPaeonCycle(gauge.Song.ToString(), seconds, gauge.Repertoire);
-        var chargedRow = Resolve(manager, actions, "Bloodletter", "Heartbreak Shot");
-        var maxCharges = chargedRow != 0 ? ActionManager.GetMaxCharges(chargedRow, level) : 0;
-        var atChargeCap = maxCharges > 0 && manager->GetCurrentCharges(chargedRow) >= maxCharges;
+        // Use the actionable shared-charge row in the live client, not a base
+        // row that may have been replaced by a level trait or the other AoE skill.
+        var chargedRow = labels.TryGetValue(XaiverBardAction.SingleCharge, out var singleCharge) ? singleCharge.Row :
+            labels.TryGetValue(XaiverBardAction.AreaCharge, out var areaCharge) ? areaCharge.Row : 0;
+        var maxCharges = chargedRow != 0 ? (int)ActionManager.GetMaxCharges(chargedRow, level) : 0;
+        var charges = chargedRow != 0 ? (int)manager->GetCurrentCharges(chargedRow) : 0;
+        var atChargeCap = maxCharges > 0 && charges == maxCharges;
+        var chargeCappingSoon = automatic && !atChargeCap && chargedRow != 0 &&
+            XaiverBardChargePolicy.ShouldSpendBeforeCap(charges, maxCharges,
+                ReadSharedChargeTimeUntilFull(manager, chargedRow));
         var ready = new HashSet<XaiverBardAction>(labels.Keys);
         var nextSong = automatic
-            ? XaiverRangedAutoPolicy.SongTransition(gauge.Song.ToString(), gauge.LastSong.ToString(), seconds, ready)
+            ? XaiverRangedAutoPolicy.SongTransition(gauge.Song.ToString(), gauge.LastSong.ToString(), seconds, ready,
+                Plugin.BardSongDurations)
             : XaiverBardAction.None;
         // HP is an explicit preview heuristic, not an estimate of encounter lifetime.
         var allowDots = automatic && enemy.MaxHp != 0 && (double)enemy.CurrentHp / enemy.MaxHp >= 0.3 &&
@@ -149,11 +160,11 @@ internal sealed class RangedLivePreview
             gauge.SoulVoice, gauge.Repertoire, atChargeCap, ready,
             new XaiverBardMaintenance(allowDots ? OwnSeconds(124, 1200) : null, allowDots ? OwnSeconds(129, 1201) : null,
                 allowDots, seconds, nextSong, voiceExpected, voiceActive,
-                level >= 68 && seconds > 0 && gauge.Song == global::Dalamud.Game.ClientState.JobGauge.Enums.Song.MagesBallad,
                 MidcycleApexWindow: automatic && actions.TryGetValue("Blast Arrow", out var blastRow) && Plugin.AllowsSkill(blastRow) &&
                     XaiverRangedAutoPolicy.IsBardMidcycleApexWindow(gauge.Song.ToString(), seconds, level,
                         ready.Contains(XaiverBardAction.BattleVoice) ||
-                        CoolingReadyWithin(manager, actions, "Battle Voice", 25))));
+                        CoolingReadyWithin(manager, actions, "Battle Voice", 25)),
+                SharedChargeCappingSoon: chargeCappingSoon));
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         bool HasOwnStatus(uint status) => Plugin.ObjectTable.LocalPlayer is { } bard &&
@@ -453,6 +464,19 @@ internal sealed class RangedLivePreview
             return false;
         return !manager->IsRecastTimerActive(ActionType.Action, row) ||
             CoolingReadyWithin(manager, actions, name, window);
+    }
+
+    private static unsafe float? ReadSharedChargeTimeUntilFull(ActionManager* manager, uint chargedRow)
+    {
+        // The native recast group spans all charges. Total minus Elapsed is
+        // the time to full, not merely the next charge when several are missing.
+        var group = manager->GetRecastGroup((int)ActionType.Action, chargedRow);
+        var detail = group >= 0 ? manager->GetRecastGroupDetail(group) : null;
+        if (detail == null || !detail->IsActive || !float.IsFinite(detail->Total) ||
+            !float.IsFinite(detail->Elapsed) || detail->Total <= 0 || detail->Elapsed < 0 ||
+            detail->Elapsed > detail->Total)
+            return null;
+        return detail->Total - detail->Elapsed;
     }
 
     private static unsafe bool CoolingReadyWithin(ActionManager* manager, Dictionary<string, uint> actions,
