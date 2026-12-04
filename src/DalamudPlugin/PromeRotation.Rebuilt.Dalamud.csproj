@@ -13,5 +13,12 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../RotationEngine/RotationEngine.csproj" />
+    <ProjectReference Include="../../third_party/Glasswork/src/Glasswork.Dalamud/Glasswork.Dalamud.csproj" />
+    <Reference Include="TerraFX.Interop.Windows">
+      <HintPath>$(DalamudLibPath)TerraFX.Interop.Windows.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <None Include="../../third_party/Glasswork/LICENSE" Link="Glasswork-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../third_party/Glasswork/THIRD-PARTY-NOTICES.md" Link="Glasswork-THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -1,23 +1,29 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
+using Glasswork.Dalamud;
 
 namespace Xaiver.Dalamud;
 
 internal sealed class SettingsWindow : Window
 {
     private readonly Configuration configuration;
+    private readonly GlassworkHost glasswork;
 
-    public SettingsWindow(Configuration configuration)
+    public SettingsWindow(Configuration configuration, GlassworkHost glasswork)
         : base("XaiverRotation Settings###XaiverSettings")
     {
         this.configuration = configuration;
+        this.glasswork = glasswork;
+        Flags |= ImGuiWindowFlags.NoBackground;
         Size = new Vector2(440, 210);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
     public override void Draw()
     {
+        var rounding = ImGui.GetStyle().WindowRounding;
+        glasswork.DrawWindowBackground(rounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
         ImGui.TextUnformatted("Default rotation provider");
         ImGui.Separator();
         ImGui.TextUnformatted(configuration.DefaultRotationProvider.ToString());

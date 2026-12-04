@@ -4,6 +4,7 @@ using System.Numerics;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
+using Glasswork.Dalamud;
 using PromeRotation.Rebuilt.Engine;
 
 namespace Xaiver.Dalamud;
@@ -11,6 +12,7 @@ namespace Xaiver.Dalamud;
 internal sealed class StatusWindow : Window
 {
     private readonly Configuration configuration;
+    private readonly GlassworkHost glasswork;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
     private int diagnosticFeathers = 2;
     private bool diagnosticDancing;
@@ -29,15 +31,19 @@ internal sealed class StatusWindow : Window
     private XaiverSemanticRotationEvaluation? preview;
     private readonly XaiverAcrRegistry acrRegistry = new();
 
-    public StatusWindow(Configuration configuration) : base("XaiverRotation — Read-only Preview")
+    public StatusWindow(Configuration configuration, GlassworkHost glasswork) : base("XaiverRotation — Read-only Preview")
     {
         this.configuration = configuration;
+        this.glasswork = glasswork;
+        Flags |= ImGuiWindowFlags.NoBackground;
         Size = new Vector2(620, 680);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
     public override void Draw()
     {
+        var rounding = ImGui.GetStyle().WindowRounding;
+        glasswork.DrawWindowBackground(rounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
         ImGui.TextUnformatted("XaiverRotation");
         ImGui.Separator();
         var client = Plugin.ClientState;
