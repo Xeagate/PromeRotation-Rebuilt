@@ -55,27 +55,27 @@ internal sealed class StatusWindow : Window
     {
         var rounding = ImGui.GetStyle().WindowRounding;
         glasswork.DrawWindowBackground(rounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
-        if (ImGui.Button("Compact Control"))
+        if (ImGui.Button("小型控制"))
             OpenControl?.Invoke();
         if (!ImGui.BeginTabBar("XaiverWorkspace"))
             return;
 
-        if (ImGui.BeginTabItem("Combat"))
+        if (ImGui.BeginTabItem("戰鬥"))
         {
             DrawCombat();
             ImGui.EndTabItem();
         }
-        if (ImGui.BeginTabItem("Rotation Lab"))
+        if (ImGui.BeginTabItem("機工士實驗室"))
         {
             DrawRotationLab();
             ImGui.EndTabItem();
         }
-        if (ImGui.BeginTabItem("Job Lab"))
+        if (ImGui.BeginTabItem("職業實驗室"))
         {
             DrawJobLab();
             ImGui.EndTabItem();
         }
-        if (ImGui.BeginTabItem("Diagnostics"))
+        if (ImGui.BeginTabItem("診斷"))
         {
             DrawDiagnostics();
             ImGui.EndTabItem();
@@ -87,40 +87,40 @@ internal sealed class StatusWindow : Window
     {
         if (Plugin.ClientState.IsPvP)
         {
-            ImGui.TextUnformatted("Live features are disabled in PvP.");
+            ImGui.TextUnformatted("PvP 中不啟用即時戰鬥功能。");
             return;
         }
         var liveJob = XaiverRoleLab.Find(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0);
         if (liveJob.Capability is XaiverJobCapability.Offline)
         {
-            ImGui.TextUnformatted($"{liveJob.Code} · Offline preview only");
-            ImGui.TextWrapped("No live recommendations or action submission for this job. Open Job Lab to try a sample scenario.");
+            ImGui.TextUnformatted($"{UiZhTw.Label(liveJob.Code)}・僅限離線預覽");
+            ImGui.TextWrapped("此職業尚無即時建議，也不會代為施放技能。可到職業實驗室試跑範例。");
             return;
         }
         if (liveJob.Capability is XaiverJobCapability.Unsupported)
         {
-            ImGui.TextUnformatted("No supported live job selected.");
-            ImGui.TextWrapped("You can still open Job Lab and the offline Rotation Lab.");
+            ImGui.TextUnformatted("目前未選擇支援即時功能的職業。");
+            ImGui.TextWrapped("仍可使用職業實驗室與離線機工士實驗室。");
             return;
         }
         if (!Plugin.ClientState.IsPvP && Plugin.ClientState.IsLoggedIn &&
             Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId is 23 or 38)
         {
-            ImGui.TextUnformatted("Bard / Dancer · read-only guidance");
-            ImGui.Checkbox("Group suggestions (AoE)", ref rangedPreviewArea);
+            ImGui.TextUnformatted("吟遊詩人／舞者・唯讀建議");
+            ImGui.Checkbox("群體技能建議（AoE）", ref rangedPreviewArea);
             rangedPreview.Refresh(rangedPreviewArea);
             ImGui.TextWrapped(rangedPreview.Gauge);
-            ImGui.BulletText($"GCD: {rangedPreview.Gcd}");
-            ImGui.BulletText($"oGCD: {rangedPreview.OffGcd}");
-            ImGui.TextWrapped("Suggestions only. No actions are submitted for these jobs.");
+            ImGui.BulletText($"公共冷卻（GCD）：{rangedPreview.Gcd}");
+            ImGui.BulletText($"插技（oGCD）：{rangedPreview.OffGcd}");
+            ImGui.TextWrapped("僅顯示建議，不會代為施放技能。");
             return;
         }
 
-        ImGui.TextUnformatted("Machinist automatic rotation");
+        ImGui.TextUnformatted("機工士自動循環");
         if (!autoRotation.IsRunning)
         {
             var areaMode = configuration.MachinistAreaMode;
-            if (ImGui.Checkbox("Group mode (AoE; select a target in a pack)", ref areaMode))
+            if (ImGui.Checkbox("群怪模式（AoE；請選擇怪群中的目標）", ref areaMode))
             {
                 configuration.MachinistAreaMode = areaMode;
                 configuration.Save();
@@ -128,34 +128,34 @@ internal sealed class StatusWindow : Window
         }
         else
         {
-            ImGui.TextUnformatted(autoRotation.AreaMode ? "Mode: group (AoE)" : "Mode: single target");
+            ImGui.TextUnformatted(autoRotation.AreaMode ? "模式：群怪（AoE）" : "模式：單體");
         }
         if (autoRotation.IsRunning)
         {
-            if (ImGui.Button("Stop automatic rotation"))
+            if (ImGui.Button("停止自動循環"))
                 autoRotation.Stop();
         }
-        else if (ImGui.Button("Start on current target"))
+        else if (ImGui.Button("對目前目標啟動"))
         {
             autoRotation.Start(configuration.MachinistAreaMode);
         }
         ImGui.TextWrapped(autoRotation.Status);
-        ImGui.TextWrapped("Hotbar macros: /xaiver start, /xaiver stop, /xaiver toggle.");
-        ImGui.TextWrapped("Closing both the workspace and Compact Control stops automatic rotation.");
+        ImGui.TextWrapped("快捷列巨集：/xaiver start、/xaiver stop、/xaiver toggle。");
+        ImGui.TextWrapped("關閉主視窗及小型控制後，自動循環會停止。");
         ImGui.Separator();
         var client = Plugin.ClientState;
-        ImGui.TextUnformatted($"Client login: {(client.IsLoggedIn ? "Connected" : "Not logged in")}");
+        ImGui.TextUnformatted($"遊戲連線： {(client.IsLoggedIn ? "已連線" : "未登入")}");
         if (client.IsLoggedIn)
         {
-            ImGui.BulletText($"Territory: {client.TerritoryType}");
-            ImGui.BulletText($"PvP: {client.IsPvP}");
+            ImGui.BulletText($"區域： {client.TerritoryType}");
+            ImGui.BulletText($"PvP：{UiZhTw.YesNo(client.IsPvP)}");
             var player = Plugin.ObjectTable.LocalPlayer;
             if (player is not null)
             {
-                ImGui.BulletText($"ClassJob row: {player.ClassJob.RowId}");
-                ImGui.BulletText($"Level: {player.Level}");
-                ImGui.BulletText($"In combat: {Plugin.Condition[ConditionFlag.InCombat]}");
-                ImGui.BulletText($"Target selected: {Plugin.TargetManager.Target is not null}");
+                ImGui.BulletText($"職業代碼： {player.ClassJob.RowId}");
+                ImGui.BulletText($"等級： {player.Level}");
+                ImGui.BulletText($"戰鬥中： {UiZhTw.YesNo(Plugin.Condition[ConditionFlag.InCombat])}");
+                ImGui.BulletText($"已選取目標： {UiZhTw.YesNo(Plugin.TargetManager.Target is not null)}");
                 if (!client.IsPvP && player.ClassJob.RowId == 31)
                 {
                     var gauge = Plugin.JobGauges.Get<MCHGauge>();
@@ -165,50 +165,50 @@ internal sealed class StatusWindow : Window
                     var summonMs = gauge.SummonTimeRemaining;
                     if (liveHeat > 100 || liveBattery > 100)
                     {
-                        ImGui.TextUnformatted("MCH gauge observation outside expected range.");
+                        ImGui.TextUnformatted("機工士量譜讀值超出預期範圍。");
                     }
                     else
                     {
-                        ImGui.ProgressBar(liveHeat / 100f, new Vector2(-1, 0), $"Heat {liveHeat} / 100");
-                        ImGui.ProgressBar(liveBattery / 100f, new Vector2(-1, 0), $"Battery {liveBattery} / 100");
-                        ImGui.BulletText($"Overheated: {gauge.IsOverheated}");
-                        ImGui.BulletText($"Overheat remaining: {System.Math.Max(0, (int)overheatMs) / 1000.0:F1}s");
-                        ImGui.BulletText($"Robot active: {gauge.IsRobotActive}");
-                        ImGui.BulletText($"Summon remaining: {System.Math.Max(0, (int)summonMs) / 1000.0:F1}s");
-                        ImGui.TextUnformatted("Live MCH resource guidance");
+                        ImGui.ProgressBar(liveHeat / 100f, new Vector2(-1, 0), $"熱量 {liveHeat} / 100");
+                        ImGui.ProgressBar(liveBattery / 100f, new Vector2(-1, 0), $"電量 {liveBattery} / 100");
+                        ImGui.BulletText($"過熱中： {UiZhTw.YesNo(gauge.IsOverheated)}");
+                        ImGui.BulletText($"過熱剩餘： {System.Math.Max(0, (int)overheatMs) / 1000.0:F1}s");
+                        ImGui.BulletText($"砲塔／女王已部署： {UiZhTw.YesNo(gauge.IsRobotActive)}");
+                        ImGui.BulletText($"召喚剩餘： {System.Math.Max(0, (int)summonMs) / 1000.0:F1}s");
+                        ImGui.TextUnformatted("即時機工士資源建議");
                         if (liveHeat == 100)
-                            ImGui.TextWrapped("Heat is capped; further generation may be lost.");
+                            ImGui.TextWrapped("熱量已滿，繼續累積可能溢出。");
                         if (liveBattery == 100)
-                            ImGui.TextWrapped("Battery is capped; further generation may be lost.");
+                            ImGui.TextWrapped("電量已滿，繼續累積可能溢出。");
                         if (Plugin.Condition[ConditionFlag.InCombat] &&
                             Plugin.TargetManager.Target is IBattleNpc { IsTargetable: true, CurrentHp: > 0 })
                         {
                             var heatAdvice = XaiverMachinistGaugeAdvice.ForHeat(player.Level, liveHeat, gauge.IsOverheated);
                             var batteryAdvice = XaiverMachinistGaugeAdvice.ForBattery(player.Level, liveBattery, gauge.IsRobotActive);
-                            if (heatAdvice is not null) ImGui.TextWrapped(heatAdvice);
-                            if (batteryAdvice is not null) ImGui.TextWrapped(batteryAdvice);
+                            if (heatAdvice is not null) ImGui.TextWrapped(UiZhTw.Label(heatAdvice));
+                            if (batteryAdvice is not null) ImGui.TextWrapped(UiZhTw.Label(batteryAdvice));
                             if (heatAdvice is null && batteryAdvice is null)
-                                ImGui.TextUnformatted("No resource-based suggestion at the moment.");
-                            ImGui.TextWrapped("Gauge-based hints. Check your target, range, and hotbar for actual skill readiness.");
+                                ImGui.TextUnformatted("目前沒有資源建議。");
+                            ImGui.TextWrapped("建議只根據量譜。施放前請確認目標、距離及快捷列技能狀態。");
                         }
                         else
                         {
-                            ImGui.TextWrapped("Enter PvE combat and select a living, targetable battle NPC to see gauge-based hints.");
+                            ImGui.TextWrapped("進入 PvE 戰鬥並選取存活且可鎖定的目標，才會顯示量譜建議。");
                         }
-                        if (ImGui.Button("Copy live resources to synthetic preview"))
+                        if (ImGui.Button("把目前量譜複製到離線模擬"))
                         {
                             heat = liveHeat;
                             battery = liveBattery;
                             overheat = gauge.IsOverheated;
                             preview = null;
                         }
-                        ImGui.TextWrapped("Copying resources does not copy skill readiness or execute actions.");
+                        ImGui.TextWrapped("只複製量譜，不會複製技能冷卻狀態或執行技能。");
                     }
                 }
             }
             else
             {
-                ImGui.TextUnformatted("Local player unavailable.");
+                ImGui.TextUnformatted("目前無法取得玩家角色。");
             }
         }
 
@@ -216,17 +216,17 @@ internal sealed class StatusWindow : Window
 
     private void DrawJobLab()
     {
-        if (ImGui.BeginCombo("Job", XaiverRoleLab.Find(labJob).Code))
+        if (ImGui.BeginCombo("職業", XaiverRoleLab.Find(labJob).Code))
         {
             foreach (var entry in XaiverRoleLab.Jobs)
             {
                 var mode = entry.Capability switch
                 {
-                    XaiverJobCapability.ManualStart => "manual start",
-                    XaiverJobCapability.ReadOnly => "read-only live",
-                    _ => "offline only",
+                    XaiverJobCapability.ManualStart => "可手動啟動",
+                    XaiverJobCapability.ReadOnly => "即時唯讀",
+                    _ => "僅限離線",
                 };
-                if (ImGui.Selectable($"{entry.Code} · {entry.Role} · {mode}", entry.Row == labJob) && entry.Row != labJob)
+                if (ImGui.Selectable($"{UiZhTw.Label(entry.Code)}（{entry.Code}）・ {UiZhTw.Label(entry.Role)} · {mode}", entry.Row == labJob) && entry.Row != labJob)
                 {
                     labJob = entry.Row;
                     roleResource = -1;
@@ -239,102 +239,102 @@ internal sealed class StatusWindow : Window
         if (job.Capability != XaiverJobCapability.Offline)
         {
             ImGui.TextWrapped(job.Code == "MCH"
-                ? "Machinist has its own offline Rotation Lab. Open Combat for live controls."
-                : "Open Combat on the selected job for live read-only guidance.");
+                ? "機工士有專屬離線實驗室；要啟停循環請開啟「戰鬥」。"
+                : "切換至該職業後，在「戰鬥」頁查看即時唯讀建議。");
             return;
         }
 
-        ImGui.TextWrapped("Offline fixtures only. All gauges, readiness and party HP below are simulated. Nothing is sent to the game.");
-        ImGui.Checkbox("In combat", ref roleCombat);
+        ImGui.TextWrapped("以下量譜、技能狀態與隊伍血量均為離線模擬，不會向遊戲送出任何操作。");
+        ImGui.Checkbox("戰鬥中", ref roleCombat);
         ImGui.SameLine();
-        ImGui.Checkbox("Enemy target", ref roleTarget);
+        ImGui.Checkbox("敵方目標", ref roleTarget);
         ImGui.SameLine();
-        ImGui.Checkbox("AoE", ref roleArea);
-        ImGui.Checkbox("Burst window", ref roleBurst);
+        ImGui.Checkbox("群體（AoE）", ref roleArea);
+        ImGui.Checkbox("爆發窗口", ref roleBurst);
         ImGui.SameLine();
-        ImGui.Checkbox("GCD ready", ref roleGcd);
+        ImGui.Checkbox("公共冷卻已就緒", ref roleGcd);
         ImGui.SameLine();
-        ImGui.Checkbox("Weave available", ref roleWeave);
-        ImGui.Checkbox("Supply sample action readiness", ref roleReady);
+        ImGui.Checkbox("可插技", ref roleWeave);
+        ImGui.Checkbox("使用範例技能就緒狀態", ref roleReady);
         if (job.Role == "Healer")
-            ImGui.Checkbox("One party member needs healing", ref roleNeedsHealing);
-        ImGui.InputInt("Resource (-1 = preset)", ref roleResource);
+            ImGui.Checkbox("有一名隊員需要治療", ref roleNeedsHealing);
+        ImGui.InputInt("資源值（-1 為預設）", ref roleResource);
         try
         {
             var plan = XaiverRoleLab.EvaluateJob(labJob,
                 new(roleCombat, roleTarget, roleArea, roleBurst, roleGcd, roleWeave, roleReady,
                     roleNeedsHealing, roleResource));
             ImGui.TextWrapped(plan.Scenario);
-            ImGui.BulletText($"GCD: {plan.Gcd}");
-            ImGui.BulletText($"oGCD: {plan.OffGcd}");
+            ImGui.BulletText($"公共冷卻（GCD）：{UiZhTw.Label(plan.Gcd)}");
+            ImGui.BulletText($"插技（oGCD）：{UiZhTw.Label(plan.OffGcd)}");
         }
-        catch (System.ArgumentOutOfRangeException ex)
+        catch (System.ArgumentOutOfRangeException)
         {
-            ImGui.TextWrapped(ex.Message);
+            ImGui.TextWrapped("資源值超出此職業情境的範圍，請輸入有效值或使用 -1。");
         }
     }
 
     private void DrawDiagnostics()
     {
-        ImGui.BulletText($"Engine contract: {typeof(CombatSnapshot).FullName}");
-        ImGui.BulletText($"Default rotation provider: {configuration.DefaultRotationProvider}");
+        ImGui.BulletText($"引擎資料介面： {typeof(CombatSnapshot).FullName}");
+        ImGui.BulletText($"預設循環提供者： Xaiver 內建循環");
 
         if (configuration.ShowAdvancedDiagnostics)
         {
-            ImGui.BulletText("Live client status connected; combat snapshot not connected");
-            ImGui.BulletText($"XaiverRotation job catalog: {acrRegistry.Jobs.Count} jobs");
-            ImGui.BulletText($"Registered resolvers: {acrRegistry.RegisteredRotationCount}");
-            ImGui.BulletText($"Prototype profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Prototype)}");
-            ImGui.BulletText($"Production-ready profiles: {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Available)} / {acrRegistry.Jobs.Count}");
-            ImGui.BulletText("Offline diagnostic coverage: 21 jobs; MCH semantic prototype only");
-            ImGui.BulletText("ACR host registration: not enabled");
-            ImGui.BulletText($"MCH action submission: {(autoRotation.IsRunning ? "Active" : "Off")}");
-            ImGui.BulletText("Movement commands: disabled");
+            ImGui.BulletText("已連上遊戲狀態；完整戰鬥快照尚未接入");
+            ImGui.BulletText($"XaiverRotation 職業目錄： {acrRegistry.Jobs.Count} 個職業");
+            ImGui.BulletText($"已註冊決策器： {acrRegistry.RegisteredRotationCount}");
+            ImGui.BulletText($"原型設定檔： {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Prototype)}");
+            ImGui.BulletText($"可正式使用的設定檔： {acrRegistry.Jobs.Count(job => job.Status == XaiverImplementationStatus.Available)} / {acrRegistry.Jobs.Count}");
+            ImGui.BulletText("離線診斷涵蓋 21 職業；各職業即時支援程度請見職業實驗室。");
+            ImGui.BulletText("未啟用 ACR 主程式註冊");
+            ImGui.BulletText($"機工士技能送出： {(autoRotation.IsRunning ? "啟用" : "關閉")}");
+            ImGui.BulletText("移動指令：已停用");
         }
         else
         {
-            ImGui.TextWrapped("Advanced diagnostics are hidden. Open XaiverRotation Settings to show them.");
+            ImGui.TextWrapped("進階診斷目前隱藏，可在 XaiverRotation 設定中開啟。");
         }
 
         ImGui.Spacing();
         ImGui.Separator();
-        ImGui.TextUnformatted("Role diagnostics (synthetic examples)");
-        ImGui.SliderInt("Example resource (%)", ref diagnosticResource, 0, 100);
-        ImGui.SliderInt("Example health (%)", ref diagnosticHealth, 0, 100);
-        ImGui.SliderInt("Example MP", ref diagnosticMp, 0, 10000);
+        ImGui.TextUnformatted("職能診斷（模擬範例）");
+        ImGui.SliderInt("範例資源（%）", ref diagnosticResource, 0, 100);
+        ImGui.SliderInt("範例血量（%）", ref diagnosticHealth, 0, 100);
+        ImGui.SliderInt("範例 MP", ref diagnosticMp, 0, 10000);
         var tank = XaiverTankDiagnostics.Inspect("DRK", diagnosticResource, 100, diagnosticHealth, 0, diagnosticMp, 3000);
-        foreach (var note in tank) ImGui.TextWrapped($"Tank: {note}");
+        foreach (var note in tank) ImGui.TextWrapped($"坦克： {UiZhTw.Label(note)}");
         var healer = XaiverHealerDiagnostics.Inspect("WHM", new double[] { diagnosticHealth }, 60, diagnosticResource, 100, diagnosticMp, 3000);
-        ImGui.TextWrapped($"Healer: low health={healer.MembersBelowThreshold}, fallen={healer.FallenMembers}, capped={healer.ResourceCapped}");
+        ImGui.TextWrapped($"治療：低血量隊員＝{healer.MembersBelowThreshold}、倒地＝{healer.FallenMembers}、資源已滿＝{UiZhTw.YesNo(healer.ResourceCapped)}");
         var melee = XaiverMeleeDiagnostics.Inspect("SAM", diagnosticResource, 100, 10, 10, 3, 3);
-        ImGui.TextWrapped($"Melee: capped={melee.ResourceCapped}");
+        ImGui.TextWrapped($"近戰：資源已滿＝{UiZhTw.YesNo(melee.ResourceCapped)}");
         var caster = XaiverCasterDiagnostics.Inspect("BLM", diagnosticResource, 100, diagnosticMp, 3000, false, 0, 10);
-        ImGui.TextWrapped($"Caster: capped={caster.ResourceCapped}, MP below reserve={caster.MpBelowReserve}");
+        ImGui.TextWrapped($"法系：資源已滿＝{UiZhTw.YesNo(caster.ResourceCapped)}、MP 低於保留值＝{UiZhTw.YesNo(caster.MpBelowReserve)}");
         foreach (var note in XaiverRangedDiagnostics.InspectBard(diagnosticResource, 20, 30))
-            ImGui.TextWrapped($"BRD: {note}");
-        ImGui.SliderInt("Example DNC feathers", ref diagnosticFeathers, 0, 4);
-        ImGui.Checkbox("Example dance active", ref diagnosticDancing);
+            ImGui.TextWrapped($"吟遊詩人：{UiZhTw.Label(note)}");
+        ImGui.SliderInt("舞者範例羽毛數", ref diagnosticFeathers, 0, 4);
+        ImGui.Checkbox("範例舞步進行中", ref diagnosticDancing);
         var dancer = XaiverRangedDiagnostics.InspectDancer(diagnosticResource, diagnosticFeathers, diagnosticDancing);
-        ImGui.TextWrapped($"DNC: {dancer.Count} observations");
+        ImGui.TextWrapped($"舞者：{dancer.Count} 則觀察");
         foreach (var note in dancer)
-            ImGui.TextWrapped($"DNC: {note}");
-        ImGui.TextWrapped("Normalized examples only; not actual job gauge capacities.");
+            ImGui.TextWrapped($"舞者：{UiZhTw.Label(note)}");
+        ImGui.TextWrapped("僅為標準化範例，不代表實際職業量譜上限。");
     }
 
     private void DrawRotationLab()
     {
-        ImGui.TextUnformatted("Machinist simulation");
-        ImGui.TextWrapped("Synthetic inputs only. Unlisted readiness flags are false except combo, Hypercharge and Queen. No game actions are sent.");
-        ImGui.SliderInt("Targets", ref targets, 1, 20);
-        ImGui.SliderInt("Heat", ref heat, 0, 100);
-        ImGui.SliderInt("Battery", ref battery, 0, 100);
-        ImGui.SliderInt("Weave slots", ref slots, 0, 2);
-        ImGui.Checkbox("Overheat active", ref overheat);
-        ImGui.Checkbox("Burst window", ref burst);
-        ImGui.Checkbox("Drill ready", ref drill);
-        ImGui.Checkbox("Wildfire ready", ref wildfire);
-        ImGui.Checkbox("Reassemble ready", ref reassemble);
-        if (ImGui.Button("Evaluate synthetic state"))
+        ImGui.TextUnformatted("機工士模擬");
+        ImGui.TextWrapped("僅使用模擬輸入。不在清單中的技能預設未就緒，連擊、超荷及後式自走人偶除外。不會代為施放技能。");
+        ImGui.SliderInt("目標數", ref targets, 1, 20);
+        ImGui.SliderInt("熱量", ref heat, 0, 100);
+        ImGui.SliderInt("電量", ref battery, 0, 100);
+        ImGui.SliderInt("可插技數", ref slots, 0, 2);
+        ImGui.Checkbox("已過熱", ref overheat);
+        ImGui.Checkbox("爆發窗口", ref burst);
+        ImGui.Checkbox("鑽頭已就緒", ref drill);
+        ImGui.Checkbox("野火已就緒", ref wildfire);
+        ImGui.Checkbox("整備已就緒", ref reassemble);
+        if (ImGui.Button("執行離線模擬"))
         {
             preview = rotation.Evaluate(new XaiverMachinistState(
                 InCombat: true, HasTarget: true, TargetCount: targets,
@@ -350,11 +350,11 @@ internal sealed class StatusWindow : Window
         }
         if (preview is not null)
         {
-            ImGui.TextWrapped($"Last evaluation: {(preview.UseAoE ? "AoE" : "Single target")}");
-            ImGui.TextWrapped($"Rotation: {preview.Rotation} ({preview.Job})");
-            ImGui.TextWrapped($"Prepared tool: {preview.PreparedTool}");
+            ImGui.TextWrapped($"上次評估： {(preview.UseAoE ? "群體（AoE）" : "單體")}");
+            ImGui.TextWrapped($"循環： {preview.Rotation} ({preview.Job})");
+            ImGui.TextWrapped($"整備目標： {UiZhTw.Label(preview.PreparedTool.ToString())}");
             foreach (var decision in preview.Decisions)
-                ImGui.TextWrapped($"{decision.Lane}: {decision.Intent} — {decision.Reason}");
+                ImGui.TextWrapped($"{UiZhTw.Label(decision.Lane.ToString())}：{UiZhTw.Label(decision.Intent.ToString())}｜{UiZhTw.Label(decision.Reason)}");
         }
 
         ImGui.Spacing();

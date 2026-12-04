@@ -38,7 +38,7 @@ internal sealed class RangedLivePreview
         if (!Plugin.Condition[ConditionFlag.InCombat] ||
             Plugin.TargetManager.Target is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy)
         {
-            Clear("Select a living battle target while in PvE combat.");
+            Clear("請進入 PvE 戰鬥並選取存活的目標。");
             return;
         }
 
@@ -53,7 +53,7 @@ internal sealed class RangedLivePreview
         var manager = ActionManager.Instance();
         if (manager == null)
         {
-            Clear("Action readiness is unavailable.");
+            Clear("目前無法取得技能就緒狀態。");
             return;
         }
 
@@ -75,10 +75,10 @@ internal sealed class RangedLivePreview
         var seconds = gauge.SongTimer / 1000d;
         if (gauge.SoulVoice > 100 || gauge.Repertoire > 4 || seconds is < 0 or > 45)
         {
-            Clear("Bard gauge is outside the supported range.");
+            Clear("吟遊詩人量譜超出支援範圍。");
             return;
         }
-        Gauge = $"Soul Voice {gauge.SoulVoice}/100 · Repertoire {gauge.Repertoire} · {gauge.Song} {seconds:F1}s";
+        Gauge = $"靈魂之聲 {gauge.SoulVoice}/100 · Repertoire {gauge.Repertoire} · {UiZhTw.Label(gauge.Song.ToString())} {seconds:F1}s";
 
         var labels = new Dictionary<XaiverBardAction, string>();
         Add(XaiverBardAction.SingleFiller, "Heavy Shot", "Burst Shot");
@@ -99,8 +99,8 @@ internal sealed class RangedLivePreview
         var plan = XaiverRangedRotation.EvaluateBard(true, true, area, gcd, weave, false,
             gauge.SoulVoice, gauge.Repertoire, atChargeCap, new HashSet<XaiverBardAction>(labels.Keys),
             new XaiverBardMaintenance(SongRemainingSeconds: seconds));
-        Gcd = labels.GetValueOrDefault(plan.Gcd, "—");
-        OffGcd = labels.GetValueOrDefault(plan.OffGcd, "—");
+        Gcd = UiZhTw.Label(labels.GetValueOrDefault(plan.Gcd, "—"));
+        OffGcd = UiZhTw.Label(labels.GetValueOrDefault(plan.OffGcd, "—"));
 
         void Add(XaiverBardAction kind, params string[] names)
         {
@@ -115,13 +115,13 @@ internal sealed class RangedLivePreview
         var gauge = Plugin.JobGauges.Get<DNCGauge>();
         if (gauge.Esprit > 100 || gauge.Feathers > 4)
         {
-            Clear("Dancer gauge is outside the supported range.");
+            Clear("舞者量譜超出支援範圍。");
             return;
         }
-        Gauge = $"Esprit {gauge.Esprit}/100 · Feathers {gauge.Feathers}/4";
+        Gauge = $"伶俐 {gauge.Esprit}/100 · Feathers {gauge.Feathers}/4";
         if (gauge.IsDancing)
         {
-            Gcd = "Dance in progress; follow the in-game step gauge.";
+            Gcd = "正在跳舞，請依遊戲內舞步量譜操作。";
             OffGcd = "—";
             return;
         }
@@ -154,8 +154,8 @@ internal sealed class RangedLivePreview
         var plan = XaiverRangedRotation.EvaluateDancer(true, true, area, gcd, weave, false,
             gauge.Esprit, gauge.Feathers, false, XaiverDancerAction.None,
             new HashSet<XaiverDancerAction>(labels.Keys));
-        Gcd = labels.GetValueOrDefault(plan.Gcd, "—");
-        OffGcd = labels.GetValueOrDefault(plan.OffGcd, "—");
+        Gcd = UiZhTw.Label(labels.GetValueOrDefault(plan.Gcd, "—"));
+        OffGcd = UiZhTw.Label(labels.GetValueOrDefault(plan.OffGcd, "—"));
 
         void Add(XaiverDancerAction kind, ulong onTarget, params string[] names)
         {

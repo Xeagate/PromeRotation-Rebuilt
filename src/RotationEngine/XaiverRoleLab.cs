@@ -77,7 +77,7 @@ public static class XaiverRoleLab
             "DRK" => new[] { T.SingleCombo, T.AreaCombo, T.Bloodspiller, T.Quietus, T.Edge, T.Flood },
             _ => new[] { T.SingleCombo, T.AreaCombo, T.BurstStrike, T.FatedCircle, T.GnashingFang, T.DoubleDown, T.NoMercy },
         }));
-        return new(p.Gcd.ToString(), p.OffGcd.ToString(), $"Gauge: {gauge}/{capacity}; MP 7000, reserve 3000; mitigation not requested.");
+        return new(p.Gcd.ToString(), p.OffGcd.ToString(), $"量譜：{gauge}/{capacity}；MP 7000、保留 3000；未要求減傷。");
     }
 
     private static XaiverRoleLabResult Healer(string job, XaiverRoleLabInput i)
@@ -93,7 +93,7 @@ public static class XaiverRoleLab
             "AST" => new[] { H.SingleDamage, H.AreaDamage, H.SingleHealingSpell, H.PartyHealingSpell, H.EssentialDignity, H.CelestialOpposition, H.Divination },
             _ => new[] { H.SingleDamage, H.AreaDamage, H.SingleHealingSpell, H.PartyHealingSpell, H.Druochole, H.Ixochole, H.Rhizomata, H.Toxikon, H.Phlegma },
         }));
-        return new(p.Gcd.ToString(), p.OffGcd.ToString(), $"Resource: {resource}/3; party HP {string.Join(", ", party)}%; healing threshold 70%.");
+        return new(p.Gcd.ToString(), p.OffGcd.ToString(), $"資源：{resource}/3；隊伍血量 {string.Join(", ", party)}%；治療門檻 70%。");
     }
 
     private static XaiverRoleLabResult Caster(string job, XaiverRoleLabInput i)
@@ -116,14 +116,14 @@ public static class XaiverRoleLab
             "BLM" => XaiverCasterRotation.EvaluateBlackMage(state, resource, 3, astralFire: true),
             "SMN" => XaiverCasterRotation.EvaluateSummoner(state, resource),
             "RDM" => XaiverCasterRotation.EvaluateRedMage(state, resource, 50, 0),
-            _ => XaiverCasterRotation.EvaluatePictomancer(state, resource, 5, blackPaint: false, monochrome: false, freeSubtractivePalette: false)
+            _ => XaiverCasterRotation.EvaluatePictomancer(state, resource, 5, blackPaint: false, monochrome: false, freeSubtractivePalette:false)
         };
         var detail = job switch
         {
-            "BLM" => $"Polyglot: {resource}/3; Astral Fire.",
-            "SMN" => $"Aetherflow: {resource}/2.",
-            "RDM" => $"White Mana {resource}, Black Mana 50; no melee stacks.",
-            _ => $"Palette: {resource}/100; 5 White Paint, no Monochrome."
+            "BLM" => $"通曉：{resource}/3；星極火狀態。",
+            "SMN" => $"以太超流：{resource}/2.",
+            "RDM" => $"白魔元 {resource}, 黑魔元 50；尚無近戰連擊層數。",
+            _ => $"調色板：{resource}/100；5 層白漆，無單色效果。"
         };
         return new(p.Gcd.ToString(), p.OffGcd.ToString(), detail);
     }
@@ -148,10 +148,10 @@ public static class XaiverRoleLab
                 "RPR" => new[] { M.SingleCombo, M.AreaCombo, M.BloodStalk, M.GrimSwathe, M.Enshroud },
                 _ => new[] { M.SingleCombo, M.AreaCombo, M.Reawaken, M.SerpentsIre },
             }),
-            SecondaryResource: job == "RPR" ? 50 : 0, LifeOfTheDragon: job == "DRG");
+            SecondaryResource:job == "RPR" ? 50 : 0, LifeOfTheDragon: job == "DRG");
         var p = XaiverMeleeRotation.Evaluate(state);
-        var detail = job == "DRG" ? "Life of the Dragon: active." : $"Primary resource: {resource}/{cap}" +
-            (job == "RPR" ? "; Shroud: 50/100." : ".");
+        var detail = job == "DRG" ? "紅龍血狀態中。" : $"主要資源：{resource}/{cap}" +
+            (job == "RPR" ? "；夜遊魂：50/100。" : ".");
         return new(p.Gcd.ToString(), p.OffGcd.ToString(), detail);
     }
 

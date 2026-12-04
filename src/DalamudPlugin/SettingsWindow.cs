@@ -12,7 +12,7 @@ internal sealed class SettingsWindow : Window
     private readonly GlassworkHost glasswork;
 
     public SettingsWindow(Configuration configuration, GlassworkHost glasswork)
-        : base("XaiverRotation Settings###XaiverSettings")
+        : base("XaiverRotation 設定###XaiverSettings")
     {
         this.configuration = configuration;
         this.glasswork = glasswork;
@@ -28,23 +28,23 @@ internal sealed class SettingsWindow : Window
     {
         var rounding = ImGui.GetStyle().WindowRounding;
         glasswork.DrawWindowBackground(rounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
-        ImGui.TextUnformatted("Default rotation provider");
+        ImGui.TextUnformatted("預設循環提供者");
         ImGui.Separator();
-        ImGui.TextUnformatted(configuration.DefaultRotationProvider.ToString());
-        ImGui.TextWrapped("XaiverRotation's independently implemented built-in provider is selected by default. No third-party ACR source or binary is bundled.");
+        ImGui.TextUnformatted("Xaiver 內建循環");
+        ImGui.TextWrapped("預設使用 XaiverRotation 自行實作的內建循環，不含第三方 ACR 原始碼或程式。");
         ImGui.Spacing();
 
-        ImGui.TextUnformatted("Display");
+        ImGui.TextUnformatted("顯示");
         ImGui.Separator();
 
-        if (ImGui.BeginCombo("Appearance", SelectedLook.Name))
+        if (ImGui.BeginCombo("外觀", UiZhTw.LookName(SelectedLook.Name)))
         {
             try
             {
                 foreach (var look in AppearanceCatalog.Looks)
                 {
                     var selected = look == SelectedLook;
-                    if (ImGui.Selectable(look.Name, selected) && !selected)
+                    if (ImGui.Selectable(UiZhTw.LookName(look.Name), selected) && !selected)
                     {
                         SelectedLook = look;
                         configuration.Appearance = look.Name;
@@ -62,12 +62,12 @@ internal sealed class SettingsWindow : Window
         }
 
         var showDiagnostics = configuration.ShowAdvancedDiagnostics;
-        if (ImGui.Checkbox("Show advanced diagnostics", ref showDiagnostics))
+        if (ImGui.Checkbox("顯示進階診斷", ref showDiagnostics))
         {
             configuration.ShowAdvancedDiagnostics = showDiagnostics;
             configuration.Save();
         }
 
-        ImGui.TextWrapped("Start or stop the Machinist automatic rotation from the Combat tab.");
+        ImGui.TextWrapped("可在「戰鬥」頁啟動或停止機工士自動循環。");
     }
 }

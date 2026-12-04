@@ -1,13 +1,13 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.1.10</Version>
+    <Version>0.1.11</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>XaiverRotation</AssemblyName>
     <RootNamespace>Xaiver.Dalamud</RootNamespace>
     <Author>Xeagate</Author>
     <Name>XaiverRotation</Name>
-    <Punchline>Xaiver combat control and job lab for Dalamud API 15.</Punchline>
-    <Description>Includes an optional single-target and group Machinist automatic rotation for PvE, read-only Bard and Dancer guidance, and a separate offline rotation lab.</Description>
+    <Punchline>Dalamud API 15 的繁體中文戰鬥控制與職業實驗室。</Punchline>
+    <Description>提供機工士 PvE 自動循環、吟遊詩人／舞者即時唯讀建議，以及其餘職業的離線實驗室。</Description>
     <RepoUrl>https://github.com/Xeagate/XaiverRotation</RepoUrl>
     <Tags>rotation;timeline;offline;preview</Tags>
     <DalamudApiLevel>15</DalamudApiLevel>

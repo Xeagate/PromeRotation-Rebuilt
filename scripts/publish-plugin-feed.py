@@ -53,7 +53,7 @@ def stage_package(archive, dist, source_commit, run_id, repository="Xeagate/Xaiv
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     index = [{
         **manifest,
-        "Description": manifest["Description"] + " Preview: Global in-game acceptance is pending.",
+        "Description": manifest["Description"] + " 預覽版：國際服遊戲內驗收尚未完成。",
         "IsHide": False, "IsTestingExclusive": False,
         "DownloadLinkInstall": url, "DownloadLinkUpdate": url,
         "LastUpdate": int(time.time()),

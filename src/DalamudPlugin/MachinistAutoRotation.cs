@@ -37,13 +37,13 @@ internal sealed class MachinistAutoRotation
     public bool AreaMode { get; private set; }
 
     public bool IsRunning => targetId != 0;
-    public string Status { get; private set; } = "Off";
+    public string Status { get; private set; } = "關閉";
 
     public void Start(bool areaMode)
     {
         if (GetCombatTarget() is not { } target)
         {
-            Stop("Select a battle target while in PvE combat as Machinist.");
+            Stop("請以機工士進入 PvE 戰鬥並選取敵方目標。");
             return;
         }
 
@@ -70,16 +70,16 @@ internal sealed class MachinistAutoRotation
             wildfirePendingUntil = 0;
             bioblasterPendingUntil = 0;
             AreaMode = areaMode;
-            Status = areaMode ? "Active: selected target, group mode." : "Active: single target.";
+            Status = areaMode ? "已對選取的目標啟動群怪模式。" : "已啟動單體模式。";
         }
         catch (Exception ex)
         {
-            Stop("Could not verify the Machinist action table.");
+            Stop("無法驗證機工士技能資料。");
             Plugin.Log.Error(ex, "Could not arm Machinist automatic rotation.");
         }
     }
 
-    public void Stop(string reason = "Off")
+    public void Stop(string reason = "關閉")
     {
         targetId = 0;
         Status = reason;
@@ -91,7 +91,7 @@ internal sealed class MachinistAutoRotation
             return;
         if (GetCombatTarget() is not { } target || target.GameObjectId != targetId)
         {
-            Stop("Stopped because combat, job, or target changed.");
+            Stop("戰鬥狀態、職業或目標已變更，自動循環已停止。");
             return;
         }
 
@@ -203,7 +203,7 @@ internal sealed class MachinistAutoRotation
         if (action == 0 || !manager->UseAction(ActionType.Action, action, target))
             return false;
 
-        Status = $"Submitted {(action == skills[baseName] ? baseName : upgradeName)}.";
+        Status = $"已送出：{UiZhTw.Label(action == skills[baseName] ? baseName : upgradeName)}.";
         nextAttempt = Environment.TickCount64 + 600;
         return true;
     }

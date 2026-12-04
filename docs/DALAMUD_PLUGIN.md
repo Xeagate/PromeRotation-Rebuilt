@@ -29,6 +29,10 @@ These steps are for a local distribution, not an official plugin repository subm
 - **Single target (default):** reserves a late weave for Wildfire when Wildfire and Hypercharge are available and at least 50 Heat is observed. Pairs Hypercharge only after observing the player's Wildfire on the selected target with enough time remaining. There is no automatic Detonator request and no claim of six landed hits. When the paired burst is unavailable, the ordinary resource policy remains.
 - **Group mode:** enable the Combat checkbox before starting and choose a target in a group. Uses Scattergun/Spread Shot, Auto Crossbow during Overheat when available, and Bioblaster without overwriting a confirmed own DoT on the selected target. Chain Saw/Excavator remains a priority. If an AoE action is not usable, the existing single-target lane remains available. This mode neither auto-counts nearby enemies nor retargets for the player.
 
+## 繁體中文介面
+
+設定、戰鬥、小型控制、診斷與職業實驗室均使用繁體中文。透過 API 15 自帶的 Noto Sans CJK 第 1 號（繁體中文）字面顯示；不需要改遊戲或衛月的語言。外觀偏好的儲存鍵與 `/xaiver`、`/xaiver control`、`/xaiver settings`、`/xaiver toggle` 均維持原樣。
+
 ## Compact Control and Job Lab
 
 - **Compact Control** can be opened from the workspace or with `/xaiver control`. It shows the current job, combat state and capability. Only Machinist offers Start/Stop. It shares the existing `/xaiver toggle` state; closing both control surfaces stops Machinist rotation.

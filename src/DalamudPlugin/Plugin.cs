@@ -1,3 +1,7 @@
+using Dalamud;
+using Dalamud.Interface;
+using Dalamud.Interface.ManagedFontAtlas;
+using Dalamud.Interface.Utility;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
 using Dalamud.IoC;
@@ -45,6 +49,7 @@ public sealed class Plugin : IDalamudPlugin
     public Configuration Configuration { get; }
     private readonly WindowSystem windowSystem = new("XaiverRotation");
     private readonly GlassworkHost glasswork;
+    private readonly IFontHandle uiFont;
     private readonly StatusWindow statusWindow;
     private readonly SettingsWindow settingsWindow;
     private readonly ControlWindow controlWindow;
@@ -53,6 +58,16 @@ public sealed class Plugin : IDalamudPlugin
     public Plugin()
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        uiFont = PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(toolkit =>
+        {
+            var config = new SafeFontConfig
+            {
+                FontNo = 1, // Explicit Traditional Chinese face, regardless of client UI language.
+                SizePx = UiBuilder.DefaultFontSizePx,
+                GlyphRanges = ImGuiHelpers.CreateImGuiRangesFrom(UiZhTw.FontRanges()),
+            };
+            toolkit.Font = toolkit.AddDalamudAssetFont(DalamudAsset.NotoSansCjkRegular, config);
+        }));
         glasswork = new GlassworkHost(PluginInterface, Log);
         statusWindow = new StatusWindow(Configuration, autoRotation, glasswork);
         settingsWindow = new SettingsWindow(Configuration, glasswork);
@@ -64,7 +79,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Open XaiverRotation. Use /xaiver control for the compact panel, /xaiver settings for appearance, and /xaiver toggle for quick start/stop."
+            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停。"
         });
 
         PluginInterface.UiBuilder.Draw += DrawWindows;
@@ -85,6 +100,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandName);
         windowSystem.RemoveAllWindows();
         glasswork.Dispose();
+        uiFont.Dispose();
 
         Log.Information("XaiverRotation API 15 unloaded.");
     }
@@ -121,7 +137,8 @@ public sealed class Plugin : IDalamudPlugin
         ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, look.Accent.ToAbgr());
         try
         {
-            windowSystem.Draw();
+            using (uiFont.Push())
+                windowSystem.Draw();
         }
         finally
         {
@@ -137,7 +154,7 @@ public sealed class Plugin : IDalamudPlugin
             return;
         if (!statusWindow.IsOpen && !controlWindow.IsOpen)
         {
-            autoRotation.Stop("Stopped when both Xaiver control windows closed.");
+            autoRotation.Stop("兩個 Xaiver 控制視窗都已關閉，自動循環已停止。");
             return;
         }
         try
@@ -146,7 +163,7 @@ public sealed class Plugin : IDalamudPlugin
         }
         catch (System.Exception ex)
         {
-            autoRotation.Stop("Stopped after an execution error.");
+            autoRotation.Stop("執行發生錯誤，自動循環已停止。");
             Log.Error(ex, "Machinist automatic rotation stopped.");
         }
     }

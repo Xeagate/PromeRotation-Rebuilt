@@ -16,7 +16,7 @@ internal sealed class ControlWindow : Window
     private readonly Action openWorkspace;
 
     public ControlWindow(Configuration configuration, MachinistAutoRotation rotation, GlassworkHost glasswork, Action openWorkspace)
-        : base("Xaiver Control###XaiverControlWindow")
+        : base("Xaiver 小型控制###XaiverControlWindow")
     {
         this.configuration = configuration;
         this.rotation = rotation;
@@ -33,41 +33,41 @@ internal sealed class ControlWindow : Window
         var job = XaiverRoleLab.Find(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0);
         var inCombat = Plugin.Condition[ConditionFlag.InCombat];
         var eligible = Plugin.ClientState.IsLoggedIn && !Plugin.ClientState.IsPvP;
-        ImGui.TextUnformatted($"{job.Code ?? "No supported job"} · {(inCombat ? "In combat" : "Out of combat")}");
-        ImGui.TextUnformatted(!eligible ? "Off · PvE client required" : job.Capability switch
+        ImGui.TextUnformatted($"{(job.Code is null ? "未選擇支援的職業" : UiZhTw.Label(job.Code))} · {(inCombat ? "戰鬥中" : "非戰鬥中")}");
+        ImGui.TextUnformatted(!eligible ? "已停用・僅限 PvE" : job.Capability switch
         {
-            XaiverJobCapability.ManualStart => rotation.IsRunning ? "Active · Machinist" : "Off · manual start",
-            XaiverJobCapability.ReadOnly => "Read-only · action suggestions in Combat",
-            XaiverJobCapability.Offline => "Offline · simulated suggestions in Job Lab",
-            _ => "Off · current job not supported",
+            XaiverJobCapability.ManualStart => rotation.IsRunning ? "運作中・機工士" : "已停止・可手動啟動",
+            XaiverJobCapability.ReadOnly => "唯讀・在戰鬥頁查看技能建議",
+            XaiverJobCapability.Offline => "離線・在職業實驗室查看模擬建議",
+            _ => "已停用・目前職業不支援",
         });
 
         if (rotation.IsRunning)
         {
-            if (ImGui.Button("Stop"))
+            if (ImGui.Button("停止"))
                 rotation.Stop();
             ImGui.SameLine();
-            ImGui.TextUnformatted(rotation.AreaMode ? "Group mode" : "Single target");
+            ImGui.TextUnformatted(rotation.AreaMode ? "群怪模式" : "單體");
         }
         else if (eligible && job.Capability == XaiverJobCapability.ManualStart)
         {
             var area = configuration.MachinistAreaMode;
-            if (ImGui.Checkbox("Group mode", ref area))
+            if (ImGui.Checkbox("群怪模式", ref area))
             {
                 configuration.MachinistAreaMode = area;
                 configuration.Save();
             }
 
             ImGui.BeginDisabled(!inCombat);
-            if (ImGui.Button("Start on current target"))
+            if (ImGui.Button("對目前目標啟動"))
                 rotation.Start(area);
             ImGui.EndDisabled();
         }
 
         if (rotation.IsRunning || job.Capability == XaiverJobCapability.ManualStart)
             ImGui.TextWrapped(rotation.Status);
-        if (ImGui.Button("Open Xaiver workspace"))
+        if (ImGui.Button("開啟 Xaiver 主視窗"))
             openWorkspace();
-        ImGui.TextWrapped("Closing both Xaiver windows stops automatic rotation.");
+        ImGui.TextWrapped("關閉兩個 Xaiver 控制視窗後，自動循環會停止。");
     }
 }
