@@ -90,8 +90,9 @@ internal sealed class XaiverGameStatusPanel
             ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.ToAbgr());
             try
             {
-                if (ImGui.BeginChild("Body", new Vector2(0, height), true)) body();
-                ImGui.EndChild();
+                var visible = ImGui.BeginChild("Body", new Vector2(0, height), true);
+                try { if (visible) body(); }
+                finally { ImGui.EndChild(); }
             }
             finally { ImGui.PopStyleColor(); }
         }

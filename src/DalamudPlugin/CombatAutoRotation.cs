@@ -120,6 +120,11 @@ internal sealed class CombatAutoRotation
     {
         if (!IsRunning)
             return;
+        if (!Plugin.RotationEnabledFor(session.Job))
+        {
+            Stop("此職業的 PvE 預設已停用，自動循環已停止。");
+            return;
+        }
         // TryObserve rejects PvP, missing actor/target, and out-of-combat conditions.
         if (!TankAutoRotation.TryObserve(out var current, out var actor, out var target) ||
             !session.CanContinue(current, true, false, true))

@@ -23,10 +23,15 @@ class PreviewDistribution(unittest.TestCase):
         self.index.write_text(json.dumps([{"InternalName": "XaiverRotation", "AssemblyVersion": "0.1.6.0"}]))
         self.archive = self.root / "latest.zip"
 
-    def package(self, version="0.1.7.0", api=15, dependency=True, extra=None):
+    def package(self, version="0.1.7.0", api=15, dependency=True, extra=None, icon_bytes=None, icon_url=None):
+        manifest = {"InternalName": "XaiverRotation", "AssemblyVersion": version,
+                    "DalamudApiLevel": api, "Description": "Fixture"}
+        if icon_url is not None:
+            manifest["IconUrl"] = icon_url
         with zipfile.ZipFile(self.archive, "w") as z:
-            z.writestr("XaiverRotation.json", json.dumps({"InternalName": "XaiverRotation",
-                "AssemblyVersion": version, "DalamudApiLevel": api, "Description": "Fixture"}))
+            z.writestr("XaiverRotation.json", json.dumps(manifest))
+            if icon_bytes is not None:
+                z.writestr("XaiverRotation-Icon.png", icon_bytes)
             for member in ["XaiverRotation.dll", "XaiverRotation.deps.json"] + (["RotationEngine.dll"] if dependency else []):
                 z.writestr(member, b"fixture")
             if extra:
@@ -48,8 +53,9 @@ class PreviewDistribution(unittest.TestCase):
         self.assertFalse(self.stage())
 
     def test_publish_icon_alongside_the_versioned_package(self):
-        self.package()
         icon = SCRIPT.parent.parent / "assets" / "xaiver-icon.png"
+        url = "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.7.0/icon.png"
+        self.package(icon_bytes=icon.read_bytes(), icon_url=url)
         self.assertTrue(feed.stage_package(self.archive, self.dist, "a" * 40, "123", icon=icon))
         index, = json.loads(self.index.read_text())
         out = self.dist / "packages" / "0.1.7.0" / "icon.png"
@@ -57,6 +63,20 @@ class PreviewDistribution(unittest.TestCase):
         self.assertEqual(index["IconUrl"], index["DownloadLinkInstall"].rsplit("/", 1)[0] + "/icon.png")
         proof = json.loads((self.dist / "latest.json").read_text())
         self.assertEqual(proof["iconSha256"], hashlib.sha256(out.read_bytes()).hexdigest())
+
+    def test_reject_mismatched_installed_icon_and_preserve_feed(self):
+        icon = SCRIPT.parent.parent / "assets" / "xaiver-icon.png"
+        original = self.index.read_bytes()
+        url = "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/0.1.7.0/icon.png"
+        for payload, manifest_url in [
+            (None, url), (b"wrong image", url), (icon.read_bytes(), url.replace("0.1.7.0", "0.1.6.0"))
+        ]:
+            with self.subTest(has_icon=payload is not None, url=manifest_url):
+                self.package(icon_bytes=payload, icon_url=manifest_url)
+                with self.assertRaises(ValueError):
+                    feed.stage_package(self.archive, self.dist, "a" * 40, "123", icon=icon)
+                self.assertEqual(self.index.read_bytes(), original)
+                self.assertFalse((self.dist / "packages").exists())
 
     def test_bad_icon_does_not_change_the_feed(self):
         self.package()

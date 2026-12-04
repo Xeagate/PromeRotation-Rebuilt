@@ -101,19 +101,20 @@ internal sealed class XaiverSkillPanel
     private void DrawIcon(Skill skill, bool enabled)
     {
         ImGui.PushID((int)skill.Id);
-        var pos = ImGui.GetCursorPos();
-        if (ImGui.InvisibleButton("##Select", new Vector2(37))) selection = skill.Id;
+        var hasIcon = skill.Icon != 0 &&
+            Plugin.Textures.TryGetFromGameIcon(new GameIconLookup(skill.Icon), out var image) &&
+            image.TryGetWrap(out _, out _);
+        if (ImGui.Button(hasIcon ? "##Select" : "?##Select", new Vector2(37))) selection = skill.Id;
         var hover = ImGui.IsItemHovered();
         var box = ImGui.GetItemRectMin();
-        var resume = ImGui.GetCursorPos();
-        if (skill.Icon != 0 && Plugin.Textures.TryGetFromGameIcon(new GameIconLookup(skill.Icon), out var image) &&
-            image.TryGetWrap(out var wrap, out _))
-        {
-            ImGui.SetCursorPos(pos + new Vector2(2));
-            ImGui.Image(wrap.Handle, new Vector2(33));
-            ImGui.SetCursorPos(resume);
-        }
         var draw = ImGui.GetWindowDrawList();
+        if (hasIcon && Plugin.Textures.TryGetFromGameIcon(new GameIconLookup(skill.Icon), out var texture) &&
+            texture.TryGetWrap(out var wrap, out _))
+        {
+            var imageStart = box + new Vector2(2);
+            draw.AddImage(wrap.Handle, imageStart, imageStart + new Vector2(33),
+                Vector2.Zero, Vector2.One, 0xffffffffu);
+        }
         var ok = enabled ? 0xff61ec79u : 0xff6060ffu;
         draw.AddRect(box, box + new Vector2(36), selection == skill.Id ? 0xffffc677u : 0xff585858u);
         draw.AddRectFilled(box + new Vector2(26, 25), box + new Vector2(35, 35), 0xff111111);
