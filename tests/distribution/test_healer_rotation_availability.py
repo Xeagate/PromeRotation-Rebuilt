@@ -47,3 +47,28 @@ class HealerRotationAvailabilityTests(unittest.TestCase):
         self.assertIn('TouchEnemy(8, "Holy","Holy III")', SOURCE)
         self.assertIn('TouchEnemy(5, "Art of War","Art of War II")', SOURCE)
         self.assertIn('TouchEnemy(5, "Dyskrasia","Dyskrasia II")', SOURCE)
+
+    def test_scholar_accepts_observed_seraphism_healing_morphs(self):
+        self.assertIn('[37015] = "Manifestation", [37016] = "Accession"', SOURCE)
+        self.assertIn('Ready("Adloquium",t,"Manifestation")', SOURCE)
+        self.assertIn('Center("Succor","Concitation","Accession")', SOURCE)
+        self.assertNotIn('Center("Seraphism")', SOURCE)
+
+    def test_ast_uses_only_observed_lady_for_group_healing(self):
+        start = SOURCE.index('Spell ChooseAstrologian(ulong t, bool group)')
+        healing = SOURCE[start:SOURCE.index('Spell ChooseSageDamage()', start)]
+        self.assertIn('group ? Center("Minor Arcana", "Lady of Crowns")', healing)
+        self.assertIn('crown.Name == "Lady of Crowns" ? crown : default', healing)
+        self.assertNotIn('Astral Draw', healing)
+
+    def test_sage_taurochole_preserves_gauge_and_existing_reduction(self):
+        self.assertIn('sage.Addersgall > 0 && hp <= 45 && CanApplyTaurochole(t) ? Ready("Taurochole",t)', SOURCE)
+        self.assertIn('ally.GameObjectId == recipient', SOURCE)
+        self.assertIn('s.StatusId is 2618 or 2619', SOURCE)
+        self.assertIn('sage.Addersgall > 0 ? Ready("Druochole",t)', SOURCE)
+
+    def test_whm_glare_iv_is_a_proven_sacred_sight_spender_not_a_filler_rank(self):
+        self.assertIn('SacredSightStatus = 3879', SOURCE)
+        self.assertIn('OwnLiveStatus(SacredSightStatus) ? Enemy("Glare IV")', SOURCE)
+        self.assertIn('Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III")', SOURCE)
+        self.assertNotIn('"Glare","Glare III","Glare IV"))', SOURCE)

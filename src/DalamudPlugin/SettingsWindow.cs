@@ -265,7 +265,13 @@ internal sealed class SettingsWindow : Window
             configuration.QuickShowTrace = trace;
             configuration.Save();
         }
-        ImGui.TextWrapped("只調整小型控制的顯示，不會更動循環或技能開關。");
+        var pressFeedback = configuration.ShowSkillPressFeedback;
+        if (ImGui.Checkbox("顯示技能按下動畫", ref pressFeedback))
+        {
+            configuration.ShowSkillPressFeedback = pressFeedback;
+            configuration.Save();
+        }
+        ImGui.TextWrapped("只調整顯示，不會代按滑鼠、鍵盤或更動技能施放。");
         if (ImGui.Button("開啟小型控制")) OpenControl?.Invoke();
     }
 

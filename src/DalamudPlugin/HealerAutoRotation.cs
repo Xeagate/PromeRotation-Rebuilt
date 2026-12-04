@@ -16,6 +16,7 @@ namespace Xaiver.Dalamud;
 internal sealed class HealerAutoRotation
 {
     private const ulong Self = 0xE000_0000;
+    private const uint SacredSightStatus = 3879;
     private const uint ChainStratagemStatus = 1221;
     private const uint ImpactImminentStatus = 3882;
     private static readonly uint[] WhiteMageDots = [143, 144, 1871]; // Aero, Aero II, Dia
@@ -25,7 +26,8 @@ internal sealed class HealerAutoRotation
     {
         // ACN has different PvE rows with these same English names. Keep only the SCH actions.
         [17869] = "Ruin", [17870] = "Ruin II", [190] = "Physick",
-        [167] = "Energy Drain", [16537] = "Whispering Dawn"
+        [167] = "Energy Drain", [16537] = "Whispering Dawn",
+        [37015] = "Manifestation", [37016] = "Accession"
     };
     private static readonly Dictionary<uint,string> SageEukrasiaRows = new()
     {
@@ -52,7 +54,7 @@ internal sealed class HealerAutoRotation
             "Helios","Aspected Helios","Helios Conjunction","Essential Dignity","Celestial Opposition","Celestial Intersection","Lightspeed","Divination","Oracle",
             "Combust","Combust II","Combust III","Lucid Dreaming"],
         [40] = ["Dosis","Dosis II","Dosis III","Toxikon","Toxikon II","Dyskrasia","Dyskrasia II","Phlegma","Phlegma II","Phlegma III",
-            "Diagnosis","Prognosis","Druochole","Ixochole","Physis","Physis II","Rhizomata","Psyche","Lucid Dreaming"],
+            "Diagnosis","Prognosis","Druochole","Ixochole","Physis","Physis II","Taurochole","Rhizomata","Psyche","Lucid Dreaming"],
     };
     private readonly Dictionary<string,uint> rows = new(StringComparer.Ordinal);
     private uint job;
@@ -246,6 +248,8 @@ internal sealed class HealerAutoRotation
             return Enemy(root, upgrades);
         }
         Spell Center(string name, params string[] upgrades) => Ready(name,Self,upgrades);
+        bool OwnLiveStatus(uint status) => actor.StatusList.Any(s =>
+            s.SourceId == actor.EntityId && s.StatusId == status && float.IsFinite(s.RemainingTime) && s.RemainingTime > 0);
         Spell TouchEnemy(float radius, string name, params string[] upgrades) =>
             XaiverHealerLivePolicy.InSelfAreaDamageRange(distance, radius) ? Center(name,upgrades) : default;
 
@@ -258,7 +262,7 @@ internal sealed class HealerAutoRotation
                 24 => ChooseWhiteMage(t, need.Group, need.TargetHpPercent),
                 28 => ChooseScholar(t, need.Group),
                 33 => ChooseAstrologian(t, need.Group),
-                _ => ChooseSage(t, need.Group),
+                _ => ChooseSage(t, need.Group, need.TargetHpPercent),
             };
             // Do not spend a damage GCD while a party member still needs healing.
         }
@@ -267,9 +271,9 @@ internal sealed class HealerAutoRotation
             action = job switch
             {
                 24 => First(Plugin.JobGauges.Get<WHMGauge>().BloodLily >= 3 ? Enemy("Afflatus Misery") : default,
-                    Enemy("Glare IV"), MaintainDot(WhiteMageDots, "Aero","Aero II","Dia"),
+                    OwnLiveStatus(SacredSightStatus) ? Enemy("Glare IV") : default, MaintainDot(WhiteMageDots, "Aero","Aero II","Dia"),
                     area ? TouchEnemy(8, "Holy","Holy III") : default,
-                    Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Glare IV")),
+                    Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III")),
                 28 => First(MaintainDot(ScholarDots, "Bio","Bio II","Biolysis"),
                     area ? TouchEnemy(5, "Art of War","Art of War II") : default, Enemy("Ruin","Broil","Broil II","Broil III","Broil IV"),
                     Enemy("Ruin II")),
@@ -334,8 +338,10 @@ internal sealed class HealerAutoRotation
                 return First(group && flow > 0 ? Center("Indomitability") : default,
                     group ? Center("Whispering Dawn") : default,
                     flow > 0 ? Ready("Lustrate",t) : Center("Aetherflow"));
-            return group ? First(Center("Succor","Concitation"), Ready("Adloquium",t), Ready("Physick",t))
-                : First(Ready("Adloquium",t), Ready("Physick",t));
+            // Seraphism already applied by the player may transform either healing lane.
+            // Only exact Scholar rows and native readiness authorize these follow-ups.
+            var single = First(Ready("Adloquium",t,"Manifestation"), Ready("Physick",t));
+            return group ? First(Center("Succor","Concitation","Accession"), single) : single;
         }
         Spell ChooseScholarDamageWeave()
         {
@@ -400,8 +406,13 @@ internal sealed class HealerAutoRotation
 
         Spell ChooseAstrologian(ulong t, bool group)
         {
-            if (!gcd) return First(group ? Center("Celestial Opposition") : default, Ready("Essential Dignity",t),
-                Ready("Celestial Intersection",t), Center("Lightspeed"));
+            if (!gcd)
+            {
+                var crown = group ? Center("Minor Arcana", "Lady of Crowns") : default;
+                return First(crown.Name == "Lady of Crowns" ? crown : default,
+                    group ? Center("Celestial Opposition") : default, Ready("Essential Dignity",t),
+                    Ready("Celestial Intersection",t), Center("Lightspeed"));
+            }
             return group ? First(NeedsPartyRegenCoverage(actor, 836, 3894)
                     ? Center("Aspected Helios", "Helios Conjunction") : default,
                     Center("Helios"), Ready("Benefic II",t), Ready("Benefic",t))
@@ -441,11 +452,25 @@ internal sealed class HealerAutoRotation
                 return default;
             return Center("Eukrasia");
         }
-        Spell ChooseSage(ulong t, bool group)
+        bool CanApplyTaurochole(ulong recipient)
+        {
+            if (actor.GameObjectId == recipient) return IsUncovered(actor);
+            for (var i = 0; i < Math.Min(Plugin.PartyList.Length, 8); i++)
+                if (Plugin.PartyList[i]?.GameObject is IPlayerCharacter ally && ally.GameObjectId == recipient)
+                    return IsUncovered(ally);
+            return false;
+
+            static bool IsUncovered(IPlayerCharacter ally) =>
+                ally.IsTargetable && ally.CurrentHp > 0 &&
+                !ally.StatusList.Any(s => (s.StatusId is 2618 or 2619) &&
+                    (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 0));
+        }
+        Spell ChooseSage(ulong t, bool group, double hp)
         {
             var sage = Plugin.JobGauges.Get<SGEGauge>();
             if (!gcd) return First(group && sage.Addersgall > 0 ? Center("Ixochole") : default,
                 group ? Center("Physis", "Physis II") : default,
+                sage.Addersgall > 0 && hp <= 45 && CanApplyTaurochole(t) ? Ready("Taurochole",t) : default,
                 sage.Addersgall > 0 ? Ready("Druochole",t) : Center("Rhizomata"));
             // A manually armed Eukrasia state is not consumed by this preview.
             if (sage.Eukrasia)

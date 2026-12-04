@@ -36,6 +36,17 @@ internal static class XaiverRangedAutoPolicyTests
             XaiverRangedAutoPolicy.SongTransition("ArmysPaeon", "ArmysPaeonLastPlayed", 12, all) != XaiverBardAction.WanderersMinuet ||
             XaiverRangedAutoPolicy.SongTransition("ArmysPaeon", "ArmysPaeonLastPlayed", 12.01, all) != XaiverBardAction.None)
             throw new Exception("Bard did not observe song-specific early transition timing.");
+        var synced = new HashSet<XaiverBardAction> { XaiverBardAction.MagesBallad };
+        if (XaiverRangedAutoPolicy.SongTransition("None", "MagesBalladLastPlayed", 0, synced) != XaiverBardAction.MagesBallad ||
+            XaiverRangedAutoPolicy.SongTransition("MagesBallad", "MagesBalladLastPlayed", 1, synced) != XaiverBardAction.None)
+            throw new Exception("A level-synced Bard must restart a ready sole song, never clip it into itself.");
+        if (!XaiverRangedAutoPolicy.IsBardMidcycleApexWindow("MagesBallad", 20, 100, false) ||
+            XaiverRangedAutoPolicy.IsBardMidcycleApexWindow("MagesBallad", 20, 85, false) ||
+            XaiverRangedAutoPolicy.IsBardMidcycleApexWindow("MagesBallad", 20, 100, true) ||
+            XaiverRangedAutoPolicy.IsBardMidcycleApexWindow("MagesBallad", 22.1, 100, false) ||
+            XaiverRangedAutoPolicy.IsBardMidcycleApexWindow("MagesBallad", 17.9, 100, false) ||
+            XaiverRangedAutoPolicy.IsBardMidcycleApexWindow("ArmysPaeon", 20, 100, false))
+            throw new Exception("Mid-cycle Apex needs the actual Ballad window, Blast access and no imminent party burst.");
         var fallback = new HashSet<XaiverBardAction> { XaiverBardAction.ArmysPaeon };
         if (XaiverRangedAutoPolicy.SongTransition("WanderersMinuet", "WanderersMinuetLastPlayed", 1, fallback) != XaiverBardAction.None ||
             XaiverRangedAutoPolicy.SongTransition("None", "WanderersMinuetLastPlayed", 0, fallback) != XaiverBardAction.ArmysPaeon)

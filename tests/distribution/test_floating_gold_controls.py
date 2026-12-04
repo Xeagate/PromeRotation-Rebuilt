@@ -44,6 +44,14 @@ class FloatingGoldControls(unittest.TestCase):
         self.assertIn("var railTop = collapsed ? top", src)
 
 
+    def test_smaller_utility_glyphs_keep_independent_click_regions(self):
+        src = (Path(__file__).parents[2] / "src/DalamudPlugin/FloatingControlWindow.cs").read_text()
+        self.assertIn('Pill("##CollapseToggle", layout.ActionWidth, layout.HeaderHeight', src)
+        self.assertIn('Pill("##FloatingLock", layout.ActionWidth, layout.HeaderHeight', src)
+        self.assertIn("5 * layout.CompactUtilityGlyphScale", src)
+        self.assertIn("DrawLock(lockCenter, layout.CompactUtilityGlyphScale,", src)
+        self.assertIn("layout.ContentTopInset(ImGui.GetWindowSize().Y)", src)
+
     def test_expanded_panel_labels_current_mode_and_has_three_joined_commands(self):
         src = (Path(__file__).parents[2] / "src/DalamudPlugin/FloatingControlWindow.cs").read_text()
         header = src.split("private void DrawExpandedHeader(", 1)[1].split("private void DrawCommandGroup(", 1)[0]

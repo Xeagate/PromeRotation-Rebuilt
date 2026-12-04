@@ -81,9 +81,9 @@ internal sealed class FloatingControlWindow : Window
         DrawFrame(layout, glasswork.Glass.CanRecord());
 
         var left = ImGui.GetCursorPosX();
-        var top = ImGui.GetCursorPosY() + layout.EdgeClearance;
+        var top = ImGui.GetCursorPosY() + layout.ContentTopInset(ImGui.GetWindowSize().Y);
         ImGui.SetCursorPosY(top);
-        var railTop = collapsed ? top : layout.RailTop(top + layout.HeaderHeight, ImGui.GetWindowSize().Y, padding.Y);
+        var railTop = collapsed ? top : layout.RailTop(top + layout.HeaderHeight);
         var (headerGlass, railGlass) = DrawLiquidControls(collapsed, layout, railTop - top);
         if (collapsed)
         {
@@ -183,7 +183,7 @@ internal sealed class FloatingControlWindow : Window
         var scale = layout.Scale;
         var clicked = Pill("##CompactExpand", layout.CompactIconWidth, layout.HeaderHeight, scale, glass, out var center);
         CaptureHeaderDrag();
-        DrawArtwork(center, Math.Min(33 * scale, layout.HeaderHeight - 12 * scale));
+        DrawArtwork(center, Math.Min(27 * scale, layout.HeaderHeight - 8 * scale));
         if (ImGui.IsItemHovered())
             Tooltip(configuration.FloatingControlLocked ? "點擊圖示展開；右鍵可開啟設定。" :
                 "點擊圖示展開；也可拖曳移動，或按右鍵開啟設定。");
@@ -204,15 +204,16 @@ internal sealed class FloatingControlWindow : Window
         var middle = start.Y + layout.HeaderHeight * .5f;
         var side = layout.ExpandedArtworkSide;
         DrawArtwork(new Vector2(start.X + side * .5f, middle), side);
-        var textOffset = side + 9 * scale;
+        var textOffset = side + 6 * scale;
         var textX = start.X + textOffset;
         var textWidth = brand - textOffset - 2 * scale;
-        var titleScale = FitLabel(Title, textWidth, 1.10f);
+        var titleScale = Math.Min(FitLabel(Title, textWidth, 1.04f), layout.HeaderHeight * .47f / ImGui.GetFontSize());
         DrawLeft(Title, new Vector2(textX, middle - layout.HeaderHeight * .24f), Ink, titleScale);
         var mode = rotation.SelectedMode is XaiverFloatingMode.Auto ? Modes[0]
             : rotation.SelectedMode is XaiverFloatingMode.Manual ? Modes[1] : Modes[2];
         var modeText = "目前：" + mode;
-        DrawLeft(modeText, new Vector2(textX, middle + layout.HeaderHeight * .24f), MutedInk, FitLabel(modeText, textWidth, .90f));
+        DrawLeft(modeText, new Vector2(textX, middle + layout.HeaderHeight * .24f), MutedInk,
+            Math.Min(FitLabel(modeText, textWidth, .86f), layout.HeaderHeight * .43f / ImGui.GetFontSize()));
         if (ImGui.IsItemHovered())
             Tooltip(configuration.FloatingControlLocked ? $"{Title} {VersionLabel}\n{rotation.Status}\n位置與大小已鎖定。" :
                 $"{Title} {VersionLabel}\n{rotation.Status}\n拖曳標題可移動；可拖曳右下角縮放。");
@@ -298,7 +299,7 @@ internal sealed class FloatingControlWindow : Window
         if (Pill("##CollapseToggle", layout.ActionWidth, layout.HeaderHeight, scale, glass, out var center))
             SetCollapsed(!collapsed, layout);
         var draw = ImGui.GetWindowDrawList();
-        var stroke = 5 * scale;
+        var stroke = 5 * layout.CompactUtilityGlyphScale;
         draw.AddLine(center - new Vector2(stroke, 0), center + new Vector2(stroke, 0), Ink, 1.4f * scale);
         if (collapsed)
             draw.AddLine(center - new Vector2(0, stroke), center + new Vector2(0, stroke), Ink, 1.4f * scale);
@@ -312,7 +313,7 @@ internal sealed class FloatingControlWindow : Window
         {
             ToggleLock();
         }
-        DrawLock(lockCenter, scale, configuration.FloatingControlLocked);
+        DrawLock(lockCenter, layout.CompactUtilityGlyphScale, configuration.FloatingControlLocked);
         if (ImGui.IsItemHovered())
             Tooltip(configuration.FloatingControlLocked ? "解除位置與大小鎖定" : "鎖定位置與大小");
     }
@@ -400,7 +401,7 @@ internal sealed class FloatingControlWindow : Window
             }
             var center = (min + max) * .5f;
             var color = highlight ? Ink : MutedInk;
-            var labelScale = FitLabel(Modes[i], cellWidth - 8 * scale, expanded ? 1.08f : 1);
+            var labelScale = FitLabel(Modes[i], cellWidth - 8 * scale, expanded ? 1.04f : 1);
             var textWidth = ImGui.CalcTextSize(Modes[i]).X * labelScale;
             var powerScale = (expanded ? 1.22f : 1) * scale;
             var iconWidth = 12 * powerScale;

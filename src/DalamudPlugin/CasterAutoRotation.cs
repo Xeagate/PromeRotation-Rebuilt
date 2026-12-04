@@ -182,12 +182,16 @@ internal sealed class CasterAutoRotation
                         choice = polyglot;
                     else if (black.InAstralFire)
                     {
-                        if (mp >= 800)
+                        var paradox = !area && !Own(165) && XaiverCasterLivePolicy.CanSpendBlackFireParadox(
+                            actor.Level, mp, black.UmbralHearts, black.AstralSoulStacks)
+                            ? To("Fire","Paradox") : default;
+                        if (paradox.Name == "Paradox") choice = paradox;
+                        if (!choice.Valid && mp >= 800)
                             choice = area
                                 ? First(To("Flare"), To("Fire II","High Fire II"))
                                 : First(XaiverCasterLivePolicy.CanBridgeBlackFlareStar(mp, black.UmbralHearts, black.AstralSoulStacks)
                                         ? To("Flare") : default,
-                                    mp <= 1900 ? To("Despair") : default, To("Fire IV"), To("Fire","Paradox"));
+                                    mp <= 1900 ? To("Despair") : default, To("Fire IV"), To("Fire"));
                         if (!choice.Valid)
                             choice = First(area ? To("Blizzard II","High Blizzard II") : To("Blizzard III"),
                                 actor.Level < 35 ? To("Blizzard") : default, polyglot);
@@ -273,12 +277,16 @@ internal sealed class CasterAutoRotation
                     if (!choice.Valid && slipstream.Name == "Slipstream") choice = slipstream;
                     if (!choice.Valid && summoner.SummonTimerRemaining > 0)
                     {
-                        var demiArea = area
-                            ? To("Outburst","Tri-disaster","Astral Flare","Brand of Purgatory","Umbral Flare") : default;
-                        var demiSingle = To("Ruin","Ruin II","Ruin III","Astral Impulse","Fountain of Fire","Umbral Impulse");
-                        // The summon timer alone does not turn a base filler into a demi spell.
-                        if (XaiverCasterLivePolicy.IsSummonerDemiGcd(demiArea.Name)) choice = demiArea;
-                        else if (XaiverCasterLivePolicy.IsSummonerDemiGcd(demiSingle.Name)) choice = demiSingle;
+                        Spell DemiSpell(string baseline, string syncUpgrade, params string[] variants)
+                        {
+                            var start = To(baseline, variants);
+                            if (XaiverCasterLivePolicy.IsSummonerDemiGcd(start.Name)) return start;
+                            var upgraded = To(syncUpgrade, variants);
+                            return XaiverCasterLivePolicy.IsSummonerDemiGcd(upgraded.Name) ? upgraded : default;
+                        }
+                        // Both root ranks must resolve to an exact Demi transform; plain filler is not an active Demi spell.
+                        choice = First(area ? DemiSpell("Outburst","Tri-disaster","Astral Flare","Brand of Purgatory","Umbral Flare") : default,
+                            DemiSpell("Ruin","Ruin III","Astral Impulse","Fountain of Fire","Umbral Impulse"));
                     }
                     var refillAvailable = !summoner.HasAetherflowStacks &&
                         (EnabledRecast(area ? "Energy Siphon" : "Energy Drain") == 0 ||
@@ -377,13 +385,14 @@ internal sealed class CasterAutoRotation
                             choice = First(Instant(To("Scatter","Impact")),
                                 blackMana ? To("Verthunder II") : To("Veraero II"),
                                 blackMana ? To("Veraero II") : To("Verthunder II"), To("Scatter","Impact"));
-                        else if (dualcast || acceleration)
+                        if (!choice.Valid && (dualcast || acceleration))
                             choice = blackMana
                                 ? First(Instant(To("Verthunder","Verthunder III")), Instant(To("Veraero","Veraero III")))
                                 : First(Instant(To("Veraero","Veraero III")), Instant(To("Verthunder","Verthunder III")));
                         if (!choice.Valid)
                             choice = First(blackMana ? To("Verfire") : To("Verstone"),
-                                blackMana ? To("Verstone") : To("Verfire"), grand);
+                                blackMana ? To("Verstone") : To("Verfire"), grand,
+                                To("Jolt","Jolt II","Jolt III","Grand Impact"));
                     }
                 }
                 else
@@ -443,16 +452,20 @@ internal sealed class CasterAutoRotation
                     var rainbow = Own(3679) ? To("Rainbow Drip") : default;
                     if (rainbow.Valid && ActionManager.GetAdjustedCastTime(ActionType.Action, rainbow.Row) != 0)
                         rainbow = default;
-                    choice = First(To("Star Prism"), rainbow, To("Hammer Stamp","Hammer Brush","Polishing Hammer"),
+                    var inks = Mode(First(To("Blizzard II in Cyan","Stone II in Yellow","Thunder II in Magenta"),
+                            To("Fire II in Red","Aero II in Green","Water II in Blue")),
+                        First(To("Blizzard in Cyan","Stone in Yellow","Thunder in Magenta"),To("Fire in Red","Aero in Green","Water in Blue")));
+                    var lateHyperphantasia = inks.Valid && XaiverCasterLivePolicy.ShouldProtectPictoHyperphantasia(
+                        Math.Min(OwnTime(3685), OwnTime(3688)), Own(3689), OwnTime(3680),
+                        ActionManager.GetAdjustedCastTime(ActionType.Action, inks.Row));
+                    choice = First(To("Star Prism"), rainbow, lateHyperphantasia ? inks : default,
+                        To("Hammer Stamp","Hammer Brush","Polishing Hammer"),
                         painter.Paint >= 5 || !stationary ? First(To("Comet in Black"),To("Holy in White")) : To("Comet in Black"));
                     if (!choice.Valid && XaiverCasterLivePolicy.CanDrawPictoMotif(stationary, Own(3685), Own(3688)))
                         choice = First(Motif(painter.WeaponMotifDrawn, "Steel Muse", "Striking Muse", "Weapon Motif","Hammer Motif"),
                             Motif(painter.LandscapeMotifDrawn, "Scenic Muse", "Starry Muse", "Landscape Motif","Starry Sky Motif"),
                             Motif(painter.CreatureMotifDrawn, "Living Muse", null, "Creature Motif","Pom Motif","Wing Motif","Claw Motif","Maw Motif"));
-                    if (!choice.Valid)
-                        choice = Mode(First(To("Blizzard II in Cyan","Stone II in Yellow","Thunder II in Magenta"),
-                            To("Fire II in Red","Aero II in Green","Water II in Blue")),
-                            First(To("Blizzard in Cyan","Stone in Yellow","Thunder in Magenta"),To("Fire in Red","Aero in Green","Water in Blue")));
+                    if (!choice.Valid) choice = inks;
                 }
                 else
                 {

@@ -147,4 +147,21 @@ public static class XaiverCasterLivePolicy
 
     public static bool IsSelfGroundBuff(uint job, uint row, string? name) =>
         (job, row, name) is (25, 3573, "Ley Lines") or (42, 34675, "Starry Muse");
+
+    public static bool CanSpendBlackFireParadox(int level, int mp, int hearts, int soul)
+    {
+        if (level < 90 || mp is < 0 or > 10000 || hearts is < 0 or > 3 || soul is < 0 or >= 6)
+            return false;
+        const int paradoxAndDespair = 1600 + 800;
+        if (level < 100) return mp >= paradoxAndDespair;
+        var fireIvs = 6 - soul;
+        var discounted = Math.Min(hearts, fireIvs);
+        return mp >= paradoxAndDespair + discounted * 800 + (fireIvs - discounted) * 1600;
+    }
+
+    public static bool ShouldProtectPictoHyperphantasia(float windowSeconds, bool inspiration, float hammerSeconds,
+        int adjustedCastMilliseconds) =>
+        inspiration && float.IsFinite(windowSeconds) && windowSeconds is > 0 and <= 7.5f &&
+        adjustedCastMilliseconds is >= 0 and <= 4000 && windowSeconds >= adjustedCastMilliseconds / 1000f + 0.2f &&
+        float.IsFinite(hammerSeconds) && (hammerSeconds == 0 || hammerSeconds > 4);
 }

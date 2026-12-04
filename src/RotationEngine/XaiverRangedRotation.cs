@@ -19,12 +19,13 @@ public enum XaiverDancerAction
 public sealed record XaiverBardMaintenance(
     double? OwnPoisonSeconds = null, double? OwnWindSeconds = null, bool TargetWillLiveForDots = false,
     double? SongRemainingSeconds = null, XaiverBardAction NextSong = XaiverBardAction.None,
-    bool BattleVoiceExpected = false, bool BattleVoiceActive = false, bool BalladRepertoire = false);
+    bool BattleVoiceExpected = false, bool BattleVoiceActive = false, bool BalladRepertoire = false,
+    bool MidcycleApexWindow = false);
 
 public sealed record XaiverDancerTiming(
     bool DevilmentExpected = false, bool FlourishWouldOverwrite = false,
     IReadOnlyDictionary<XaiverDancerAction, double>? ProcSeconds = null, bool TechnicalStepApproaching = false,
-    bool StandardFinishMissingBeforeBurst = false);
+    bool StandardFinishMissingBeforeBurst = false, bool DevilmentUnavailableAtLevel = false);
 
 public sealed record XaiverRangedPlan<TAction>(TAction Gcd, TAction OffGcd) where TAction : struct, Enum;
 
@@ -59,7 +60,8 @@ public static class XaiverRangedRotation
             if (ready.Contains(XaiverBardAction.BlastArrow))
                 gcd = XaiverBardAction.BlastArrow;
             else if (ready.Contains(XaiverBardAction.ApexArrow) &&
-                     (soulVoice == 100 || (burstWindow && soulVoice >= 80)))
+                     (soulVoice == 100 || (soulVoice >= 80 &&
+                         (burstWindow || maintenance?.MidcycleApexWindow == true))))
                 gcd = XaiverBardAction.ApexArrow;
             else if (ready.Contains(XaiverBardAction.ResonantArrow))
                 gcd = XaiverBardAction.ResonantArrow;
@@ -187,7 +189,7 @@ public static class XaiverRangedRotation
             else if (timing is not { FlourishWouldOverwrite: true } and not { TechnicalStepApproaching: true } &&
                      ready.Contains(XaiverDancerAction.Flourish))
                 offGcd = XaiverDancerAction.Flourish;
-            else if (feathers == 4 || (burstWindow && feathers > 0))
+            else if (feathers == 4 || (feathers > 0 && (burstWindow || timing?.DevilmentUnavailableAtLevel == true)))
                 offGcd = SelectMode(ready, areaMode, XaiverDancerAction.FanDanceII, XaiverDancerAction.FanDance);
         }
         return new(gcd, offGcd);

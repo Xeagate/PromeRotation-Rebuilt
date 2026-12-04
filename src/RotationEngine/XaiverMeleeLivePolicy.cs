@@ -91,6 +91,14 @@ public static class XaiverMeleeLivePolicy
         bool openedDesign, int soul, bool soulBuilderReady) =>
         (!designEnabled || designSeconds > 0) && !(openedDesign && soul < 50 && soulBuilderReady);
 
+    // Null means the player can't establish that buff through an enabled route.
+    // Leave enough observed buff uptime for the Iaijutsu cast instead of
+    // committing an unbuffed 60-second damage-over-time effect.
+    public static bool CanRefreshSamuraiHiganbana(int sen, bool area, float dotSeconds,
+        float? fugetsuSeconds, float? fukaSeconds) =>
+        sen == 1 && !area && dotSeconds is >= 0 and <= 3f &&
+        (fugetsuSeconds is null or > 2f) && (fukaSeconds is null or > 2f);
+
     public static string SamuraiAoeFinisher(float fugetsuSeconds, float fukaSeconds, bool hasGetsu, bool hasKa)
     {
         if (fugetsuSeconds < 5f && fugetsuSeconds <= fukaSeconds) return "Mangetsu";

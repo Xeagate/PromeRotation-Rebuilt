@@ -19,6 +19,12 @@ public static class XaiverRangedAutoPolicy
     public static bool TargetInDanceFinishRange(float distanceToHitbox) =>
         float.IsFinite(distanceToHitbox) && distanceToHitbox <= 15;
 
+    // This mid-cycle spend is useful once Apex can generate Blast Arrow, but not when a
+    // freshly observed party-buff window is expected before the resources can be rebuilt.
+    public static bool IsBardMidcycleApexWindow(string song, double remaining, uint level, bool partyBurstApproaching) =>
+        level >= 86 && !partyBurstApproaching && song == "MagesBallad" &&
+        double.IsFinite(remaining) && remaining is >= 18 and <= 22;
+
     // Early changes require the expected next song, not an opportunistic replacement. Preserve
     // the current song when a cooldown, skill setting, or level sync rules out that transition.
     public static XaiverBardAction SongTransition(string currentSong, string lastSong, double remaining,
@@ -40,9 +46,11 @@ public static class XaiverRangedAutoPolicy
     {
         var order = lastSong switch
         {
-            "WanderersMinuet" or "WanderersMinuetLastPlayed" => new[] { XaiverBardAction.MagesBallad, XaiverBardAction.ArmysPaeon },
-            "MagesBallad" or "MagesBalladLastPlayed" => new[] { XaiverBardAction.ArmysPaeon, XaiverBardAction.WanderersMinuet },
-            "ArmysPaeon" or "ArmysPaeonLastPlayed" => new[] { XaiverBardAction.WanderersMinuet, XaiverBardAction.MagesBallad },
+            // Called when no song is active. A level-synced or user-configured one-song
+            // kit can restart its only song once its native cooldown finishes.
+            "WanderersMinuet" or "WanderersMinuetLastPlayed" => new[] { XaiverBardAction.MagesBallad, XaiverBardAction.ArmysPaeon, XaiverBardAction.WanderersMinuet },
+            "MagesBallad" or "MagesBalladLastPlayed" => new[] { XaiverBardAction.ArmysPaeon, XaiverBardAction.WanderersMinuet, XaiverBardAction.MagesBallad },
+            "ArmysPaeon" or "ArmysPaeonLastPlayed" => new[] { XaiverBardAction.WanderersMinuet, XaiverBardAction.MagesBallad, XaiverBardAction.ArmysPaeon },
             _ => new[] { XaiverBardAction.WanderersMinuet, XaiverBardAction.MagesBallad, XaiverBardAction.ArmysPaeon },
         };
         return order.FirstOrDefault(ready.Contains);

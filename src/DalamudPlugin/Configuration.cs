@@ -62,6 +62,7 @@ public sealed class Configuration : IPluginConfiguration
     public float FloatingExpandedHeight { get; set; }
     public bool QuickShowCooldown { get; set; } = true;
     public bool QuickShowTrace { get; set; } = true;
+    public bool ShowSkillPressFeedback { get; set; } = true;
 
     public bool ShowAdvancedDiagnostics { get; set; } = true;
 

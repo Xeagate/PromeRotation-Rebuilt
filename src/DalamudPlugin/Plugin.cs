@@ -73,6 +73,7 @@ public sealed class Plugin : IDalamudPlugin
     internal static bool HasGlassAccentOverride => skillConfiguration?.AppearanceAccent is > 0 and <= 0xFFFFFF;
 
     internal static XaiverActionTrace Trace { get; } = new();
+    internal static bool ShowsSkillPressFeedback => skillConfiguration?.ShowSkillPressFeedback ?? true;
 
     public Configuration Configuration { get; }
     private readonly WindowSystem windowSystem = new("XaiverRotation");

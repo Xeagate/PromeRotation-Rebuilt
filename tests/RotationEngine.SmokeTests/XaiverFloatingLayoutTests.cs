@@ -11,9 +11,11 @@ internal static class XaiverFloatingLayoutTests
         var compactScaled = XaiverFloatingLayout.Measure(true, 1.5f, 15, 15, 26, 34, 44);
         var open = XaiverFloatingLayout.Measure(false, 1, 10, 10, 26, 34, 44);
         var scaled = XaiverFloatingLayout.Measure(false, 1.5f, 15, 15, 26, 34, 44);
-        if (open.Minimum.Y <= 88 || open.Minimum.Y < 44 + 44 + 20 ||
-            open.Default.Y < open.Minimum.Y || compact.Maximum.Y != compact.Minimum.Y ||
-            compact.Maximum.Y >= open.Minimum.Y ||
+        if (open.Minimum.Y is < 95 or > 106 || open.HeaderHeight is < 32 or > 36 ||
+            open.Default.Y != open.Minimum.Y || open.Default.X >= 345 ||
+            compact.Maximum.Y != compact.Minimum.Y || compact.Default.X >= 350 ||
+            compact.Maximum.Y >= open.Minimum.Y || compact.HeaderHeight < 32 || compact.ActionWidth < 28 ||
+            compact.CompactUtilityGlyphScale >= .8f ||
             MathF.Abs(scaled.Minimum.Y - open.Minimum.Y * 1.5f) > .01f)
             throw new Exception("The floating panel must fit both complete rows, including invisible hit height and DPI.");
 
@@ -30,27 +32,32 @@ internal static class XaiverFloatingLayoutTests
             MathF.Abs(scaledBrand - brand * 1.5f) > .01f ||
             MathF.Abs(scaledCommand - command * 1.5f) > .01f ||
             open.ExpandedArtworkSide <= 28 || open.ExpandedArtworkSide + 2 * open.ExpandedCommandInset > open.HeaderHeight ||
-            open.RailHeight < 43 ||
-            compactRail < 210 || compactOccupied != compactAvailable ||
+            open.RailHeight is < 32 or > 36 ||
+            compactRail < 170 || compactOccupied != compactAvailable ||
             MathF.Abs(compactRailScaled - 1.5f * compactRail) > .01f ||
             MathF.Abs(compactScaled.ActionWidth - 1.5f * compact.ActionWidth) > .01f ||
             compact.RailHeight != compact.HeaderHeight)
             throw new Exception("The title and joined command group, and the compact one-row controls, must fit at minimum size and high DPI.");
 
         const float padding = 10;
-        var headerBottom = padding + open.EdgeClearance + open.HeaderHeight;
         var layoutHeight = open.Minimum.Y;
-        var railAtMinimum = open.RailTop(headerBottom, layoutHeight, padding);
-        var railWhenResized = open.RailTop(headerBottom, layoutHeight + 35, padding);
-        if (railAtMinimum < headerBottom + open.Gap ||
+        var resizedHeight = layoutHeight + 12;
+        var headerBottom = padding + open.ContentTopInset(layoutHeight) + open.HeaderHeight;
+        var headerBottomResized = padding + open.ContentTopInset(resizedHeight) + open.HeaderHeight;
+        var railAtMinimum = open.RailTop(headerBottom);
+        var railWhenResized = open.RailTop(headerBottomResized);
+        if (railAtMinimum != headerBottom + open.Gap ||
             railAtMinimum + open.RailHeight + open.EdgeClearance + padding > layoutHeight ||
-            railWhenResized - railAtMinimum != 35)
-            throw new Exception("The mode rail must fit between header and bottom ornament and follow the resized window.");
+            railWhenResized - headerBottomResized != open.Gap ||
+            railWhenResized - railAtMinimum != 6 ||
+            resizedHeight - railWhenResized - open.RailHeight != padding + open.ContentTopInset(resizedHeight))
+            throw new Exception("Resize must center the existing two-row group, not create excess space before the rail.");
 
-        if (open.Clamp(new Vector2(510, 155)) != new Vector2(510, 155) ||
+        if (open.Clamp(new Vector2(510, 110)) != new Vector2(510, 110) ||
+            open.Clamp(new Vector2(510, 155)) != new Vector2(510, open.Maximum.Y) ||
             open.Clamp(new Vector2(250, 85)) != open.Minimum ||
             open.Clamp(new Vector2(float.NaN, 0)) != open.Default)
-            throw new Exception("The window must restore a valid user size and replace invalid/legacy clipped dimensions.");
+            throw new Exception("The window must keep a valid saved size and width while trimming older oversized heights.");
 
         var drag = new XaiverFloatingDrag();
         var grab = new Vector2(125, 170);

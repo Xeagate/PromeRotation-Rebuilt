@@ -11,39 +11,45 @@ public readonly record struct XaiverFloatingLayout(
         float headerHeight, float segmentHeight, float minimumHit)
     {
         scale = float.IsFinite(scale) ? Math.Clamp(scale, .5f, 3f) : 1;
-        var gap = (collapsed ? 5 : 9) * scale;
-        var header = Math.Max(Math.Max(headerHeight, minimumHit), collapsed ? 0 : 42) * scale;
-        var segments = Math.Max(Math.Max(segmentHeight, minimumHit * .75f), collapsed ? 0 : 43) * scale;
+        var gap = (collapsed ? 3 : 5) * scale;
+        // Keep desktop click targets at least 32 px high at 1x. A theme's general-purpose
+        // touch metrics no longer enlarge this floating panel's controls to 44+ px.
+        var touchHeight = Math.Clamp(minimumHit * .82f, 32, 36);
+        var header = Math.Max(Math.Clamp(headerHeight, 32, 36), touchHeight) * scale;
+        var segments = Math.Max(Math.Clamp(segmentHeight, 32, 36), touchHeight) * scale;
         var edge = 3 * scale;
-        var minWidth = (collapsed ? 352 : 300) * scale + 2 * paddingX;
+        var minWidth = (collapsed ? 282 : 278) * scale + 2 * paddingX;
         if (collapsed)
             header = segments = Math.Max(header, segments);
         var minHeight = 2 * paddingY + 2 * edge + header + (collapsed ? 0 : segments + gap);
         var min = new Vector2(minWidth, minHeight);
-        var max = new Vector2(720 * scale, collapsed ? minHeight : Math.Max(205 * scale, minHeight));
-        var initial = new Vector2(Math.Max(minWidth, (collapsed ? 380 : 345) * scale),
-            collapsed ? minHeight : Math.Max(112 * scale, minHeight));
-        return new(scale, gap, header, segments, edge, 48 * scale, min, max, initial);
+        // Old saved/imGui.ini heights are clamped into a tight resizable band.
+        var max = new Vector2(Math.Max(720 * scale, minWidth), minHeight + (collapsed ? 0 : 14 * scale));
+        var initial = new Vector2(Math.Max(minWidth, (collapsed ? 316 : 320) * scale), minHeight);
+        return new(scale, gap, header, segments, edge, 36 * scale, min, max, initial);
     }
 
-    public float ActionWidth => 39 * Scale;
+    public float ActionWidth => 29 * Scale;
+    public float CompactUtilityGlyphScale => Scale * .76f;
     /// <summary>At the default width, commands occupy the rightmost 36% of the row.</summary>
     public (float BrandWidth, float CommandWidth) ExpandedHeader(float available)
     {
-        var command = Math.Clamp(available * .36f / 3, 35 * Scale, 55 * Scale);
+        var command = Math.Clamp(available * .36f / 3, 32 * Scale, 50 * Scale);
         return (Math.Max(1, available - 3 * command - Gap), command);
     }
 
     public float ExpandedCommandInset => 2 * Scale;
-    public float ExpandedArtworkSide => Math.Min(39 * Scale, HeaderHeight - 2 * ExpandedCommandInset);
+    public float ExpandedArtworkSide => Math.Min(32 * Scale, HeaderHeight - 2 * ExpandedCommandInset);
 
-    public float ModeRailInset => 4 * Scale;
+    public float ModeRailInset => 3 * Scale;
 
     public float AvailableCompactRailWidth(float available) =>
         Math.Max(1, available - CompactIconWidth - 2 * ActionWidth - 3 * Gap);
 
-    public float RailTop(float cursorY, float windowHeight, float paddingY) =>
-        Math.Max(cursorY + Gap, windowHeight - paddingY - EdgeClearance - RailHeight);
+    public float ContentTopInset(float windowHeight) =>
+        EdgeClearance + Math.Clamp(windowHeight - Minimum.Y, 0, Maximum.Y - Minimum.Y) * .5f;
+
+    public float RailTop(float headerBottom) => headerBottom + Gap;
 
     public Vector2 Clamp(Vector2 size) => Vector2.Clamp(
         new(float.IsFinite(size.X) && size.X > 0 ? size.X : Default.X,

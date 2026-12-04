@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using Dalamud.Game;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.SubKinds;
@@ -72,6 +73,11 @@ internal sealed class MachinistAutoRotation
     private int nextBatteryGain;
     private bool postponedBatteryTool;
     private string queenNote = "";
+    private int areaTargets = 1;
+    private long nextAreaSample;
+    private bool UseAreaTools => AreaMode && XaiverMachinistAreaPolicy.PreferAreaFiller(areaTargets);
+    private bool UseAreaOverheat(int level) => AreaMode && level >= 52 &&
+        XaiverMachinistAreaPolicy.PreferAutoCrossbow(areaTargets);
 
     public bool AreaMode { get; private set; }
 
@@ -145,6 +151,8 @@ internal sealed class MachinistAutoRotation
             nextBatteryGain = 0;
             postponedBatteryTool = false;
             queenNote = "";
+            areaTargets = 1;
+            nextAreaSample = 0;
             BurstStatus = "";
             AreaMode = areaMode;
             Status = areaMode ? "已對選取的目標啟動群怪模式。" : "已啟動單體模式。";
@@ -174,6 +182,7 @@ internal sealed class MachinistAutoRotation
             wildfirePendingUntil = 0;
             wildfireObservedUntil = 0;
             bioblasterPendingUntil = 0;
+            nextAreaSample = 0;
         }
 
         var now = Environment.TickCount64;
@@ -189,6 +198,11 @@ internal sealed class MachinistAutoRotation
         }
         nextAttempt = now + 30;
 
+        if (AreaMode && now >= nextAreaSample)
+        {
+            areaTargets = CountAreaTargets(player, target);
+            nextAreaSample = now + 150;
+        }
         var gauge = Plugin.JobGauges.Get<MCHGauge>();
         var split = skills["Split Shot"];
         var adjustedSplit = manager->GetAdjustedActionId(split);
@@ -207,13 +221,13 @@ internal sealed class MachinistAutoRotation
         var wildfireRemaining = ReadOwnStatus(target, player.EntityId, WildfireStatus);
         wildfireObservedUntil = wildfireRemaining is > 0 and <= 15
             ? now + (long)(wildfireRemaining * 1000) : 0;
-        var wildfireRecast = AreaMode || level < 45 ? null : ReadEnabledRecast(manager, "Wildfire");
+        var wildfireRecast = UseAreaTools || level < 45 ? null : ReadEnabledRecast(manager, "Wildfire");
         var wildfire = XaiverBurstWindow.Forecast(wildfireRecast, wildfireRemaining);
         if (!initialWindowRead)
         {
             initialWindowRead = true;
             repeatingBurst = wildfireRecast is > 0 && wildfireRemaining == 0;
-            openerStep = XaiverMachinistLivePolicy.BeginOpener(level, AreaMode, wildfireRecast, gauge.Heat, gauge.Battery,
+            openerStep = XaiverMachinistLivePolicy.BeginOpener(level, UseAreaTools, wildfireRecast, gauge.Heat, gauge.Battery,
                 skills.TryGetValue("Air Anchor", out var openingAir) && Plugin.AllowsSkill(openingAir)
                     ? ReadWeaponToolRecast(manager, openingAir) : null);
         }
@@ -229,7 +243,7 @@ internal sealed class MachinistAutoRotation
         if (gauge.IsOverheated) hyperchargePendingUntil = 0;
         var robotWindow = wildfire.Phase != XaiverBurstPhase.Unknown ? wildfire :
             XaiverBurstWindow.Forecast(level >= 66 ? ReadEnabledRecast(manager, "Barrel Stabilizer") : null, 0);
-        var opening = !AreaMode && !repeatingBurst && now - startedAt <= 20_000;
+        var opening = !UseAreaTools && !repeatingBurst && now - startedAt <= 20_000;
         if (!opening || gauge.IsOverheated || wildfireRemaining > 0)
             openerStep = XaiverMachinistOpener.Done;
         if (queenPendingUntil != 0 && gauge.IsRobotActive) queenPendingUntil = 0;
@@ -320,7 +334,7 @@ internal sealed class MachinistAutoRotation
             if (XaiverMachinistLivePolicy.ToolDue(tools.Drill))
                 BurstStatus += $" 鑽頭 {tools.Drill:F1}秒";
             if (XaiverMachinistLivePolicy.ToolDue(tools.AirAnchor))
-                BurstStatus += $" 空氣錨 {tools.AirAnchor:F1}秒";
+                BurstStatus += $" {(level >= 76 ? "空氣錨" : "熱彈")} {tools.AirAnchor:F1}秒";
             if (XaiverMachinistLivePolicy.ToolDue(tools.ChainSaw))
                 BurstStatus += $" 迴轉飛鋸 {tools.ChainSaw:F1}秒";
         }
@@ -364,7 +378,7 @@ internal sealed class MachinistAutoRotation
             if (XaiverMachinistLivePolicy.IsExcavatorExpiring(excavatorRemaining, true) &&
                 TrySawTool(manager, level, XaiverMachinistSawForm.Excavator))
                 return;
-            var preferArea = XaiverMachinistLivePolicy.PreferAreaOverheat(AreaMode, level);
+            var preferArea = UseAreaOverheat(level);
             if ((preferArea && TryUse(manager, "Auto Crossbow", "Auto Crossbow", targetId)) ||
                 TryUse(manager, "Heat Blast", "Blazing Shot", targetId))
             {
@@ -384,7 +398,7 @@ internal sealed class MachinistAutoRotation
             openerStep == XaiverMachinistOpener.Done &&
             ResolveAction(manager, "Rook Autoturret", "Automaton Queen", QueenRow) != 0 &&
             ((level >= 58 && TryUse(manager, "Drill", "Drill", targetId, charged: level >= 94)) ||
-             (AreaMode && TryUse(manager, "Spread Shot", "Scattergun", targetId))))
+             (UseAreaTools && TryUse(manager, "Spread Shot", "Scattergun", targetId))))
         {
             postponedBatteryTool = true;
             queenNote = "先用不加電的技能，保留一次插技";
@@ -412,11 +426,11 @@ internal sealed class MachinistAutoRotation
         // Spend Reassemble on a direct-hit tool, not Bioblaster.
         if (reassembled && TryDamageTool(manager, level))
             return;
-        if (!reassembled && AreaMode &&
+        if (!reassembled && UseAreaTools &&
             (TrySawTool(manager, level, XaiverMachinistSawForm.Excavator) ||
              TrySawTool(manager, level, XaiverMachinistSawForm.ChainSaw)))
             return;
-        if (!reassembled && XaiverMachinistLivePolicy.CanApplyBioblaster(AreaMode, level,
+        if (!reassembled && XaiverMachinistLivePolicy.CanApplyBioblaster(UseAreaTools, level,
                 ReadOwnStatus(target, player.EntityId, BioblasterStatus) != 0, now < bioblasterPendingUntil) &&
             TryUse(manager, "Bioblaster", "Bioblaster", targetId, charged: level >= 94))
         {
@@ -425,7 +439,7 @@ internal sealed class MachinistAutoRotation
         }
         if (!reassembled && TryDamageTool(manager, level))
             return;
-        if (XaiverMachinistLivePolicy.PreferAreaFiller(AreaMode, level) &&
+        if (XaiverMachinistLivePolicy.PreferAreaFiller(UseAreaTools, level) &&
             TryUse(manager, "Spread Shot", "Scattergun", targetId))
             return;
 
@@ -481,7 +495,7 @@ internal sealed class MachinistAutoRotation
             TrySawTool(manager, level, XaiverMachinistSawForm.ChainSaw) ||
             TryUse(manager, "Hot Shot", "Air Anchor", targetId))
             return true;
-        return !AreaMode && level >= 26 && manager->Combo.Timer > 0 &&
+        return !UseAreaTools && level >= 26 && manager->Combo.Timer > 0 &&
             (manager->Combo.Action == skills["Slug Shot"] || manager->Combo.Action == skills["Heated Slug Shot"]) &&
             TryUse(manager, "Clean Shot", "Heated Clean Shot", targetId);
     }
@@ -554,7 +568,7 @@ internal sealed class MachinistAutoRotation
         var fullMetalEnabled = skills.TryGetValue("Full Metal Field", out var fullMetalRow) && Plugin.AllowsSkill(fullMetalRow);
         var barrelCanSubmit = barrelRecast == 0 &&
             GetReadyAction(manager, "Barrel Stabilizer", "Barrel Stabilizer", NoExplicitTarget, false, BarrelStabilizerRow) != 0;
-        var preparingFullMetal = XaiverMachinistLivePolicy.ShouldPrepareFullMetal(wildfire, level, AreaMode,
+        var preparingFullMetal = XaiverMachinistLivePolicy.ShouldPrepareFullMetal(wildfire, level, UseAreaTools,
             fullMetalEnabled, fullMetalReady, gauge.IsOverheated, freeHypercharge,
             barrelCanSubmit || barrelRecast is > 0 ? barrelRecast : null);
         // Set up the observed proc before opening the paired window, even when Heat already permits Wildfire.
@@ -567,9 +581,9 @@ internal sealed class MachinistAutoRotation
         var waitingForBarrel = fullMetalEnabled && now < barrelPendingUntil && !fullMetalReady;
         var hasOverheatShot = HasEnabledOverheatShot(level);
         var canOpenWildfire = !delayHyperchargeForTools && hasOverheatShot && level >= 100 && fullMetalReady && (freeHypercharge || gauge.Heat >= 50) && !reassembled;
-        var nextHeat = fullMetalReady || IsDamageToolReadyForNextGcd(manager, level, remaining) ? 0 : (AreaMode ? 10 : 5);
+        var nextHeat = fullMetalReady || IsDamageToolReadyForNextGcd(manager, level, remaining) ? 0 : (UseAreaTools ? 10 : 5);
         var preserveForBurst = XaiverMachinistLivePolicy.ShouldReserveHypercharge(wildfire, gauge.Heat, freeHeatSeconds, nextHeat) ||
-            !AreaMode && HasEnabledOverheatShot(level) && XaiverMachinistLivePolicy.ShouldBankHeatForDouble(
+            !UseAreaTools && HasEnabledOverheatShot(level) && XaiverMachinistLivePolicy.ShouldBankHeatForDouble(
                 wildfire, gauge.Heat, freeHeatSeconds, barrelRecast, repeatingBurst);
         var canHypercharge = !delayHyperchargeForTools && !delayHyperchargeForBattery && !preparingOpeningTools && !reassembled &&
             hasOverheatShot && !fullMetalReady && !preserveForBurst && !waitingForBarrel &&
@@ -577,7 +591,7 @@ internal sealed class MachinistAutoRotation
             (!preparingFullMetal || gauge.Heat >= 90) &&
             XaiverMachinistLivePolicy.CanSpendHeat(level, gauge.Heat, gauge.IsOverheated, freeHypercharge) &&
             GetReadyAction(manager, "Hypercharge", "Hypercharge", NoExplicitTarget, false) != 0;
-        var canWildfire = !preparingOpeningTools && !AreaMode && level >= 45 && wildfireRemaining == 0 &&
+        var canWildfire = !preparingOpeningTools && !UseAreaTools && level >= 45 && wildfireRemaining == 0 &&
             GetReadyAction(manager, "Wildfire", "Wildfire", targetId, false) != 0;
 
         if (!shortCycle && weavesUsed == 0 && (canWildfire || robotWindow.IsPreparing) &&
@@ -588,7 +602,7 @@ internal sealed class MachinistAutoRotation
         if (doubleBurst.PreferSecond(now, remaining, canHypercharge) && TryStartHypercharge(manager, now))
             return true;
 
-        switch (XaiverMachinistLivePolicy.SelectBurstWeave(AreaMode, level, gauge.Heat,
+        switch (XaiverMachinistLivePolicy.SelectBurstWeave(UseAreaTools, level, gauge.Heat,
                     gauge.IsOverheated, remaining, canWildfire, canHypercharge,
                     now < wildfirePendingUntil, wildfireRemaining, freeHypercharge,
                     canOpenWildfire, preparingFullMetal || waitingForBarrel, preserveForBurst))
@@ -661,11 +675,29 @@ internal sealed class MachinistAutoRotation
         return true;
     }
 
+    private static int CountAreaTargets(IPlayerCharacter actor, IBattleNpc anchor)
+    {
+        var from = new Vector2(actor.Position.X, actor.Position.Z);
+        var forward = new Vector2(anchor.Position.X, anchor.Position.Z) - from;
+        var count = 0;
+        foreach (var obj in Plugin.ObjectTable)
+        {
+            if (obj is not IBattleNpc { CurrentHp: > 0, IsTargetable: true } enemy ||
+                !XaiverMachinistAreaPolicy.IsInSampleCone(forward,
+                    new Vector2(enemy.Position.X, enemy.Position.Z) - from, enemy.HitboxRadius) ||
+                (enemy.GameObjectId != anchor.GameObjectId && !XaiverTargetSelector.CanContinueAuto(actor, enemy)))
+                continue;
+            if (++count >= 6) break;
+        }
+        return Math.Max(1, count);
+    }
+
     private readonly record struct BatteryTools(float? AirAnchor, float? ChainSaw, float? Drill, int DrillCharges);
 
     private unsafe BatteryTools ReadBatteryTools(ActionManager* manager, int level)
     {
-        var air = level >= 76 && skills.TryGetValue("Air Anchor", out var airRow) &&
+        var anchorName = level >= 76 ? "Air Anchor" : "Hot Shot";
+        var air = level >= 4 && skills.TryGetValue(anchorName, out var airRow) &&
             ResolveAction(manager, "Hot Shot", "Air Anchor", airRow) != 0
                 ? ReadWeaponToolRecast(manager, airRow) : null;
         var chain = level >= 90 && skills.ContainsKey("Chain Saw") && Plugin.AllowsSkill(ChainSawRow)
@@ -699,7 +731,7 @@ internal sealed class MachinistAutoRotation
             if (previous == skills["Slug Shot"] || previous == skills["Heated Slug Shot"]) combo = 2;
             else if (previous == skills["Split Shot"] || previous == skills["Heated Split Shot"]) combo = 1;
         }
-        var canCombo = level >= 26 && !AreaMode &&
+        var canCombo = level >= 26 && !UseAreaTools &&
             EnabledFamily("Split Shot", "Heated Split Shot") &&
             EnabledFamily("Slug Shot", "Heated Slug Shot") && EnabledFamily("Clean Shot", "Heated Clean Shot");
         var overheatUntil = 0f;
@@ -720,7 +752,7 @@ internal sealed class MachinistAutoRotation
         }
         var hyper = hasOverheatShot ? ReadEnabledRecast(manager, "Hypercharge") : null;
         var heat = new XaiverBatteryHeat(hyper.HasValue, gauge.Heat, hyper ?? float.PositiveInfinity,
-            freeHeatSeconds, overheatUntil, overheatShots, AreaMode);
+            freeHeatSeconds, overheatUntil, overheatShots, UseAreaTools);
         return new(window.SecondsToWindow, gcd, nextGcd, tools.AirAnchor, tools.ChainSaw, tools.Drill,
             canExcavate, excavatorRemaining, canCombo, combo, gauge.Battery, gain, heat, tools.DrillCharges);
     }
@@ -737,7 +769,7 @@ internal sealed class MachinistAutoRotation
         var priority = level >= 80 && XaiverBatteryPlanner.QueenTakesNextLegalWeave(window, gauge.Battery, batteryPlan);
         bool deploy = level < 80
             ? XaiverMachinistLivePolicy.ShouldDeployRobot(window, gauge.Battery,
-                AreaMode ? 0 : nextBatteryGain, AreaMode, partyBuffSeconds >= 7)
+                UseAreaTools ? 0 : nextBatteryGain, UseAreaTools, partyBuffSeconds >= 7)
             : priority || XaiverMachinistLivePolicy.ShouldDeployQueen(window, gauge.Battery,
                 XaiverMachinistLivePolicy.IsOpeningQueen(gauge.Battery, opening,
                     openerExcavatorAt == 0 ? -1 : now - openerExcavatorAt),
@@ -778,7 +810,7 @@ internal sealed class MachinistAutoRotation
         DamageCharge second = level >= 50 ?
             ReadDamageCharge(manager, level, window, partyBuffSeconds, overheated, "Ricochet", "Checkmate") : default;
         var chooseSecond = first.Row == 0 || (second.Row != 0 && XaiverMachinistLivePolicy.PreferSecondCharge(
-            first.Charges, first.Maximum, second.Charges, second.Maximum, lastDamageWasFirst, AreaMode));
+            first.Charges, first.Maximum, second.Charges, second.Maximum, lastDamageWasFirst, UseAreaTools));
         if (chooseSecond)
         {
             if (SubmitDamageCharge(manager, second)) { lastDamageWasFirst = false; return true; }
@@ -844,7 +876,7 @@ internal sealed class MachinistAutoRotation
     }
 
     private unsafe bool CanCleanShot(ActionManager* manager, int level, float secondsUntilGcd) =>
-        !AreaMode && level >= 26 && manager->Combo.Timer > secondsUntilGcd &&
+        !UseAreaTools && level >= 26 && manager->Combo.Timer > secondsUntilGcd &&
         (manager->Combo.Action == skills["Slug Shot"] || manager->Combo.Action == skills["Heated Slug Shot"]) &&
         IsToolReady(manager, "Clean Shot", "Heated Clean Shot", secondsUntilGcd: secondsUntilGcd);
 
@@ -888,7 +920,7 @@ internal sealed class MachinistAutoRotation
     {
         if (level < 35) return false;
         var shot = level >= 68 ? "Blazing Shot" : "Heat Blast";
-        return (XaiverMachinistLivePolicy.PreferAreaOverheat(AreaMode, level) &&
+        return (UseAreaOverheat(level) &&
                 Plugin.AllowsSkill(skills["Auto Crossbow"])) ||
                Plugin.AllowsSkill(skills["Heat Blast"], skills[shot]);
     }

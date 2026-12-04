@@ -432,8 +432,10 @@ internal sealed class TankAutoRotation
         if (gauge < 0 || gauge > capacity)
             return;
         // A disabled, rejected or level-synced follow-up must not leave a whole mode idle.
-        if (!single.IsValid) single = Ready(first, singleTarget);
-        if (!group.IsValid)
+        // Ranged DRK may reach this fallback with Unmend as its only valid anchor action.
+        // Do not recreate an empty melee/self-centred candidate after its per-job range check.
+        if (near && !single.IsValid) single = Ready(first, singleTarget);
+        if (near && !group.IsValid)
         {
             var groupStarter = job switch
             {

@@ -604,16 +604,20 @@ internal sealed class MeleeAutoRotation
                     Around(samAoeFinisher == "Oka" ? "Mangetsu" : "Oka"));
                 if (gcd)
                 {
+                    var ogi = Target("Ogi Namikiri","Kaeshi: Namikiri");
                     action = First(Target("Tsubame-gaeshi","Kaeshi: Setsugekka","Tendo Kaeshi Setsugekka"),
-                        Around("Tsubame-gaeshi","Kaeshi: Goken","Tendo Kaeshi Goken"), Target("Ogi Namikiri","Kaeshi: Namikiri"));
-                    if (!action.IsValid && ((sam.HasGetsu && sam.HasKa && sam.HasSetsu) ||
-                        (area && (sam.HasGetsu ? 1 : 0) + (sam.HasKa ? 1 : 0) + (sam.HasSetsu ? 1 : 0) >= 2)))
-                        action = First(Target("Iaijutsu","Midare Setsugekka","Tendo Setsugekka"),
-                            Around("Iaijutsu","Tenka Goken","Tendo Goken"));
-                    if (!action.IsValid && !area && Remaining(1228,true) <= 3 &&
-                        ((sam.HasGetsu ? 1 : 0) + (sam.HasKa ? 1 : 0) + (sam.HasSetsu ? 1 : 0)) == 1 &&
+                        Around("Tsubame-gaeshi","Kaeshi: Goken","Tendo Kaeshi Goken"),
+                        ogi.Name == "Kaeshi: Namikiri" ? ogi : default);
+                    var sen = (sam.HasGetsu ? 1 : 0) + (sam.HasKa ? 1 : 0) + (sam.HasSetsu ? 1 : 0);
+                    if (!action.IsValid && XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(sen, area, Remaining(1228,true),
+                            Enabled("Jinpu") || (Enabled("Meikyo Shisui") && Enabled("Gekko")) ? fugetsu : null,
+                            Enabled("Shifu") || (Enabled("Meikyo Shisui") && Enabled("Kasha")) ? fuka : null) &&
                         Resolve(m,"Iaijutsu",["Higanbana"]).Name == "Higanbana")
                         action = Target("Iaijutsu","Higanbana");
+                    if (!action.IsValid) action = ogi;
+                    if (!action.IsValid && (sen == 3 || (area && sen >= 2)))
+                        action = First(Target("Iaijutsu","Midare Setsugekka","Tendo Setsugekka"),
+                            Around("Iaijutsu","Tenka Goken","Tendo Goken"));
                     if (!action.IsValid && Remaining(1233) > 0)
                         action = area ? SamAoeFinisher() :
                             First(fugetsu == 0 ? Target("Gekko") : default, fuka == 0 ? Target("Kasha") : default,

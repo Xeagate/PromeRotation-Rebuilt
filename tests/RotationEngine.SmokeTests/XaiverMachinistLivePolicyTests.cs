@@ -221,6 +221,16 @@ internal static class XaiverMachinistLivePolicyTests
         doubleBurst.Observe(241_000, 10, true, false);
         if (doubleBurst.Confirmed != 0 || doubleBurst.SecondsLeft(241_000) != 20)
             throw new Exception("A new observed Wildfire must reset the pair after drift.");
+        if (XaiverMachinistAreaPolicy.PreferAreaFiller(2) ||
+            !XaiverMachinistAreaPolicy.PreferAreaFiller(3) ||
+            XaiverMachinistAreaPolicy.PreferAutoCrossbow(5) ||
+            !XaiverMachinistAreaPolicy.PreferAutoCrossbow(6) ||
+            !XaiverMachinistAreaPolicy.IsInSampleCone(new(10, 0), new(7, 3), 0) ||
+            !XaiverMachinistAreaPolicy.IsInSampleCone(new(10, 0), new(13, 0), 1) ||
+            XaiverMachinistAreaPolicy.IsInSampleCone(new(10, 0), new(13, 0), 0) ||
+            XaiverMachinistAreaPolicy.IsInSampleCone(new(10, 0), new(-7, 3), 0) ||
+            XaiverMachinistAreaPolicy.IsInSampleCone(new(10, 0), new(2, 8), 0))
+            throw new Exception("Use a conservative sample of engaged enemies for MCH multi-target breakpoints.");
         var opener = XaiverMachinistLivePolicy.BeginOpener(100, false, 0, 0, 0);
         if (opener != XaiverMachinistOpener.AirAnchor ||
             XaiverMachinistLivePolicy.BeginOpener(100, false, 0, 0, 20, 39) != XaiverMachinistOpener.Drill ||

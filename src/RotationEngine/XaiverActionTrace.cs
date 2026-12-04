@@ -24,3 +24,16 @@ public sealed class XaiverActionTrace
 
     public IReadOnlyList<XaiverActionTraceEntry> NewestFirst() => entries.Reverse().ToArray();
 }
+
+/// <summary>Time-only visual response to an action accepted for submission, not an input event.</summary>
+public readonly record struct XaiverSkillPressFrame(float Press, float Flash)
+{
+    public static XaiverSkillPressFrame Sample(long now, long submittedAt)
+    {
+        if (submittedAt <= 0 || now < submittedAt) return default;
+        var age = now - submittedAt;
+        return age is >= 0 and < 340
+            ? new(Math.Clamp(1 - age / 95f, 0, 1), Math.Clamp(1 - age / 340f, 0, 1))
+            : default;
+    }
+}

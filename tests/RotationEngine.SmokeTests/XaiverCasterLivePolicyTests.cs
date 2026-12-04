@@ -171,5 +171,18 @@ internal static class XaiverCasterLivePolicyTests
             XaiverCasterLivePolicy.IsSelfGroundBuff(42, 34675, "Scenic Muse") ||
             XaiverCasterLivePolicy.IsSelfGroundBuff(25, 34675, "Starry Muse"))
             throw new Exception("Only verified zero-range caster ground actions can target the player's location.");
+        if (!XaiverCasterLivePolicy.CanSpendBlackFireParadox(100, 9600, 3, 0) ||
+            XaiverCasterLivePolicy.CanSpendBlackFireParadox(100, 9599, 3, 0) ||
+            XaiverCasterLivePolicy.CanSpendBlackFireParadox(100, 6000, 0, 3) ||
+            !XaiverCasterLivePolicy.CanSpendBlackFireParadox(90, 2400, 0, 0) ||
+            XaiverCasterLivePolicy.CanSpendBlackFireParadox(89, 10000, 3, 0))
+            throw new Exception("Spend Paradox only with a budget for the remaining Fire IVs and Despair.");
+        if (!XaiverCasterLivePolicy.ShouldProtectPictoHyperphantasia(7.5f, true, 10, 1100) ||
+            !XaiverCasterLivePolicy.ShouldProtectPictoHyperphantasia(1, true, 0, 750) ||
+            XaiverCasterLivePolicy.ShouldProtectPictoHyperphantasia(1, true, 0, 1100) ||
+            XaiverCasterLivePolicy.ShouldProtectPictoHyperphantasia(7.6f, true, 10, 1100) ||
+            XaiverCasterLivePolicy.ShouldProtectPictoHyperphantasia(5, false, 10, 1100) ||
+            XaiverCasterLivePolicy.ShouldProtectPictoHyperphantasia(5, true, 4, 1100))
+            throw new Exception("Only protect late Hyperphantasia with Inspiration, without sacrificing a near-expiry Hammer.");
     }
 }

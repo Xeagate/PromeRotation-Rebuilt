@@ -117,7 +117,24 @@ internal static class ControlWidgets
             Plugin.Textures.TryGetFromGameIcon(new GameIconLookup((uint)row.Icon), out var texture) &&
             texture.TryGetWrap(out var wrap, out _))
         {
-            ImGui.Image(wrap.Handle, new Vector2(compact ? 34 : 48));
+            var side = compact ? 34f : 48f;
+            var feedback = Plugin.ShowsSkillPressFeedback
+                ? XaiverSkillPressFrame.Sample(Environment.TickCount64, last.Tick) : default;
+            if (feedback.Flash > 0)
+            {
+                var start = ImGui.GetCursorScreenPos();
+                var size = new Vector2(side);
+                // Reserve a stable box: only the icon moves a pixel or two, never the surrounding layout.
+                ImGui.Dummy(size);
+                var draw = ImGui.GetWindowDrawList();
+                var inset = new Vector2(side * .045f * feedback.Press);
+                var pressed = new Vector2(0, side * .035f * feedback.Press);
+                draw.AddImage(wrap.Handle, start + inset + pressed, start + size - inset + pressed,
+                    Vector2.Zero, Vector2.One, 0xFFFFFFFFu);
+                var alpha = (uint)(190 * feedback.Flash) << 24;
+                draw.AddRect(start, start + size, alpha | 0x00FFFFFFu, 4, ImDrawFlags.RoundCornersAll, 1.5f);
+            }
+            else ImGui.Image(wrap.Handle, new Vector2(side));
             drawIcon = true;
         }
         if (drawIcon) ImGui.SameLine();

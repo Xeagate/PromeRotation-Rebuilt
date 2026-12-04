@@ -242,6 +242,14 @@ internal static class XaiverMeleeLivePolicyTests
                 XaiverViperProcPolicy.IsTwinProcConfirmed(action, 0) ||
                 XaiverViperProcPolicy.IsTwinProcConfirmed("Twinfang", status))
                 throw new Exception("VPR twin follow-ups may not cross their native ST/AoE/Uncoiled proc families.");
+        if (!XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(1, false, 0, 10, 10) ||
+            !XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(1, false, 3, null, 10) ||
+            XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(1, false, 0, 0, 10) ||
+            XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(1, false, 0, 10, 2) ||
+            XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(1, false, 3.1f, 10, 10) ||
+            XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(2, false, 0, 10, 10) ||
+            XaiverMeleeLivePolicy.CanRefreshSamuraiHiganbana(1, true, 0, 10, 10))
+            throw new Exception("SAM should establish buffs before Higanbana without waiting on disabled routes.");
 
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)

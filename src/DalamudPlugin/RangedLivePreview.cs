@@ -149,7 +149,11 @@ internal sealed class RangedLivePreview
             gauge.SoulVoice, gauge.Repertoire, atChargeCap, ready,
             new XaiverBardMaintenance(allowDots ? OwnSeconds(124, 1200) : null, allowDots ? OwnSeconds(129, 1201) : null,
                 allowDots, seconds, nextSong, voiceExpected, voiceActive,
-                level >= 68 && seconds > 0 && gauge.Song == global::Dalamud.Game.ClientState.JobGauge.Enums.Song.MagesBallad));
+                level >= 68 && seconds > 0 && gauge.Song == global::Dalamud.Game.ClientState.JobGauge.Enums.Song.MagesBallad,
+                MidcycleApexWindow: automatic && actions.TryGetValue("Blast Arrow", out var blastRow) && Plugin.AllowsSkill(blastRow) &&
+                    XaiverRangedAutoPolicy.IsBardMidcycleApexWindow(gauge.Song.ToString(), seconds, level,
+                        ready.Contains(XaiverBardAction.BattleVoice) ||
+                        CoolingReadyWithin(manager, actions, "Battle Voice", 25))));
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         bool HasOwnStatus(uint status) => Plugin.ObjectTable.LocalPlayer is { } bard &&
@@ -311,7 +315,8 @@ internal sealed class RangedLivePreview
             gauge.Esprit, gauge.Feathers, false, XaiverDancerAction.None,
             new HashSet<XaiverDancerAction>(labels.Keys), allowTechnicalStep: automatic,
             timing: new(devilmentExpected, overwritesFlourish, procSeconds, technicalApproaching,
-                StandardFinishMissingBeforeBurst: automatic && !technicalActive && ActiveProcSeconds(1821) == 0));
+                StandardFinishMissingBeforeBurst: automatic && !technicalActive && ActiveProcSeconds(1821) == 0,
+                DevilmentUnavailableAtLevel: Plugin.ObjectTable.LocalPlayer is { Level: < 62 }));
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         void Add(XaiverDancerAction kind, ulong onTarget, params string[] names)

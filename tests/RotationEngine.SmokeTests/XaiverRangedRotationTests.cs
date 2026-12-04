@@ -250,6 +250,29 @@ internal static class XaiverRangedRotationTests
         if (DancerSetup(missingStandard) != XaiverDancerAction.TechnicalStep)
             throw new Exception("Dancer must not hold a legal Technical when there is no available Standard setup.");
 
+        var midcycleReady = new HashSet<XaiverBardAction> { XaiverBardAction.ApexArrow, XaiverBardAction.SingleFiller };
+        var midcycle = new XaiverBardMaintenance(MidcycleApexWindow: true);
+        XaiverBardAction MidcycleGcd(int gauge, bool area, XaiverBardMaintenance? state) =>
+            XaiverRangedRotation.EvaluateBard(true, true, area, true, false, false,
+                gauge, 0, false, midcycleReady, state).Gcd;
+        if (MidcycleGcd(80, false, midcycle) != XaiverBardAction.ApexArrow ||
+            MidcycleGcd(80, true, midcycle) != XaiverBardAction.ApexArrow ||
+            MidcycleGcd(79, false, midcycle) != XaiverBardAction.SingleFiller ||
+            MidcycleGcd(80, false, null) != XaiverBardAction.SingleFiller)
+            throw new Exception("Mid-cycle Apex must use the 80 threshold and keep the normal outside-window reserve.");
+
+        var fanReady = new HashSet<XaiverDancerAction> { XaiverDancerAction.FanDance, XaiverDancerAction.FanDanceII };
+        var lowLevel = new XaiverDancerTiming(DevilmentUnavailableAtLevel: true);
+        XaiverDancerAction FanWeave(bool area, bool canWeave, int feathers, XaiverDancerTiming? state) =>
+            XaiverRangedRotation.EvaluateDancer(true, true, area, false, canWeave, false,
+                0, feathers, false, XaiverDancerAction.None, fanReady, timing: state).OffGcd;
+        if (FanWeave(false, true, 1, lowLevel) != XaiverDancerAction.FanDance ||
+            FanWeave(true, true, 1, lowLevel) != XaiverDancerAction.FanDanceII ||
+            FanWeave(false, true, 1, null) != XaiverDancerAction.None ||
+            FanWeave(false, true, 0, lowLevel) != XaiverDancerAction.None ||
+            FanWeave(false, false, 1, lowLevel) != XaiverDancerAction.None)
+            throw new Exception("Synced Dancer uses owned Feathers without waiting for locked Devilment; normal weave safety remains.");
+
         dancerReady.Remove(XaiverDancerAction.Tillana);
         foreach (var followUp in new[] { XaiverDancerAction.StarfallDance, XaiverDancerAction.LastDance, XaiverDancerAction.FinishingMove })
         {
