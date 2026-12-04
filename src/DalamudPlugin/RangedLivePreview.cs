@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
 using Dalamud.Game;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.JobGauge.Types;
@@ -20,12 +22,18 @@ internal sealed class RangedLivePreview
     private readonly Dictionary<uint, Dictionary<string, uint>> catalogs = new();
     private long refreshAt;
 
+    internal readonly record struct Candidate(uint Row, ulong Target, string Name, bool Charged);
+    internal Candidate? GcdAction { get; set; }
+    internal Candidate? OffGcdAction { get; set; }
+    internal bool GcdWindow { get; private set; }
+    internal float GcdRemaining { get; private set; }
+
     public string Gauge { get; private set; } = "";
     public string Gcd { get; private set; } = "—";
     public string OffGcd { get; private set; } = "—";
     private (uint Job, ulong Target, bool Area) identity;
 
-    public unsafe void Refresh(bool area)
+    public unsafe void Refresh(bool area, bool automatic = false)
     {
         if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP ||
             Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } player ||
@@ -45,8 +53,9 @@ internal sealed class RangedLivePreview
         var job = player.ClassJob.RowId;
         var key = (job, enemy.GameObjectId, area);
         var now = Environment.TickCount64;
-        if (key == identity && now < refreshAt)
+        if (!automatic && key == identity && now < refreshAt)
             return;
+        ResetActions();
         identity = key;
         refreshAt = now + 150;
 
@@ -57,19 +66,16 @@ internal sealed class RangedLivePreview
             return;
         }
 
-        if (!catalogs.TryGetValue(job, out var catalog))
-        {
-            catalog = LoadCatalog(job);
-            catalogs.Add(job, catalog);
-        }
+        var catalog = Catalog(job);
 
         if (job == Bard)
-            ReadBard(manager, catalog, enemy.GameObjectId, area, player.Level);
+            ReadBard(manager, catalog, enemy, area, player.Level, player.EntityId, automatic);
         else
-            ReadDancer(manager, catalog, enemy.GameObjectId, area);
+            ReadDancer(manager, catalog, enemy.GameObjectId, area,
+                Vector2.Distance(new(player.Position.X, player.Position.Z), new(enemy.Position.X, enemy.Position.Z)) - Math.Max(0, enemy.HitboxRadius), automatic);
     }
 
-    private unsafe void ReadBard(ActionManager* manager, Dictionary<string, uint> actions, ulong target, bool area, uint level)
+    private unsafe void ReadBard(ActionManager* manager, Dictionary<string, uint> actions, IBattleNpc enemy, bool area, uint level, uint source, bool automatic)
     {
         var gauge = Plugin.JobGauges.Get<BRDGauge>();
         var seconds = gauge.SongTimer / 1000d;
@@ -80,7 +86,8 @@ internal sealed class RangedLivePreview
         }
         Gauge = $"靈魂之聲 {gauge.SoulVoice}/100・詩心 {gauge.Repertoire} · {UiZhTw.Label(gauge.Song.ToString())} {seconds:F1} 秒";
 
-        var labels = new Dictionary<XaiverBardAction, string>();
+        var target = enemy.GameObjectId;
+        var labels = new Dictionary<XaiverBardAction, Candidate>();
         Add(XaiverBardAction.SingleFiller, "Heavy Shot", "Burst Shot");
         Add(XaiverBardAction.AreaFiller, "Quick Nock", "Ladonsbite");
         Add(XaiverBardAction.SingleProc, "Straight Shot", "Refulgent Arrow");
@@ -91,26 +98,54 @@ internal sealed class RangedLivePreview
         Add(XaiverBardAction.SingleCharge, "Bloodletter", "Heartbreak Shot");
         Add(XaiverBardAction.AreaCharge, "Rain of Death");
 
-        var (gcd, weave) = GetWindow(manager, actions, "Heavy Shot", "Burst Shot");
+        if (automatic)
+        {
+            Add(XaiverBardAction.PoisonBite, "Venomous Bite", "Caustic Bite");
+            Add(XaiverBardAction.WindBite, "Windbite", "Stormbite");
+            Add(XaiverBardAction.IronJaws, "Iron Jaws");
+            Add(XaiverBardAction.WanderersMinuet, "The Wanderer's Minuet");
+            Add(XaiverBardAction.MagesBallad, "Mage's Ballad");
+            Add(XaiverBardAction.ArmysPaeon, "Army's Paeon");
+        }
+        var (gcd, weave, remaining) = GetWindow(manager, actions, "Heavy Shot", "Burst Shot");
+        GcdWindow = gcd;
+        GcdRemaining = remaining;
         var chargedRow = Resolve(manager, actions, "Bloodletter", "Heartbreak Shot");
         var maxCharges = chargedRow != 0 ? ActionManager.GetMaxCharges(chargedRow, level) : 0;
         var atChargeCap = maxCharges > 0 && manager->GetCurrentCharges(chargedRow) >= maxCharges;
-        // Do not guess target lifetime, song rotation, or a party burst window.
+        var ready = new HashSet<XaiverBardAction>(labels.Keys);
+        var nextSong = automatic && seconds == 0
+            ? XaiverRangedAutoPolicy.NextSong(gauge.LastSong.ToString(), ready) : XaiverBardAction.None;
+        // HP is an explicit preview heuristic, not an estimate of encounter lifetime.
+        var allowDots = automatic && enemy.MaxHp != 0 && (double)enemy.CurrentHp / enemy.MaxHp >= 0.3 &&
+            rowsHaveBothBites();
         var plan = XaiverRangedRotation.EvaluateBard(true, true, area, gcd, weave, false,
-            gauge.SoulVoice, gauge.Repertoire, atChargeCap, new HashSet<XaiverBardAction>(labels.Keys),
-            new XaiverBardMaintenance(SongRemainingSeconds: seconds));
-        Gcd = UiZhTw.Label(labels.GetValueOrDefault(plan.Gcd, "—"));
-        OffGcd = UiZhTw.Label(labels.GetValueOrDefault(plan.OffGcd, "—"));
+            gauge.SoulVoice, gauge.Repertoire, atChargeCap, ready,
+            new XaiverBardMaintenance(allowDots ? OwnSeconds(124, 1200) : null, allowDots ? OwnSeconds(129, 1201) : null,
+                allowDots, seconds, nextSong));
+        var selectedOff = labels.GetValueOrDefault(plan.OffGcd);
+        if (automatic && weave && selectedOff.Row == 0)
+            selectedOff = TryReady(manager, actions, target, false, "Empyreal Arrow") ?? TryReady(manager, actions, target, false, "Sidewinder") ?? default;
+        SetActions(labels.GetValueOrDefault(plan.Gcd), selectedOff);
+
+        bool rowsHaveBothBites() => (actions.ContainsKey("Venomous Bite") || actions.ContainsKey("Caustic Bite")) &&
+                                    (actions.ContainsKey("Windbite") || actions.ContainsKey("Stormbite"));
+        double OwnSeconds(uint basic, uint upgraded) => enemy.StatusList
+            .Where(s => s.SourceId == source && (s.StatusId == basic || s.StatusId == upgraded) &&
+                   float.IsFinite(s.RemainingTime) && s.RemainingTime > 0)
+            .Select(s => Math.Min(45, (double)s.RemainingTime)).DefaultIfEmpty(0).Max();
 
         void Add(XaiverBardAction kind, params string[] names)
         {
             var charged = kind is XaiverBardAction.SingleCharge or XaiverBardAction.AreaCharge;
-            if (TryReady(manager, actions, target, charged, names) is { } label)
+            var destination = kind is XaiverBardAction.WanderersMinuet or XaiverBardAction.MagesBallad or XaiverBardAction.ArmysPaeon
+                ? NoExplicitTarget : target;
+            if (TryReady(manager, actions, destination, charged, names) is { } label)
                 labels[kind] = label;
         }
     }
 
-    private unsafe void ReadDancer(ActionManager* manager, Dictionary<string, uint> actions, ulong target, bool area)
+    private unsafe void ReadDancer(ActionManager* manager, Dictionary<string, uint> actions, ulong target, bool area, float distance, bool automatic)
     {
         var gauge = Plugin.JobGauges.Get<DNCGauge>();
         if (gauge.Esprit > 100 || gauge.Feathers > 4)
@@ -121,12 +156,35 @@ internal sealed class RangedLivePreview
         Gauge = $"伶俐 {gauge.Esprit}/100・幻扇 {gauge.Feathers}/4";
         if (gauge.IsDancing)
         {
-            Gcd = "正在跳舞，請依遊戲內舞步量譜操作。";
+            Gcd = "正在跳舞，依遊戲內舞步量譜操作。";
             OffGcd = "—";
+            if (!automatic || !float.IsFinite(distance) || distance > 15 || manager->ActionQueued ||
+                !float.IsFinite(manager->AnimationLock) || manager->AnimationLock > 0)
+                return;
+            var finish = FindAdjustedFinish(manager, actions);
+            if (finish is { } result && XaiverRangedAutoPolicy.MayFinishDance(result.Name, gauge.CompletedSteps))
+            {
+                SetActions(result, default);
+                return;
+            }
+            var next = (uint)gauge.NextStep;
+            // Step gauges are authoritative only for recognised dance controls.
+            if (next != 0)
+            {
+                foreach (var name in new[] { "Emboite", "Entrechat", "Jete", "Pirouette" })
+                {
+                    var observed = FindVerifiedStep(manager, next, name);
+                    if (observed is { } step)
+                    {
+                        SetActions(step, default);
+                        return;
+                    }
+                }
+            }
             return;
         }
 
-        var labels = new Dictionary<XaiverDancerAction, string>();
+        var labels = new Dictionary<XaiverDancerAction, Candidate>();
         var previous = manager->Combo.Timer > 0 ? manager->Combo.Action : 0;
         Add(XaiverDancerAction.SingleCombo, target,
             previous != 0 && previous == actions.GetValueOrDefault("Cascade") ? "Fountain" : "Cascade");
@@ -135,12 +193,16 @@ internal sealed class RangedLivePreview
         Add(XaiverDancerAction.SingleProc, target, "Fountainfall", "Reverse Cascade");
         Add(XaiverDancerAction.AreaProc, NoExplicitTarget, "Bloodshower", "Rising Windmill");
         Add(XaiverDancerAction.SaberDance, target, "Saber Dance", "Dance of the Dawn");
-        if (labels.GetValueOrDefault(XaiverDancerAction.SaberDance) == "Dance of the Dawn")
+        if (labels.GetValueOrDefault(XaiverDancerAction.SaberDance).Name == "Dance of the Dawn")
         {
-            labels.Remove(XaiverDancerAction.SaberDance);
-            labels[XaiverDancerAction.DanceOfTheDawn] = "Dance of the Dawn";
+            labels.Remove(XaiverDancerAction.SaberDance, out var dawn);
+            labels[XaiverDancerAction.DanceOfTheDawn] = dawn;
         }
-        Add(XaiverDancerAction.StandardStep, NoExplicitTarget, "Standard Step");
+        if (!automatic || (float.IsFinite(distance) && distance <= 15))
+        {
+            Add(XaiverDancerAction.StandardStep, NoExplicitTarget, "Standard Step");
+            if (automatic) Add(XaiverDancerAction.TechnicalStep, NoExplicitTarget, "Technical Step");
+        }
         Add(XaiverDancerAction.Tillana, NoExplicitTarget, "Tillana");
         Add(XaiverDancerAction.StarfallDance, target, "Starfall Dance");
         Add(XaiverDancerAction.LastDance, target, "Last Dance");
@@ -150,19 +212,37 @@ internal sealed class RangedLivePreview
         Add(XaiverDancerAction.FanDanceIII, target, "Fan Dance III");
         Add(XaiverDancerAction.FanDanceIV, target, "Fan Dance IV");
 
-        var (gcd, weave) = GetWindow(manager, actions, "Cascade");
-        var plan = XaiverRangedRotation.EvaluateDancer(true, true, area, gcd, weave, false,
+        var (gcd, weave, remaining) = GetWindow(manager, actions, "Cascade");
+        GcdWindow = gcd;
+        GcdRemaining = remaining;
+        var burst = automatic && labels.ContainsKey(XaiverDancerAction.TechnicalStep);
+        var plan = XaiverRangedRotation.EvaluateDancer(true, true, area, gcd, weave, burst,
             gauge.Esprit, gauge.Feathers, false, XaiverDancerAction.None,
             new HashSet<XaiverDancerAction>(labels.Keys));
-        Gcd = UiZhTw.Label(labels.GetValueOrDefault(plan.Gcd, "—"));
-        OffGcd = UiZhTw.Label(labels.GetValueOrDefault(plan.OffGcd, "—"));
+        SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         void Add(XaiverDancerAction kind, ulong onTarget, params string[] names)
         {
+            if (automatic && onTarget == NoExplicitTarget && (!float.IsFinite(distance) ||
+                distance > (kind is XaiverDancerAction.StandardStep or XaiverDancerAction.TechnicalStep or
+                    XaiverDancerAction.FinishingMove or XaiverDancerAction.Tillana ? 15 : 5))) return;
             if (TryReady(manager, actions, onTarget, false, names) is { } label)
                 labels[kind] = label;
         }
     }
+
+    private Dictionary<string, uint> Catalog(uint job)
+    {
+        if (!catalogs.TryGetValue(job, out var result))
+        {
+            result = LoadCatalog(job);
+            catalogs.Add(job, result);
+        }
+        return result;
+    }
+
+    internal bool HasStarter(uint job) => job is Bard or Dancer &&
+        Catalog(job).ContainsKey(job == Bard ? "Heavy Shot" : "Cascade");
 
     private static Dictionary<string, uint> LoadCatalog(uint job)
     {
@@ -195,7 +275,7 @@ internal sealed class RangedLivePreview
         return 0;
     }
 
-    private static unsafe string? TryReady(ActionManager* manager, Dictionary<string, uint> actions,
+    private static unsafe Candidate? TryReady(ActionManager* manager, Dictionary<string, uint> actions,
         ulong target, bool charged, params string[] names)
     {
         // Proc alternatives can map to different actions. Check each known family member.
@@ -210,30 +290,76 @@ internal sealed class RangedLivePreview
                     continue;
                 if ((!charged || manager->GetCurrentCharges(adjusted) > 0) &&
                     manager->GetActionStatus(ActionType.Action, adjusted, target, !charged) == 0)
-                    return known;
+                    return new(adjusted, target, known, charged);
             }
         }
         return null;
     }
 
-    private static unsafe (bool Gcd, bool Weave) GetWindow(
+    private static unsafe (bool Gcd, bool Weave, float Remaining) GetWindow(
         ActionManager* manager, Dictionary<string, uint> actions, params string[] names)
     {
         if (manager->ActionQueued || !float.IsFinite(manager->AnimationLock) || manager->AnimationLock > 0)
-            return (false, false);
+            return (false, false, 0);
         var reference = Resolve(manager, actions, names);
         if (reference == 0)
-            return (false, false);
+            return (false, false, 0);
         if (!manager->IsRecastTimerActive(ActionType.Action, reference))
-            return (true, false);
+            return (true, false, 0);
         var remaining = manager->GetRecastTime(ActionType.Action, reference) -
                         manager->GetRecastTimeElapsed(ActionType.Action, reference);
-        return (false, float.IsFinite(remaining) && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds);
+        return (false, float.IsFinite(remaining) && remaining >= XaiverMachinistLivePolicy.MinimumWeaveSeconds, remaining);
+    }
+
+    private static unsafe Candidate? FindVerifiedStep(ActionManager* manager, uint rowId, string name)
+    {
+        var sheet = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English);
+        if (!sheet.TryGetRow(rowId, out var row) || row.IsPvP || row.Name.ToString() != name)
+            return null;
+        return manager->GetActionStatus(ActionType.Action, rowId, NoExplicitTarget) == 0
+            ? new Candidate(rowId, NoExplicitTarget, name, false) : null;
+    }
+
+    private static unsafe Candidate? FindAdjustedFinish(ActionManager* manager, Dictionary<string, uint> actions)
+    {
+        var sheet = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English);
+        foreach (var baseName in new[] { "Standard Step", "Technical Step" })
+        {
+            if (!actions.TryGetValue(baseName, out var start))
+                continue;
+            var adjusted = manager->GetAdjustedActionId(start);
+            if (!sheet.TryGetRow(adjusted, out var row) || row.IsPvP)
+                continue;
+            var name = row.Name.ToString();
+            if (name is "Standard Finish" or "Double Standard Finish" or "Technical Finish" or "Quadruple Technical Finish")
+            {
+                if (manager->GetActionStatus(ActionType.Action, adjusted, NoExplicitTarget) == 0)
+                    return new Candidate(adjusted, NoExplicitTarget, name, false);
+            }
+        }
+        return null;
+    }
+
+    internal void ResetActions()
+    {
+        GcdAction = null;
+        OffGcdAction = null;
+        GcdWindow = false;
+        GcdRemaining = 0;
+    }
+
+    private void SetActions(Candidate gcd, Candidate off)
+    {
+        GcdAction = gcd.Row != 0 ? gcd : null;
+        OffGcdAction = off.Row != 0 ? off : null;
+        Gcd = gcd.Row != 0 ? UiZhTw.Label(gcd.Name) : "—";
+        OffGcd = off.Row != 0 ? UiZhTw.Label(off.Name) : "—";
     }
 
     private void Clear(string status)
     {
         identity = default;
+        ResetActions();
         Gauge = status;
         Gcd = "—";
         OffGcd = "—";

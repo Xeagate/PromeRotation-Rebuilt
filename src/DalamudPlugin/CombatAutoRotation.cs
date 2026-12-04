@@ -7,6 +7,7 @@ internal sealed class CombatAutoRotation
 {
     private readonly MachinistAutoRotation machinist = new();
     private readonly TankAutoRotation tank = new();
+    private readonly RangedAutoRotation ranged = new();
     private XaiverAutoRun session;
     private bool area;
     private string status = "關閉";
@@ -14,7 +15,7 @@ internal sealed class CombatAutoRotation
     public bool IsRunning => session.IsValid;
     public bool AreaMode => area;
     public uint ActiveJob => session.Job;
-    public string Status => IsRunning ? (session.Job == 31 ? machinist.Status : tank.Status) : status;
+    public string Status => IsRunning ? (session.Job == 31 ? machinist.Status : session.Job is 23 or 38 ? ranged.Status : tank.Status) : status;
 
     public void Start(bool areaMode)
     {
@@ -41,6 +42,14 @@ internal sealed class CombatAutoRotation
                 return;
             }
         }
+        else if (candidate.Job is 23 or 38)
+        {
+            if (!ranged.Start(candidate.Job))
+            {
+                status = ranged.Status;
+                return;
+            }
+        }
         else if (!tank.Start(candidate.Job, areaMode))
         {
             status = tank.Status;
@@ -54,6 +63,7 @@ internal sealed class CombatAutoRotation
         session = default;
         machinist.Stop(reason);
         tank.Stop(reason);
+        ranged.Stop(reason);
         status = reason;
     }
 
@@ -74,6 +84,10 @@ internal sealed class CombatAutoRotation
             machinist.Update();
             if (!machinist.IsRunning)
                 Stop(machinist.Status);
+        }
+        else if (session.Job is 23 or 38)
+        {
+            ranged.Update(area);
         }
         else
         {

@@ -16,13 +16,15 @@ public sealed class Configuration : IPluginConfiguration
     public string Appearance { get; set; } = "Neutral";
 
     public bool MachinistAreaMode { get; set; }
+    public bool RangedAreaMode { get; set; }
     public bool TankAreaMode { get; set; }
 
-    internal bool AreaFor(uint job) => job == 31 ? MachinistAreaMode : TankAreaMode;
+    internal bool AreaFor(uint job) => job == 31 ? MachinistAreaMode : job is 23 or 38 ? RangedAreaMode : TankAreaMode;
 
     internal void SetAreaFor(uint job, bool area)
     {
         if (job == 31) MachinistAreaMode = area;
+        else if (job is 23 or 38) RangedAreaMode = area;
         else TankAreaMode = area;
         Save();
     }

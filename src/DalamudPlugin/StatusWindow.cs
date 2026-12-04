@@ -106,19 +106,21 @@ internal sealed class StatusWindow : Window
         if (!Plugin.ClientState.IsPvP && Plugin.ClientState.IsLoggedIn &&
             Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId is 23 or 38)
         {
-            ImGui.TextUnformatted("吟遊詩人／舞者・唯讀建議");
+            ImGui.TextUnformatted("吟遊詩人／舞者・自動循環預覽與建議");
             ImGui.Checkbox("群體技能建議（AoE）", ref rangedPreviewArea);
             rangedPreview.Refresh(rangedPreviewArea);
             ImGui.TextWrapped(rangedPreview.Gauge);
             ImGui.BulletText($"公共冷卻（GCD）：{rangedPreview.Gcd}");
             ImGui.BulletText($"插技（oGCD）：{rangedPreview.OffGcd}");
-            ImGui.TextWrapped("僅顯示建議，不會代為施放技能。");
-            return;
+            ImGui.TextWrapped("建議預覽不會施放技能；可從下方手動啟動循環。");
+            ImGui.Separator();
         }
 
         ImGui.TextUnformatted($"{UiZhTw.Label(liveJob.Code)}自動循環");
         if (liveJob.Role == "Tank")
             ImGui.TextWrapped("坦克輸出循環預覽；不代為挑釁、開減傷或移動。");
+        if (liveJob.Row is 23 or 38)
+            ImGui.TextWrapped("遠敏輸出循環預覽；不指定舞伴、不移動、不切換目標。");
         if (!autoRotation.IsRunning)
         {
             var areaMode = configuration.AreaFor(liveJob.Row);
@@ -241,7 +243,7 @@ internal sealed class StatusWindow : Window
         {
             ImGui.TextWrapped(job.Code == "MCH"
                 ? "機工士有專屬離線實驗室；要啟停循環請開啟「戰鬥」。"
-                : "切換至該職業後，在「戰鬥」頁查看即時唯讀建議。");
+                : "切換至該職業後，在「戰鬥」頁查看建議或手動啟動循環。");
             return;
         }
 

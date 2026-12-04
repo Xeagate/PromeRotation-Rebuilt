@@ -1,6 +1,6 @@
 # XaiverRotation Dalamud API 15 preview
 
-XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Machinist and four tanks have opt-in PvE action-submission previews. Bard and Dancer show live read-only suggestions; other jobs still use offline Job Lab scenarios. Installing and using third-party plugins remains subject to the game's rules.
+XaiverRotation is built independently and does not require PromeRotation, RotationSolverReborn, or a separate ACR host. It does require an API 15 Dalamud client. Machinist, four tanks, Bard and Dancer have opt-in PvE action-submission previews. The other 14 jobs still use offline Job Lab scenarios. Installing and using third-party plugins remains subject to the game's rules.
 
 ## Install once and get updates through Dalamud
 
@@ -35,8 +35,8 @@ These steps are for a local distribution, not an official plugin repository subm
 
 ## Compact Control and Job Lab
 
-- **Compact Control** can be opened from the workspace or with `/xaiver control`. It shows the current job, combat state and capability. Machinist and the four tanks offer Start/Stop. It shares the existing `/xaiver toggle` state; closing both control surfaces stops automatic rotation.
-- **Job Lab** shows all 21 jobs and clearly distinguishes manual-start Machinist and tanks, read-only Bard/Dancer, and the 14 offline-only jobs. Tanks retain their offline scenarios too. For tanks, healers, melee and casters you can select a job, simulate action readiness, GCD/oGCD windows, single/multi-target and burst, and adjust a primary resource. Healers can switch a synthetic party HP sample. This does not read game state or send actions for those jobs.
+- **Compact Control** can be opened from the workspace or with `/xaiver control`. It shows the current job, combat state and capability. Machinist, four tanks, Bard and Dancer offer Start/Stop. It shares the existing `/xaiver toggle` state; closing both control surfaces stops automatic rotation.
+- **Job Lab** shows all 21 jobs and clearly distinguishes manual-start Machinist, tanks, Bard and Dancer, and the 14 offline-only jobs. Tanks retain their offline scenarios too. For tanks, healers, melee and casters you can select a job, simulate action readiness, GCD/oGCD windows, single/multi-target and burst, and adjust a primary resource. Healers can switch a synthetic party HP sample. This does not read game state or send actions for those jobs.
 - This control layout takes inspiration from RotationSolverReborn's separation between its compact control and status/configuration views, without bundling its assets or code. The underlying offline policy work is from this repository's PRs #37–#40.
 
 ## Tank execution preview
@@ -51,7 +51,7 @@ In `/xlplugins` open XaiverRotation's settings gear, or type `/xaiver settings`.
 
 ## Other physical ranged jobs
 
-On Bard or Dancer, the Combat tab shows observed gauges and available GCD/oGCD suggestions, optionally in group mode. It checks the current live action status rather than using synthetic readiness. It does not guess song or party burst timing, target lifetime for DoTs, or Dancer step execution, and does not execute these suggestions. Client coverage and recommendation timing are pending Global validation.
+Bard/Dancer Combat previews still show read-only gauges and suggestions while off. When explicitly armed, Bard follows observed song readiness (advancing when the previous song ends), checks own DoT durations and uses a 30% target-HP heuristic for single-target DoTs. Dancer follows recognised gauge steps and refuses to finish before two or four verified steps. Target choice and dance partner are still manual. Party burst timing, encounter openers and Global client action/timing validation remain pending.
 
 ## Verification
 
