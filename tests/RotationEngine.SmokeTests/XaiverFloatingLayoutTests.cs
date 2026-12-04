@@ -38,5 +38,25 @@ internal static class XaiverFloatingLayoutTests
             open.Clamp(new Vector2(250, 85)) != open.Minimum ||
             open.Clamp(new Vector2(float.NaN, 0)) != open.Default)
             throw new Exception("The window must restore a valid user size and replace invalid/legacy clipped dimensions.");
+
+        var drag = new XaiverFloatingDrag();
+        var grab = new Vector2(125, 170);
+        var window = new Vector2(100, 140);
+        if (drag.Update(grab, held: true, locked: false) is not null)
+            throw new Exception("An arbitrary press must not initiate floating-window dragging.");
+        drag.Begin(grab, window, locked: false);
+        if (drag.Update(grab, held: true, locked: false) != window ||
+            drag.Update(new Vector2(480, 530), held: true, locked: false) != new Vector2(455, 500) ||
+            drag.Update(new Vector2(float.NegativeInfinity), held: true, locked: false) is not null ||
+            drag.Update(grab, held: false, locked: false) is not null ||
+            drag.Update(grab, held: true, locked: false) is not null)
+            throw new Exception("Header drag must preserve its grab offset outside the item and end on release.");
+        drag.Begin(grab, window, locked: false);
+        if (drag.Update(grab, held: true, locked: true) is not null ||
+            drag.Update(grab, held: true, locked: false) is not null)
+            throw new Exception("Locking during a drag must cancel the active capture.");
+        drag.Begin(grab, window, locked: true);
+        if (drag.Update(grab, held: true, locked: false) is not null)
+            throw new Exception("A press while locked cannot move the floating window later.");
     }
 }

@@ -165,7 +165,8 @@ public sealed class Plugin : IDalamudPlugin
         SetBackground(settingsWindow);
         SetBackground(controlWindow);
         SetBackground(actionHud);
-        SetBackground(floatingControl);
+        // The floating controller has its own dark Liquid profile, independent of the other windows.
+        floatingControl.Flags |= ImGuiWindowFlags.NoBackground;
         glasswork.BeginFrame();
         var titleOpacity = native ? 0.62f : 1f;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding,

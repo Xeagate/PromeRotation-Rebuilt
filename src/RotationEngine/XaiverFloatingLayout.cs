@@ -34,3 +34,25 @@ public readonly record struct XaiverFloatingLayout(
         new(float.IsFinite(size.X) && size.X > 0 ? size.X : Default.X,
             float.IsFinite(size.Y) && size.Y > 0 ? size.Y : Default.Y), Minimum, Maximum);
 }
+
+/// <summary>Keeps the grab offset independently of widget hover or focus after a valid press.</summary>
+public struct XaiverFloatingDrag
+{
+    private Vector2? offset;
+
+    public void Begin(Vector2 mouse, Vector2 window, bool locked)
+        => offset = !locked && IsFinite(mouse) && IsFinite(window) ? mouse - window : null;
+
+    public Vector2? Update(Vector2 mouse, bool held, bool locked)
+    {
+        if (!held || locked)
+        {
+            offset = null;
+            return null;
+        }
+        return offset is { } anchor && IsFinite(mouse) ? mouse - anchor : null;
+    }
+
+    private static bool IsFinite(Vector2 value) =>
+        float.IsFinite(value.X) && float.IsFinite(value.Y) && Math.Abs(value.X) < 1e8f && Math.Abs(value.Y) < 1e8f;
+}

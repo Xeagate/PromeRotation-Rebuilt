@@ -13,7 +13,9 @@ namespace Xaiver.Dalamud;
 internal sealed class MachinistAutoRotation
 {
     // The adjusted PvE action sits outside the MCH Job column in the Action sheet.
+    private const uint ChainSawRow = 25788;
     private const uint ExcavatorRow = 36981;
+    private const uint ExcavatorReadyStatus = 3865;
     private const uint DoubleCheckRow = 36979;
     private const uint CheckmateRow = 36980;
     private const uint ReassembleRow = 2876;
@@ -30,7 +32,7 @@ internal sealed class MachinistAutoRotation
     [
         "Split Shot", "Slug Shot", "Clean Shot", "Heated Split Shot", "Heated Slug Shot",
         "Heated Clean Shot", "Heat Blast", "Blazing Shot", "Hypercharge", "Drill",
-        "Hot Shot", "Air Anchor", "Chain Saw", "Excavator", "Rook Autoturret", "Automaton Queen",
+        "Hot Shot", "Air Anchor", "Rook Autoturret", "Automaton Queen",
         "Gauss Round", "Ricochet",
         "Wildfire", "Spread Shot", "Scattergun", "Auto Crossbow", "Bioblaster"
     ];
@@ -47,6 +49,9 @@ internal sealed class MachinistAutoRotation
     private long bioblasterPendingUntil;
     private long reassemblePendingUntil;
     private long barrelPendingUntil;
+    private long chainSawPendingUntil;
+    private long excavatorPendingUntil;
+    private float excavatorRemaining;
 
     public bool AreaMode { get; private set; }
 
@@ -68,6 +73,8 @@ internal sealed class MachinistAutoRotation
                 // Validate newly connected action rows independently; their absence must not disable the job.
                 var optionalName = action.RowId switch
                 {
+                    ChainSawRow => "Chain Saw",
+                    ExcavatorRow => "Excavator",
                     DoubleCheckRow => "Double Check",
                     CheckmateRow => "Checkmate",
                     ReassembleRow => "Reassemble",
@@ -81,10 +88,8 @@ internal sealed class MachinistAutoRotation
                         skills.TryAdd(name, action.RowId);
                     continue;
                 }
-                if (action.ClassJob.RowId != 31 && action.RowId != ExcavatorRow)
+                if (action.ClassJob.RowId != 31)
                     continue;
-                if (action.RowId == ExcavatorRow && name != "Excavator")
-                    throw new InvalidOperationException("Excavator action row changed.");
                 if (Array.IndexOf(SkillNames, name) >= 0 && !skills.TryAdd(name, action.RowId))
                     throw new InvalidOperationException($"Ambiguous action: {name}.");
             }
@@ -103,6 +108,8 @@ internal sealed class MachinistAutoRotation
             bioblasterPendingUntil = 0;
             reassemblePendingUntil = 0;
             barrelPendingUntil = 0;
+            chainSawPendingUntil = excavatorPendingUntil = 0;
+            excavatorRemaining = 0;
             BurstStatus = "";
             AreaMode = areaMode;
             Status = areaMode ? "已對選取的目標啟動群怪模式。" : "已啟動單體模式。";
@@ -157,6 +164,9 @@ internal sealed class MachinistAutoRotation
         var fullMetalReady = ReadOwnStatus(player, player.EntityId, FullMetalMachinistStatus) > 0 &&
             ResolveAction(manager, "Barrel Stabilizer", "Full Metal Field", FullMetalFieldRow) != 0;
         var reassembled = ReadOwnStatus(player, player.EntityId, ReassembledStatus) > 0;
+        excavatorRemaining = ReadOwnStatus(player, player.EntityId, ExcavatorReadyStatus);
+        if (excavatorRemaining > 0) chainSawPendingUntil = 0;
+        else excavatorPendingUntil = 0;
         var wildfireRemaining = ReadOwnStatus(target, player.EntityId, WildfireStatus);
         wildfireObservedUntil = wildfireRemaining is > 0 and <= 15
             ? now + (long)(wildfireRemaining * 1000) : 0;
@@ -173,6 +183,8 @@ internal sealed class MachinistAutoRotation
             XaiverBurstPhase.Building => $"野火冷卻 {wildfire.SecondsToWindow:F1} 秒",
             _ => ""
         };
+        if (excavatorRemaining > 0)
+            BurstStatus += $" 掘進機可用狀態剩 {excavatorRemaining:F1} 秒。";
         if (partyBuffSeconds > 0)
             BurstStatus += $" 團隊增益最長剩 {partyBuffSeconds:F1} 秒。";
         if (manager->IsRecastTimerActive(ActionType.Action, adjustedSplit))
@@ -203,11 +215,20 @@ internal sealed class MachinistAutoRotation
 
         if (gauge.IsOverheated && level >= 35)
         {
+            if (XaiverMachinistLivePolicy.IsExcavatorExpiring(excavatorRemaining, true) &&
+                TrySawTool(manager, level, XaiverMachinistSawForm.Excavator))
+            {
+                shortAcceptedCycle = false; // this was a normal tool GCD, not a Heat Blast
+                return;
+            }
             if (!XaiverMachinistLivePolicy.PreferAreaOverheat(AreaMode, level) ||
                 !TryUse(manager, "Auto Crossbow", "Auto Crossbow", targetId))
                 TryUse(manager, "Heat Blast", "Blazing Shot", targetId);
             return;
         }
+        if (XaiverMachinistLivePolicy.IsExcavatorExpiring(excavatorRemaining, false) &&
+            TrySawTool(manager, level, XaiverMachinistSawForm.Excavator))
+            return;
         // Preserve alignment if the player manually prepared both procs before Wildfire.
         if (reassembled && fullMetalReady && wildfire.IsPreparing && TryDamageTool(manager, level))
             return;
@@ -217,6 +238,10 @@ internal sealed class MachinistAutoRotation
 
         // Spend Reassemble on a direct-hit tool, not Bioblaster.
         if (reassembled && TryDamageTool(manager, level))
+            return;
+        if (!reassembled && AreaMode &&
+            (TrySawTool(manager, level, XaiverMachinistSawForm.Excavator) ||
+             TrySawTool(manager, level, XaiverMachinistSawForm.ChainSaw)))
             return;
         if (!reassembled && XaiverMachinistLivePolicy.CanApplyBioblaster(AreaMode, level,
                 ReadOwnStatus(target, player.EntityId, BioblasterStatus) != 0, now < bioblasterPendingUntil) &&
@@ -246,11 +271,50 @@ internal sealed class MachinistAutoRotation
         TryUse(manager, "Split Shot", "Heated Split Shot", targetId);
     }
 
-    private unsafe bool TryDamageTool(ActionManager* manager, int level) =>
-        (level >= 96 && TryUse(manager, "Chain Saw", "Excavator", targetId, requiredRow: ExcavatorRow)) ||
-        (level >= 4 && TryUse(manager, "Hot Shot", "Air Anchor", targetId)) ||
-        (level >= 58 && TryUse(manager, "Drill", "Drill", targetId, charged: level >= 94)) ||
-        (level >= 90 && TryUse(manager, "Chain Saw", "Excavator", targetId));
+    private unsafe bool TryDamageTool(ActionManager* manager, int level)
+    {
+        if (TrySawTool(manager, level, XaiverMachinistSawForm.Excavator)) return true;
+        if (level >= 4 && TryUse(manager, "Hot Shot", "Air Anchor", targetId)) return true;
+        // A capped Drill needs room before recharge is wasted; one Drill charge does not block Chain Saw.
+        if (level >= 94 && skills.TryGetValue("Drill", out var drill) &&
+            manager->GetCurrentCharges(drill) >= 2 &&
+            TryUse(manager, "Drill", "Drill", targetId, charged: true)) return true;
+        if (TrySawTool(manager, level, XaiverMachinistSawForm.ChainSaw)) return true;
+        return level >= 58 && TryUse(manager, "Drill", "Drill", targetId, charged: level >= 94);
+    }
+
+    private unsafe XaiverMachinistSawForm ReadSawForm(ActionManager* manager, int level)
+    {
+        if (!skills.TryGetValue("Chain Saw", out var parent) || parent != ChainSawRow)
+            return XaiverMachinistSawForm.None;
+        var adjusted = manager->GetAdjustedActionId(parent);
+        var now = Environment.TickCount64;
+        return XaiverMachinistLivePolicy.ResolveSawForm(level, adjusted == ChainSawRow, adjusted == ExcavatorRow,
+            excavatorRemaining, now < chainSawPendingUntil, now < excavatorPendingUntil);
+    }
+
+    private unsafe bool TrySawTool(ActionManager* manager, int level, XaiverMachinistSawForm wanted)
+    {
+        if (wanted == XaiverMachinistSawForm.None || ReadSawForm(manager, level) != wanted) return false;
+        var row = wanted == XaiverMachinistSawForm.Excavator ? ExcavatorRow : ChainSawRow;
+        var label = wanted == XaiverMachinistSawForm.Excavator ? "Excavator" : "Chain Saw";
+        // The upgraded weaponskill replaces the hotbar slot but has its own native readiness.
+        // Do not infer that it is cooling down from the parent button's recast.
+        if (!skills.TryGetValue(label, out var verified) || verified != row ||
+            !Plugin.AllowsSkill(ChainSawRow, row) ||
+            manager->GetActionStatus(ActionType.Action, row, targetId) != 0 ||
+            !SubmitAction(manager, row, label, targetId))
+            return false;
+
+        var confirmedBy = Environment.TickCount64 + StatusConfirmationMilliseconds;
+        if (wanted == XaiverMachinistSawForm.Excavator) excavatorPendingUntil = confirmedBy;
+        else if (level >= 96) chainSawPendingUntil = confirmedBy;
+        return true;
+    }
+
+    private unsafe bool IsSawReadyForNextGcd(ActionManager* manager, int level, XaiverMachinistSawForm wanted) =>
+        ReadSawForm(manager, level) == wanted && IsToolReady(manager, "Chain Saw", "Excavator",
+            requiredRow: wanted == XaiverMachinistSawForm.Excavator ? ExcavatorRow : ChainSawRow);
 
     private unsafe bool TryWeave(ActionManager* manager, MCHGauge gauge, int level,
         float remaining, long now, float wildfireRemaining, bool freeHypercharge, bool fullMetalReady, bool reassembled,
@@ -392,13 +456,16 @@ internal sealed class MachinistAutoRotation
     {
         if (overheated || fullMetalReady)
             return 0;
-        if ((level >= 96 && IsToolReady(manager, "Chain Saw", "Excavator", requiredRow: ExcavatorRow)) ||
+        if (IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator) ||
             IsToolReady(manager, "Hot Shot", "Air Anchor"))
+            return 20;
+        if (level >= 94 && skills.TryGetValue("Drill", out var drill) && manager->GetCurrentCharges(drill) >= 2 &&
+            IsToolReady(manager, "Drill", "Drill", charged: true))
+            return 0;
+        if (IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.ChainSaw))
             return 20;
         if (level >= 58 && IsToolReady(manager, "Drill", "Drill", charged: level >= 94))
             return 0;
-        if (level >= 90 && IsToolReady(manager, "Chain Saw", "Excavator"))
-            return 20;
         if (AreaMode) return 0;
         return level >= 26 && manager->Combo.Timer > 0 &&
             (manager->Combo.Action == skills["Slug Shot"] || manager->Combo.Action == skills["Heated Slug Shot"]) &&
@@ -417,10 +484,10 @@ internal sealed class MachinistAutoRotation
     }
 
     private unsafe bool IsDamageToolReadyForNextGcd(ActionManager* manager, int level) =>
-        (level >= 96 && IsToolReady(manager, "Chain Saw", "Excavator", requiredRow: ExcavatorRow)) ||
+        IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator) ||
         (level >= 4 && IsToolReady(manager, "Hot Shot", "Air Anchor")) ||
-        (level >= 58 && IsToolReady(manager, "Drill", "Drill", charged: level >= 94)) ||
-        (level >= 90 && IsToolReady(manager, "Chain Saw", "Excavator"));
+        IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.ChainSaw) ||
+        (level >= 58 && IsToolReady(manager, "Drill", "Drill", charged: level >= 94));
 
     private unsafe bool IsToolReady(ActionManager* manager, string baseName, string upgradeName,
         bool charged = false, uint requiredRow = 0)

@@ -109,6 +109,25 @@ internal static class XaiverMachinistLivePolicyTests
             XaiverMachinistLivePolicy.PreferSecondCharge(2, 3, 2, 3, false, true))
             throw new Exception("MCH charge families, authoritative readiness, short GCD or alternation regressed.");
 
+        static XaiverMachinistSawForm Saw(int level, bool baseRow, bool childRow, float proc = 0,
+            bool awaiting = false, bool finishing = false) =>
+            XaiverMachinistLivePolicy.ResolveSawForm(level, baseRow, childRow, proc, awaiting, finishing);
+
+        if (Saw(89, true, false) != XaiverMachinistSawForm.None ||
+            Saw(95, true, false) != XaiverMachinistSawForm.ChainSaw ||
+            Saw(95, false, true, 10) != XaiverMachinistSawForm.None ||
+            Saw(100, true, false, awaiting: true) != XaiverMachinistSawForm.None ||
+            Saw(100, false, true) != XaiverMachinistSawForm.None ||
+            Saw(100, true, false, 12) != XaiverMachinistSawForm.None ||
+            Saw(100, false, true, 27) != XaiverMachinistSawForm.Excavator ||
+            Saw(100, false, true, 27, finishing: true) != XaiverMachinistSawForm.None ||
+            Saw(100, false, true, float.NaN) != XaiverMachinistSawForm.None ||
+            Saw(100, true, true, 5) != XaiverMachinistSawForm.None ||
+            !XaiverMachinistLivePolicy.IsExcavatorExpiring(2.8f, false) ||
+            XaiverMachinistLivePolicy.IsExcavatorExpiring(2.8f, true) ||
+            !XaiverMachinistLivePolicy.IsExcavatorExpiring(1.5f, true))
+            throw new Exception("MCH Chain Saw sync, observed Excavator form, confirmation or expiry regressed.");
+
         if (XaiverMachinistLivePolicy.PreferAreaFiller(true, 17) ||
             !XaiverMachinistLivePolicy.PreferAreaFiller(true, 18) ||
             XaiverMachinistLivePolicy.PreferAreaFiller(false, 100) ||

@@ -1,5 +1,7 @@
 namespace PromeRotation.Rebuilt.Engine;
 
+public enum XaiverMachinistSawForm { None, ChainSaw, Excavator }
+
 public enum XaiverMachinistBurstDecision
 {
     ContinueNormalWeave,
@@ -106,6 +108,26 @@ public static class XaiverMachinistLivePolicy
         if (firstCharges != secondCharges) return secondCharges > firstCharges;
         return lastWasFirst ?? areaMode;
     }
+
+    public static XaiverMachinistSawForm ResolveSawForm(int level, bool adjustedBase, bool adjustedFollowUp,
+        float observedExcavatorSeconds, bool waitingForExcavator, bool followUpPending)
+    {
+        if (level < 90 || adjustedBase == adjustedFollowUp ||
+            !float.IsFinite(observedExcavatorSeconds) || observedExcavatorSeconds is < 0 or > 31)
+            return XaiverMachinistSawForm.None;
+
+        if (adjustedFollowUp)
+            return level >= 96 && observedExcavatorSeconds > 0 && !followUpPending
+                ? XaiverMachinistSawForm.Excavator : XaiverMachinistSawForm.None;
+
+        // Status and slot replacement can arrive on different frames. Do not treat the displayed base
+        // action as a new Chain Saw while a proc is still live or during the bounded confirmation gap.
+        return observedExcavatorSeconds == 0 && !waitingForExcavator
+            ? XaiverMachinistSawForm.ChainSaw : XaiverMachinistSawForm.None;
+    }
+
+    public static bool IsExcavatorExpiring(float remaining, bool shortCycle) =>
+        float.IsFinite(remaining) && remaining > 0 && remaining <= (shortCycle ? 1.75f : 3f);
 
     public static bool PreferAreaOverheat(bool areaMode, int level) => areaMode && level >= 52;
     public static bool PreferAreaFiller(bool areaMode, int level) => areaMode && level >= 18;
