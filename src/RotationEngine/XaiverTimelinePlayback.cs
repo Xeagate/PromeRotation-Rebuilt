@@ -1,0 +1,108 @@
+namespace PromeRotation.Rebuilt.Engine;
+
+public readonly record struct XaiverTimelineContext(ulong Actor, uint Job, uint Territory)
+{
+    public bool IsValid => Actor != 0 && Job != 0 && Territory != 0;
+}
+
+public sealed class XaiverTimelinePlayback
+{
+    private readonly List<XaiverTimelineCast> casts = [];
+    private readonly HashSet<string> fired = new(StringComparer.Ordinal);
+    private readonly Queue<XaiverTimelineCue> recent = new();
+    private XaiverTimelineContext armed;
+    private long started = -1;
+    private long now;
+    private bool allowBardSettings;
+
+    public XaiverPromeTimeline? Plan { get; private set; }
+    public bool IsArmed => armed.IsValid;
+    public bool InProgress => IsArmed && started >= 0;
+    public long Elapsed => started >= 0 ? Math.Max(0, now - started) : 0;
+    public XaiverBardSongDurations? SongOverride { get; private set; }
+    public string Status { get; private set; } = "尚未載入規劃。";
+    public IReadOnlyList<XaiverTimelineCue> Recent => recent.Reverse().ToArray();
+    public XaiverTimelineCue? LatestCue => recent.TryPeek(out _) ? recent.Last() : null;
+
+    public void Load(XaiverPromeTimeline plan)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        Stop("已載入，尚未啟動。");
+        Plan = plan;
+        recent.Clear();
+    }
+
+    public bool Arm(XaiverTimelineContext context, bool alreadyInCombat, bool useBardSettings = false)
+    {
+        if (alreadyInCombat || Plan is null || !context.IsValid || !Plan.Matches(context.Job, context.Territory))
+        {
+            Status = "無法預備：請先脫戰，並確認職業、副本和已載入規劃。";
+            return false;
+        }
+        Stop("已預備，等待下一場 PvE 戰鬥。");
+        recent.Clear();
+        armed = context;
+        allowBardSettings = useBardSettings && context.Job == 23;
+        return true;
+    }
+
+    public void Stop(string reason = "規劃已停止。")
+    {
+        armed = default;
+        started = -1;
+        casts.Clear();
+        fired.Clear();
+        SongOverride = null;
+        allowBardSettings = false;
+        Status = reason;
+    }
+
+    public void Observe(XaiverTimelineContext context, bool inCombat, long tick)
+    {
+        if (!IsArmed) return;
+        if (context != armed || !context.IsValid)
+        {
+            Stop("角色、職業、區域或 PvE 狀態變更，規劃已停止。");
+            return;
+        }
+        now = tick;
+        if (!inCombat)
+        {
+            if (started >= 0) Stop("已離開戰鬥，規劃停止。本場的歌長覆寫已清除。");
+            return;
+        }
+        if (started < 0)
+        {
+            started = tick;
+            Status = "播放中：按時間和實際讀條觸發。";
+        }
+        if (Elapsed > 3_600_000) Stop("已到一小時播放上限。");
+    }
+
+    public void RecordCast(uint actionId, long onsetTick)
+    {
+        if (!InProgress || Plan?.WatchedActions.Contains(actionId) != true || onsetTick < started || onsetTick > now)
+            return;
+        if (casts.Count >= 512) { Stop("讀條同步事件超過上限，已停止。"); return; }
+        casts.Add(new(actionId, onsetTick - started));
+    }
+
+    public void Process()
+    {
+        if (!InProgress || Plan is null) return;
+        foreach (var item in Plan.Evaluate(Elapsed, casts))
+        {
+            var cue = item;
+            if (!fired.Add(cue.Key)) continue;
+            // No burst of late prompts or setting changes after a stall, late cast detection, or resync.
+            if (Elapsed - cue.At > 1800) continue;
+            if (cue.SongDurations.HasValue)
+            {
+                if (allowBardSettings) SongOverride = cue.SongDurations;
+                else cue = cue with { Label = $"未套用：{cue.Label}" };
+            }
+            if (recent.Count == 32) recent.Dequeue();
+            recent.Enqueue(cue);
+        }
+    }
+}

@@ -29,6 +29,7 @@ XaiverPositionalTests.Run();
 XaiverNinjaTenChiJinTests.Run();
 XaiverCasterLivePolicyTests.Run();
 XaiverActionTraceTests.Run();
+XaiverPromeTimelineTests.Run();
 XaiverTrainingHintTests.Run();
 XaiverHealerLivePolicyTests.Run();
 XaiverSkillSwitchTests.Run();

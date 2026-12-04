@@ -27,7 +27,7 @@ https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json
 - `/xaiver hotkeys`：開啟快捷列巨集頁。上方有獨立的「啟動循環」與「停止循環」；下方的「複製」按鈕不會執行指令。
 - `/xaiver float`：開關戰鬥懸浮窗；展開可選「自動／手動／關閉」，縮小只保留標題與展開／關閉按鈕。
 - `/xaiver hud`：顯示技能 HUD，不會單獨啟動循環。
-- `/xaiver timeline`：開啟遊戲內戰鬥時間軸。從進戰起算，顯示 Xaiver 已送出、客戶端接受的技能；不等於已命中。
+- `/xaiver timeline`：開啟遊戲內時間軸，保留戰鬥紀錄並可載入 [Prome／Xaiver 規劃](docs/PROME_TIMELINE_RUNTIME.md)，進戰後顯示提醒。
 - **設定 → 通用**：可開啟「練習模式：只提示、不代打」，也可單獨切換近戰真北。練習模式的建議會出現在技能 HUD。
 - **設定 → 詩人歌軸**：可分別設定三首歌換歌前預計唱多久。
 - **設定 → 顯示**：切換原版、日間、夜間與整體配色；預設使用實色背景，也可開啟半透明背景。「液態玻璃」與主題配色可分開切換，所有配色都能使用原生玻璃材質。以「流光」搭配「主題原色」可還原原版 Liquid 效果。

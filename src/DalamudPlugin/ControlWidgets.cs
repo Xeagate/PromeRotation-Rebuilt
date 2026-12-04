@@ -104,6 +104,9 @@ internal static class ControlWidgets
 
     public static void DrawTrace(bool compact)
     {
+        var playback = Plugin.TimelinePlayback;
+        if (playback.InProgress && playback.LatestCue is { } cue && playback.Elapsed - cue.At is >= 0 and <= 4500)
+            ActionTimelineWindow.DrawCueText($"時間軸：{ActionTimelineWindow.CueLabel(cue)}");
         if (Plugin.IsTraining)
         {
             ImGui.TextDisabled("練習模式・不會送出技能");

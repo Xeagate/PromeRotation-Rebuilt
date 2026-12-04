@@ -70,12 +70,13 @@ public sealed class Plugin : IDalamudPlugin
 
     internal static bool RotationEnabledFor(uint job) => skillConfiguration?.RotationEnabledFor(job) == true;
     internal static XaiverBardSongDurations BardSongDurations =>
-        skillConfiguration?.BardSongDurations ?? XaiverBardSongDurations.Default;
+        TimelinePlayback.SongOverride ?? skillConfiguration?.BardSongDurations ?? XaiverBardSongDurations.Default;
 
     internal static bool UsesNativeGlass => skillConfiguration?.UseNativeGlass == true;
     internal static bool HasGlassAccentOverride => skillConfiguration?.AppearanceAccent is > 0 and <= 0xFFFFFF;
 
     private static XaiverCombatTimeline Timeline { get; } = new();
+    internal static XaiverTimelinePlayback TimelinePlayback { get; } = new();
     internal static XaiverActionTrace Trace { get; } = new(onAccepted: Timeline.RecordAccepted);
     internal static XaiverTrainingHint TrainingHint { get; } = new();
     internal static bool IsTraining => skillConfiguration?.TrainingMode == true;
@@ -123,7 +124,7 @@ public sealed class Plugin : IDalamudPlugin
         settingsWindow = new SettingsWindow(Configuration, glasswork);
         controlWindow = new ControlWindow(Configuration, autoRotation, glasswork, () => statusWindow.IsOpen = true);
         actionHud = new ActionHudWindow(glasswork);
-        actionTimeline = new ActionTimelineWindow(glasswork, Timeline);
+        actionTimeline = new ActionTimelineWindow(glasswork, Timeline, TimelinePlayback);
         settingsWindow.OpenTimeline = () => actionTimeline.IsOpen = true;
         floatingControl = new FloatingControlWindow(Configuration, autoRotation, glasswork, StartRotation,
             () => settingsWindow.IsOpen = true, () => SetFloating(false));
@@ -161,6 +162,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         Framework.Update -= OnFrameworkUpdate;
+        TimelinePlayback.Stop();
         autoRotation.Stop();
         PluginInterface.UiBuilder.Draw -= DrawWindows;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
@@ -260,6 +262,15 @@ public sealed class Plugin : IDalamudPlugin
                 Condition[ConditionFlag.InCombat], System.Environment.TickCount64);
         else
             Timeline.ObserveCombat(0, 0, false, 0);
+        try
+        {
+            XaiverTimelineObservation.Update(TimelinePlayback, System.Environment.TickCount64);
+        }
+        catch (System.Exception ex)
+        {
+            TimelinePlayback.Stop("時間軸觀察發生錯誤，已停止規劃；原循環不受影響。");
+            Log.Error(ex, "Xaiver timeline observation stopped.");
+        }
         if (!autoRotation.IsEnabled)
             return;
         if (!statusWindow.IsOpen && !controlWindow.IsOpen && !floatingControl.IsOpen &&

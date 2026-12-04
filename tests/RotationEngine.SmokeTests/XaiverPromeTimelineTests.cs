@@ -1,0 +1,90 @@
+using PromeRotation.Rebuilt.Engine;
+
+namespace PromeRotation.Rebuilt.SmokeTests;
+
+internal static class XaiverPromeTimelineTests
+{
+    public static void Run()
+    {
+        var trigger = XaiverPromeTimeline.Parse("""
+          {"Meta":{"Name":"測試","JobId":23,"TerritoryId":55},"Root":{"Type":"parallel","Children":[
+              {"Type":"serial","Children":[{"Type":"condition","Condition":{"Type":"CastStart","Regex":"401|402"}},
+                  {"Type":"delay","DelayMs":500},{"Type":"action","Actions":[{"Type":"EnqueueSkill","ActionId":90}]}]},
+              {"Type":"serial","Children":[{"Type":"delay","DelayMs":1100},
+                  {"Type":"action","Action":{"Type":"bardsongduration","Params":{"wanderer":"42.6","mage":"42","army":"33"}}}]},
+              {"Type":"serial","Children":[{"Type":"condition","Condition":{"Type":"Unsupported"}},
+                  {"Type":"action","Action":{"Type":"ShowHint","Text":"Do not guess"}}]},
+              {"Type":"action","Enabled":false,"Action":{"Type":"ShowHint","Text":"Disabled"}}
+          ]}}
+          """);
+        if (!trigger.Matches(23, 55) || trigger.Matches(24, 55) || trigger.Matches(23, 56) ||
+            trigger.Evaluate(1000, []).Count != 0 || trigger.Evaluate(1200, []).Single().SongDurations?.WanderersMinuet != 43 ||
+            trigger.Evaluate(6000, [new(399, 1000)]).Count != 1 || trigger.Warnings.Count != 1 ||
+            trigger.Evaluate(1600, [new(402, 1000)]).Last().ActionId != 90)
+            throw new Exception("PR branches must align with observed conditions, support durations, and never guess unknown triggers.");
+
+        var ptl = XaiverPromeTimeline.Parse("""
+          {"Version":1,"Meta":{"Name":"PTL"},"Anchors":[
+            {"Guid":"a","Time":0,"Sync":{"Type":"InCombat"}},
+            {"Guid":"label","Time":4,"IsTechnicalAnchor":true},
+            {"Guid":"b","Time":10,"Sync":{"Type":"CastStart","ActionId":601}},
+            {"Guid":"c","Time":20}
+          ],"Entries":[
+            {"Name":"Before","StartAnchorGuid":"a","Offset":5,"EntryGroup":{"Type":"action","Action":{"Type":"ShowHint","Message":"Safe"}}},
+            {"Name":"Equal is invalid","StartAnchorGuid":"a","Offset":10,"EntryGroup":{"Type":"action","Action":{"Type":"ShowHint"}}},
+            {"Name":"Negative","StartAnchorGuid":"a","Offset":-1,"EntryGroup":{"Type":"action","Action":{"Type":"ShowHint"}}},
+            {"Name":"After","StartAnchorGuid":"b","Offset":2.5,"EntryGroupDef":{"Type":"action","Action":{"Type":"Action","ActionId":101}}}
+          ]}
+          """);
+        if (ptl.Evaluate(15000, []).Single().At != 5000 || ptl.Warnings.Count != 2 ||
+            ptl.Evaluate(15499, [new(601, 13000)]).Count != 1 ||
+            ptl.Evaluate(15500, [new(601, 13000)]).Last().ActionId != 101)
+            throw new Exception("PTL offsets must exclude the end anchor and rebase to actual selected-enemy casts.");
+        var own = XaiverPromeTimeline.Parse("""
+          {"schemaVersion":1,"title":"自己規劃","durationSeconds":5,
+           "events":[{"name":"自己按","id":"a","startSeconds":3,"durationSeconds":1,"category":"manual"}]}
+          """);
+        if (own.Evaluate(2999, []).Count != 0 || own.Evaluate(3000, []).Single().Label != "自己按")
+            throw new Exception("Xaiver editor JSON must work without a converter.");
+
+        var web = XaiverPromeTimeline.Parse("""
+          {"meta":{"source":"WebTimeline"},"Meta":{"Name":"test"},
+           "Root":{"Name":"WebTimeline 导出","Type":"folder","Children":[
+                {"Type":"action","Actions":[{"Type":"Action","ActionId":111}]}]},
+           "manual":[{"kind":"player-action","timeMs":5500,"actionId":111,"name":"late"}]}
+          """);
+        if (web.Evaluate(0, []).Count != 0 || web.Evaluate(5500, []).Single().ActionId != 111)
+            throw new Exception("Synthetic WebTimeline Root must not move flat export markers to zero.");
+
+        var run = new XaiverTimelinePlayback();
+        var bard = new XaiverTimelineContext(10, 23, 55);
+        run.Load(trigger);
+        if (run.Arm(bard, true) || run.Arm(new(10, 24, 55), false) || !run.Arm(bard, false, useBardSettings: true))
+            throw new Exception("Timeline must be deliberately armed with matching job/duty before combat.");
+        run.Observe(bard, true, 10000);
+        run.Observe(bard, true, 11000);
+        run.RecordCast(402, 11000);
+        run.Observe(bard, true, 11500);
+        run.Process();
+        run.Process();
+        if (run.Recent.Count != 2 || run.SongOverride?.WanderersMinuet != 43)
+            throw new Exception("Cues must not replay each frame; a trusted Bard setting changes only this fight.");
+        run.Observe(bard, false, 11600);
+        if (run.IsArmed || run.SongOverride.HasValue)
+            throw new Exception("Leaving battle must stop playback and restore default configuration.");
+        if (!run.Arm(bard, false)) throw new Exception("A stopped plan should be possible to re-arm manually.");
+        run.Observe(bard, true, 20000);
+        run.Observe(bard, true, 24000);
+        run.Process();
+        if (run.Recent.Count != 0 || run.SongOverride.HasValue)
+            throw new Exception("A late frame may not burst old actions or changes.");
+        run.Observe(new(10, 23, 56), true, 24100);
+        if (run.IsArmed) throw new Exception("Territory identity changes must stop the plan.");
+        if (!run.Arm(bard, false)) throw new Exception("Could not preview without opt-in.");
+        run.Observe(bard, true, 30000);
+        run.Observe(bard, true, 31100);
+        run.Process();
+        if (run.SongOverride.HasValue || !run.Recent.Single().Label.StartsWith("未套用", StringComparison.Ordinal))
+            throw new Exception("Loaded job settings must stay inactive without explicit opt-in.");
+    }
+}
