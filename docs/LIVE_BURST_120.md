@@ -29,3 +29,11 @@
 - **自動**從已與玩家或隊伍交戰、範圍內、存活可攻擊的敵人中挑選。設定 → 通用可選目前血量最高／最低或生命百分比最高／最低。插件以選出來的對象作為技能目標，不改寫遊戲的目前選取或焦點，不主動開怪。野火生效與忍者正在結印時會盡量維持原目標。
 - **手動**同樣執行循環，但跟隨玩家切換；新切換的目標須已在戰鬥中。單一訓練木樁仍可用手動模式。沒有適合目標便暫停，離開戰鬥、換區、換職或關閉才停用。保留 /xaiver toggle。
 - 普通 GCD 依原生冷卻、動畫鎖及剩餘時間最多插兩招；短 GCD 至多一招。機工超荷期間每發烈焰彈／熱衝擊（以及範圍 Auto Crossbow）只允許一次插技，最後一發即使超荷已消失仍保留單插限制。延遲令第二招不安全時不強插；野火等需要晚插的技能可保留後一格。CI 會檢查保守條件，國際服實際延遲、畫面及技能命中仍待確認。
+
+## 0.1.46 補充
+
+- **機工士雙將／將死**：獨立驗證 PvE 升級技能列和兩個充能組，在標準原生檢查已就緒時不再只因通用充能讀值為零而排除。部分充能冷卻仍須有正向原生充能／已驗證同組計時，並通過目標與其他原生條件。超荷射擊先找可安全使用的傷害充能技，及早重查客戶端動畫鎖；同等充能時輪替，接近上限則先清出空間。仍遵守超荷單插和普通 GCD 上限，不聲稱國際服已重現或修復個人延遲。
+- **近戰**：武僧、龍騎、忍者、武士調整前置增益、資源及安全雙插；鐮刀優先保護 Communio；蝰蛇依實際 DreadCombo 技能狀態接範圍／單體後續。
+- **其餘本批調整**：騎士接 Blade of Honor，絕槍接 Reign 連段和 Sonic Break；吟遊避免優先插技被充能壓掉，舞者保護即將開始的技巧舞步；召喚重新判斷 Aetherflow 與團隊爆發，赤魔在既有候選不可用時先檢查另一色的合法技能。
+- 參照：[The Balance 機工](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)、[RSR 機工施放順序](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs)、[PromeRotation 國際服 ACR 索引](https://github.com/PromeRotation/PromeRotation-CommunityRegistry/blob/bc2ebc155c1cd0b91f13fc6ca48e7599ba92aad0/ACR/Featured-TC.json)。Prome 公開索引是社群套件清單，不是職業核心原始碼，未載入或移植任何第三方套件。
+- 以上是本批變更，不是 21 職業已完整等效或國際服實機通過。尤其需用滿等機工在單體木樁和爆發期間確認兩個技能的實際施放和充能回補。

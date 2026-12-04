@@ -84,5 +84,21 @@ internal static class XaiverCasterLivePolicyTests
             XaiverCasterLivePolicy.ShouldDrawMotifForMuse(3000, 4.01f) ||
             XaiverCasterLivePolicy.ShouldDrawMotifForMuse(3000, null))
             throw new Exception("Drawing a motif requires the Muse to be ready or nearly available.");
+        if (!XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(58, 60, -1, 0) ||
+            !XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0, 4, -1, 0) ||
+            !XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0, 0, 4000, 0) ||
+            XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0, 0, 6000, 0) ||
+            XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0, 18, -1, 0) ||
+            XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(40, 60, -1, 0) ||
+            XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(58, 60, -1, 10) ||
+            XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(null, 4, -1, 0) ||
+            XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(50, float.NaN, -1, 0))
+            throw new Exception("Preserve aligned odd-minute stacks, then spend in buffs without delaying a distant refill.");
+        if (!XaiverCasterLivePolicy.ShouldUseSummonerSearingLight(0, 100, true, 0) ||
+            !XaiverCasterLivePolicy.ShouldUseSummonerSearingLight(0, 100, false, 5) ||
+            XaiverCasterLivePolicy.ShouldUseSummonerSearingLight(0, 5999, false, 0) ||
+            !XaiverCasterLivePolicy.ShouldUseSummonerSearingLight(0, 6000, false, 0) ||
+            XaiverCasterLivePolicy.ShouldUseSummonerSearingLight(2, 7000, true, 8))
+            throw new Exception("Searing Light should prioritize the live burst while bounding unaligned drift.");
     }
 }

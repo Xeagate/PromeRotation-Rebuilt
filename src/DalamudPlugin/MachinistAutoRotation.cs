@@ -14,6 +14,8 @@ internal sealed class MachinistAutoRotation
 {
     // The adjusted PvE action sits outside the MCH Job column in the Action sheet.
     private const uint ExcavatorRow = 36981;
+    private const uint DoubleCheckRow = 36979;
+    private const uint CheckmateRow = 36980;
     private const uint ReassembleRow = 2876;
     private const uint BarrelStabilizerRow = 7414;
     private const uint FullMetalFieldRow = 36982;
@@ -29,7 +31,7 @@ internal sealed class MachinistAutoRotation
         "Split Shot", "Slug Shot", "Clean Shot", "Heated Split Shot", "Heated Slug Shot",
         "Heated Clean Shot", "Heat Blast", "Blazing Shot", "Hypercharge", "Drill",
         "Hot Shot", "Air Anchor", "Chain Saw", "Excavator", "Rook Autoturret", "Automaton Queen",
-        "Gauss Round", "Double Check", "Ricochet", "Checkmate",
+        "Gauss Round", "Ricochet",
         "Wildfire", "Spread Shot", "Scattergun", "Auto Crossbow", "Bioblaster"
     ];
 
@@ -39,6 +41,7 @@ internal sealed class MachinistAutoRotation
     private int weavesUsed;
     private float lastRemaining;
     private bool shortAcceptedCycle;
+    private bool? lastDamageWasFirst;
     private long wildfirePendingUntil;
     private long wildfireObservedUntil;
     private long bioblasterPendingUntil;
@@ -65,6 +68,8 @@ internal sealed class MachinistAutoRotation
                 // Validate newly connected action rows independently; their absence must not disable the job.
                 var optionalName = action.RowId switch
                 {
+                    DoubleCheckRow => "Double Check",
+                    CheckmateRow => "Checkmate",
                     ReassembleRow => "Reassemble",
                     BarrelStabilizerRow => "Barrel Stabilizer",
                     FullMetalFieldRow => "Full Metal Field",
@@ -92,6 +97,7 @@ internal sealed class MachinistAutoRotation
             weavesUsed = 0;
             lastRemaining = 0;
             shortAcceptedCycle = false;
+            lastDamageWasFirst = null;
             wildfirePendingUntil = 0;
             wildfireObservedUntil = 0;
             bioblasterPendingUntil = 0;
@@ -131,12 +137,15 @@ internal sealed class MachinistAutoRotation
         var now = Environment.TickCount64;
         if (now < nextAttempt)
             return;
-        nextAttempt = now + 100;
-
         var manager = ActionManager.Instance();
         if (manager == null || manager->ActionQueued ||
             !float.IsFinite(manager->AnimationLock) || manager->AnimationLock > 0)
+        {
+            // A 100 ms retry here can consume nearly all of the single short weave after the lock clears.
+            nextAttempt = now + 16;
             return;
+        }
+        nextAttempt = now + 30;
 
         var gauge = Plugin.JobGauges.Get<MCHGauge>();
         var split = skills["Split Shot"];
@@ -176,9 +185,12 @@ internal sealed class MachinistAutoRotation
             lastRemaining = remaining;
             // Keep the cap for the final Heat Blast/Blazing Shot even after the status itself expires.
             var shortCycle = gauge.IsOverheated || shortAcceptedCycle || XaiverWeaveBudget.IsShortCycle(cycle);
-            if (XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortCycle, manager->AnimationLock) &&
-                TryWeave(manager, gauge, level, remaining, now, wildfireRemaining, freeHypercharge,
-                    fullMetalReady, reassembled, wildfire, partyBuffSeconds, shortCycle))
+            var actualOverheatShot = shortAcceptedCycle || (gauge.IsOverheated && XaiverWeaveBudget.IsShortCycle(cycle));
+            if ((actualOverheatShot && XaiverMachinistLivePolicy.CanWeaveOverheatDamage(weavesUsed, remaining, manager->AnimationLock) &&
+                    TryBestDamageCharge(manager, level, wildfire, partyBuffSeconds, true)) ||
+                (XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortCycle, manager->AnimationLock) &&
+                    TryWeave(manager, gauge, level, remaining, now, wildfireRemaining, freeHypercharge,
+                        fullMetalReady, reassembled, wildfire, partyBuffSeconds, shortCycle)))
             {
                 weavesUsed++;
                 nextAttempt = now + XaiverWeaveBudget.RetryMilliseconds;
@@ -279,8 +291,7 @@ internal sealed class MachinistAutoRotation
                 if (!shortCycle && weavesUsed == 0 && now >= wildfirePendingUntil &&
                     canWildfire && (canHypercharge || canOpenWildfire) && remaining > 1.4f &&
                     XaiverWeaveBudget.CanFitTwo(remaining))
-                    return (level >= 15 && TryDamageCharge(manager, level, wildfire, partyBuffSeconds, "Gauss Round", "Double Check")) ||
-                           (level >= 50 && TryDamageCharge(manager, level, wildfire, partyBuffSeconds, "Ricochet", "Checkmate"));
+                    return TryBestDamageCharge(manager, level, wildfire, partyBuffSeconds, false);
                 return false;
             case XaiverMachinistBurstDecision.ApplyWildfire:
                 if (!TryUse(manager, "Wildfire", "Wildfire", targetId))
@@ -315,35 +326,66 @@ internal sealed class MachinistAutoRotation
         if (canHypercharge &&
             TryUse(manager, "Hypercharge", "Hypercharge", NoExplicitTarget))
             return true;
-        return (level >= 15 && TryDamageCharge(manager, level, wildfire, partyBuffSeconds, "Gauss Round", "Double Check")) ||
-               (level >= 50 && TryDamageCharge(manager, level, wildfire, partyBuffSeconds, "Ricochet", "Checkmate"));
+        return TryBestDamageCharge(manager, level, wildfire, partyBuffSeconds, gauge.IsOverheated || shortAcceptedCycle);
     }
 
-    private unsafe bool TryDamageCharge(ActionManager* manager, int level, XaiverBurstForecast window,
-        float partyBuffSeconds, string baseName, string upgradeName)
+    private readonly record struct DamageCharge(uint Row, string Name, int Charges, int Maximum);
+
+    private unsafe bool TryBestDamageCharge(ActionManager* manager, int level, XaiverBurstForecast window,
+        float partyBuffSeconds, bool overheated)
+    {
+        DamageCharge first = level >= 15 ?
+            ReadDamageCharge(manager, level, window, partyBuffSeconds, overheated, "Gauss Round", "Double Check") : default;
+        DamageCharge second = level >= 50 ?
+            ReadDamageCharge(manager, level, window, partyBuffSeconds, overheated, "Ricochet", "Checkmate") : default;
+        var chooseSecond = first.Row == 0 || (second.Row != 0 && XaiverMachinistLivePolicy.PreferSecondCharge(
+            first.Charges, first.Maximum, second.Charges, second.Maximum, lastDamageWasFirst, AreaMode));
+        if (chooseSecond)
+        {
+            if (SubmitDamageCharge(manager, second)) { lastDamageWasFirst = false; return true; }
+            if (SubmitDamageCharge(manager, first)) { lastDamageWasFirst = true; return true; }
+        }
+        else
+        {
+            if (SubmitDamageCharge(manager, first)) { lastDamageWasFirst = true; return true; }
+            if (SubmitDamageCharge(manager, second)) { lastDamageWasFirst = false; return true; }
+        }
+        return false;
+    }
+
+    private unsafe bool SubmitDamageCharge(ActionManager* manager, DamageCharge candidate) =>
+        candidate.Row != 0 && SubmitAction(manager, candidate.Row, candidate.Name, targetId);
+
+    private unsafe DamageCharge ReadDamageCharge(ActionManager* manager, int level, XaiverBurstForecast window,
+        float partyBuffSeconds, bool overheated, string baseName, string upgradeName)
     {
         var action = ResolveAction(manager, baseName, upgradeName, 0);
-        if (action == 0) return false;
+        if (action == 0) return default;
+        var max = (int)ActionManager.GetMaxCharges(action, (uint)level);
+        var group = manager->GetRecastGroup((int)ActionType.Action, action);
+        var baseAction = skills[baseName];
+        var baseGroup = manager->GetRecastGroup((int)ActionType.Action, baseAction);
+        var recast = group > 0 ? manager->GetRecastGroupDetail(group) : null;
+        var chargeInterval = ActionManager.GetAdjustedRecastTime(ActionType.Action, action) / 1000f;
+        var sameGroup = group > 0 && group == baseGroup;
+        var observed = XaiverMachinistLivePolicy.RecoverChargeCount((int)manager->GetCurrentCharges(action),
+            sameGroup ? (int)manager->GetCurrentCharges(baseAction) : 0, max, recast != null,
+            manager->IsRecastTimerActive(ActionType.Action, action),
+            chargeInterval, recast == null ? float.NaN : recast->Elapsed);
+        var nativeReady = manager->GetActionStatus(ActionType.Action, action, targetId) == 0;
+        if (!XaiverMachinistLivePolicy.CanUseDamageCharge(nativeReady,
+            observed > 0 && manager->GetActionStatus(ActionType.Action, action, targetId, false) == 0, observed))
+            return default;
 
-        if (partyBuffSeconds < 1 && window.Phase == XaiverBurstPhase.Preparing)
+        if (!overheated && partyBuffSeconds < 1 && window.Phase == XaiverBurstPhase.Preparing &&
+            recast != null && recast->IsActive && chargeInterval is >= 5 and <= 120)
         {
-            var maximum = (int)ActionManager.GetMaxCharges(action, (uint)level);
-            var charges = (int)manager->GetCurrentCharges(action);
-            var group = manager->GetRecastGroup((int)ActionType.Action, action);
-            var recast = group < 0 ? null : manager->GetRecastGroupDetail(group);
-            // RecastDetail.Total holds the total time for all charges; Elapsed includes unspent charges.
-            if (maximum > 1 && charges > 0 && charges < maximum && recast != null && recast->IsActive &&
-                float.IsFinite(recast->Total) && recast->Total > 0 && float.IsFinite(recast->Elapsed))
-            {
-                var perCharge = recast->Total / maximum;
-                var next = perCharge * (charges + 1) - recast->Elapsed;
-                if (perCharge is >= 5 and <= 60 && next >= 0 && next <= perCharge &&
-                    XaiverBurstWindow.ShouldReserveCharge(window, charges, maximum, next))
-                    return false;
-            }
+            var next = chargeInterval * (observed + 1) - recast->Elapsed;
+            if (next >= 0 && next <= chargeInterval &&
+                XaiverBurstWindow.ShouldReserveCharge(window, observed, max, next))
+                return default;
         }
-
-        return TryUse(manager, baseName, upgradeName, targetId, charged: true);
+        return new(action, action == baseAction ? baseName : upgradeName, Math.Max(1, observed), max);
     }
 
     private unsafe int EstimateNextBatteryGain(ActionManager* manager, int level, bool overheated, bool fullMetalReady)
@@ -411,10 +453,13 @@ internal sealed class MachinistAutoRotation
         bool charged = false, uint requiredRow = 0)
     {
         var action = GetReadyAction(manager, baseName, upgradeName, target, charged, requiredRow);
-        if (action == 0 || !Plugin.AllowsSkill(action) || !manager->UseAction(ActionType.Action, action, target))
-            return false;
+        return action != 0 && SubmitAction(manager, action, action == skills[baseName] ? baseName : upgradeName, target);
+    }
 
-        var label = action == skills[baseName] ? baseName : upgradeName;
+    private unsafe bool SubmitAction(ActionManager* manager, uint action, string label, ulong target)
+    {
+        if (!Plugin.AllowsSkill(action) || !manager->UseAction(ActionType.Action, action, target))
+            return false;
         Plugin.Trace.Accepted(action, label, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(label)}。";
         nextAttempt = Environment.TickCount64 + 600;

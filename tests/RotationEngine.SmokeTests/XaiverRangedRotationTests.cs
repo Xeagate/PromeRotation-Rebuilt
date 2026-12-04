@@ -168,6 +168,53 @@ internal static class XaiverRangedRotationTests
                 .OffGcd != XaiverBardAction.WanderersMinuet)
             throw new Exception("Bard ignored the policy-selected early song transition.");
 
+        var bardWeaveChoices = new HashSet<XaiverBardAction>
+        {
+            XaiverBardAction.EmpyrealArrow, XaiverBardAction.Sidewinder, XaiverBardAction.PitchPerfect,
+            XaiverBardAction.AreaCharge, XaiverBardAction.SingleCharge,
+        };
+        foreach (var (ballad, capped, repertoire, expected) in new[]
+        {
+            (false, false, 0, XaiverBardAction.EmpyrealArrow),
+            (false, true, 0, XaiverBardAction.EmpyrealArrow),
+            (true, false, 0, XaiverBardAction.EmpyrealArrow),
+            (true, true, 0, XaiverBardAction.AreaCharge),
+            (false, false, 3, XaiverBardAction.PitchPerfect),
+        })
+        {
+            if (XaiverRangedRotation.EvaluateBard(true, true, true, false, true, true, 40, repertoire,
+                    capped, bardWeaveChoices, new(BalladRepertoire: ballad)).OffGcd != expected)
+                throw new Exception("Bard must protect song Repertoire and avoid drifting Empyreal behind flexible charges.");
+        }
+        bardWeaveChoices.Remove(XaiverBardAction.EmpyrealArrow);
+        bardWeaveChoices.Remove(XaiverBardAction.AreaCharge);
+        bardWeaveChoices.Remove(XaiverBardAction.SingleCharge);
+        if (XaiverRangedRotation.EvaluateBard(true, true, true, false, true, true, 40, 0, true,
+                bardWeaveChoices, new(BalladRepertoire: true)).OffGcd != XaiverBardAction.Sidewinder ||
+            XaiverRangedRotation.EvaluateBard(true, true, true, false, false, true, 40, 0, true,
+                bardWeaveChoices, new(BalladRepertoire: true)).OffGcd != XaiverBardAction.None)
+            throw new Exception("Bard must fall back when capped charge and Empyreal are unavailable, never bypassing weave.");
+
+        var preTech = new HashSet<XaiverDancerAction>
+        {
+            XaiverDancerAction.StandardStep, XaiverDancerAction.SingleCombo, XaiverDancerAction.Flourish
+        };
+        var preparingTech = new XaiverDancerTiming(TechnicalStepApproaching: true);
+        if (XaiverRangedRotation.EvaluateDancer(true, true, false, true, false, false, 0, 0,
+                false, XaiverDancerAction.None, preTech, allowTechnicalStep: true, timing: preparingTech).Gcd != XaiverDancerAction.SingleCombo ||
+            XaiverRangedRotation.EvaluateDancer(true, true, false, false, true, false, 0, 0,
+                false, XaiverDancerAction.None, preTech, allowTechnicalStep: true, timing: preparingTech).OffGcd != XaiverDancerAction.None)
+            throw new Exception("Dancer should continue its GCD without spending Standard or Flourish just before Technical.");
+        if (XaiverRangedRotation.EvaluateDancer(true, true, false, true, false, false, 0, 0,
+                false, XaiverDancerAction.None, preTech, allowTechnicalStep: true).Gcd != XaiverDancerAction.StandardStep ||
+            XaiverRangedRotation.EvaluateDancer(true, true, false, false, true, true, 0, 0,
+                false, XaiverDancerAction.None, preTech, allowTechnicalStep: true).OffGcd != XaiverDancerAction.Flourish)
+            throw new Exception("Dancer delayed Standard or Flourish without a confirmed near Technical Step.");
+        preTech.Add(XaiverDancerAction.TechnicalStep);
+        if (XaiverRangedRotation.EvaluateDancer(true, true, false, true, false, false, 0, 0,
+                false, XaiverDancerAction.None, preTech, allowTechnicalStep: true, timing: preparingTech).Gcd != XaiverDancerAction.TechnicalStep)
+            throw new Exception("Dancer preparation must not block the Technical Step itself.");
+
         dancerReady.Remove(XaiverDancerAction.Tillana);
         foreach (var followUp in new[] { XaiverDancerAction.StarfallDance, XaiverDancerAction.LastDance, XaiverDancerAction.FinishingMove })
         {

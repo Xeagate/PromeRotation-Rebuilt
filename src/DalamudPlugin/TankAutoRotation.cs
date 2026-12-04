@@ -18,10 +18,14 @@ internal sealed class TankAutoRotation
     private const ulong Self = 0xE000_0000;
     private const uint FightOrFlightStatus = 76;
     private const uint ScornStatus = 3837;
+    private const uint BladeOfHonorReadyStatus = 3831;
+    private const uint ReadyToReignStatus = 3840;
+    private const uint ReadyToBreakStatus = 3886;
     private static readonly string[] Swords =
         ["Fast Blade","Riot Blade","Rage of Halone","Royal Authority","Total Eclipse","Prominence",
          "Holy Spirit","Holy Circle","Confiteor","Blade of Faith","Blade of Truth","Blade of Valor",
-         "Atonement","Supplication","Sepulchre","Fight or Flight","Requiescat","Imperator","Circle of Scorn","Spirits Within","Expiacion"];
+         "Atonement","Supplication","Sepulchre","Fight or Flight","Requiescat","Imperator","Blade of Honor",
+         "Circle of Scorn","Spirits Within","Expiacion"];
     private static readonly string[] Axes =
         ["Heavy Swing","Maim","Storm's Path","Storm's Eye","Overpower","Mythril Tempest","Inner Beast","Fell Cleave",
          "Steel Cyclone","Decimate","Inner Chaos","Chaotic Cyclone","Berserk","Inner Release","Infuriate","Upheaval","Orogeny",
@@ -179,7 +183,15 @@ internal sealed class TankAutoRotation
                 }
                 var fightOrFlight = rows.GetValueOrDefault("Fight or Flight");
                 var alignMagicBurst = fightOrFlight != 0 && Plugin.AllowsSkill(fightOrFlight);
-                if (weave && TryOffGcd(m, Ready("Fight or Flight", Self),
+                var honor = default(ResolvedAction);
+                if (weave && Own(BladeOfHonorReadyStatus) &&
+                    Plugin.AllowsSkill(rows.GetValueOrDefault("Requiescat"), rows.GetValueOrDefault("Imperator")))
+                {
+                    honor = Ready("Requiescat", singleTarget, "Blade of Honor");
+                    if (!honor.IsValid) honor = Ready("Imperator", singleTarget, "Blade of Honor");
+                }
+                if (weave && TryOffGcd(m, honor.Name == "Blade of Honor" ? honor : default,
+                    Ready("Fight or Flight", Self),
                     !alignMagicBurst || Own(FightOrFlightStatus) ? Ready("Requiescat", singleTarget, "Imperator") : default,
                     Ready("Circle of Scorn", Self),
                     Ready("Spirits Within", singleTarget, "Expiacion"))) return;
@@ -237,13 +249,23 @@ internal sealed class TankAutoRotation
                 single = Prior("Brutal Shell") ? Ready("Solid Barrel", singleTarget) :
                     Prior("Keen Edge") && Known("Brutal Shell") ? Ready("Brutal Shell", singleTarget) : Ready(first, singleTarget);
                 group = Prior("Demon Slice") && Known("Demon Slaughter") ? Ready("Demon Slaughter", Self) : Ready("Demon Slice", Self);
-                if (gcd && (gun.AmmoComboStep != 0 || burst) &&
-                    Ready("Reign of Beasts", singleTarget, "Noble Blood", "Lion Heart") is { IsValid: true } reign &&
-                    Submit(m, reign)) return;
-                if (gcd && gun.AmmoComboStep != 0 &&
-                    Ready("Gnashing Fang", singleTarget, "Savage Claw", "Wicked Talon") is { IsValid: true } chain &&
-                    chain.Name != "Gnashing Fang" && Submit(m, chain)) return;
-                if (gcd && burst && Ready("Sonic Break", singleTarget) is { IsValid: true } sonic && Submit(m, sonic)) return;
+                if (gcd && gun.AmmoComboStep != 0)
+                {
+                    var chain = Ready("Gnashing Fang", singleTarget, "Savage Claw", "Wicked Talon");
+                    if ((chain.Name is "Savage Claw" or "Wicked Talon") && Submit(m, chain)) return;
+                }
+                if (gcd)
+                {
+                    // The public gauge documents AmmoComboStep only for Gnashing Fang.
+                    // The exact native transformation is sufficient evidence for the Reign follow-up.
+                    var reignChain = Ready("Reign of Beasts", singleTarget, "Noble Blood", "Lion Heart");
+                    if ((reignChain.Name is "Noble Blood" or "Lion Heart") && Submit(m, reignChain)) return;
+                }
+                if (gcd && gun.AmmoComboStep == 0 && Own(ReadyToReignStatus) &&
+                    Submit(m, Ready("Reign of Beasts", singleTarget))) return;
+                var sonicSeconds = Remaining(ReadyToBreakStatus);
+                if (gcd && gun.AmmoComboStep == 0 && sonicSeconds > 0 &&
+                    (burst || sonicSeconds <= 3) && Submit(m, Ready("Sonic Break", singleTarget))) return;
                 Add(XaiverTankIntent.BurstStrike, "Burst Strike", singleTarget);
                 Add(XaiverTankIntent.FatedCircle, "Fated Circle", Self);
                 Add(XaiverTankIntent.DoubleDown, "Double Down", Self);

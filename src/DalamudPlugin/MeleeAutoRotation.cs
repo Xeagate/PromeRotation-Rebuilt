@@ -289,8 +289,12 @@ internal sealed class MeleeAutoRotation
                     var balance = afterOpo && !perfectBalance && Enabled("Masterful Blitz") &&
                         monk.BeastChakra1 == BeastChakra.None ? Around("Perfect Balance") : default;
                     bool prepareBalance = CooldownLeft("Riddle of Fire") is > 0 and <= 6f;
-                    action = First(prepareBalance ? balance : default, Around("Riddle of Fire"), Around("Brotherhood"),
-                        balance, Around("Riddle of Wind"),
+                    var riddle = Around("Riddle of Fire");
+                    var brotherhood = Around("Brotherhood");
+                    var alignBuffs = riddle.IsValid && brotherhood.IsValid && weavesUsed == 0 &&
+                        !shortGcd && XaiverWeaveBudget.CanFitTwo(remaining);
+                    action = First(prepareBalance ? balance : default, alignBuffs ? brotherhood : default,
+                        riddle, brotherhood, balance, Around("Riddle of Wind"),
                         monk.Chakra >= 5 ? First(area ? Target("Howling Fist","Enlightenment") : default,
                             Target("Steel Peak","The Forbidden Chakra")) : default);
                 }
@@ -320,10 +324,15 @@ internal sealed class MeleeAutoRotation
                         ? Prev("Sonic Thrust") && Enabled("Coerthan Torment")
                         : Prev("Vorpal Thrust","Lance Barrage") && Enabled("Full Thrust") ||
                           Prev("Fang and Claw","Wheeling Thrust") && Enabled("Drakesbane");
-                    action = First(XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(CooldownLeft("Battle Litany"))
+                    bool powerSurgeNext = Remaining(2720) <= 0 &&
+                        (area && Known("Doom Spike")
+                            ? Prev("Doom Spike","Draconian Fury") && Enabled("Sonic Thrust")
+                            : Prev("True Thrust","Raiden Thrust") && Enabled("Disembowel"));
+                    action = First(!powerSurgeNext && XaiverMeleeLivePolicy.CanUseDragoonLanceCharge(CooldownLeft("Battle Litany"))
                             ? Around("Lance Charge") : default,
-                        Around("Battle Litany"), finisherNext ? Around("Life Surge") : default,
-                        Target("Geirskogul","Nastrond"), dragoon.FirstmindsFocusCount >= 2 ? Target("Wyrmwind Thrust") : default,
+                        !powerSurgeNext ? Around("Battle Litany") : default, finisherNext ? Around("Life Surge") : default,
+                        !powerSurgeNext ? Target("Geirskogul","Nastrond") : default,
+                        dragoon.FirstmindsFocusCount >= 2 ? Target("Wyrmwind Thrust") : default,
                         Target("Mirage Dive"), Target("Starcross"), Target("Rise of the Dragon"), Target("Jump","High Jump"));
                 }
                 break;
@@ -398,10 +407,16 @@ internal sealed class MeleeAutoRotation
                     var ninkiSpend = ninja.Ninki >= 50 ? First(Around("Bunshin"),
                         !area ? Target("Bhavacakra","Zesho Meppo") : default,
                         Target("Hellfrog Medium","Deathfrog Medium")) : default;
-                    action = First(XaiverMeleeLivePolicy.CanFinishSuitonBurst(trick.IsValid,
-                            suitonBurstTarget == enemy, shadowWalker > 0)
-                            ? Target("Trick Attack","Kunai's Bane") : default,
-                        XaiverMeleeLivePolicy.CanGainNinkiFromMug(ninja.Ninki) ? Target("Mug","Dokumori") : ninkiSpend,
+                    var trickReady = XaiverMeleeLivePolicy.CanFinishSuitonBurst(trick.IsValid,
+                        suitonBurstTarget == enemy, shadowWalker > 0)
+                        ? Target("Trick Attack","Kunai's Bane") : default;
+                    var dokumori = XaiverMeleeLivePolicy.CanGainNinkiFromMug(ninja.Ninki) ?
+                        Target("Mug","Dokumori") : default;
+                    bool canLead = trickReady.IsValid && dokumori.IsValid &&
+                        XaiverMeleeLivePolicy.CanLeadNinjaBurstWithDokumori(ninja.Ninki, shadowWalker,
+                            weavesUsed, remaining, shortGcd);
+                    action = First(canLead ? dokumori : default, trickReady,
+                        XaiverMeleeLivePolicy.CanGainNinkiFromMug(ninja.Ninki) ? dokumori : ninkiSpend,
                         !kassatsuActive && kassatsuRouteEnabled ? Around("Kassatsu") : default,
                         Target("Assassinate","Dream Within a Dream"), ninkiSpend);
                 }
@@ -448,7 +463,8 @@ internal sealed class MeleeAutoRotation
                 }
                 else action = First(sam.Kenki >= 50 ? Target("Zanshin") : default, Target("Shoha"),
                     sam.Kenki <= 50 ? Around("Ikishoten") : default,
-                    Remaining(1233) == 0 ? Around("Meikyo Shisui") : default, sam.Kenki >= 25
+                    Remaining(1233) == 0 ? Around("Meikyo Shisui") : default,
+                    XaiverMeleeLivePolicy.CanSpendSamuraiFillerKenki(sam.Kenki, Enabled("Zanshin") && Remaining(3855) > 0)
                     ? First(!area ? Target("Hissatsu: Senei") : default, Target("Hissatsu: Guren"),
                         area ? Around("Hissatsu: Kyuten") : Target("Hissatsu: Shinten")) : default);
                 break;
@@ -461,10 +477,17 @@ internal sealed class MeleeAutoRotation
                 if (gcd)
                 {
                     if (reaper.EnshroudedTimeRemaining > 0)
-                        action = First(reaper.LemureShroud == 1 ? Target("Communio") : default,
-                            area ? Target("Guillotine","Grim Reaping") : default,
-                            Remaining(2591) > 0 ? Target("Gallows","Cross Reaping") : default,
-                            Target("Gibbet","Void Reaping"), Target("Gallows","Cross Reaping"));
+                    {
+                        if (reaper.LemureShroud == 1 && Enabled("Communio"))
+                        {
+                            action = Target("Communio");
+                            if (!action.IsValid) return; // Don't trade the enabled finisher for another Reaping.
+                        }
+                        else
+                            action = First(area ? Target("Guillotine","Grim Reaping") : default,
+                                Remaining(2591) > 0 ? Target("Gallows","Cross Reaping") : default,
+                                Target("Gibbet","Void Reaping"), Target("Gallows","Cross Reaping"));
+                    }
                     else
                     {
                         if (hasSoulFinisher)
@@ -488,16 +511,25 @@ internal sealed class MeleeAutoRotation
                                   Prev("Slice") && Known("Waxing Slice") ? Target("Waxing Slice") : Target(firstName);
                     }
                 }
-                else action = First(reaper.EnshroudedTimeRemaining > 0 ? Target("Sacrificium") : default,
-                    reaper.VoidShroud >= 2 ? First(area ? Target("Grim Swathe","Lemure's Scythe") : default,
-                        Target("Blood Stalk","Lemure's Slice")) : default,
-                    design > 0 || !designCanRefresh ? Around("Arcane Circle") : default,
-                    reaper.EnshroudedTimeRemaining == 0 && XaiverMeleeLivePolicy.CanStartReaperEnshroud(reaper.Shroud,
-                        Remaining(3905), CooldownLeft("Arcane Circle"), Remaining(2599), designCanRefresh ? design : null,
-                        hasSoulFinisher, Enabled("Perfectio") && Remaining(3860) > 0) ? Around("Enshroud") : default,
-                    reaper.Soul >= 50 && reaper.EnshroudedTimeRemaining == 0 && !hasSoulFinisher
-                        ? First(Target("Gluttony"), area ? Target("Grim Swathe") :
-                            Target("Blood Stalk","Unveiled Gibbet","Unveiled Gallows")) : default);
+                else
+                {
+                    bool HasBuilderCharge(string name) => Enabled(name) && rows.TryGetValue(name, out var id) &&
+                        m->GetCurrentCharges(id) > 0;
+                    bool openerBuilder = lastWeaponskill is "Shadow of Death" or "Whorl of Death";
+                    var arcane = XaiverMeleeLivePolicy.CanUseReaperArcaneCircle(design, designCanRefresh, openerBuilder,
+                        reaper.Soul, HasBuilderCharge("Soul Slice") || (area && HasBuilderCharge("Soul Scythe")))
+                        ? Around("Arcane Circle") : default;
+                    action = First(reaper.EnshroudedTimeRemaining > 0 ? Target("Sacrificium") : default,
+                        reaper.VoidShroud >= 2 ? First(area ? Target("Grim Swathe","Lemure's Scythe") : default,
+                            Target("Blood Stalk","Lemure's Slice")) : default,
+                        arcane,
+                        reaper.EnshroudedTimeRemaining == 0 && XaiverMeleeLivePolicy.CanStartReaperEnshroud(reaper.Shroud,
+                            Remaining(3905), CooldownLeft("Arcane Circle"), Remaining(2599), designCanRefresh ? design : null,
+                            hasSoulFinisher, Enabled("Perfectio") && Remaining(3860) > 0) ? Around("Enshroud") : default,
+                        reaper.Soul >= 50 && reaper.EnshroudedTimeRemaining == 0 && !hasSoulFinisher
+                            ? First(Target("Gluttony"), area ? Target("Grim Swathe") :
+                                Target("Blood Stalk","Unveiled Gibbet","Unveiled Gallows")) : default);
+                }
                 break;
 
             case 41: // Viper: follow only known client-adjusted branches.
@@ -523,28 +555,41 @@ internal sealed class MeleeAutoRotation
                         }
                         if (action.Name != expected) return;
                     }
-                    if (!action.IsValid && XaiverMeleeLivePolicy.CanStartViperReawaken(viper.SerpentOffering,
+                    var dread = viper.DreadCombo;
+                    var inVice = dread is DreadCombo.Dreadwinder or DreadCombo.HuntersCoil or
+                        DreadCombo.SwiftskinsCoil or DreadCombo.PitOfDread or DreadCombo.HuntersDen or DreadCombo.SwiftskinsDen;
+                    if (!action.IsValid && inVice)
+                    {
+                        var hunter = dread switch
+                        {
+                            DreadCombo.Dreadwinder or DreadCombo.SwiftskinsCoil => Target("Hunter's Coil"),
+                            DreadCombo.PitOfDread or DreadCombo.SwiftskinsDen => Around("Hunter's Den"),
+                            _ => default,
+                        };
+                        var swiftskin = dread switch
+                        {
+                            DreadCombo.Dreadwinder or DreadCombo.HuntersCoil => Target("Swiftskin's Coil"),
+                            DreadCombo.PitOfDread or DreadCombo.HuntersDen => Around("Swiftskin's Den"),
+                            _ => default,
+                        };
+                        action = XaiverMeleeLivePolicy.PreferViperSwift(hunters, swift)
+                            ? First(swiftskin, hunter) : First(hunter, swiftskin);
+                    }
+                    if (!action.IsValid && !inVice && XaiverMeleeLivePolicy.CanStartViperReawaken(viper.SerpentOffering,
                         Remaining(3671), CooldownLeft("Serpent's Ire"), Enabled(hunterRoute) ? hunters : null,
                         Enabled(swiftRoute) ? swift : null))
                         action = Around("Reawaken");
                     var coilCap = actor.Level >= 88 ? 3 : 2;
-                    if (!action.IsValid && viper.RattlingCoilStacks >= coilCap) action = Target("Uncoiled Fury");
-                    if (!action.IsValid)
+                    if (!action.IsValid && !inVice && viper.RattlingCoilStacks >= coilCap) action = Target("Uncoiled Fury");
+                    if (!action.IsValid && XaiverMeleeLivePolicy.CanStartViperVice(inVice,
+                        viper.SerpentOffering, viper.RattlingCoilStacks, coilCap))
                     {
-                        var viceRoot = area ? "Vicepit" : "Vicewinder";
-                        var coilA = area ? "Hunter's Den" : "Hunter's Coil";
-                        var coilB = area ? "Swiftskin's Den" : "Swiftskin's Coil";
-                        var vice = area ? Around(viceRoot, coilA, coilB) : Target(viceRoot, coilA, coilB);
-                        if (vice.IsValid && vice.Name != viceRoot)
-                            action = vice;
-                        else if (viper.RattlingCoilStacks < coilCap)
-                        {
-                            var root = Resolve(m, viceRoot, []);
-                            var on = area ? Self : enemy;
-                            if (root.IsValid && m->GetCurrentCharges(root.Id) > 0 &&
-                                m->GetActionStatus(ActionType.Action, root.Id, on, false) == 0)
-                                action = root with { Target = on };
-                        }
+                        bool aoeVice = area && Enabled("Vicepit");
+                        var root = Resolve(m, aoeVice ? "Vicepit" : "Vicewinder", []);
+                        var on = aoeVice ? Self : enemy;
+                        if (root.IsValid && m->GetCurrentCharges(root.Id) > 0 &&
+                            m->GetActionStatus(ActionType.Action, root.Id, on, false) == 0)
+                            action = root with { Target = on };
                     }
                     if (!action.IsValid)
                     {

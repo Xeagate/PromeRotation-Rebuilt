@@ -91,6 +91,24 @@ internal static class XaiverMachinistLivePolicyTests
             !XaiverMachinistLivePolicy.ShouldDeployRobot(ongoing, 80, 0, false, false))
             throw new Exception("Live burst estimation, bounded wait or Battery projection regressed.");
 
+        if (!XaiverMachinistLivePolicy.CanUseDamageCharge(true, false, 0) ||
+            !XaiverMachinistLivePolicy.CanUseDamageCharge(false, true, 1) ||
+            XaiverMachinistLivePolicy.CanUseDamageCharge(false, true, 0) ||
+            XaiverMachinistLivePolicy.CanUseDamageCharge(false, false, 3) ||
+            XaiverMachinistLivePolicy.RecoverChargeCount(0, 0, 3, true, true, 30, 32) != 1 ||
+            XaiverMachinistLivePolicy.RecoverChargeCount(0, 0, 3, true, true, 30, 29.9f) != 0 ||
+            XaiverMachinistLivePolicy.RecoverChargeCount(0, 1, 3, false, true, 30, float.NaN) != 1 ||
+            XaiverMachinistLivePolicy.RecoverChargeCount(0, 0, 3, false, false, 30, float.NaN) != 0 ||
+            XaiverMachinistLivePolicy.RecoverChargeCount(0, 0, 3, true, false, 30, 0) != 3 ||
+            !XaiverMachinistLivePolicy.CanWeaveOverheatDamage(0, .80f, 0) ||
+            XaiverMachinistLivePolicy.CanWeaveOverheatDamage(1, .83f, 0) ||
+            XaiverMachinistLivePolicy.CanWeaveOverheatDamage(0, .75f, 0) ||
+            XaiverMachinistLivePolicy.CanWeaveOverheatDamage(0, .85f, .03f) ||
+            !XaiverMachinistLivePolicy.PreferSecondCharge(1, 3, 3, 3, false, false) ||
+            !XaiverMachinistLivePolicy.PreferSecondCharge(2, 3, 2, 3, true, true) ||
+            XaiverMachinistLivePolicy.PreferSecondCharge(2, 3, 2, 3, false, true))
+            throw new Exception("MCH charge families, authoritative readiness, short GCD or alternation regressed.");
+
         if (XaiverMachinistLivePolicy.PreferAreaFiller(true, 17) ||
             !XaiverMachinistLivePolicy.PreferAreaFiller(true, 18) ||
             XaiverMachinistLivePolicy.PreferAreaFiller(false, 100) ||

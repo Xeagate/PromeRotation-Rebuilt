@@ -111,6 +111,34 @@ internal static class XaiverMeleeLivePolicyTests
             XaiverMeleeLivePolicy.CanFinishSuitonBurst(false, true, true))
             throw new Exception("Trick Attack/Kunai must wait for the same target and observed Shadow Walker.");
 
+        if (!XaiverMeleeLivePolicy.CanLeadNinjaBurstWithDokumori(60, 8, 0, 2.0f, false) ||
+            XaiverMeleeLivePolicy.CanLeadNinjaBurstWithDokumori(61, 8, 0, 2.0f, false) ||
+            XaiverMeleeLivePolicy.CanLeadNinjaBurstWithDokumori(60, 2.5f, 0, 2.0f, false) ||
+            XaiverMeleeLivePolicy.CanLeadNinjaBurstWithDokumori(60, 8, 1, 2.0f, false) ||
+            XaiverMeleeLivePolicy.CanLeadNinjaBurstWithDokumori(60, 8, 0, 1.1f, false) ||
+            XaiverMeleeLivePolicy.CanLeadNinjaBurstWithDokumori(60, 8, 0, 2.0f, true))
+            throw new Exception("NIN may lead with Dokumori only when a safe second weave remains for Kunai.");
+
+        if (XaiverMeleeLivePolicy.CanSpendSamuraiFillerKenki(74, true) ||
+            !XaiverMeleeLivePolicy.CanSpendSamuraiFillerKenki(75, true) ||
+            !XaiverMeleeLivePolicy.CanSpendSamuraiFillerKenki(25, false))
+            throw new Exception("SAM filler must reserve 50 Kenki while Zanshin is ready.");
+
+        if (!XaiverMeleeLivePolicy.PreferViperSwift(18, 0) || XaiverMeleeLivePolicy.PreferViperSwift(0, 18) ||
+            !XaiverMeleeLivePolicy.CanStartViperVice(false, 90, 1, 2) ||
+            XaiverMeleeLivePolicy.CanStartViperVice(false, 91, 1, 2) ||
+            XaiverMeleeLivePolicy.CanStartViperVice(false, 90, 2, 2) ||
+            XaiverMeleeLivePolicy.CanStartViperVice(true, 90, 1, 2))
+            throw new Exception("VPR prioritizes the weakest buff and never starts over a committed combo or cap.");
+
+        if (XaiverMeleeLivePolicy.CanUseReaperArcaneCircle(0, true, false, 50, true) ||
+            XaiverMeleeLivePolicy.CanUseReaperArcaneCircle(29, true, true, 10, true) ||
+            !XaiverMeleeLivePolicy.CanUseReaperArcaneCircle(29, true, true, 50, true) ||
+            !XaiverMeleeLivePolicy.CanUseReaperArcaneCircle(29, true, true, 10, false) ||
+            !XaiverMeleeLivePolicy.CanUseReaperArcaneCircle(28, true, false, 10, true) ||
+            !XaiverMeleeLivePolicy.CanUseReaperArcaneCircle(0, false, false, 0, false))
+            throw new Exception("RPR can hold Arcane for one available opener builder, not disabled or missing actions.");
+
         var generations = new[] { "First Generation", "Second Generation", "Third Generation", "Fourth Generation" };
         for (int i = 0; i < generations.Length; i++)
             if (XaiverMeleeLivePolicy.ViperTributeAction(90, 4 - i) != generations[i] ||

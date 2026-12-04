@@ -44,6 +44,24 @@ public static class XaiverMeleeLivePolicy
     public static bool CanUseDragoonLanceCharge(float? litanyCooldown) =>
         litanyCooldown is not (> 0 and <= 6f);
 
+    public static bool CanLeadNinjaBurstWithDokumori(int ninki, float shadowWalkerSeconds,
+        int weavesUsed, float gcdRemaining, bool shortGcd) =>
+        CanGainNinkiFromMug(ninki) && shadowWalkerSeconds > 2.5f && weavesUsed == 0 &&
+        !shortGcd && XaiverWeaveBudget.CanFitTwo(gcdRemaining);
+
+    public static bool CanSpendSamuraiFillerKenki(int kenki, bool zanshinReady) =>
+        kenki >= (zanshinReady ? 75 : 25);
+
+    public static bool PreferViperSwift(float huntersSeconds, float swiftSeconds) =>
+        swiftSeconds < huntersSeconds;
+
+    public static bool CanStartViperVice(bool committed, int offering, int coils, int coilCapacity) =>
+        !committed && offering <= 90 && coils < coilCapacity;
+
+    public static bool CanUseReaperArcaneCircle(float designSeconds, bool designEnabled,
+        bool openedDesign, int soul, bool soulBuilderReady) =>
+        (!designEnabled || designSeconds > 0) && !(openedDesign && soul < 50 && soulBuilderReady);
+
     public static string SamuraiAoeFinisher(float fugetsuSeconds, float fukaSeconds, bool hasGetsu, bool hasKa)
     {
         if (fugetsuSeconds < 5f && fugetsuSeconds <= fukaSeconds) return "Mangetsu";

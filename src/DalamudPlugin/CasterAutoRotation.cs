@@ -46,7 +46,7 @@ internal sealed class CasterAutoRotation
     private bool seenPosition;
     private Vector3 lastPosition;
     private long movingUntil, nextAttempt, emboldenReadySince, garudaHoldStartedAt;
-    private long petAbsentSince, lastCarbuncleAt;
+    private long petAbsentSince, lastCarbuncleAt, searingReadySince;
     private int weavesUsed, localGcdRecastMilliseconds;
     private bool localGcdPending;
     private float lastGcdElapsed;
@@ -72,7 +72,7 @@ internal sealed class CasterAutoRotation
             return false;
         }
         job = selectedJob; area = areaMode; seenPosition = false;
-        movingUntil = 0; nextAttempt = 0; emboldenReadySince = 0; garudaHoldStartedAt = 0; petAbsentSince = 0; lastCarbuncleAt = 0; weavesUsed = 0; lastGcdElapsed = 0; localGcdRecastMilliseconds = 0; localGcdPending = false;
+        movingUntil = 0; nextAttempt = 0; emboldenReadySince = 0; garudaHoldStartedAt = 0; petAbsentSince = 0; lastCarbuncleAt = 0; searingReadySince = 0; weavesUsed = 0; lastGcdElapsed = 0; localGcdRecastMilliseconds = 0; localGcdPending = false;
         Status = "已啟動法系自動循環（預覽）。";
         return true;
     }
@@ -125,6 +125,14 @@ internal sealed class CasterAutoRotation
             if (!rows.TryGetValue(root, out var row)) return false;
             var adjusted = m->GetAdjustedActionId(row);
             return alternatives.Any(name => rows.TryGetValue(name, out var candidate) && adjusted == candidate);
+        }
+        float? EnabledRecast(string action)
+        {
+            if (!rows.TryGetValue(action, out var row) || !Plugin.AllowsSkill(row)) return null;
+            if (!m->IsRecastTimerActive(ActionType.Action, row)) return 0;
+            var left = m->GetRecastTime(ActionType.Action, row) -
+                m->GetRecastTimeElapsed(ActionType.Action, row);
+            return float.IsFinite(left) && left >= 0 ? left : null;
         }
         Spell To(string a, params string[] f) => Ready(m, enemy, a, stationary, f);
         Spell Around(string a, params string[] f) => Ready(m, Self, a, stationary, f);
@@ -190,6 +198,9 @@ internal sealed class CasterAutoRotation
 
             case 27:
                 var summoner = Plugin.JobGauges.Get<SMNGauge>();
+                var searingRecast = actor.Level >= 66 ? EnabledRecast("Searing Light") : null;
+                if (searingRecast != 0) searingReadySince = 0;
+                else if (searingReadySince == 0) searingReadySince = now;
                 var garudaFavor = OwnTime(2725);
                 var pendingSlipstream = garudaFavor > 0 && summoner.AttunementCount == 0 &&
                     IsAdjusted("Astral Flow","Slipstream") && rows.TryGetValue("Slipstream", out var slipstreamRow) &&
@@ -231,11 +242,24 @@ internal sealed class CasterAutoRotation
                     var astral = To("Astral Flow","Deathflare","Sunflare","Mountain Buster");
                     if (astral.Name is not ("Deathflare" or "Sunflare" or "Mountain Buster")) astral = default;
                     var damageDemi = IsAdjusted("Astral Flow","Deathflare","Sunflare");
-                    choice = First(damageDemi ? Around("Searing Light") : default, astral,
-                        summoner.SummonTimerRemaining > 0 ? Around("Searing Light") : default,
+                    var observedPartyWindow = 0f;
+                    foreach (var status in actor.StatusList)
+                        observedPartyWindow = XaiverBurstWindow.SelectObservedPartyBuffSeconds(
+                            observedPartyWindow, status.StatusId, status.RemainingTime);
+                    var readyFor = searingReadySince == 0 ? -1L : now - searingReadySince;
+                    var useSearing = XaiverCasterLivePolicy.ShouldUseSummonerSearingLight(
+                        searingRecast, readyFor, damageDemi, observedPartyWindow);
+                    var energyRecast = area ? EnabledRecast("Energy Siphon") ?? EnabledRecast("Energy Drain")
+                        : EnabledRecast("Energy Drain");
+                    var pooling = XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(
+                        energyRecast, searingRecast, readyFor, observedPartyWindow);
+                    var flowAction = summoner.HasAetherflowStacks
+                        ? pooling ? default : Mode(To("Painflare"),To("Fester","Necrotize"))
+                        : Mode(To("Energy Siphon"),To("Energy Drain"));
+                    choice = First(useSearing ? Around("Searing Light") : default, astral,
                         summoner.SummonTimerRemaining > 0 ? To("Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut") : default,
-                        Own(3873) ? To("Searing Flash") : default,
-                        summoner.HasAetherflowStacks ? Mode(To("Painflare"),To("Fester","Necrotize")) : Mode(To("Energy Siphon"),To("Energy Drain")));
+                        observedPartyWindow > 0 ? flowAction : default,
+                        Own(3873) ? To("Searing Flash") : default, flowAction);
                 }
                 break;
 
@@ -276,11 +300,14 @@ internal sealed class CasterAutoRotation
                         if (grand.Name == "Grand Impact") choice = grand;
                         else if (area)
                             choice = dualcast || (acceleration && actor.Level >= 66)
-                                ? To("Scatter","Impact") : First(blackMana ? To("Verthunder II") : To("Veraero II"), To("Scatter","Impact"));
+                                ? To("Scatter","Impact")
+                                : First(blackMana ? To("Verthunder II") : To("Veraero II"),
+                                    blackMana ? To("Veraero II") : To("Verthunder II"), To("Scatter","Impact"));
                         else if (dualcast || (acceleration && actor.Level >= 82))
                             choice = blackMana ? To("Verthunder","Verthunder III") : To("Veraero","Veraero III");
                         if (!choice.Valid)
-                            choice = First(blackMana ? To("Verfire") : To("Verstone"), grand);
+                            choice = First(blackMana ? To("Verfire") : To("Verstone"),
+                                blackMana ? To("Verstone") : To("Verfire"), grand);
                     }
                 }
                 else

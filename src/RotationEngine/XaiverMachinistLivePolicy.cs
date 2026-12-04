@@ -75,6 +75,38 @@ public static class XaiverMachinistLivePolicy
          (!areaMode && (urgentWindow || wildfire.Phase == XaiverBurstPhase.Active) && battery >= 80) ||
          (!areaMode && !wildfire.IsPreparing && wildfire.Phase != XaiverBurstPhase.Active && battery >= 90));
 
+    // Native readiness alone is sufficient. During partial recharge a verified live charge can
+    // be paired with the client check that excludes only the recast, never the target/other conditions.
+    public static bool CanUseDamageCharge(bool nativeReady, bool readyIgnoringRecast, int observedCharges) =>
+        nativeReady || (observedCharges > 0 && readyIgnoringRecast);
+
+    public static int RecoverChargeCount(int nativeCharges, int verifiedSharedCharges, int maximum,
+        bool knownRecast, bool cooldownActive, float chargeInterval, float earnedSeconds)
+    {
+        if (maximum is < 1 or > 3) return 0;
+        var positive = Math.Clamp(Math.Max(nativeCharges, verifiedSharedCharges), 0, maximum);
+        if (!knownRecast) return positive;
+        if (!cooldownActive) return maximum;
+        if (!float.IsFinite(chargeInterval) || chargeInterval is < 5 or > 120 ||
+            !float.IsFinite(earnedSeconds) || earnedSeconds < 0 || earnedSeconds > chargeInterval * maximum + 1)
+            return positive;
+        return Math.Max(positive, Math.Clamp((int)MathF.Floor(earnedSeconds / chargeInterval), 0, maximum));
+    }
+
+    public static bool CanWeaveOverheatDamage(int used, float remaining, float animationLock) =>
+        used == 0 && float.IsFinite(remaining) && remaining is >= .76f and <= 1.75f &&
+        float.IsFinite(animationLock) && animationLock is >= 0 and <= .01f;
+
+    public static bool PreferSecondCharge(int firstCharges, int firstMaximum, int secondCharges, int secondMaximum,
+        bool? lastWasFirst, bool areaMode)
+    {
+        bool full1 = firstMaximum > 0 && firstCharges >= firstMaximum;
+        bool full2 = secondMaximum > 0 && secondCharges >= secondMaximum;
+        if (full1 != full2) return full2;
+        if (firstCharges != secondCharges) return secondCharges > firstCharges;
+        return lastWasFirst ?? areaMode;
+    }
+
     public static bool PreferAreaOverheat(bool areaMode, int level) => areaMode && level >= 52;
     public static bool PreferAreaFiller(bool areaMode, int level) => areaMode && level >= 18;
     public static bool CanApplyBioblaster(bool areaMode, int level, bool ownDotActive, bool pending) =>

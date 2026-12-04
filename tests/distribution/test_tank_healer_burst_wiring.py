@@ -6,6 +6,15 @@ PLUGIN = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin"
 
 
 class TankHealerBurstWiringTests(unittest.TestCase):
+    def test_tank_followups_follow_observed_procs_and_native_adjustments(self):
+        source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
+        self.assertIn("Own(BladeOfHonorReadyStatus)", source)
+        self.assertIn('honor.Name == "Blade of Honor" ? honor : default', source)
+        self.assertLess(source.index('chain.Name is "Savage Claw" or "Wicked Talon"'),
+                        source.index("Own(ReadyToReignStatus)"))
+        self.assertIn('reignChain.Name is "Noble Blood" or "Lion Heart"', source)
+        self.assertIn("Remaining(ReadyToBreakStatus)", source)
+
     def test_paladin_tracks_observed_buff_and_preserves_disabled_fallback(self):
         source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
         self.assertIn('fightOrFlight != 0 && Plugin.AllowsSkill(fightOrFlight)', source)

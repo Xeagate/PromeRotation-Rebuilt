@@ -111,6 +111,8 @@ internal sealed class RangedLivePreview
             Add(XaiverBardAction.RagingStrikes, "Raging Strikes");
             Add(XaiverBardAction.RadiantFinale, "Radiant Finale");
             Add(XaiverBardAction.Barrage, "Barrage");
+            Add(XaiverBardAction.EmpyrealArrow, "Empyreal Arrow");
+            Add(XaiverBardAction.Sidewinder, "Sidewinder");
             if (HasOwnStatus(3862) && TryReadyProc(manager, actions, target, "Barrage", "Resonant Arrow") is { } resonant)
                 labels[XaiverBardAction.ResonantArrow] = resonant;
             if (HasOwnStatus(3863) && TryReadyProc(manager, actions, target, "Radiant Finale", "Radiant Encore") is { } encore)
@@ -137,11 +139,9 @@ internal sealed class RangedLivePreview
         var plan = XaiverRangedRotation.EvaluateBard(true, true, area, gcd, weave, burst,
             gauge.SoulVoice, gauge.Repertoire, atChargeCap, ready,
             new XaiverBardMaintenance(allowDots ? OwnSeconds(124, 1200) : null, allowDots ? OwnSeconds(129, 1201) : null,
-                allowDots, seconds, nextSong, voiceExpected, voiceActive));
-        var selectedOff = labels.GetValueOrDefault(plan.OffGcd);
-        if (automatic && weave && selectedOff.Row == 0)
-            selectedOff = TryReady(manager, actions, target, false, "Empyreal Arrow") ?? TryReady(manager, actions, target, false, "Sidewinder") ?? default;
-        SetActions(labels.GetValueOrDefault(plan.Gcd), selectedOff);
+                allowDots, seconds, nextSong, voiceExpected, voiceActive,
+                level >= 68 && seconds > 0 && gauge.Song == Dalamud.Game.ClientState.JobGauge.Enums.Song.MagesBallad));
+        SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         bool HasOwnStatus(uint status) => Plugin.ObjectTable.LocalPlayer is { } bard &&
             bard.StatusList.Any(s => s.SourceId == source && s.StatusId == status && s.RemainingTime > 0);
@@ -244,6 +244,7 @@ internal sealed class RangedLivePreview
         var devilmentActive = ActiveProcSeconds(1825) > 0;
         var devilmentExpected = false;
         var overwritesFlourish = false;
+        var technicalApproaching = false;
         if (automatic)
         {
             // Do not wait for Devilment if its skill is disabled, unavailable at this level, or
@@ -255,6 +256,11 @@ internal sealed class RangedLivePreview
             devilmentExpected = technicalActive && !devilmentActive &&
                 (labels.ContainsKey(XaiverDancerAction.Devilment) || CoolingReadyWithin(manager, actions, "Devilment", 2.5f));
             overwritesFlourish = ActiveProcSeconds(3017, 3018, 1820, 2699, 3868) > 0;
+            // Briefly hold a new Standard dance or Flourish when Technical can actually start
+            // soon. Missing/disabled/level-synced actions and unusable range must not create a hold.
+            technicalApproaching = !technicalActive && Plugin.ObjectTable.LocalPlayer is { Level: >= 70 } &&
+                float.IsFinite(distance) && distance <= 15 && XaiverSkillPanel.DanceSequenceEnabled(true) &&
+                ActionReadyWithin(manager, actions, "Technical Step", NoExplicitTarget, 4);
             Add(XaiverDancerAction.Flourish, NoExplicitTarget, "Flourish");
         }
 
@@ -292,7 +298,7 @@ internal sealed class RangedLivePreview
         var plan = XaiverRangedRotation.EvaluateDancer(true, true, area, gcd, weave, burst,
             gauge.Esprit, gauge.Feathers, false, XaiverDancerAction.None,
             new HashSet<XaiverDancerAction>(labels.Keys), allowTechnicalStep: automatic,
-            timing: new(devilmentExpected, overwritesFlourish, procSeconds));
+            timing: new(devilmentExpected, overwritesFlourish, procSeconds, technicalApproaching));
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         void Add(XaiverDancerAction kind, ulong onTarget, params string[] names)
@@ -395,6 +401,17 @@ internal sealed class RangedLivePreview
             }
         }
         return null;
+    }
+
+    private static unsafe bool ActionReadyWithin(ActionManager* manager, Dictionary<string, uint> actions,
+        string name, ulong target, float window)
+    {
+        if (!actions.TryGetValue(name, out var row) || !Plugin.AllowsSkill(row) ||
+            manager->GetAdjustedActionId(row) != row ||
+            manager->GetActionStatus(ActionType.Action, row, target, false) != 0)
+            return false;
+        return !manager->IsRecastTimerActive(ActionType.Action, row) ||
+            CoolingReadyWithin(manager, actions, name, window);
     }
 
     private static unsafe bool CoolingReadyWithin(ActionManager* manager, Dictionary<string, uint> actions,

@@ -70,4 +70,25 @@ public static class XaiverCasterLivePolicy
     public static bool ShouldDrawMotifForMuse(int castMilliseconds, float? secondsToCharge) =>
         castMilliseconds is >= 0 and <= 10000 && secondsToCharge is { } seconds &&
         float.IsFinite(seconds) && seconds >= 0 && seconds <= castMilliseconds / 1000f + 1;
+
+    public static bool ShouldUseSummonerSearingLight(float? searingCooldown, long readyMilliseconds, bool damageDemi,
+        float partyBuffSeconds) =>
+        searingCooldown == 0 && readyMilliseconds >= 0 &&
+        (damageDemi || float.IsFinite(partyBuffSeconds) && partyBuffSeconds > 0 || readyMilliseconds >= 6000);
+
+    // Odd-minute stacks can carry forward if the next refill and Searing window still align.
+    // Never hold on unknown timing or miss another Energy Drain for a distant burst.
+    public static bool ShouldPoolSummonerAetherflow(float? refillCooldown, float? searingCooldown,
+        long searingReadyMilliseconds, float partyBuffSeconds)
+    {
+        if (!float.IsFinite(partyBuffSeconds) || partyBuffSeconds > 0 ||
+            refillCooldown is not float refill || !float.IsFinite(refill) || refill is < 0 or > 62 ||
+            searingCooldown is not float searing || !float.IsFinite(searing) || searing is < 0 or > 61)
+            return false;
+        if (searing == 0)
+            return searingReadyMilliseconds is >= 0 and < 6000;
+        if (searing <= XaiverBurstWindow.PreparationSeconds)
+            return true;
+        return refill > 5 && searing <= refill + XaiverBurstWindow.PreparationSeconds;
+    }
 }

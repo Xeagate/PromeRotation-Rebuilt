@@ -5,7 +5,7 @@ public enum XaiverBardAction
     None, SingleFiller, AreaFiller, SingleProc, AreaProc, ApexArrow, BlastArrow,
     PitchPerfect, SingleCharge, AreaCharge, BattleVoice,
     PoisonBite, WindBite, IronJaws, WanderersMinuet, MagesBallad, ArmysPaeon,
-    RagingStrikes, RadiantFinale, Barrage, ResonantArrow, RadiantEncore
+    RagingStrikes, RadiantFinale, Barrage, ResonantArrow, RadiantEncore, EmpyrealArrow, Sidewinder
 }
 
 public enum XaiverDancerAction
@@ -19,11 +19,11 @@ public enum XaiverDancerAction
 public sealed record XaiverBardMaintenance(
     double? OwnPoisonSeconds = null, double? OwnWindSeconds = null, bool TargetWillLiveForDots = false,
     double? SongRemainingSeconds = null, XaiverBardAction NextSong = XaiverBardAction.None,
-    bool BattleVoiceExpected = false, bool BattleVoiceActive = false);
+    bool BattleVoiceExpected = false, bool BattleVoiceActive = false, bool BalladRepertoire = false);
 
 public sealed record XaiverDancerTiming(
     bool DevilmentExpected = false, bool FlourishWouldOverwrite = false,
-    IReadOnlyDictionary<XaiverDancerAction, double>? ProcSeconds = null);
+    IReadOnlyDictionary<XaiverDancerAction, double>? ProcSeconds = null, bool TechnicalStepApproaching = false);
 
 public sealed record XaiverRangedPlan<TAction>(TAction Gcd, TAction OffGcd) where TAction : struct, Enum;
 
@@ -92,8 +92,22 @@ public static class XaiverRangedRotation
                 else if (ready.Contains(XaiverBardAction.Barrage))
                     offGcd = XaiverBardAction.Barrage;
             }
-            if (offGcd == XaiverBardAction.None && (sharedChargesAtCap || burstWindow))
-                offGcd = SelectMode(ready, areaMode, XaiverBardAction.AreaCharge, XaiverBardAction.SingleCharge);
+            if (offGcd == XaiverBardAction.None)
+            {
+                var charge = SelectMode(ready, areaMode, XaiverBardAction.AreaCharge, XaiverBardAction.SingleCharge);
+                // Make room for the guaranteed Ballad charge progress, but otherwise don't let
+                // spending flexible charges continually drift Empyreal's fixed short cooldown.
+                if (sharedChargesAtCap && maintenance?.BalladRepertoire == true && charge != XaiverBardAction.None)
+                    offGcd = charge;
+                else if (ready.Contains(XaiverBardAction.EmpyrealArrow))
+                    offGcd = XaiverBardAction.EmpyrealArrow;
+                else if (sharedChargesAtCap && charge != XaiverBardAction.None)
+                    offGcd = charge;
+                else if (ready.Contains(XaiverBardAction.Sidewinder))
+                    offGcd = XaiverBardAction.Sidewinder;
+                else if (burstWindow)
+                    offGcd = charge;
+            }
         }
         return new(gcd, offGcd);
     }
@@ -142,7 +156,7 @@ public static class XaiverRangedRotation
                 gcd = XaiverDancerAction.LastDance;
             else if (ready.Contains(XaiverDancerAction.FinishingMove))
                 gcd = XaiverDancerAction.FinishingMove;
-            else if (ready.Contains(XaiverDancerAction.StandardStep))
+            else if (timing?.TechnicalStepApproaching != true && ready.Contains(XaiverDancerAction.StandardStep))
                 gcd = XaiverDancerAction.StandardStep;
             else
                 gcd = SelectMode(ready, areaMode, XaiverDancerAction.AreaProc, XaiverDancerAction.SingleProc,
@@ -158,7 +172,8 @@ public static class XaiverRangedRotation
                 offGcd = XaiverDancerAction.FanDanceIII;
             else if (ready.Contains(XaiverDancerAction.FanDanceIV))
                 offGcd = XaiverDancerAction.FanDanceIV;
-            else if (timing?.FlourishWouldOverwrite != true && ready.Contains(XaiverDancerAction.Flourish))
+            else if (timing is not { FlourishWouldOverwrite: true } and not { TechnicalStepApproaching: true } &&
+                     ready.Contains(XaiverDancerAction.Flourish))
                 offGcd = XaiverDancerAction.Flourish;
             else if (feathers == 4 || (burstWindow && feathers > 0))
                 offGcd = SelectMode(ready, areaMode, XaiverDancerAction.FanDanceII, XaiverDancerAction.FanDance);
