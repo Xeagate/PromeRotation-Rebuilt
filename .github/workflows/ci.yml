@@ -65,10 +65,13 @@ jobs:
           if (-not (Test-Path $assembly)) { throw "Dalamud API 15 plugin assembly was not produced at $assembly." }
           if (-not (Test-Path $manifest)) { throw "DalamudPackager manifest was not produced at $manifest." }
           if (-not (Test-Path $archive)) { throw "DalamudPackager latest.zip was not produced at $archive." }
+          $metadata = Get-Content $manifest -Raw | ConvertFrom-Json
+          $expectedIcon = "https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/$($metadata.AssemblyVersion)/icon.png"
+          if ($metadata.IconUrl -ne $expectedIcon) { throw "The packaged manifest does not point to its versioned plugin icon." }
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $opened = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $archive).Path)
           try {
-            foreach ($expected in @("XaiverRotation.dll","XaiverRotation.json","RotationEngine.dll","Glasswork.dll","Glasswork.Backend.dll","Glasswork.Dalamud.dll","Glasswork.Glass.dll","Glasswork-LICENSE.txt","Glasswork-THIRD-PARTY-NOTICES.md")) {
+            foreach ($expected in @("XaiverRotation.dll","XaiverRotation.json","RotationEngine.dll","Glasswork.dll","Glasswork.Backend.dll","Glasswork.Dalamud.dll","Glasswork.Glass.dll","Glasswork-LICENSE.txt","Glasswork-THIRD-PARTY-NOTICES.md","images/icon.png")) {
               $entry = $opened.GetEntry($expected)
               if ($null -eq $entry -or $entry.Length -le 0) { throw "Missing or empty in plugin ZIP: $expected" }
             }

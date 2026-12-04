@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.1.23</Version>
+    <Version>0.1.24</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>XaiverRotation</AssemblyName>
     <RootNamespace>Xaiver.Dalamud</RootNamespace>
@@ -9,6 +9,7 @@
     <Punchline>Dalamud API 15 的繁體中文戰鬥控制與職業實驗室。</Punchline>
     <Description>提供 21 個戰鬥職業的 PvE 自動循環預覽、繁中戰鬥控制與離線實驗室。</Description>
     <RepoUrl>https://github.com/Xeagate/XaiverRotation</RepoUrl>
+    <IconUrl>https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/packages/$(Version).0/icon.png</IconUrl>
     <Tags>rotation;timeline;offline;preview</Tags>
     <DalamudApiLevel>15</DalamudApiLevel>
   </PropertyGroup>
@@ -19,6 +20,7 @@
       <HintPath>$(DalamudLibPath)TerraFX.Interop.Windows.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <None Include="../../assets/xaiver-icon.png" Link="images/icon.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../third_party/Glasswork/LICENSE" Link="Glasswork-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../third_party/Glasswork/THIRD-PARTY-NOTICES.md" Link="Glasswork-THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

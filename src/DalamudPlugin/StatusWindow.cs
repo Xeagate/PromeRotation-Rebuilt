@@ -4,6 +4,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 using System;
 using System.Numerics;
 using System.Linq;
+using System.IO;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using Glasswork.Dalamud;
@@ -16,6 +17,8 @@ internal sealed class StatusWindow : Window
     private readonly Configuration configuration;
     private readonly CombatAutoRotation autoRotation;
     private readonly GlassworkHost glasswork;
+    private static readonly string BrandIconPath = Path.Combine(
+        Path.GetDirectoryName(typeof(Plugin).Assembly.Location) ?? AppContext.BaseDirectory, "images", "icon.png");
     private readonly XaiverSkillPanel skillPanel = new();
     private readonly RangedLivePreview rangedPreview = new();
     private bool rangedPreviewArea;
@@ -32,11 +35,10 @@ internal sealed class StatusWindow : Window
     private static readonly (string Name, string Keywords)[] Pages =
     [
         ("總覽", "主頁 戰鬥 目前職業 公共冷卻 gcd 版本"),
-        ("職業與循環", "技能循環 職業實驗室 近戰 遠敏 法系 坦克 治療"),
+        ("職業與循環", "技能循環 職業實驗室 近戰 遠敏 法系 坦克 治療 機工士 熱量 電量 野火 過熱 模擬"),
         ("技能", "最近技能 記錄 公共冷卻 gcd HUD"),
         ("自動與目標", "目標 啟停 單體 群怪 aoe 小型控制 巨集 toggle"),
         ("外觀", "介面 Glasswork 字型 配色 顯示"),
-        ("機工士實驗室", "熱量 電量 野火 過熱 模擬"),
         ("診斷", "進階資料 連線 回歸 ACR"),
     ];
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
@@ -78,9 +80,19 @@ internal sealed class StatusWindow : Window
             if (ImGui.BeginChild("XaiverNavigation", new Vector2(148, 0), false))
             {
                 ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.ToAbgr());
-                if (ImGui.BeginChild("XaiverBrand", new Vector2(0, 88), true))
+                if (ImGui.BeginChild("XaiverBrand", new Vector2(0, 146), true))
                 {
-                    ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(glasswork.Look.Accent.ToAbgr()), "XAIVER");
+                    if (Plugin.Textures.GetFromFile(BrandIconPath).TryGetWrap(out var icon, out _))
+                    {
+                        const float iconSize = 85;
+                        var margin = System.Math.Max(0, (ImGui.GetContentRegionAvail().X - iconSize) / 2);
+                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + margin);
+                        ImGui.Image(icon.Handle, new Vector2(iconSize));
+                    }
+                    else
+                    {
+                        ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(glasswork.Look.Accent.ToAbgr()), "XAIVER");
+                    }
                     ImGui.TextUnformatted("XaiverRotation");
                     var version = typeof(Plugin).Assembly.GetName().Version;
                     ImGui.TextDisabled($"v{version?.ToString(3) ?? "?"} · API 15");
@@ -116,8 +128,7 @@ internal sealed class StatusWindow : Window
                     case 2: DrawActions(); break;
                     case 3: DrawTargetRules(); break;
                     case 4: DrawAppearance(); break;
-                    case 5: DrawRotationLab(); break;
-                    case 6: DrawDiagnostics(); break;
+                    case 5: DrawDiagnostics(); break;
                     default: DrawOverview(); break;
                 }
             }
@@ -352,11 +363,14 @@ internal sealed class StatusWindow : Window
         }
 
         var job = XaiverRoleLab.Find(labJob);
+        if (job.Code == "MCH")
+        {
+            DrawMachinistSimulation();
+            return;
+        }
         if (!XaiverRoleLab.CanSimulate(job))
         {
-            ImGui.TextWrapped(job.Code == "MCH"
-                ? "機工士有專屬離線實驗室；要啟停循環請開啟「戰鬥」。"
-                : "切換至該職業後，在「戰鬥」頁查看建議或手動啟動循環。");
+            ImGui.TextWrapped("切換至該職業後，在「總覽」或「小型控制」手動啟動循環。");
             return;
         }
 
@@ -437,7 +451,7 @@ internal sealed class StatusWindow : Window
         ImGui.TextWrapped("僅為標準化範例，不代表實際職業量譜上限。");
     }
 
-    private void DrawRotationLab()
+    private void DrawMachinistSimulation()
     {
         ImGui.TextUnformatted("機工士模擬");
         ImGui.TextWrapped("僅使用模擬輸入。不在清單中的技能預設未就緒，連擊、超荷及後式自走人偶除外。不會代為施放技能。");
