@@ -375,6 +375,7 @@ internal sealed class MeleeAutoRotation
     {
         if (!action.IsValid || !m->UseAction(ActionType.Action, action.Id, action.Target)) return false;
         nextAttempt = Environment.TickCount64 + delay;
+        Plugin.Trace.Accepted(action.Id, action.Name, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";
         return true;
     }

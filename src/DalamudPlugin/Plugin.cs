@@ -9,6 +9,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Dalamud.Interface.Windowing;
 using Glasswork.Dalamud;
+using PromeRotation.Rebuilt.Engine;
 
 namespace Xaiver.Dalamud;
 
@@ -46,6 +47,11 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static IFramework Framework { get; private set; } = null!;
 
+    [PluginService]
+    internal static ITextureProvider Textures { get; private set; } = null!;
+
+    internal static XaiverActionTrace Trace { get; } = new();
+
     public Configuration Configuration { get; }
     private readonly WindowSystem windowSystem = new("XaiverRotation");
     private readonly GlassworkHost glasswork;
@@ -53,6 +59,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly StatusWindow statusWindow;
     private readonly SettingsWindow settingsWindow;
     private readonly ControlWindow controlWindow;
+    private readonly ActionHudWindow actionHud;
     private readonly CombatAutoRotation autoRotation = new();
 
     public Plugin()
@@ -72,14 +79,19 @@ public sealed class Plugin : IDalamudPlugin
         statusWindow = new StatusWindow(Configuration, autoRotation, glasswork);
         settingsWindow = new SettingsWindow(Configuration, glasswork);
         controlWindow = new ControlWindow(Configuration, autoRotation, glasswork, () => statusWindow.IsOpen = true);
+        actionHud = new ActionHudWindow(glasswork);
         statusWindow.OpenControl = () => controlWindow.IsOpen = true;
+        statusWindow.OpenSettings = () => settingsWindow.IsOpen = true;
+        statusWindow.ToggleHud = () => actionHud.Toggle();
+        controlWindow.ToggleHud = () => actionHud.Toggle();
+        windowSystem.AddWindow(actionHud);
         windowSystem.AddWindow(controlWindow);
         windowSystem.AddWindow(statusWindow);
         windowSystem.AddWindow(settingsWindow);
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停。"
+            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停；/xaiver hud：技能顯示。"
         });
 
         PluginInterface.UiBuilder.Draw += DrawWindows;
@@ -107,7 +119,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void DrawWindows()
     {
-        if (!statusWindow.IsOpen && !settingsWindow.IsOpen && !controlWindow.IsOpen)
+        if (!statusWindow.IsOpen && !settingsWindow.IsOpen && !controlWindow.IsOpen && !actionHud.IsOpen)
             return;
 
         var look = settingsWindow.SelectedLook;
@@ -164,7 +176,7 @@ public sealed class Plugin : IDalamudPlugin
         catch (System.Exception ex)
         {
             autoRotation.Stop("執行發生錯誤，自動循環已停止。");
-            Log.Error(ex, "Machinist automatic rotation stopped.");
+            Log.Error(ex, "Xaiver automatic rotation stopped.");
         }
     }
 
@@ -174,6 +186,9 @@ public sealed class Plugin : IDalamudPlugin
         {
             case "control":
                 controlWindow.Toggle();
+                break;
+            case "hud":
+                actionHud.Toggle();
                 break;
             case "settings":
                 settingsWindow.IsOpen = true;

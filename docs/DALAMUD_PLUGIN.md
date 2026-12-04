@@ -45,6 +45,12 @@ Paladin, Warrior, Dark Knight and Gunbreaker now share the /xaiver start, stop a
 
 This is a first DPS-oriented tank preview: ST/area combos, representative gauge spenders, and selected burst/follow-up actions only. Full openers, encounter planning, host range/timing behavior and all live game acceptance are still pending. See the official tank job guides for mechanics.
 
+## RSR-inspired workspace
+
+Open the workspace with `/xaiver`. The left rail separates Battle Overview, Job & Rotation, MCH Lab, Targeting & Controls, and Diagnostics. Battle Overview shows the selected target, status, public cooldown, explicit single/group start and stop and the six most recent requests accepted by the game client. `/xaiver control` opens a compact panel. `/xaiver hud` toggles a separate display-only HUD with the actual game icon where available and the last submitted action. An accepted request is not proof that the action landed. The HUD does not activate or keep rotation running on its own.
+
+The layout was independently developed after reviewing the [RSR navigation and control patterns](https://github.com/FFXIV-CombatReborn/RotationSolverReborn). It uses the existing Glasswork theme and the client's own skill icons. No RSR source code, assets or dependency are included. Visual/layout validation in the Global client remains pending.
+
 ## Melee execution preview
 
 The six melee jobs now use the same explicit PvE controller. Only approved, game-ready actions are requested. No positionals are handled by moving the player, no gap-closers are submitted, and no targets are switched. Viper uses known client-adjusted combo/generation actions, and the Ninja helper only submits a two-mudra Raiton or Katon sequence if the observed client state matches each step; it halts on unrecognised or stale sequences. Opener optimisation, positional strategy and real Global behaviour are still pending. Healers remain offline-only.

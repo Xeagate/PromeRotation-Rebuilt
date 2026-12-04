@@ -1,6 +1,7 @@
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
+using System;
 using System.Numerics;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
@@ -23,6 +24,20 @@ internal sealed class StatusWindow : Window
     private int roleResource = -1;
 
     internal System.Action? OpenControl { get; set; }
+    internal System.Action? OpenSettings { get; set; }
+    internal System.Action? ToggleHud { get; set; }
+    private int page;
+    private string filter = "";
+    private static readonly (string Name, string Keywords)[] Pages =
+    [
+        ("總覽", "主頁 戰鬥 目前職業 公共冷卻 gcd 版本"),
+        ("職業與循環", "技能循環 職業實驗室 近戰 遠敏 法系 坦克 治療"),
+        ("技能", "最近技能 記錄 公共冷卻 gcd HUD"),
+        ("自動與目標", "目標 啟停 單體 群怪 aoe 小型控制 巨集 toggle"),
+        ("外觀", "介面 Glasswork 字型 配色 顯示"),
+        ("機工士實驗室", "熱量 電量 野火 過熱 模擬"),
+        ("診斷", "進階資料 連線 回歸 ACR"),
+    ];
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
     private int diagnosticFeathers = 2;
     private bool diagnosticDancing;
@@ -47,7 +62,8 @@ internal sealed class StatusWindow : Window
         this.autoRotation = autoRotation;
         this.glasswork = glasswork;
         Flags |= ImGuiWindowFlags.NoBackground;
-        Size = new Vector2(560, 460);
+        Size = new Vector2(850, 560);
+        SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(610, 390), MaximumSize = new Vector2(1800, 1200) };
         SizeCondition = ImGuiCond.FirstUseEver;
     }
 
@@ -55,32 +71,144 @@ internal sealed class StatusWindow : Window
     {
         var rounding = ImGui.GetStyle().WindowRounding;
         glasswork.DrawWindowBackground(rounding / glasswork.Scale, 0.75f, glasswork.Look.IsLight);
-        if (ImGui.Button("小型控制"))
-            OpenControl?.Invoke();
-        if (!ImGui.BeginTabBar("XaiverWorkspace"))
-            return;
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(9, 7));
+        try
+        {
+            if (ImGui.BeginChild("XaiverNavigation", new Vector2(148, 0), false))
+            {
+                ImGui.PushStyleColor(ImGuiCol.ChildBg, glasswork.Look.SecondaryBackground.ToAbgr());
+                if (ImGui.BeginChild("XaiverBrand", new Vector2(0, 88), true))
+                {
+                    ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(glasswork.Look.Accent.ToAbgr()), "XAIVER");
+                    ImGui.TextUnformatted("XaiverRotation");
+                    var version = typeof(Plugin).Assembly.GetName().Version;
+                    ImGui.TextDisabled($"v{version?.ToString(3) ?? "?"} · API 15");
+                }
+                ImGui.EndChild();
+                ImGui.PopStyleColor();
+                ImGui.SetNextItemWidth(-1);
+                if (ImGui.InputTextWithHint("##XaiverSettingSearch", "搜尋設定", ref filter, 72) &&
+                    !string.IsNullOrWhiteSpace(filter))
+                {
+                    for (var i = 0; i < Pages.Length; i++)
+                        if (Matches(i)) { page = i; break; }
+                }
+                ImGui.Separator();
+                for (var i = 0; i < Pages.Length; i++)
+                    if (Matches(i)) Nav(i, Pages[i].Name);
+                if (!string.IsNullOrWhiteSpace(filter) && !Enumerable.Range(0, Pages.Length).Any(Matches))
+                    ImGui.TextDisabled("找不到相符分頁。");
+                ImGui.Separator();
+                if (ImGui.Button("小型控制", new Vector2(-1, 0))) OpenControl?.Invoke();
+                if (ImGui.Button("技能 HUD", new Vector2(-1, 0))) ToggleHud?.Invoke();
+                if (ImGui.Button("外觀設定", new Vector2(-1, 0))) OpenSettings?.Invoke();
+            }
+            ImGui.EndChild();
+            ImGui.SameLine();
+            if (ImGui.BeginChild("XaiverPage", new Vector2(0, 0), false))
+            {
+                ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(glasswork.Look.Accent.ToAbgr()), Pages[page].Name);
+                ImGui.Separator();
+                switch (page)
+                {
+                    case 1: DrawJobLab(); break;
+                    case 2: DrawActions(); break;
+                    case 3: DrawTargetRules(); break;
+                    case 4: DrawAppearance(); break;
+                    case 5: DrawRotationLab(); break;
+                    case 6: DrawDiagnostics(); break;
+                    default: DrawOverview(); break;
+                }
+            }
+            ImGui.EndChild();
+        }
+        finally { ImGui.PopStyleVar(); }
+    }
 
-        if (ImGui.BeginTabItem("戰鬥"))
+    private bool Matches(int index)
+    {
+        if (string.IsNullOrWhiteSpace(filter)) return true;
+        var term = filter.Trim();
+        return Pages[index].Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+               Pages[index].Keywords.Contains(term, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void Nav(int index, string label)
+    {
+        if (ImGui.Selectable(label, page == index, ImGuiSelectableFlags.None, new Vector2(0, 26)))
+            page = index;
+    }
+
+    private void DrawOverview()
+    {
+        ImGui.PushStyleColor(ImGuiCol.ChildBg, new Vector4(0.12f, 0.24f, 0.34f, 0.78f));
+        if (ImGui.BeginChild("XaiverHint", new Vector2(0, 46), true))
         {
+            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.92f, 0.95f, 0.98f, 1));
+            ImGui.TextWrapped("用左側搜尋跳到設定。切換職業後，在總覽選好敵方目標再啟動。");
+            ImGui.PopStyleColor();
+        }
+        ImGui.EndChild();
+        ImGui.PopStyleColor();
+
+        if (ImGui.CollapsingHeader("戰鬥狀態與啟停", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+        ControlWidgets.Header(autoRotation);
+        ControlWidgets.GcdBar();
+        ImGui.Spacing();
+
+        if (ImGui.BeginTable("XaiverDashboard", 2, ImGuiTableFlags.BordersInnerV | ImGuiTableFlags.SizingStretchSame))
+        {
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted("循環控制");
+            ControlWidgets.DrawMode(autoRotation, configuration);
+            ImGui.TextWrapped(autoRotation.Status);
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted("技能紀錄");
+            ControlWidgets.DrawTrace(compact: false);
+            ImGui.EndTable();
+        }
+        }
+        if (ImGui.CollapsingHeader("職業狀態與量譜"))
             DrawCombat();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("機工士實驗室"))
+        if (ImGui.CollapsingHeader("指令與快捷列"))
         {
-            DrawRotationLab();
-            ImGui.EndTabItem();
+            ImGui.BulletText("/xaiver　開啟主視窗");
+            ImGui.BulletText("/xaiver control　小型控制");
+            ImGui.BulletText("/xaiver hud　技能顯示");
+            ImGui.BulletText("/xaiver toggle　啟動或停止");
         }
-        if (ImGui.BeginTabItem("職業實驗室"))
-        {
-            DrawJobLab();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("診斷"))
-        {
-            DrawDiagnostics();
-            ImGui.EndTabItem();
-        }
-        ImGui.EndTabBar();
+        if (ImGui.CollapsingHeader("版本與相容性"))
+            ImGui.TextWrapped("Dalamud API 15・預覽版。GitHub 建置通過不等於遊戲內驗收。");
+    }
+
+    private void DrawActions()
+    {
+        ControlWidgets.GcdBar();
+        if (ImGui.Button("顯示／隱藏技能 HUD")) ToggleHud?.Invoke();
+        ImGui.Separator();
+        ControlWidgets.DrawTrace(compact: false);
+    }
+
+    private void DrawAppearance()
+    {
+        ImGui.TextUnformatted("Glasswork 外觀");
+        ImGui.TextWrapped("主視窗、小型控制和技能 HUD 共用相同配色。");
+        if (ImGui.Button("開啟外觀選單")) OpenSettings?.Invoke();
+        if (ImGui.Button("切換技能 HUD")) ToggleHud?.Invoke();
+    }
+
+    private void DrawTargetRules()
+    {
+        ImGui.TextUnformatted("目標與啟停");
+        ControlWidgets.Header(autoRotation);
+        ControlWidgets.DrawMode(autoRotation, configuration);
+        ImGui.Spacing();
+        ImGui.BulletText("先選好敵方目標，再手動啟動。");
+        ImGui.BulletText("職業、目標、區域或戰鬥狀態改變時停止。");
+        ImGui.BulletText("群怪模式由你手動選擇，不會自動換目標。");
+        ImGui.BulletText("技能 HUD 單獨開啟不會啟動或維持循環。");
+        ImGui.TextWrapped("快捷列巨集：/xaiver start、/xaiver stop、/xaiver toggle。");
     }
 
     private void DrawCombat()
@@ -125,30 +253,7 @@ internal sealed class StatusWindow : Window
             ImGui.TextWrapped("近戰輸出循環預覽；不走位、不放位移技能、不自動換目標。");
         if (liveJob.Role == "Caster")
             ImGui.TextWrapped("法系輸出循環預覽；移動時不強行讀條，不會用位移技能。");
-        if (!autoRotation.IsRunning)
-        {
-            var areaMode = configuration.AreaFor(liveJob.Row);
-            if (ImGui.Checkbox("群怪模式（AoE；請選擇怪群中的目標）", ref areaMode))
-            {
-                configuration.SetAreaFor(liveJob.Row, areaMode);
-            }
-        }
-        else
-        {
-            ImGui.TextUnformatted(autoRotation.AreaMode ? "模式：群怪（AoE）" : "模式：單體");
-        }
-        if (autoRotation.IsRunning)
-        {
-            if (ImGui.Button("停止自動循環"))
-                autoRotation.Stop();
-        }
-        else if (ImGui.Button("對目前目標啟動"))
-        {
-            autoRotation.Start(configuration.AreaFor(liveJob.Row));
-        }
-        ImGui.TextWrapped(autoRotation.Status);
-        ImGui.TextWrapped("快捷列巨集：/xaiver start、/xaiver stop、/xaiver toggle。");
-        ImGui.TextWrapped("關閉主視窗及小型控制後，自動循環會停止。");
+        ImGui.TextDisabled("國際服實戰與時序仍待驗收。");
         ImGui.Separator();
         var client = Plugin.ClientState;
         ImGui.TextUnformatted($"遊戲連線： {(client.IsLoggedIn ? "已連線" : "未登入")}");

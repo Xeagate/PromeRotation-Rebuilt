@@ -232,6 +232,7 @@ internal sealed class CasterAutoRotation
         if (!choice.Valid || !m->UseAction(ActionType.Action, choice.Row, choice.Target)) return;
         nextAttempt = now + 600;
         if (weave) usedWeave = true;
+        Plugin.Trace.Accepted(choice.Row, choice.Name, now);
         Status = $"已送出：{UiZhTw.Label(choice.Name)}";
     }
 

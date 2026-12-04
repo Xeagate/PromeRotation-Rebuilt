@@ -52,6 +52,7 @@ internal sealed class RangedAutoRotation
             !manager->UseAction(ActionType.Action, action.Row, action.Target))
             return false;
         nextAttempt = Environment.TickCount64 + 600;
+        Plugin.Trace.Accepted(action.Row, action.Name, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";
         return true;
     }

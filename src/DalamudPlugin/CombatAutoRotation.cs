@@ -34,6 +34,7 @@ internal sealed class CombatAutoRotation
             return;
         }
 
+        Plugin.Trace.Clear();
         area = areaMode;
         if (candidate.Job == 31)
         {

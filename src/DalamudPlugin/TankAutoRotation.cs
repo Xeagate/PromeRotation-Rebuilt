@@ -297,6 +297,7 @@ internal sealed class TankAutoRotation
         if (!action.IsValid || !manager->UseAction(ActionType.Action, action.Id, action.Target))
             return false;
         nextAttempt = Environment.TickCount64 + 600;
+        Plugin.Trace.Accepted(action.Id, action.Name, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";
         return true;
     }

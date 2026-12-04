@@ -203,7 +203,9 @@ internal sealed class MachinistAutoRotation
         if (action == 0 || !manager->UseAction(ActionType.Action, action, target))
             return false;
 
-        Status = $"已送出：{UiZhTw.Label(action == skills[baseName] ? baseName : upgradeName)}.";
+        var label = action == skills[baseName] ? baseName : upgradeName;
+        Plugin.Trace.Accepted(action, label, Environment.TickCount64);
+        Status = $"已送出：{UiZhTw.Label(label)}。";
         nextAttempt = Environment.TickCount64 + 600;
         return true;
     }
