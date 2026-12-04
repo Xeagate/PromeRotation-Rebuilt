@@ -112,3 +112,8 @@ The independently written runtime policy separates the GCD lane, oGCD candidates
 - 在懸浮窗或快捷列啟動，再切換目標、職業或關閉所有控制窗，確認循環停止。
 - 檢查窄視窗的職業列、技能圖示、日夜外觀與繁中字型。
 - 機工士野火／過熱與各職業實戰時序、等級同步仍待實機驗收。
+
+
+### 原版液態玻璃
+
+內附 Glasswork 的 `src` 已逐檔比對 [GitLab 上游 80f5f99](https://gitlab.com/grindless/ffxiv-glasswork/-/commit/80f5f9976be961a714e1c9e7047dc18ad8baeb8b)，內容相同。設定 → 顯示 → 原版液態玻璃使用原版 Liquid Look、官方視窗折射材質、原生區塊、開關、分段切換及主要控制按鈕。這個模式不覆寫原本儲存的主題系列或強調色。玻璃的實際效果取決於遊戲場景、用戶端渲染器和減少動態效果設定；渲染器無法執行玻璃時由上游自動降級。

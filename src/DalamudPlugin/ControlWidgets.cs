@@ -37,12 +37,12 @@ internal static class ControlWidgets
 
         if (rotation.IsRunning)
         {
-            if (ImGui.Button("停止循環", new Vector2(-1, 32))) rotation.Stop();
+            if (XaiverWindowSurface.ControlButton("停止循環")) rotation.Stop();
         }
         else
         {
             ImGui.BeginDisabled(!mayStart);
-            if (ImGui.Button("對目前目標啟動", new Vector2(-1, 32))) rotation.Start(config.AreaFor(job.Row));
+            if (XaiverWindowSurface.ControlButton("對目前目標啟動", primary: true)) rotation.Start(config.AreaFor(job.Row));
             ImGui.EndDisabled();
             if (blocked is not null) ImGui.TextWrapped(blocked);
         }

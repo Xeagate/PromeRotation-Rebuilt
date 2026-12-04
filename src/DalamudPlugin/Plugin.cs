@@ -8,6 +8,7 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Dalamud.Interface.Windowing;
+using Glasswork.Backend;
 using Glasswork.Dalamud;
 using PromeRotation.Rebuilt.Engine;
 
@@ -60,11 +61,14 @@ public sealed class Plugin : IDalamudPlugin
 
     internal static bool RotationEnabledFor(uint job) => skillConfiguration?.RotationEnabledFor(job) == true;
 
+    internal static bool UsesNativeGlass => skillConfiguration?.UseNativeGlass == true;
+
     internal static XaiverActionTrace Trace { get; } = new();
 
     public Configuration Configuration { get; }
     private readonly WindowSystem windowSystem = new("XaiverRotation");
     private readonly GlassworkHost glasswork;
+    private readonly ImGuiFontSource traditionalChineseWidgets = new();
     private readonly IFontHandle uiFont;
     private readonly StatusWindow statusWindow;
     private readonly SettingsWindow settingsWindow;
@@ -147,22 +151,25 @@ public sealed class Plugin : IDalamudPlugin
         if (glasswork.Look != look)
             glasswork.Look = look;
 
+        var native = UsesNativeGlass;
         SetBackground(statusWindow);
         SetBackground(settingsWindow);
         SetBackground(controlWindow);
         SetBackground(actionHud);
         SetBackground(floatingControl);
         glasswork.BeginFrame();
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, look.RadiusMedium * glasswork.Scale);
+        var titleOpacity = native ? 0.62f : 1f;
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding,
+            (native ? XaiverWindowSurface.NativeRadius : look.RadiusMedium) * glasswork.Scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
         var colorCount = 0;
         Push(ImGuiCol.Text, look.Label);
         Push(ImGuiCol.TextDisabled, look.SecondaryLabel);
         Push(ImGuiCol.WindowBg, look.Background.WithAlpha(1f));
         Push(ImGuiCol.PopupBg, look.Background.WithAlpha(1f));
-        Push(ImGuiCol.TitleBg, look.Background.WithAlpha(1f));
-        Push(ImGuiCol.TitleBgCollapsed, look.Background.WithAlpha(1f));
-        Push(ImGuiCol.TitleBgActive, look.SecondaryBackground.WithAlpha(1f));
+        Push(ImGuiCol.TitleBg, look.Background.WithAlpha(titleOpacity));
+        Push(ImGuiCol.TitleBgCollapsed, look.Background.WithAlpha(titleOpacity));
+        Push(ImGuiCol.TitleBgActive, look.SecondaryBackground.WithAlpha(titleOpacity));
         Push(ImGuiCol.FrameBg, look.SecondaryBackground.WithAlpha(1f));
         Push(ImGuiCol.FrameBgHovered, look.TertiaryBackground.WithAlpha(1f));
         Push(ImGuiCol.FrameBgActive, look.TertiaryBackground.WithAlpha(1f));
@@ -184,7 +191,12 @@ public sealed class Plugin : IDalamudPlugin
         try
         {
             using (uiFont.Push())
+            {
+                // Native Glasswork widgets reuse Xaiver's active Traditional Chinese font.
+                Frame.Begin(look, traditionalChineseWidgets, glasswork.Glass, glasswork.Scale,
+                    ImGui.GetIO().DeltaTime, ImGui.GetFrameCount());
                 windowSystem.Draw();
+            }
         }
         finally
         {
@@ -201,7 +213,7 @@ public sealed class Plugin : IDalamudPlugin
 
         void SetBackground(Window window)
         {
-            if (Configuration.UseGlassBackground)
+            if (Configuration.UseGlassBackground || native)
                 window.Flags |= ImGuiWindowFlags.NoBackground;
             else
                 window.Flags &= ~ImGuiWindowFlags.NoBackground;

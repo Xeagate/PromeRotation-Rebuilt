@@ -201,12 +201,12 @@ internal sealed class StatusWindow : Window
             {
                 ImGui.TableNextColumn();
                 ImGui.BeginDisabled(autoRotation.IsRunning);
-                if (ImGui.Button("啟動循環##DirectStart", new Vector2(-1, 38)))
+                if (XaiverWindowSurface.ControlButton("啟動循環##DirectStart", primary: true))
                     autoRotation.Start(configuration.AreaFor(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0));
                 ImGui.EndDisabled();
                 ImGui.TableNextColumn();
                 ImGui.BeginDisabled(!autoRotation.IsRunning);
-                if (ImGui.Button("停止循環##DirectStop", new Vector2(-1, 38)))
+                if (XaiverWindowSurface.ControlButton("停止循環##DirectStop"))
                     autoRotation.Stop();
                 ImGui.EndDisabled();
             }

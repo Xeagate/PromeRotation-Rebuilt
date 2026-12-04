@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using Glasswork;
+using Glasswork.Backend;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
 using Glasswork.Dalamud;
@@ -9,6 +10,7 @@ namespace Xaiver.Dalamud;
 
 internal sealed class SettingsWindow : Window
 {
+    private static readonly string[] NativeVariants = ["原版", "日間", "夜間"];
     private static readonly (uint Rgb, string Label)[] AccentChoices =
     [
         (0, "主題原色"),
@@ -26,7 +28,7 @@ internal sealed class SettingsWindow : Window
         this.configuration = configuration;
         this.glasswork = glasswork;
         Flags |= ImGuiWindowFlags.NoBackground;
-        SelectedLook = AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, configuration.AppearanceAccent);
+        SelectedLook = ResolveLook();
         Size = new Vector2(470, 440);
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(410, 400), MaximumSize = new Vector2(1050, 850) };
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -63,6 +65,19 @@ internal sealed class SettingsWindow : Window
 
     private void DrawDisplay()
     {
+        var native = configuration.UseNativeGlass;
+        if (Gw.Toggle(ref native, "原版液態玻璃"u8))
+        {
+            configuration.UseNativeGlass = native;
+            ApplyTheme();
+        }
+        if (native)
+        {
+            DrawNativeDisplay();
+            return;
+        }
+        ImGui.TextWrapped("開啟後使用原版液態玻璃、折射與彈簧動態。關閉後會回到原本的整體配色。");
+        ImGui.Separator();
         ImGui.TextUnformatted("戰鬥懸浮窗");
         var floating = configuration.FloatingControlVisible;
         if (ImGui.Checkbox("顯示懸浮窗", ref floating)) SetFloating?.Invoke(floating);
@@ -183,9 +198,43 @@ internal sealed class SettingsWindow : Window
         ImGui.PopID();
     }
 
+    private void DrawNativeDisplay()
+    {
+        if (Gw.BeginSection("原版主題"u8))
+        {
+            try
+            {
+                ImGui.SetNextItemWidth(-1);
+                var variant = configuration.AppearanceVariant;
+                if (Gw.Segmented(ref variant, NativeVariants))
+                {
+                    configuration.AppearanceVariant = variant;
+                    ApplyTheme();
+                }
+            }
+            finally { Gw.EndSection(); }
+        }
+
+        if (Gw.BeginSection("戰鬥懸浮窗"u8))
+        {
+            try
+            {
+                var floating = configuration.FloatingControlVisible;
+                if (Gw.Toggle(ref floating, "顯示懸浮窗"u8)) SetFloating?.Invoke(floating);
+            }
+            finally { Gw.EndSection(); }
+        }
+
+        ImGui.TextWrapped("原版模式使用官方 Liquid 材質。關閉此模式可繼續用自訂配色。");
+    }
+
+    private Look ResolveLook() => configuration.UseNativeGlass
+        ? AppearanceCatalog.ResolveNative(configuration.AppearanceVariant)
+        : AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, configuration.AppearanceAccent);
+
     private void ApplyTheme()
     {
-        SelectedLook = AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, configuration.AppearanceAccent);
+        SelectedLook = ResolveLook();
         configuration.Save();
     }
 

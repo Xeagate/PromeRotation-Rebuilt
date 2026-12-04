@@ -29,6 +29,8 @@ internal static class AppearanceCatalog
     internal const int Day = 1;
     internal const int Night = 2;
 
+    internal static Look ResolveNative(int variant) => variant == Day ? Look.LiquidLight() : Look.Liquid();
+
     internal static Look ResolveDisplay(string? storedName, int variant, uint accent)
     {
         var look = Resolve(storedName);
