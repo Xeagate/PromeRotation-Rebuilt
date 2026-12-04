@@ -28,6 +28,7 @@ internal sealed class MachinistAutoRotation
     private const uint BioblasterStatus = 1866;
     private const uint ReassembledStatus = 851;
     private const uint HyperchargedStatus = 3864;
+    private const uint OverheatedStatus = 2688;
     private const uint FullMetalMachinistStatus = 3866;
     private const long StatusConfirmationMilliseconds = 1800;
     private static readonly string[] SkillNames =
@@ -237,13 +238,17 @@ internal sealed class MachinistAutoRotation
         var fillBeforeQueen = level >= 80 && !opening && !gauge.IsOverheated && !fullMetalNow &&
             XaiverBatteryPlanner.ShouldFillBeforeQueen(robotWindow, gauge.Battery);
         var nextGcd = Math.Max(0, currentCycle - currentElapsed);
-        nextBatteryGain = EstimateNextBatteryGain(manager, level, gauge.IsOverheated, fullMetalNow,
+        var exactCombo = level >= 80 && !opening && !gauge.IsOverheated && !fullMetalNow &&
+            XaiverBatteryPlanner.PreferExactCombo(robotWindow, gauge.Battery, CanCleanShot(manager, level, nextGcd));
+        nextBatteryGain = exactCombo ? 10 : EstimateNextBatteryGain(manager, level, gauge.IsOverheated, fullMetalNow,
             nextGcd, fillBeforeQueen);
+        var delayHyperchargeForBattery = false;
         var horizonDue = level >= 80 && now >= nextBatteryHorizonCheck;
         if (gauge.Battery >= 80 || horizonDue)
         {
-            var input = ReadBatteryInputs(manager, gauge, level, robotWindow, gcdSeconds,
-                nextGcd, nextBatteryGain);
+            var input = ReadBatteryInputs(manager, player, gauge, level, robotWindow, gcdSeconds,
+                nextGcd, nextBatteryGain, freeHeatSeconds);
+            delayHyperchargeForBattery = !opening && !fullMetalNow && XaiverBatteryPlanner.ShouldDeferHypercharge(input);
             batteryPlan = gauge.Battery >= 80 ? XaiverBatteryPlanner.Forecast(input) : default;
             if (horizonDue)
             {
@@ -280,6 +285,8 @@ internal sealed class MachinistAutoRotation
                 BurstStatus += "・下一招會溢出，優先派女王";
             else if (!opening && robotWindow.IsPreparing && gauge.Battery < 100)
                 BurstStatus += "・保留電量給兩分鐘女王";
+            if (delayHyperchargeForBattery)
+                BurstStatus += "・先補足100電再開超荷";
             if (gauge.Battery >= 90 && batteryPlan.HasForecast && robotWindow.Phase == XaiverBurstPhase.Building)
                 BurstStatus += $"・現在派出後預估回 {batteryPlan.RebuildBattery}/100 電";
             if (gauge.Battery > 80 && nextBatteryGain > 0)
@@ -310,7 +317,7 @@ internal sealed class MachinistAutoRotation
                     TryBestDamageCharge(manager, level, wildfire, partyBuffSeconds, true)) ||
                 (legalWeave && TryWeave(manager, gauge, level, remaining, now, wildfireRemaining, freeHypercharge,
                     fullMetalReady, reassembled, wildfire, partyBuffSeconds, shortCycle, freeHeatSeconds,
-                    robotWindow, opening)))
+                    robotWindow, opening, delayHyperchargeForBattery)))
             {
                 weavesUsed++;
                 nextAttempt = now + XaiverWeaveBudget.RetryMilliseconds;
@@ -349,6 +356,8 @@ internal sealed class MachinistAutoRotation
         }
 
         if (TryOpeningTool(manager, level))
+            return;
+        if (exactCombo && TryUse(manager, "Clean Shot", "Heated Clean Shot", targetId))
             return;
         if (fillBeforeQueen && TryBatteryToolBeforeQueen(manager, level))
             return;
@@ -479,7 +488,7 @@ internal sealed class MachinistAutoRotation
     private unsafe bool TryWeave(ActionManager* manager, MCHGauge gauge, int level,
         float remaining, long now, float wildfireRemaining, bool freeHypercharge, bool fullMetalReady, bool reassembled,
         XaiverBurstForecast wildfire, float partyBuffSeconds, bool shortCycle, float freeHeatSeconds,
-        XaiverBurstForecast robotWindow, bool opening)
+        XaiverBurstForecast robotWindow, bool opening, bool delayHyperchargeForBattery)
     {
         var preparingOpeningTools = openerStep != XaiverMachinistOpener.Done;
         if (openerStep == XaiverMachinistOpener.Drill)
@@ -510,7 +519,8 @@ internal sealed class MachinistAutoRotation
         var canOpenWildfire = level >= 100 && fullMetalReady && (freeHypercharge || gauge.Heat >= 50) && !reassembled;
         var nextHeat = fullMetalReady || IsDamageToolReadyForNextGcd(manager, level) ? 0 : (AreaMode ? 10 : 5);
         var preserveForBurst = XaiverMachinistLivePolicy.ShouldReserveHypercharge(wildfire, gauge.Heat, freeHeatSeconds, nextHeat);
-        var canHypercharge = !preparingOpeningTools && !reassembled && !fullMetalReady && !preserveForBurst && !waitingForBarrel &&
+        var canHypercharge = !delayHyperchargeForBattery && !preparingOpeningTools && !reassembled &&
+            !fullMetalReady && !preserveForBurst && !waitingForBarrel &&
             (!preparingFullMetal || gauge.Heat >= 90) &&
             XaiverMachinistLivePolicy.CanSpendHeat(level, gauge.Heat, gauge.IsOverheated, freeHypercharge) &&
             GetReadyAction(manager, "Hypercharge", "Hypercharge", NoExplicitTarget, false) != 0;
@@ -568,8 +578,8 @@ internal sealed class MachinistAutoRotation
         return TryBestDamageCharge(manager, level, wildfire, partyBuffSeconds, gauge.IsOverheated || shortAcceptedCycle);
     }
 
-    private unsafe XaiverBatteryInputs ReadBatteryInputs(ActionManager* manager, MCHGauge gauge,
-        int level, XaiverBurstForecast window, float gcd, float nextGcd, int gain)
+    private unsafe XaiverBatteryInputs ReadBatteryInputs(ActionManager* manager, IPlayerCharacter player, MCHGauge gauge,
+        int level, XaiverBurstForecast window, float gcd, float nextGcd, int gain, float freeHeatSeconds)
     {
         bool EnabledFamily(string root, string upgraded, uint exact = 0) => ResolveAction(manager, root, upgraded, exact) != 0;
         var air = skills.TryGetValue("Air Anchor", out var airRow) &&
@@ -588,9 +598,26 @@ internal sealed class MachinistAutoRotation
         var canCombo = level >= 26 && !AreaMode &&
             EnabledFamily("Split Shot", "Heated Split Shot") &&
             EnabledFamily("Slug Shot", "Heated Slug Shot") && EnabledFamily("Clean Shot", "Heated Clean Shot");
-        return new(window.SecondsToWindow, gcd,
-            gauge.IsOverheated ? Math.Max(7.5f, nextGcd) : nextGcd, air, chain, drill,
-            canExcavate, excavatorRemaining, canCombo, combo, gauge.Battery, gain);
+        var overheatUntil = 0f;
+        var overheatShots = 0;
+        if (gauge.IsOverheated)
+        {
+            overheatUntil = gauge.OverheatTimeRemaining / 1000f;
+            if (overheatUntil is <= 0 or > 10.5f) overheatUntil = 10;
+            overheatShots = 5;
+            foreach (var status in player.StatusList)
+                if (status.StatusId == OverheatedStatus && status.SourceId == player.EntityId &&
+                    status.RemainingTime > 0 && status.Param is >= 1 and <= 5)
+                {
+                    overheatShots = status.Param;
+                    break;
+                }
+        }
+        var hyper = level >= 35 ? ReadEnabledRecast(manager, "Hypercharge") : null;
+        var heat = new XaiverBatteryHeat(hyper.HasValue, gauge.Heat, hyper ?? float.PositiveInfinity,
+            freeHeatSeconds, overheatUntil, overheatShots, AreaMode);
+        return new(window.SecondsToWindow, gcd, nextGcd, air, chain, drill,
+            canExcavate, excavatorRemaining, canCombo, combo, gauge.Battery, gain, heat);
     }
 
     private unsafe bool TryDeployRobot(ActionManager* manager, MCHGauge gauge, int level, long now,
@@ -715,11 +742,13 @@ internal sealed class MachinistAutoRotation
             return 20;
         if (level >= 58 && IsToolReady(manager, "Drill", "Drill", charged: level >= 94, secondsUntilGcd: secondsUntilGcd))
             return 0;
-        if (AreaMode) return 0;
-        return level >= 26 && manager->Combo.Timer > 0 &&
-            (manager->Combo.Action == skills["Slug Shot"] || manager->Combo.Action == skills["Heated Slug Shot"]) &&
-            IsToolReady(manager, "Clean Shot", "Heated Clean Shot", secondsUntilGcd: secondsUntilGcd) ? 10 : 0;
+        return CanCleanShot(manager, level, secondsUntilGcd) ? 10 : 0;
     }
+
+    private unsafe bool CanCleanShot(ActionManager* manager, int level, float secondsUntilGcd) =>
+        !AreaMode && level >= 26 && manager->Combo.Timer > secondsUntilGcd &&
+        (manager->Combo.Action == skills["Slug Shot"] || manager->Combo.Action == skills["Heated Slug Shot"]) &&
+        IsToolReady(manager, "Clean Shot", "Heated Clean Shot", secondsUntilGcd: secondsUntilGcd);
 
     private unsafe float? ReadEnabledRecast(ActionManager* manager, string skill)
     {

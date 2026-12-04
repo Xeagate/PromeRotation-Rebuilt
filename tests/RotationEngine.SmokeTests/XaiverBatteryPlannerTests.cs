@@ -19,7 +19,7 @@ internal static class XaiverBatteryPlannerTests
             unsafeShort.CanRebuild || unsafeShort.FirstOverflow != 20 ||
             !XaiverBatteryPlanner.QueenTakesNextLegalWeave(XaiverBurstWindow.Forecast(28, 0), 100, unsafeShort) ||
             !XaiverBatteryPlanner.QueenTakesNextLegalWeave(active, 100, unsafeShort) ||
-            XaiverBatteryPlanner.QueenTakesNextLegalWeave(active, 90, unsafeShort) ||
+            XaiverBatteryPlanner.QueenTakesNextLegalWeave(active, 90, unsafeShort with { FirstOverflow = 0 }) ||
             !XaiverBatteryPlanner.QueenTakesNextLegalWeave(XaiverBurstWindow.Forecast(null, 0), 100, unknown) ||
             !XaiverBatteryPlanner.ShouldFillBeforeQueen(XaiverBurstWindow.Forecast(10, 0), 90) ||
             XaiverBatteryPlanner.ShouldFillBeforeQueen(XaiverBurstWindow.Forecast(28, 0), 90) ||
@@ -46,6 +46,24 @@ internal static class XaiverBatteryPlannerTests
             XaiverBatteryPlanner.RecastFinishesBeforeNextGcd(float.NaN, 1.1f) ||
             XaiverBatteryPlanner.RecastFinishesBeforeNextGcd(.1f, 0))
             throw new Exception("Only predict a tool when its real recast ends by the next GCD.");
+
+        var nearBurst = XaiverBurstWindow.Forecast(6, 0);
+        var readyCombo = new XaiverBatteryInputs(6, 2.5f, 0, 0, null, null, false, 0, true, 2, 90, 10,
+            new(true, 50, 0, 0, 0, 0, false));
+        if (!XaiverBatteryPlanner.PreferExactCombo(nearBurst, 90, true) ||
+            XaiverBatteryPlanner.PreferExactCombo(nearBurst, 90, false) ||
+            XaiverBatteryPlanner.PreferExactCombo(XaiverBurstWindow.Forecast(28, 0), 90, true) ||
+            !XaiverBatteryPlanner.ShouldDeferHypercharge(readyCombo) ||
+            XaiverBatteryPlanner.ShouldDeferHypercharge(readyCombo with { Battery = 100 }) ||
+            XaiverBatteryPlanner.ShouldDeferHypercharge(readyCombo with { Heat = new(true, 0, 0, 0, 0, 0, false) }) ||
+            !XaiverBatteryPlanner.ShouldDeferHypercharge(readyCombo with { Heat = new(true, 0, 0, 4, 0, 0, false) }))
+            throw new Exception("Preserve an available exact 100 Battery path, spending either paid or observed free Hypercharge afterward.");
+        var overheat = readyCombo with { NextBurstSeconds = 11, NextGain = 0,
+            Heat = new(false, 0, 0, 0, 10, 5, false) };
+        var lastShot = overheat with { Heat = overheat.Heat with { RemainingShots = 1 } };
+        if (XaiverBatteryPlanner.Forecast(overheat).HoldBattery != 90 ||
+            XaiverBatteryPlanner.Forecast(lastShot).HoldBattery != 100)
+            throw new Exception("The first legal battery slot depends on remaining zero-Battery Overheat shots, not a flat delay.");
 
         var sustained = new XaiverBatteryInputs(120, 2.5f, 0, 0, 0, 0, true, 0, true, 0, 0, 0);
         var eight = XaiverBatteryPlanner.ForecastHorizon(sustained, 0);

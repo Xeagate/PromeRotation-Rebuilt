@@ -2,7 +2,11 @@ namespace PromeRotation.Rebuilt.Engine;
 
 public readonly record struct XaiverBatteryInputs(float? NextBurstSeconds, float GcdSeconds, float FirstGcdSeconds,
     float? AirAnchorReady, float? ChainSawReady, float? DrillReady, bool CanFollowWithExcavator,
-    float ExcavatorProcSeconds, bool CanBuildCombo, int ComboStep, int Battery, int NextGain);
+    float ExcavatorProcSeconds, bool CanBuildCombo, int ComboStep, int Battery, int NextGain,
+    XaiverBatteryHeat Heat = default);
+
+public readonly record struct XaiverBatteryHeat(bool Enabled, int Gauge, float ReadyAt, float FreeUntil,
+    float OverheatUntil, int RemainingShots, bool Area);
 
 public readonly record struct XaiverBatteryPlan(bool HasForecast, int HoldBattery, int RebuildBattery, int FirstOverflow)
 {
@@ -20,6 +24,8 @@ public static class XaiverBatteryPlanner
     public const float MaxCombatHorizonSeconds = 16 * 60;
     private const float BurstInterval = 120;
     private const float QueenLead = 5;
+    private const float ShortGcd = 1.5f;
+    private const int HyperchargeShots = 5;
 
     public static XaiverBatteryPlan Forecast(XaiverBatteryInputs a)
     {
@@ -29,8 +35,9 @@ public static class XaiverBatteryPlanner
             return new(false, a.Battery, 0, knownOverflow);
 
         var tools = new ToolTimeline(a);
-        var gained = CountUntil(tools, a.FirstGcdSeconds, burst - QueenLead, a.GcdSeconds);
-        return new(true, Math.Min(100, a.Battery + gained), gained, knownOverflow);
+        var held = CountUntil(tools, a.FirstGcdSeconds, burst - QueenLead, burst, a.GcdSeconds, a.Battery);
+        var rebuilt = CountUntil(tools, a.FirstGcdSeconds, burst - QueenLead, burst, a.GcdSeconds, 0);
+        return new(true, held, rebuilt, knownOverflow);
     }
 
     /// <summary>Forecast the observed next anchor and its subsequent windows, capped at 16 minutes
@@ -58,7 +65,7 @@ public static class XaiverBatteryPlanner
         for (float at = 0; at <= finalSlot + .01f;)
         {
             if (!oddUsed && nextWindow - at is >= 50 and <= 70 && battery == 90 &&
-                CountUntil(tools, Math.Max(at, a.FirstGcdSeconds), nextWindow - QueenLead, a.GcdSeconds) == 100)
+                CountUntil(tools, Math.Max(at, a.FirstGcdSeconds), nextWindow - QueenLead, nextWindow, a.GcdSeconds, 0) == 100)
             {
                 battery = 0;
                 oddUsed = true;
@@ -80,9 +87,12 @@ public static class XaiverBatteryPlanner
                     break;
             }
 
-            if (at >= a.FirstGcdSeconds)
-                battery = Math.Min(100, battery + tools.Advance(at));
-            var nextSlot = at < a.FirstGcdSeconds ? a.FirstGcdSeconds : at + a.GcdSeconds;
+            var nextSlot = a.FirstGcdSeconds;
+            if (at >= nextSlot)
+            {
+                battery = Math.Min(100, battery + tools.Advance(at, nextWindow - at, battery, a.GcdSeconds, out var interval));
+                nextSlot = at + interval;
+            }
             // Evaluate the final burst gate even if the GCD grid ends between the last two markers.
             at = Math.Min(nextSlot, finalSlot);
             if (at == finalSlot && nextWindow > finalSlot + QueenLead) break;
@@ -99,22 +109,43 @@ public static class XaiverBatteryPlanner
             float.IsFinite(a.FirstGcdSeconds) && a.FirstGcdSeconds is >= 0 and <= 15;
     }
 
-    private static int CountUntil(ToolTimeline tools, float first, float horizon, float gcd)
+    private static int CountUntil(ToolTimeline tools, float first, float horizon, float burst, float gcd, int battery)
     {
-        var gained = 0;
-        for (var at = first; at <= horizon; at += gcd)
+        for (var at = first; at <= horizon && battery < 100;)
         {
-            gained += tools.Advance(at);
-            if (gained >= 100) return 100;
+            battery = Math.Min(100, battery + tools.Advance(at, burst - at, battery, gcd, out var interval));
+            at += interval;
         }
-        return gained;
+        return battery;
+    }
+
+    public static bool PreferExactCombo(XaiverBurstForecast window, int observedBattery, bool comboReady) =>
+        comboReady && observedBattery == 90 &&
+        (window.Phase is XaiverBurstPhase.Ready or XaiverBurstPhase.Active || window.SecondsToWindow is > 0 and <= 12);
+
+    // Compare both paths near the burst: delay only a voluntary Hypercharge whose shot sequence
+    // would block a route that otherwise fills the Queen on time.
+    public static bool ShouldDeferHypercharge(XaiverBatteryInputs input)
+    {
+        if (input.Battery is < 80 or >= 100 || !input.Heat.Enabled || input.Heat.RemainingShots != 0 ||
+            !TryReadClock(input, out var burst) || burst is <= 0 or > 12 ||
+            input.Heat.ReadyAt != 0 || (input.Heat.Gauge < 50 && input.Heat.FreeUntil <= 0))
+            return false;
+        var cast = input with { Heat = input.Heat with {
+            Enabled = false, RemainingShots = HyperchargeShots, OverheatUntil = input.FirstGcdSeconds + 10
+        }};
+        var wait = input with { Heat = input.Heat with { Enabled = false }};
+        return CountUntil(new ToolTimeline(wait), input.FirstGcdSeconds, burst, burst, input.GcdSeconds, input.Battery) == 100 &&
+               CountUntil(new ToolTimeline(cast), input.FirstGcdSeconds, burst, burst, input.GcdSeconds, input.Battery) < 100;
     }
 
     private struct ToolTimeline
     {
         private float air, saw, drill, expiringExcavator;
         private readonly bool hasExcavator, hasCombo;
-        private int combo;
+        private int combo, heat, shots;
+        private float hyper, freeUntil, overheatUntil;
+        private readonly bool canHypercharge, area;
 
         public ToolTimeline(XaiverBatteryInputs a)
         {
@@ -126,10 +157,40 @@ public static class XaiverBatteryPlanner
             expiringExcavator = hasExcavator && float.IsFinite(a.ExcavatorProcSeconds) &&
                 a.ExcavatorProcSeconds is > 0 and <= 31 ? a.ExcavatorProcSeconds : -1;
             combo = Math.Clamp(a.ComboStep, 0, 2);
+            canHypercharge = a.Heat.Enabled;
+            area = a.Heat.Area;
+            heat = Math.Clamp(a.Heat.Gauge, 0, 100);
+            shots = Math.Clamp(a.Heat.RemainingShots, 0, HyperchargeShots);
+            hyper = ReadyAt(a.Heat.ReadyAt);
+            freeUntil = ClampDuration(a.Heat.FreeUntil, 60);
+            overheatUntil = ClampDuration(a.Heat.OverheatUntil, 25);
         }
 
-        public int Advance(float at)
+        public int Advance(float at, float secondsToBurst, int battery, float gcd, out float interval)
         {
+            interval = gcd;
+            if (at >= overheatUntil) shots = 0;
+            var prepareQueen = secondsToBurst is >= 0 and <= 12 && battery is >= 80 and < 100;
+            var free = freeUntil > at;
+            if (shots == 0 && canHypercharge && at >= hyper && !prepareQueen && (free || heat >= 50))
+            {
+                if (free) freeUntil = 0;
+                else heat -= 50;
+                shots = HyperchargeShots;
+                overheatUntil = at + 10;
+                hyper = at + 10;
+            }
+            if (shots > 0)
+            {
+                shots--;
+                interval = ShortGcd;
+                return 0;
+            }
+
+            if (hasCombo && combo == 2 && battery == 90 && prepareQueen)
+                return AdvanceCombo();
+
+
             if (expiringExcavator >= at)
             {
                 expiringExcavator = -1;
@@ -151,13 +212,21 @@ public static class XaiverBatteryPlanner
                 drill = at + 20;
                 return 0;
             }
-            if (hasCombo && ++combo == 3)
-            {
-                combo = 0;
-                return 10;
-            }
+            if (hasCombo) return AdvanceCombo();
+            if (area) heat = Math.Min(100, heat + 10);
             return 0;
         }
+
+        private int AdvanceCombo()
+        {
+            heat = Math.Min(100, heat + 5);
+            if (++combo < 3) return 0;
+            combo = 0;
+            return 10;
+        }
+
+        private static float ClampDuration(float seconds, float maximum) =>
+            float.IsFinite(seconds) ? Math.Clamp(seconds, 0, maximum) : 0;
 
         private static float ReadyAt(float? when) => when is float time && float.IsFinite(time) && time is >= 0 and <= 120
             ? time : float.PositiveInfinity;
