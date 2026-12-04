@@ -41,7 +41,7 @@ class MachinistQueenWindow(unittest.TestCase):
         self.assertIn("var canHypercharge = !delayHyperchargeForTools && !delayHyperchargeForBattery", text)
         self.assertIn("var canOpenWildfire = !delayHyperchargeForTools", text)
         self.assertIn("gauge.IsOverheated, remaining, canWildfire, canHypercharge,", text)
-        self.assertIn('if (canHypercharge &&\n            TryUse(manager, "Hypercharge"', text)
+        self.assertIn("if (canHypercharge && TryStartHypercharge(manager, now))", text)
 
     def test_opening_and_forecast_share_enabled_overheat_shot_checks(self):
         text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
@@ -51,3 +51,13 @@ class MachinistQueenWindow(unittest.TestCase):
         self.assertIn("hasOverheatShot && !fullMetalReady", text)
         self.assertIn('hasOverheatShot ? ReadEnabledRecast(manager, "Hypercharge")', text)
         self.assertIn("IsDamageToolReadyForNextGcd(manager, level, remaining)", text)
+
+    def test_saw_priority_and_double_confirmation_share_the_live_dispatch(self):
+        text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
+        tool = text.split("private unsafe bool TryDamageTool", 1)[1].split("private unsafe XaiverMachinistSawForm", 1)[0]
+        self.assertLess(tool.index("XaiverMachinistSawForm.ChainSaw"), tool.index('"Air Anchor"'))
+        self.assertLess(tool.index('"Air Anchor"'), tool.index('"Drill"'))
+        weave = text.split("private unsafe bool TryWeave(", 1)[1]
+        self.assertLess(weave.index("avoidOvercapOnly: true"), weave.index("XaiverMachinistLivePolicy.SelectBurstWeave"))
+        self.assertIn("doubleBurst.PreferSecond(now, remaining, canHypercharge) && TryStartHypercharge", text)
+        self.assertIn("doubleBurst.Observe(now, wildfireRemaining, repeatingBurst, gauge.IsOverheated)", text)

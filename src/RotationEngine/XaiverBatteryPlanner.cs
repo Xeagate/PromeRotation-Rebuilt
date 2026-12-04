@@ -207,15 +207,15 @@ public static class XaiverBatteryPlanner
                 expiringExcavator = -1;
                 return 20;
             }
-            if (at >= air)
-            {
-                air = at + 40;
-                return 20;
-            }
             if (at >= saw)
             {
                 saw = at + 60;
                 if (hasExcavator) expiringExcavator = at + 30;
+                return 20;
+            }
+            if (at >= air)
+            {
+                air = at + 40;
                 return 20;
             }
             if (chargedDrill && drillCharges > 0)

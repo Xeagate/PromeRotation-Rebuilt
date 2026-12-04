@@ -66,6 +66,27 @@ public static class XaiverMachinistLivePolicy
             ? Math.Min(total - elapsed, chargeInterval - elapsed % chargeInterval)
             : null;
 
+    public static bool ShouldBankHeatForDouble(XaiverBurstForecast wildfire, int heat,
+        float freeHeatSeconds, float? barrelRecast, bool recurring)
+    {
+        if (!recurring || heat is < 0 or > 100 || wildfire.SecondsToWindow is not (> 0 and <= 28))
+            return false;
+        var until = wildfire.SecondsToWindow.Value;
+        if (float.IsFinite(freeHeatSeconds) && freeHeatSeconds > 0)
+            return freeHeatSeconds >= until + .5f;
+        return heat is >= 50 and < 100 && barrelRecast is float recast &&
+            float.IsFinite(recast) && recast >= 0 && recast <= until + 1.5f;
+    }
+
+    public static bool ReassembleNeedsChargeSpace(int charges, int max, float? untilRefill, float untilTool)
+    {
+        if (max is < 1 or > 2 || charges <= 0 || charges > max ||
+            !float.IsFinite(untilTool) || untilTool is < 0 or > 3.5f)
+            return false;
+        return charges == max || untilRefill is float seconds && float.IsFinite(seconds) &&
+            seconds >= 0 && seconds <= untilTool + 2.5f;
+    }
+
     public static bool CanSpendHeat(int level, int heat, bool overheated, bool freeHypercharge) =>
         level >= 35 && !overheated && heat is >= 0 and <= 100 && (heat >= 50 || freeHypercharge);
 
@@ -246,4 +267,38 @@ public static class XaiverMachinistLivePolicy
     public static bool PreferAreaFiller(bool areaMode, int level) => areaMode && level >= 18;
     public static bool CanApplyBioblaster(bool areaMode, int level, bool ownDotActive, bool pending) =>
         areaMode && level >= 72 && !ownDotActive && !pending;
+}
+
+
+/// <summary>Own Wildfire confirms the start; keep the recurring 20s lane after its 10s debuff ends.
+/// Count actual Overheat transitions, never attempted sends or repeated frames of the same buff.</summary>
+public struct XaiverMachinistDoubleBurst
+{
+    private long started;
+    private bool recurring, wasOverheated;
+    public int Confirmed { get; private set; }
+
+    public void Observe(long now, float ownWildfireSeconds, bool isRecurring, bool overheated)
+    {
+        if (now > 0 && ownWildfireSeconds is > 0 and <= 10.5f &&
+            (started == 0 || now - started >= 90_000))
+        {
+            started = Math.Max(1, now - (long)Math.Max(0, 10_000 - ownWildfireSeconds * 1000));
+            recurring = isRecurring;
+            Confirmed = 0;
+        }
+        if (!wasOverheated && overheated && SecondsLeft(now) > 0)
+            Confirmed = Math.Min(2, Confirmed + 1);
+        wasOverheated = overheated;
+    }
+
+    public readonly float SecondsLeft(long now) =>
+        recurring && started > 0 && now >= started
+            ? Math.Max(0, 20 - (now - started) / 1000f) : 0;
+
+    public readonly bool CanStart(long now) => SecondsLeft(now) <= 0 || Confirmed < 2;
+
+    public readonly bool PreferSecond(long now, float gcdRemaining, bool nativeReady) =>
+        nativeReady && Confirmed == 1 &&
+        XaiverBurstWindow.DamageSlots(SecondsLeft(now), gcdRemaining, 1.5f) >= 4;
 }

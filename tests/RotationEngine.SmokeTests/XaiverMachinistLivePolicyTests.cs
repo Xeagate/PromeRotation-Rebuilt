@@ -183,6 +183,44 @@ internal static class XaiverMachinistLivePolicyTests
             XaiverMachinistLivePolicy.DrillChargeRemaining(40, 25, 20) != 15 ||
             XaiverMachinistLivePolicy.DrillChargeRemaining(40, 40, 20) != 0)
             throw new Exception("Hypercharge must respect each enabled tool's actual sub-nine-second cooldown, including the next Drill charge.");
+        if (!XaiverMachinistLivePolicy.ReassembleNeedsChargeSpace(2, 2, null, 1.2f) ||
+            !XaiverMachinistLivePolicy.ReassembleNeedsChargeSpace(1, 2, 3, 1.2f) ||
+            XaiverMachinistLivePolicy.ReassembleNeedsChargeSpace(1, 2, 9, 1.2f) ||
+            XaiverMachinistLivePolicy.ReassembleNeedsChargeSpace(0, 2, 1, 1.2f) ||
+            XaiverMachinistLivePolicy.ReassembleNeedsChargeSpace(2, 2, 0, float.NaN))
+            throw new Exception("Create Reassemble recharge space when capped or near cap, only with a legal tool slot.");
+
+        var building = XaiverBurstWindow.Forecast(25, 0);
+        if (!XaiverMachinistLivePolicy.ShouldBankHeatForDouble(building, 55, 0, 22, true) ||
+            XaiverMachinistLivePolicy.ShouldBankHeatForDouble(building, 100, 0, 22, true) ||
+            XaiverMachinistLivePolicy.ShouldBankHeatForDouble(building, 55, 0, 44, true) ||
+            XaiverMachinistLivePolicy.ShouldBankHeatForDouble(building, 55, 4, 22, true) ||
+            XaiverMachinistLivePolicy.ShouldBankHeatForDouble(building, 55, 0, 22, false) ||
+            !XaiverMachinistLivePolicy.ShouldBankHeatForDouble(building, 50, 29, 90, true) ||
+            !XaiverMachinistLivePolicy.CanSpendHeat(100, 0, false, true) ||
+            !XaiverMachinistLivePolicy.CanSpendHeat(100, 50, false, false) ||
+            XaiverMachinistLivePolicy.CanSpendHeat(100, 49, false, false))
+            throw new Exception("A paid and a free Hypercharge must be tracked by observed heat, proc expiry and Barrel readiness.");
+
+        var doubleBurst = new XaiverMachinistDoubleBurst();
+        doubleBurst.Observe(1000, 10, false, false);
+        doubleBurst.Observe(3500, 7.5f, false, true);
+        if (doubleBurst.Confirmed != 0)
+            throw new Exception("Do not impose the two-minute lane on the opening Wildfire.");
+        doubleBurst.Observe(120_900, 0, true, false);
+        doubleBurst.Observe(121_000, 10, true, false);
+        doubleBurst.Observe(123_800, 7.2f, true, true);
+        doubleBurst.Observe(128_300, 2.7f, true, true);
+        doubleBurst.Observe(131_100, 0, true, false);
+        if (doubleBurst.Confirmed != 1 || !doubleBurst.PreferSecond(132_400, 1.1f, true) ||
+            doubleBurst.PreferSecond(132_400, 1.1f, false) || doubleBurst.PreferSecond(139_500, 1.1f, true))
+            throw new Exception("Reserve a second legal Hypercharge after Wildfire ends, without counting its first Overheat twice.");
+        doubleBurst.Observe(132_500, 0, true, true);
+        if (doubleBurst.Confirmed != 2 || doubleBurst.CanStart(133_000) || !doubleBurst.CanStart(141_300))
+            throw new Exception("Do not spend a third Hypercharge in the tracked pair, and return to normal after the actual window.");
+        doubleBurst.Observe(241_000, 10, true, false);
+        if (doubleBurst.Confirmed != 0 || doubleBurst.SecondsLeft(241_000) != 20)
+            throw new Exception("A new observed Wildfire must reset the pair after drift.");
         var opener = XaiverMachinistLivePolicy.BeginOpener(100, false, 0, 0, 0);
         if (opener != XaiverMachinistOpener.AirAnchor ||
             XaiverMachinistLivePolicy.BeginOpener(100, false, 0, 0, 20, 39) != XaiverMachinistOpener.Drill ||
