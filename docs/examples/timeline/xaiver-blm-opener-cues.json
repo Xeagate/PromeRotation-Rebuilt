@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "title": "黑魔法師預讀後提示（教學）",
+  "durationSeconds": 8,
+  "events": [
+    { "id": "blm-gcd-01", "name": "GCD：確認手動預讀已完成；以原生火冰狀態選下一招", "startSeconds": 0, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "blm-ogcd-01", "name": "oGCD：已有合法插技窗口才考慮黑魔紋", "startSeconds": 0.8, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "blm-gcd-02", "name": "GCD：重新讀取冷卻；不要把預讀當成已命中", "startSeconds": 2.5, "durationSeconds": 0.5, "category": "manual" }
+  ]
+}

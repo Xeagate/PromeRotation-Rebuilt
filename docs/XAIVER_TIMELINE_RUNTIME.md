@@ -1,5 +1,7 @@
 # XaiverRotation 遊戲內時間軸
 
+[起手教學與可匯入職業範例](reference/XAIVER_TIMELINE_OPENER_ZH_TW.md)
+
 1. 在遊戲輸入 `/xaiver timeline` →「時間軸規劃」。
 2. 選本機 UTF-8 JSON／PTL，或複製明文 JSON 後按「從剪貼簿載入 JSON」。[相容觸發軸範例](examples/xaiver-trigger-timeline-demo.json)會在進戰第 5 秒顯示一條提示；[開發手冊](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md#xaiver-timeline)也有本專案 v1 格式範例。
 3. 核對副本、職業、提示與警告後，在**脫戰**時按「預備下一場戰鬥」。進入 PvE 戰鬥才播放，讀條條件只觀察目前選取的敵人。

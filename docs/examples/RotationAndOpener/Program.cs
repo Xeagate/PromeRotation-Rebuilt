@@ -54,6 +54,23 @@ battle.ObserveCombat(demoActor, demoTerritory, inCombat: true, now: 17000);
 Require(battle.TryClaimOpener(demoActor, demoTerritory, 17500), "下一場才可重新領取起手");
 Console.WriteLine("PASS：決策、起手時限、每場一次及回退規則。");
 
+foreach (var fixture in new[] { "xaiver-mch-opener-cues.json", "xaiver-blm-opener-cues.json" })
+{
+    var timeline = XaiverTimelinePlan.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, fixture)));
+    Require(timeline.Evaluate(-1, []).Count == 0, $"{fixture}：不能在倒數播放");
+    Require(timeline.Evaluate(799, []).Count == 1, $"{fixture}：第一條 oGCD 暫不顯示");
+    Require(timeline.Evaluate(800, []).Count == 2, $"{fixture}：0.8 秒顯示插技提示");
+    var cues = timeline.Evaluate(2500, []);
+    Require(cues.Count == 3 && cues.All(c => c.ActionId == 0 && !c.SongDurations.HasValue),
+        $"{fixture}：所有節點只顯示文字");
+}
+
+Require(XaiverWeaveBudget.CanWeave(used: 0, gcdRemaining: 1.45f, shortGcd: false, animationLock: 0f) &&
+        !XaiverWeaveBudget.CanWeave(used: 0, gcdRemaining: .70f, shortGcd: false, animationLock: 0f) &&
+        !XaiverWeaveBudget.CanWeave(used: 1, gcdRemaining: 1.45f, shortGcd: true, animationLock: 0f),
+    "合法插技、不擠壓 GCD、短週期不雙插");
+Console.WriteLine("PASS：兩份職業時間軸、0.8 秒提示及插技邊界。");
+
 static void Require(bool ok, string description)
 {
     if (!ok) throw new InvalidOperationException(description);
