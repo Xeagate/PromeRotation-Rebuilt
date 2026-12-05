@@ -1,6 +1,6 @@
 # XaiverRotation × PromeRotation 整合指南
 
-- 想查 PR v1.5.1.8 的介面：看[繁體中文參考手冊](reference/PROMEROTATION_1_5_1_8_ZH_TW.md)。
+- 想查 Xaiver 的實作：看 [XaiverRotation 專用開發參考手冊](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md)。此頁只保留跨格式匯入對照，不是開發手冊。
 - 想把 PR 時間軸拿到遊戲用：看[遊戲內時間軸與相容範圍](PROME_TIMELINE_RUNTIME.md)。
 - 想在 Xaiver 新增職業規則：看[職業設定檔 JSON 格式](XAIVER_PROFILE_FORMAT.md)與[決策架構](XAIVER_ACR_ARCHITECTURE.md)。
 
@@ -8,7 +8,7 @@
 
 ## 開發對照
 
-PR 手冊作為 Xaiver 的開發架構參考。新職業與功能依 [Xaiver 開發架構](XAIVER_ACR_ARCHITECTURE.md) 拆分決策、執行、事件、設定與回歸測試；不要直接依賴 PR 的宿主介面。
+維護 Xaiver 本身時，請依 [Xaiver 開發架構](XAIVER_ACR_ARCHITECTURE.md) 拆分決策、執行、事件、設定與回歸測試；不要直接依賴 PR 的宿主介面。
 
 | PR 參考概念 | Xaiver 目前怎麼做 |
 | --- | --- |
@@ -18,10 +18,10 @@ PR 手冊作為 Xaiver 的開發架構參考。新職業與功能依 [Xaiver 開
 | 起手、事件與偵錯 | 使用現有的 PvE 進戰狀態、技能 HUD 和戰鬥紀錄；機工士另有獨立的命名進戰序列；沒有 PR 的倒數預讀或事件 DLL。紀錄是客戶端接受的技能，不是伺服器命中紀錄。 |
 | `IJobNodeProvider` 與節點工廠 | Xaiver 只解析已知的節點與欄位。技能節點只顯示提示；詩人歌長需手動勾選，只對當場有效。任意腳本、移動、瞬移、強制使用技能及外部命令不載入。 |
 
-## 手冊 5.7／5.8 在 Xaiver 的實作
+## Xaiver 的實作
 
-- [5.7 Timeline 節點提供者](reference/PROMEROTATION_1_5_1_8_ZH_TW.md#pr-5-7) → `XaiverTimelineJobNodes`：僅登錄內建、型別明確的節點。支援清單顯示在「時間軸規劃」；解析、驗證與本場覆寫分離。
-- [5.8 起手](reference/PROMEROTATION_1_5_1_8_ZH_TW.md#pr-5-8) 與 [5.9 戰鬥事件](reference/PROMEROTATION_1_5_1_8_ZH_TW.md#pr-5-9) → `XaiverInCombatOpener` 與遊戲觀測戰鬥狀態：機工士滿等單體工具序列可在「起手」分頁查看。只有偵測到進戰後 5 秒內、符合既有量譜與冷卻條件，才會進入起手；切敵取消當前序列、同場重開不會重跑，退戰後才讓下一場重新判定。
+- [Xaiver 時間軸](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md#xaiver-timeline) → `XaiverTimelineJobNodes`：僅登錄內建、型別明確的節點。支援清單顯示在「時間軸規劃」；解析、驗證與本場覆寫分離。
+- [Xaiver 起手與戰鬥事件](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md#xaiver-opener) → `XaiverInCombatOpener` 與遊戲觀測戰鬥狀態：機工士滿等單體工具序列可在「起手」分頁查看。只有偵測到進戰後 5 秒內、符合既有量譜與冷卻條件，才會進入起手；切敵取消當前序列、同場重開不會重跑，退戰後才讓下一場重新判定。
 - 工具步驟仍須客戶端接受才前進。空氣錨已先打且符合量譜和冷卻條件時可從鑽頭開始；不可用時回到普通職業規則。起手分頁不是完整野火清單；機器人、熱量與爆發仍由各自的即時判定負責。其他職業維持既有循環，不套用機工士序列。
 
 ## 匯入測試：時間轉換比翻譯名稱更重要

@@ -45,7 +45,7 @@ See the [21-job review and in-game test checklist](docs/RSR_PVE_AUDIT_076.md) fo
 
 ## Development and offline tools
 
-- **Development architecture:** [Prome-inspired architecture](docs/XAIVER_ACR_ARCHITECTURE.md) · [Traditional Chinese reference manual](docs/reference/PROMEROTATION_1_5_1_8_ZH_TW.md) · [Timeline compatibility](docs/PROME_TIMELINE_RUNTIME.md) · [PvP architecture](docs/PVP_ARCHITECTURE.md) · [Job profile format](docs/XAIVER_PROFILE_FORMAT.md).
+- **Development architecture:** [XaiverRotation developer manual (Traditional Chinese)](docs/reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md) · [Development architecture](docs/XAIVER_ACR_ARCHITECTURE.md) · [Timeline compatibility](docs/PROME_TIMELINE_RUNTIME.md) · [PvP architecture](docs/PVP_ARCHITECTURE.md) · [Job profile format](docs/XAIVER_PROFILE_FORMAT.md).
 - **Offline timeline editor:** Run [start-timeline.cmd](scripts/start-timeline.cmd) on Windows, or run `node web/server.mjs` and open [the local editor](http://127.0.0.1:4173).
 - **Machinist test bench:** Run [start-mch-testbench.cmd](scripts/start-mch-testbench.cmd) or `dotnet run --project tools/MchTestBench` to replay Machinist burst and resource scenarios. This is a dedicated test tool, not the scope of the plugin.
 - **Build and regression:** Use the .NET 10 SDK and [Dalamud API 15 setup](docs/DALAMUD_PLUGIN.md). On Windows, run `.\scripts\verify.ps1`. See [GitHub Actions](https://github.com/Xeagate/XaiverRotation/actions) for checks.
