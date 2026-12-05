@@ -380,9 +380,15 @@ internal sealed class RangedLivePreview
         return result;
     }
 
-    internal bool HasStarter(uint job) =>
-        XaiverRotationEngine.FindPve(job) is { Adapter: XaiverPveAdapterKind.Ranged } rules &&
-        Catalog(job).ContainsKey(rules.StarterAction);
+    internal bool HasStarter(uint job)
+    {
+        if (XaiverRotationEngine.FindPve(job) is not { Adapter: XaiverPveAdapterKind.Ranged } rules)
+            return false;
+        // A preview may have sampled a partial sheet. An explicit new start
+        // revalidates instead of reusing an incomplete catalog until reload.
+        catalogs.Remove(job);
+        return Catalog(job).ContainsKey(rules.StarterAction);
+    }
 
     private static Dictionary<string, uint> LoadCatalog(uint job)
     {

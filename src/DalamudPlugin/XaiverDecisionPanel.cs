@@ -24,7 +24,7 @@ internal static class XaiverDecisionPanel
         try
         {
             ImGui.TableNextColumn();
-            using (var card = new DecisionCard("判定鏈", 188))
+            using (var card = new DecisionCard("判定鏈", 224))
             {
                 if (card.Visible)
                 {
@@ -34,6 +34,9 @@ internal static class XaiverDecisionPanel
                     var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
                     ImGui.BulletText($"已設定 PvE 預設：{UiZhTw.YesNo(Plugin.RotationEnabledFor(job))}");
                     ImGui.BulletText(reason is null ? "環境條件：通過" : $"環境條件：{reason}");
+                    if (Plugin.IsTraining) ImGui.TextWrapped("練習模式：只顯示建議，不會施放技能。");
+                    else if (Plugin.TimelineExecutor.Active && Plugin.TimelinePlayback.InProgress)
+                        ImGui.TextWrapped("時間軸起手執行中，職業循環暫時等待。");
                 }
             }
             ImGui.TableNextColumn();

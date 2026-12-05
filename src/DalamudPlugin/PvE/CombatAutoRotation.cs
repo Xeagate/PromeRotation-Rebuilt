@@ -128,10 +128,21 @@ internal sealed class CombatAutoRotation
         }
         Plugin.Trace.Clear();
         Plugin.TrainingHint.Clear();
-        if (!executor.Start(new XaiverRotationActivation(candidate.Job, area, current, resumePending, encounterStartedAt)))
+        var startingJob = XaiverRotationEngine.FindPve(candidate.Job)?.Code ?? candidate.Job.ToString();
+        try
         {
-            status = executor.Status;
+            if (!executor.Start(new XaiverRotationActivation(candidate.Job, area, current, resumePending, encounterStartedAt)))
+            {
+                status = $"{startingJob} 啟動失敗：{executor.Status}";
+                executor.Stop(status);
+                return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            status = $"{startingJob} 啟動失敗：讀取遊戲技能資料時發生錯誤。可在 /xllog 查看詳細原因。";
             executor.Stop(status);
+            Plugin.Log.Error(ex, $"Xaiver PvE activation failed for {startingJob}.");
             return false;
         }
         activeRotation = executor;

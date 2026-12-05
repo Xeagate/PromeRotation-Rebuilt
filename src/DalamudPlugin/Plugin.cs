@@ -315,19 +315,33 @@ public sealed class Plugin : IDalamudPlugin
             TimelineExecutor.Reset();
             return;
         }
+        TrainingHint.BeginFrame();
+        bool suppress;
         try
         {
-            TrainingHint.BeginFrame();
             var ownsOpening = TimelineExecutor.Active && TimelinePlayback.InProgress;
             if (ownsOpening && ObjectTable.LocalPlayer is { } openerActor)
                 Timeline.TryClaimOpener(openerActor.GameObjectId, ClientState.TerritoryType, now);
-            var suppress = TimelineExecutor.Tick(TimelinePlayback, now);
+            suppress = TimelineExecutor.Tick(TimelinePlayback, now);
+        }
+        catch (System.Exception ex)
+        {
+            TimelineExecutor.Forget();
+            TimelinePlayback.Stop("自動起手發生錯誤，已停止；原循環將於下一幀繼續。");
+            Log.Error(ex, "Xaiver timeline execution stopped; regular PvE rotation remains enabled.");
+            // An exception may have occurred after a timeline submission. Never run
+            // the other sender in that same frame.
+            return;
+        }
+
+        try
+        {
             autoRotation.Update(suppress);
         }
         catch (System.Exception ex)
         {
             TimelineExecutor.Reset();
-            autoRotation.Stop("執行發生錯誤，自動循環已停止。");
+            autoRotation.Stop("循環執行中發生錯誤，已停止。可在 /xllog 查看詳細原因。");
             Log.Error(ex, "Xaiver automatic rotation stopped.");
         }
     }
