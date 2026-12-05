@@ -26,10 +26,11 @@ XaiverWeaveBudgetTests.Run();
 XaiverRotationFollowupTests.Run();
 XaiverPvpCatalogTests.Run();
 XaiverPvpPracticeTests.Run();
+XaiverPvpJobMechanicTests.Run();
 var pvpAudit = XaiverPvpPracticeAudit.RunAll();
 if (pvpAudit.Count != 21 * Enum.GetValues<XaiverPvpExercise>().Length || pvpAudit.Any(result => !result.Passed))
     throw new Exception("PvP synthetic audit failed: " + string.Join("; ", pvpAudit.Where(result => !result.Passed)));
-Console.WriteLine($"PASS: {pvpAudit.Count} synthetic PvP scenarios, each replayed twice.");
+Console.WriteLine($"PASS: {pvpAudit.Count} synthetic PvP scenarios; {pvpAudit.Count * XaiverPvpPracticeAudit.ReplaysPerScenario} independent executions.");
 XaiverPveTargetPolicyTests.Run();
 XaiverRangedAutoPolicyTests.Run();
 XaiverMeleeLivePolicyTests.Run();

@@ -7,9 +7,23 @@ public enum XaiverPvpPracticeKind { Setup, FollowUp, Control, Defense, Filler }
 public sealed class XaiverPvpPractice
 {
     public const int Duration = 24;
-    public sealed record Move(string Name, XaiverPvpPracticeKind Kind, int Reuse);
+    public const int GcdBeats = 3;
+    public const int MaxWeaves = 2;
+    public const int ResourceCap = 100;
+    public enum Slot { Gcd, Ogcd }
+    public sealed record Mechanic(string Resource, string Window, int Initial, int Cost, int Gain,
+        Slot SetupSlot, Slot FollowSlot, Slot ControlSlot);
+    public readonly record struct Snapshot(int Time, int Health, int Resource, int GcdRemaining,
+        int Weaves, int WindowRemaining, bool Guarded, bool Incoming, bool Interruptible, int BarrierRemaining);
+    public sealed record Move(string Name, XaiverPvpPracticeKind Kind, int Reuse, Slot Timing = Slot.Gcd);
     public sealed record Option(Move Move, bool Available, string Why);
-    public sealed record Beat(int Time, int HealthBefore, bool TargetGuarded, string? Action, string Why, int TargetPoints);
+    public sealed record Beat(int Time, int HealthBefore, bool TargetGuarded, string? Action, string Why, int TargetPoints)
+    {
+        public Snapshot Before { get; init; }
+        public Snapshot After { get; init; }
+        public Slot? Timing { get; init; }
+        public XaiverPvpPracticeKind? Kind { get; init; }
+    }
     private enum Focus { Chain, Intercept, Stabilize }
     private sealed record Profile(Move Setup, Move FollowUp, Move Control, Move Defense, Move Filler,
         Focus Priority, int SetupDelay, int SafetyThreshold, string Lesson);
@@ -46,9 +60,37 @@ public sealed class XaiverPvpPractice
         [42] = Job("Subtractive Palette", "Comet in Black", "Comet", "Tempera Coat", "Fire in Red", Focus.Chain, "練習確認減色後的後續狀態，保留自身護盾處理壓力。", delay: 1, safety: 77),
     };
 
+    // Fictional encounter budgets and slot classifications, not a mapping to a patch's action IDs.
+    private static readonly IReadOnlyDictionary<uint, Mechanic> Mechanics = new Dictionary<uint, Mechanic>
+    {
+        [19] = new("誓約", "信念之劍就緒", 60, 45, 18, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
+        [21] = new("鬥志", "原初的崩裂後續", 65, 50, 21, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
+        [32] = new("暗血", "腐穢大地持續中", 55, 40, 16, Slot.Ogcd, Slot.Ogcd, Slot.Ogcd),
+        [37] = new("彈匣", "烈牙連段中", 55, 50, 25, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
+        [24] = new("治癒能量", "強化閃耀就緒", 60, 45, 18, Slot.Ogcd, Slot.Gcd, Slot.Ogcd),
+        [28] = new("戰術靈氣", "蠱毒可展開", 55, 35, 14, Slot.Gcd, Slot.Ogcd, Slot.Ogcd),
+        [33] = new("星力", "大宇宙持續中", 60, 50, 16, Slot.Gcd, Slot.Ogcd, Slot.Gcd),
+        [40] = new("均衡能量", "均衡生效", 55, 40, 17, Slot.Ogcd, Slot.Gcd, Slot.Gcd),
+        [20] = new("鬥氣", "身形連段中", 55, 35, 19, Slot.Gcd, Slot.Gcd, Slot.Gcd),
+        [22] = new("龍血", "紅龍血持續中", 60, 45, 17, Slot.Ogcd, Slot.Ogcd, Slot.Ogcd),
+        [30] = new("印能", "強化忍術就緒", 65, 50, 20, Slot.Ogcd, Slot.Gcd, Slot.Gcd),
+        [34] = new("劍意", "返技就緒", 65, 50, 18, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
+        [39] = new("靈魂", "斬首令窗口", 60, 50, 21, Slot.Ogcd, Slot.Gcd, Slot.Ogcd),
+        [41] = new("蛇魂", "飛蛇後續就緒", 60, 50, 22, Slot.Gcd, Slot.Ogcd, Slot.Ogcd),
+        [23] = new("靈魂之聲", "爆破箭就緒", 65, 50, 20, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
+        [31] = new("熱量", "分析生效", 55, 50, 23, Slot.Ogcd, Slot.Gcd, Slot.Gcd),
+        [38] = new("舞步能量", "刃舞終結就緒", 60, 45, 19, Slot.Gcd, Slot.Gcd, Slot.Gcd),
+        [25] = new("火焰魔力", "火焰強化中", 60, 50, 24, Slot.Ogcd, Slot.Gcd, Slot.Ogcd),
+        [27] = new("以太", "深紅接技就緒", 60, 45, 18, Slot.Gcd, Slot.Gcd, Slot.Gcd),
+        [35] = new("雙色魔元", "魔法劍連段中", 65, 50, 23, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
+        [42] = new("調色能量", "減色混合中", 60, 50, 22, Slot.Ogcd, Slot.Gcd, Slot.Gcd),
+    };
+
     private readonly Profile profile;
     private readonly Move[] moves;
     private readonly Dictionary<XaiverPvpPracticeKind, int> readyAt = new();
+    private int gcdReadyAt;
+    private int weaves;
     private int setupUntil;
     private int followUpAt;
     private int barrierUntil;
@@ -59,11 +101,19 @@ public sealed class XaiverPvpPractice
         if (!Profiles.TryGetValue(job, out var p)) throw new ArgumentOutOfRangeException(nameof(job));
         if (!Enum.IsDefined(exercise)) throw new ArgumentOutOfRangeException(nameof(exercise));
         profile = p;
-        moves = [p.Setup, p.FollowUp, p.Control, p.Defense, p.Filler];
+        JobMechanic = Mechanics[job];
+        Resource = JobMechanic.Initial;
+        moves = [p.Setup with { Timing = JobMechanic.SetupSlot }, p.FollowUp with { Timing = JobMechanic.FollowSlot },
+            p.Control with { Timing = JobMechanic.ControlSlot }, p.Defense with { Timing = Slot.Ogcd }, p.Filler];
         Exercise = exercise;
         Health = exercise == XaiverPvpExercise.Pressure ? 57 : 100;
     }
 
+    public Mechanic JobMechanic { get; }
+    public int Resource { get; private set; }
+    public Snapshot State => new(Time, Health, Resource, Math.Max(0, gcdReadyAt - Time),
+        Time < gcdReadyAt ? weaves : 0, Math.Max(0, setupUntil - Time), TargetGuarded, Incoming, TempoWindow,
+        Math.Max(0, barrierUntil - Time));
     public XaiverPvpExercise Exercise { get; }
     public int Time { get; private set; }
     public int Health { get; private set; }
@@ -78,9 +128,13 @@ public sealed class XaiverPvpPractice
     private bool FollowUpFits()
     {
         var next = Math.Max(Time + profile.SetupDelay, readyAt.GetValueOrDefault(XaiverPvpPracticeKind.FollowUp));
-        var end = Math.Min(Duration, Time + 5);
+        if (JobMechanic.FollowSlot == Slot.Gcd)
+            next = Math.Max(next, JobMechanic.SetupSlot == Slot.Gcd ? Time + GcdBeats : gcdReadyAt);
+        var end = Math.Min(Duration, Time + WindowLength);
         return next < end && Enumerable.Range(next, end - next).Any(t => !GuardedAt(t));
     }
+
+    private const int WindowLength = 6;
 
     private bool GuardedAt(int time) => Exercise == XaiverPvpExercise.GuardedTarget && (time % 8 is >= 1 and <= 3);
 
@@ -91,6 +145,16 @@ public sealed class XaiverPvpPractice
         if (Finished) return new(move, false, "演練已結束");
         var remaining = readyAt.GetValueOrDefault(move.Kind) - Time;
         if (remaining > 0) return new(move, false, $"模擬冷卻剩 {remaining} 回合");
+        if (move.Timing == Slot.Gcd && Time < gcdReadyAt)
+            return new(move, false, $"共通冷卻剩 {gcdReadyAt - Time} 回合");
+        if (move.Timing == Slot.Ogcd && Time < gcdReadyAt && weaves >= MaxWeaves)
+            return new(move, false, "本次 GCD 的插入額度已滿");
+        if (move.Kind == XaiverPvpPracticeKind.Setup)
+        {
+            if (SetupActive) return new(move, false, "不可覆蓋尚未結束的接技窗口");
+            if (Resource < JobMechanic.Cost)
+                return new(move, false, $"{JobMechanic.Resource}不足（需要 {JobMechanic.Cost}）");
+        }
         if (move.Kind == XaiverPvpPracticeKind.FollowUp)
         {
             if (!SetupActive) return new(move, false, "需要先做本情境的起手");
@@ -116,6 +180,11 @@ public sealed class XaiverPvpPractice
         var follow = !TargetGuarded ? Pick(XaiverPvpPracticeKind.FollowUp) : null;
         var pressure = TempoWindow && !TargetGuarded ? Pick(XaiverPvpPracticeKind.Control) : null;
         var setup = !TargetGuarded && !SetupActive && FollowUpFits() ? Pick(XaiverPvpPracticeKind.Setup) : null;
+        // Keep the GCD free when a follow-up is about to become available; an oGCD may still fit.
+        var reserveGcd = SetupActive && JobMechanic.FollowSlot == Slot.Gcd &&
+            Enumerable.Range(Time, Math.Min(Duration, setupUntil) - Time).Any(t =>
+                t >= followUpAt && t >= gcdReadyAt && t < Time + GcdBeats && !GuardedAt(t));
+        if (reserveGcd && pressure?.Move.Timing == Slot.Gcd) pressure = null;
         if (Incoming && Health < profile.SafetyThreshold && defense is not null) return defense;
         if (profile.Priority == Focus.Stabilize && Incoming && Time >= barrierUntil && defense is not null)
             return defense with { Why = "此職的示範優先穩住承壓，保留後續窗口" };
@@ -123,7 +192,9 @@ public sealed class XaiverPvpPractice
             return pressure with { Why = "此職的示範先把握干擾時機，再安排接技" };
         if (profile.Priority == Focus.Chain && setup is not null && pressure is not null)
             return setup with { Why = "此職的示範優先保住完整接技窗口" };
-        return follow ?? pressure ?? setup ?? Pick(XaiverPvpPracticeKind.Filler);
+        var filler = Pick(XaiverPvpPracticeKind.Filler);
+        if (reserveGcd) filler = null;
+        return follow ?? pressure ?? setup ?? filler;
     }
 
     public Beat? StepDemo()
@@ -150,15 +221,24 @@ public sealed class XaiverPvpPractice
             _ => 0
         };
         if (TargetGuarded) points /= 2;
-        var beat = new Beat(Time, Health, TargetGuarded, move?.Name, why, points);
+        var before = State;
         TargetScore += points;
         if (move is not null)
         {
             readyAt[move.Kind] = Time + move.Reuse;
+            if (move.Timing == Slot.Gcd)
+            {
+                gcdReadyAt = Time + GcdBeats;
+                weaves = 0;
+            }
+            else if (Time < gcdReadyAt) weaves++;
+            if (move.Kind == XaiverPvpPracticeKind.Filler)
+                Resource = Math.Min(ResourceCap, Resource + JobMechanic.Gain);
             switch (move.Kind)
             {
                 case XaiverPvpPracticeKind.Setup:
-                    setupUntil = Time + 5;
+                    Resource -= JobMechanic.Cost;
+                    setupUntil = Time + WindowLength;
                     followUpAt = Time + profile.SetupDelay;
                     break;
                 case XaiverPvpPracticeKind.FollowUp: setupUntil = 0; break;
@@ -174,6 +254,9 @@ public sealed class XaiverPvpPractice
         else
             Health = Math.Min(100, Health + 3);
         Time++;
-        return beat;
+        return new(before.Time, before.Health, before.Guarded, move?.Name, why, points)
+        {
+            Before = before, After = State, Timing = move?.Timing, Kind = move?.Kind
+        };
     }
 }

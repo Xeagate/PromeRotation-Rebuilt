@@ -22,6 +22,9 @@ internal static class XaiverPvpPracticeTests
                 burst.StepDemo()?.Action != options[0].Move.Name)
                 throw new Exception($"Broken PvP demo setup: {job.Code}");
             var followDelay = job.JobRow is 25 or 33 or 38 or 39 ? 2 : 1;
+            if (options[0].Move.Timing == XaiverPvpPractice.Slot.Gcd &&
+                options[1].Move.Timing == XaiverPvpPractice.Slot.Gcd)
+                followDelay = Math.Max(followDelay, XaiverPvpPractice.GcdBeats);
             while (burst.Time < followDelay)
             {
                 if (burst.Options().Single(o => o.Move.Kind == Kind.FollowUp).Available ||
@@ -73,7 +76,7 @@ internal static class XaiverPvpPracticeTests
             throw new Exception("Manual choice against Guard must remain possible at half simulated points.");
         var expired = new XaiverPvpPractice(31, Scenario.Burst);
         expired.Play(Kind.Setup);
-        for (var i = 0; i < 4; i++) expired.Wait();
+        for (var i = 0; i < 5; i++) expired.Wait();
         if (expired.Play(Kind.FollowUp) is not null)
             throw new Exception("Expired follow-up should be unavailable.");
         var pressure = new XaiverPvpPractice(31, Scenario.Pressure);

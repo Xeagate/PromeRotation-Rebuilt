@@ -60,6 +60,10 @@ internal sealed class XaiverPvpPracticePanel
             while (!run.Finished) Remember(run.StepDemo());
 
         ImGui.TextWrapped($"回合 {run.Time}/{XaiverPvpPractice.Duration} ｜ 生命 {run.Health}% ｜ 情境演練分數 {run.TargetScore}{(run.TargetGuarded ? " ｜ 防禦窗口中" : "")}{(run.Incoming ? " ｜ 即將受壓" : "")}{(run.TempoWindow ? " ｜ 干擾時機" : "")}");
+        var state = run.State;
+        ImGui.TextWrapped($"{run.JobMechanic.Resource} {state.Resource}/100 ｜ GCD 剩餘 {state.GcdRemaining} 回合 ｜ 插入 {state.Weaves}/{XaiverPvpPractice.MaxWeaves}");
+        if (state.WindowRemaining > 0)
+            ImGui.TextWrapped($"{run.JobMechanic.Window}：剩 {state.WindowRemaining} 回合");
         if (!run.Finished)
         {
             var suggestion = run.Suggest();
@@ -70,7 +74,7 @@ internal sealed class XaiverPvpPracticePanel
             {
                 var kind = option.Move.Kind;
                 if (!option.Available) ImGui.BeginDisabled();
-                if (ImGui.Button($"{DisplayName(option.Move.Name)}##Practice{kind}"))
+                if (ImGui.Button($"{DisplayName(option.Move.Name)} [{SlotLabel(option.Move.Timing)}]##Practice{kind}"))
                     Remember(run.Play(kind));
                 if (!option.Available) ImGui.EndDisabled();
                 ImGui.SameLine();
@@ -84,9 +88,16 @@ internal sealed class XaiverPvpPracticePanel
             for (var i = history.Count - 1; i >= 0; i--)
             {
                 var beat = history[i];
-                ImGui.TextWrapped($"#{beat.Time + 1} {beat.HealthBefore}%｜{(beat.Action is null ? "等待" : DisplayName(beat.Action))}｜{beat.Why}（+{beat.TargetPoints} 分）");
+                ImGui.TextWrapped($"#{beat.Time + 1} {beat.HealthBefore}%｜{(beat.Action is null ? "等待" : DisplayName(beat.Action))}｜{SlotLabel(beat.Timing)}｜{beat.Why}（資源 {beat.Before.Resource} → {beat.After.Resource}，+{beat.TargetPoints} 分）");
             }
     }
+
+    private static string SlotLabel(XaiverPvpPractice.Slot? slot) => slot switch
+    {
+        XaiverPvpPractice.Slot.Gcd => "GCD",
+        XaiverPvpPractice.Slot.Ogcd => "oGCD",
+        _ => "無動作"
+    };
 
     private static string DisplayName(string action) => UiZhTw.PvpLabel(action);
     private void Remember(XaiverPvpPractice.Beat? beat) { if (beat is not null) history.Add(beat); }
