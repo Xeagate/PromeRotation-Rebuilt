@@ -2,20 +2,25 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Game;
 using XaiverRotation.Engine;
 using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
 
-/// <summary>Displays only the client action sheet. Never reads targets or submits actions.</summary>
+/// <summary>Job reference and isolated simulator. Never reads targets or submits actions.</summary>
 internal sealed class XaiverPvpPanel
 {
     private readonly Dictionary<uint, PvpRow[]> cache = new();
     private uint selectedJob;
+    private bool showPractice;
+    private readonly XaiverPvpPracticePanel practice = new();
     private readonly record struct PvpRow(uint Row, string Name);
 
     internal void Draw()
     {
+        ImGui.Checkbox("離線循環演練##PvP", ref showPractice);
+        if (showPractice) { practice.Draw(); return; }
         ImGui.TextWrapped("21 個標準戰鬥職業的 PvP 技能參考。此頁不會選敵、啟動循環或施放技能；PvP 不會沿用 PvE 循環。");
         uint current = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
         var job = XaiverPvpCatalog.Find(selectedJob) ?? XaiverPvpCatalog.Find(current) ?? XaiverPvpCatalog.Jobs[0];
@@ -56,7 +61,7 @@ internal sealed class XaiverPvpPanel
     private PvpRow[] Rows(uint job)
     {
         if (cache.TryGetValue(job, out var rows)) return rows;
-        rows = Plugin.DataManager.GetExcelSheet<GameAction>()
+        rows = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English)
             .Where(a => a.Icon != 0 && !a.Name.IsEmpty && XaiverPvpCatalog.AllowsAction(job,
                 new(a.RowId, a.IsPvP, a.IsPlayerAction, a.ClassJob.RowId)))
             .Select(a => new PvpRow(a.RowId, UiZhTw.PvpLabel(a.Name.ToString())))

@@ -25,6 +25,7 @@ XaiverTargetRankingTests.Run();
 XaiverWeaveBudgetTests.Run();
 XaiverRotationFollowupTests.Run();
 XaiverPvpCatalogTests.Run();
+XaiverPvpPracticeTests.Run();
 XaiverPveTargetPolicyTests.Run();
 XaiverRangedAutoPolicyTests.Run();
 XaiverMeleeLivePolicyTests.Run();

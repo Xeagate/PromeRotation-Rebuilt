@@ -14,3 +14,27 @@ class PvpReferenceWiring(unittest.TestCase):
         for operation in ("UseAction", "ActionManager", "TargetManager", "CombatAutoRotation", "TrainingHint"):
             self.assertNotIn(operation, panel)
         self.assertIn("Plugin.ClientState.IsPvP", (ROOT / "CombatAutoRotation.cs").read_text())
+
+    def test_practice_is_separate_from_player_state_and_action_submission(self):
+        panel = (ROOT / "XaiverPvpPanel.cs").read_text(encoding="utf-8")
+        self.assertLess(panel.index("practice.Draw(); return;"), panel.index("Plugin.ObjectTable"))
+        self.assertIn("GetExcelSheet<GameAction>(ClientLanguage.English)", panel)
+        practice = (ROOT / "XaiverPvpPracticePanel.cs").read_text(encoding="utf-8")
+        model = (ROOT.parent / "RotationEngine/XaiverPvpPractice.cs").read_text(encoding="utf-8")
+        for source in (practice, model):
+            for operation in ("Plugin.", "UseAction", "ActionManager", "ObjectTable", "ClientState",
+                              "TargetManager", "FFXIVClientStructs", "SendInput", "HttpClient"):
+                self.assertNotIn(operation, source)
+        self.assertIn("!inPvP", (ROOT.parent / "RotationEngine/XaiverAutoRun.cs").read_text())
+
+    def test_practice_uses_verified_pvp_names(self):
+        import re
+        model = (ROOT.parent / "RotationEngine/XaiverPvpPractice.cs").read_text(encoding="utf-8")
+        maps = (ROOT / "UiZhTw.OfficialActionNames.cs").read_text(encoding="utf-8")
+        official = set(re.findall(r'\["([^"]+)"\]', maps.split("OfficialPvpActionNames", 1)[1]))
+        rows = re.findall(r"\[(\d+)\] = Job\(([^\n]+)\)", model)
+        self.assertEqual(len({row for row, _ in rows}), 21)
+        for _, row in rows:
+            names = re.findall(r'"([^"]+)"', row)
+            self.assertEqual(len(set(names)), 5)
+            self.assertEqual(set(names) - official, set())

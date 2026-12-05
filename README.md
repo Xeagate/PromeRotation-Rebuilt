@@ -1,6 +1,6 @@
 # XaiverRotation
 
-XaiverRotation is a standalone Final Fantasy XIV plugin for **Dalamud API 15**. It covers **all 21 standard combat jobs** with built-in PvE rotation logic, per-job presets, and individual action toggles. The in-game interface remains in Traditional Chinese. The rotation engine does not run in PvP. A separate read-only PvP job and action reference covers the same 21 jobs. Limited jobs are not supported.
+XaiverRotation is a standalone Final Fantasy XIV plugin for **Dalamud API 15**. It covers **all 21 standard combat jobs** with built-in PvE rotation logic, per-job presets, and individual action toggles. The in-game interface remains in Traditional Chinese. The rotation engine does not run in PvP. The same 21 jobs have a separate PvP action reference and offline rotation practice against a virtual dummy. Neither runs actions in the game. Limited jobs are not supported.
 
 **Verification status:** The release record and CI show what was built and tested for each version. Rotation behavior, encounter transitions, and appearance still require in-game verification on the Global client.
 
@@ -38,7 +38,7 @@ See the [21-job review and in-game test checklist](docs/PVE_ROTATION_AUDIT_076.m
 | `/xaiver hotkeys` | Open the hotbar macro page, with Start and Stop controls and copyable commands. |
 | `/xaiver hud` | Toggle the action HUD. It does not start the rotation. |
 | `/xaiver timeline` | Open timeline planning, opener preview, and the combat log. Xaiver and compatible legacy imports display encounter cues; skill nodes do not cast actions. |
-| **PvP Job Reference** | Browse client-tagged PvP actions by job. This reference never picks targets or submits actions. |
+| **PvP Job Reference & Offline Practice** | Browse client-tagged actions, or open the [offline practice lab](docs/reference/XAIVER_PVP_PRACTICE_ZH_TW.md) to compare an automatic demonstration with your own choices against a virtual dummy. Neither mode submits game actions. |
 | **Settings → General** | Enable practice mode (suggestions only) or configure automatic True North for melee positionals. |
 | **Settings → Display** | Choose a color scheme and a self-drawn opaque or translucent appearance. Translucency is a visual style, not live scene refraction. |
 | **Settings → Bard Song Timings** | Configure how long to stay in each of the three songs before switching. |
