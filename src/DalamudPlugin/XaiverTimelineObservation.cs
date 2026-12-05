@@ -13,10 +13,10 @@ internal static class XaiverTimelineObservation
     private static float lastCastTime;
     private static long nextPoll;
 
-    internal static XaiverTimelineContext Context()
+    internal static XaiverTimelineContext Context(bool requireAlive = true)
     {
         if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP ||
-            Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } actor)
+            Plugin.ObjectTable.LocalPlayer is not { } actor || (requireAlive && actor.CurrentHp == 0))
             return default;
         return new(actor.GameObjectId, actor.ClassJob.RowId, Plugin.ClientState.TerritoryType);
     }

@@ -118,9 +118,9 @@ internal sealed class ActionTimelineWindow : Window
         }
         if (!playback.IsArmed && XaiverTimelineObservation.Context().Job == 23)
             ImGui.Checkbox("允許這場戰鬥使用時間軸指定的詩人歌長", ref useBardSettings);
-        if (playback.IsArmed)
+        if (playback.IsArmed || Plugin.TimelineExecutor.RetryPending)
         {
-            if (ImGui.Button("停止規劃"))
+            if (ImGui.Button(Plugin.TimelineExecutor.RetryPending ? "取消自動重新預備" : "停止規劃"))
             {
                 if (plan.ExecutesOpener) rotation.Stop("已停止時間軸起手及自動循環。");
                 Plugin.TimelineExecutor.Reset();

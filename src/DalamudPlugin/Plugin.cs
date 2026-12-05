@@ -171,6 +171,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Framework.Update -= OnFrameworkUpdate;
         DutyState.DutyWiped -= dutyWipeHandler;
+        TimelineExecutor.Forget();
         TimelinePlayback.Stop();
         autoRotation.Stop();
         PluginInterface.UiBuilder.Draw -= DrawWindows;
@@ -259,12 +260,18 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnFrameworkUpdate(IFramework framework)
     {
+        var now = System.Environment.TickCount64;
+        var controlsVisible = statusWindow.IsOpen || controlWindow.IsOpen || floatingControl.IsOpen || actionTimeline.IsOpen;
         if (System.Threading.Interlocked.Exchange(ref dutyWipePending, 0) != 0 && !ClientState.IsPvP)
         {
+            var retry = controlsVisible
+                ? TimelineExecutor.CaptureWipeRetry(TimelinePlayback, autoRotation.IsEnabled, autoRotation.AutomaticTargeting, now)
+                : null;
             autoRotation.OnDutyWipe();
             Timeline.ObserveCombat(0, 0, false, 0);
             TimelineExecutor.Reset();
-            TimelinePlayback.Stop("團滅：已停止規劃並清除本場覆寫，下一場請重新預備。");
+            TimelinePlayback.Stop("團滅：已停止規劃並清除本場覆寫。");
+            if (retry is { } next) TimelineExecutor.QueueWipeRetry(next, now);
             return;
         }
         if (ClientState.IsLoggedIn && !ClientState.IsPvP && ObjectTable.LocalPlayer is { } timelineActor)
@@ -274,17 +281,20 @@ public sealed class Plugin : IDalamudPlugin
             Timeline.ObserveCombat(0, 0, false, 0);
         try
         {
-            XaiverTimelineObservation.Update(TimelinePlayback, System.Environment.TickCount64);
+            XaiverTimelineObservation.Update(TimelinePlayback, now);
+            if (TimelineExecutor.RetryPending)
+                TimelineExecutor.ObserveWipeRetry(TimelinePlayback, autoRotation, now, controlsVisible);
         }
         catch (System.Exception ex)
         {
+            TimelineExecutor.Forget();
             TimelinePlayback.Stop("時間軸觀察發生錯誤，已停止規劃；原循環不受影響。");
             Log.Error(ex, "Xaiver timeline observation stopped.");
         }
         if (!autoRotation.IsEnabled)
         {
             if (TimelineExecutor.Active) TimelinePlayback.Stop("自動循環已關閉，起手已停止。");
-            TimelineExecutor.Reset();
+            if (!TimelineExecutor.RetryPending) TimelineExecutor.Reset();
             return;
         }
         if (!statusWindow.IsOpen && !controlWindow.IsOpen && !floatingControl.IsOpen &&
@@ -298,7 +308,6 @@ public sealed class Plugin : IDalamudPlugin
         try
         {
             TrainingHint.BeginFrame();
-            var now = System.Environment.TickCount64;
             var ownsOpening = TimelineExecutor.Active && TimelinePlayback.InProgress;
             if (ownsOpening && ObjectTable.LocalPlayer is { } openerActor)
                 Timeline.TryClaimOpener(openerActor.GameObjectId, ClientState.TerritoryType, now);
@@ -345,7 +354,7 @@ public sealed class Plugin : IDalamudPlugin
                 autoRotation.RequestAstrologianCard();
                 break;
             case "toggle":
-                if (autoRotation.IsEnabled)
+                if (autoRotation.IsEnabled || TimelineExecutor.RetryPending)
                     autoRotation.Stop();
                 else
                     StartRotation();

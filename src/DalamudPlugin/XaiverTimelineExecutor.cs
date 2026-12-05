@@ -19,14 +19,82 @@ internal sealed class XaiverTimelineExecutor
 {
     private readonly XaiverOpenerSequence sequence = new();
     private XaiverTimelinePlan? plan;
+    private XaiverTimelinePlan? authorized;
+    private XaiverTimelineContext owner;
+    private long lastArmedAt;
+    private bool? suspendedWipeMode;
+    private readonly XaiverWipeOpenerRetry retry = new();
     private ulong pinnedEnemy;
     internal string Status { get; private set; } = "";
     internal bool Active => sequence.IsActive;
+    internal bool RetryPending => retry.IsPending;
+
+    internal XaiverOpenerRetryGrant? CaptureWipeRetry(XaiverTimelinePlayback playback, bool enabled, bool automatic, long now)
+    {
+        // The timeline may have stopped just before the native wipe event because the local player died.
+        var observed = XaiverTimelineObservation.Context(requireAlive: false);
+        return (enabled || suspendedWipeMode.HasValue) && !Plugin.IsTraining && authorized is { } candidate &&
+            ReferenceEquals(candidate, playback.Plan) && (!observed.IsValid || observed == owner) &&
+            (playback.IsArmed || (now >= lastArmedAt && now - lastArmedAt < 30_000))
+            ? new(candidate, owner, suspendedWipeMode ?? automatic) : null;
+    }
+
+    internal void QueueWipeRetry(XaiverOpenerRetryGrant grant, long now)
+    {
+        retry.Queue(grant, now);
+        Status = "團滅：已清除舊起手，等待復活與退戰後自動預備。";
+    }
+
+    internal void ObserveWipeRetry(XaiverTimelinePlayback playback, CombatAutoRotation rotation, long now, bool visible)
+    {
+        if (!retry.IsPending) return;
+        var candidate = retry.Consume(playback.Plan, XaiverTimelineObservation.Context(requireAlive: false), now,
+            visible && Plugin.ClientState.IsLoggedIn && !Plugin.ClientState.IsPvP && !Plugin.IsTraining,
+            Plugin.ObjectTable.LocalPlayer is { CurrentHp: > 0 } && !Plugin.Condition[ConditionFlag.Unconscious],
+            Plugin.Condition[ConditionFlag.InCombat],
+            Plugin.Condition[ConditionFlag.BetweenAreas] || Plugin.Condition[ConditionFlag.OccupiedInCutSceneEvent],
+            ReadCountdown() != null);
+        if (candidate is { } next)
+        {
+            if (playback.Arm(next.Owner, alreadyInCombat: false))
+            {
+                rotation.Start(areaMode: false, automatic: next.AutomaticTargeting);
+                if (rotation.IsEnabled)
+                {
+                    Arm(next.Plan);
+                    Status = "團滅後已自動預備，等待下一次倒數或進戰。";
+                    return;
+                }
+            }
+            playback.Stop("無法重新預備自動起手，請確認職業循環設定。");
+        }
+        if (!retry.IsPending) Status = "已取消自動重新預備。";
+    }
+
+    internal void SuspendWipeAuthorization(bool automatic)
+    {
+        Reset();
+        if (authorized is not null) suspendedWipeMode = automatic;
+    }
+
+    internal void Forget()
+    {
+        Reset();
+        retry.Cancel();
+        authorized = null;
+        owner = default;
+        lastArmedAt = 0;
+        suspendedWipeMode = null;
+    }
 
     internal void Arm(XaiverTimelinePlan candidate)
     {
         Reset();
-        plan = candidate;
+        retry.Cancel();
+        plan = authorized = candidate;
+        owner = XaiverTimelineObservation.Context();
+        lastArmedAt = Environment.TickCount64;
+        suspendedWipeMode = null;
         sequence.Arm(candidate.OpenerActions);
         Status = "自動起手已預備，等待遊戲倒數或進戰。";
     }
@@ -41,6 +109,8 @@ internal sealed class XaiverTimelineExecutor
 
     internal unsafe bool Tick(XaiverTimelinePlayback playback, long now)
     {
+        if (authorized is not null && !ReferenceEquals(playback.Plan, authorized)) Forget();
+        if (playback.IsArmed && ReferenceEquals(playback.Plan, authorized)) lastArmedAt = now;
         if (plan == null) return false;
         if (!playback.IsArmed || !ReferenceEquals(playback.Plan, plan) || Plugin.IsTraining ||
             Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } player ||

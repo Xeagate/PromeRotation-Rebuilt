@@ -85,6 +85,7 @@ internal sealed class CombatAutoRotation
 
     public void Start(bool areaMode, bool automatic = false)
     {
+        if (!IsEnabled) Plugin.TimelineExecutor.Forget();
         var reason = ReadArmContext(out var player);
         if (reason is not null || player == null)
         {
@@ -185,8 +186,12 @@ internal sealed class CombatAutoRotation
             healer.RequestAstrologianCard();
     }
 
-    public void Stop(string reason = "關閉")
+    public void Stop(string reason = "關閉", bool preserveConfirmedWipeCandidate = false)
     {
+        if (Plugin.TimelinePlayback.Plan?.ExecutesOpener == true && Plugin.TimelinePlayback.IsArmed)
+            Plugin.TimelinePlayback.Stop(reason);
+        if (preserveConfirmedWipeCandidate) Plugin.TimelineExecutor.SuspendWipeAuthorization(AutomaticTargeting);
+        else Plugin.TimelineExecutor.Forget();
         mode.Select(XaiverFloatingMode.Off);
         armed = default;
         recovery.Reset();
@@ -233,7 +238,7 @@ internal sealed class CombatAutoRotation
         switch (recovery.Observe(alive, inCombat, allyFighting, confirmedWipe: false, now))
         {
             case XaiverRecoveryDecision.RequireRearm:
-                Stop("無法確認仍是原戰鬥，上一場循環已重設。請重新啟動。");
+                Stop("無法確認仍是原戰鬥，上一場循環已重設。請重新啟動。", preserveConfirmedWipeCandidate: true);
                 return;
             case XaiverRecoveryDecision.Suspend:
                 suspendedEnemy = session.Target;
