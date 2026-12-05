@@ -1,0 +1,14 @@
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+PLUGIN = ROOT / "src/DalamudPlugin"
+
+class Audit106(unittest.TestCase):
+    def test_transforms_have_independent_skill_switches(self):
+        panel = (PLUGIN / "XaiverSkillPanel.cs").read_text()
+        self.assertIn("IsRotationTransformation(job.Row, a)", panel)
+        self.assertIn("XaiverNinjaTenChiJin.VerifyVariant", panel)
+        self.assertIn("XaiverTankActionRows.IsKnownTransformation", panel)
+        self.assertIn("XaiverCasterActionBindings.MatchesMorph", panel)
+        self.assertIn("XaiverMeleeActionRows.NativeException", panel)

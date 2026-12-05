@@ -15,6 +15,7 @@ internal sealed class XaiverSkillPanel
     private static readonly uint[] DanceSteps = [15999, 16000, 16001, 16002];
     private static readonly uint[] StandardFinish = [16003, 16192];
     private static readonly uint[] TechnicalFinish = [16004, 16196];
+    private const uint AlternateTechnicalFinish = 33218;
 
     private static readonly string[] GroupNames =
         ["公共冷卻・攻擊", "公共冷卻・治療／輔助", "能力・攻擊", "能力・治療／輔助", "職能技能"];
@@ -121,10 +122,22 @@ internal sealed class XaiverSkillPanel
         if (hover)
         {
             ImGui.BeginTooltip();
-            ImGui.TextUnformatted($"{skill.Label}・{(enabled ? "允許" : "停用")}");
+            ImGui.TextUnformatted($"{skill.Label}（#{skill.Id}）・{(enabled ? "允許" : "停用")}");
             ImGui.EndTooltip();
         }
         ImGui.PopID();
+    }
+
+    private static bool IsRotationTransformation(uint job, GameAction row)
+    {
+        if (row.ClassJob.RowId != 0 || XaiverLocalActionRows.Key(row) is not { } key)
+            return false;
+        var id = row.RowId;
+        var category = row.ClassJobCategory.RowId;
+        return XaiverTankActionRows.IsKnownTransformation(job, id, category, key) ||
+               XaiverCasterActionBindings.MatchesMorph(job, id, category, key) ||
+               XaiverMeleeActionRows.NativeException(job, id, category, key, row.IsPvP) is not null ||
+               (job == 30 && XaiverNinjaTenChiJin.VerifyVariant(id, key, category, row.IsPvP));
     }
 
     private Skill[] GetSkills(XaiverJobEntry job)
@@ -141,10 +154,11 @@ internal sealed class XaiverSkillPanel
                 ((a.IsPlayerAction && (a.ClassJob.RowId == job.Row || a.ClassJob.RowId == baseClass)) ||
                 (a.IsRoleAction && a.ClassJobCategory.IsValid && roleField?.GetValue(a.ClassJobCategory.Value) is true) ||
                 (job.Role == "Healer" && a.RowId == 7562 && a.IsRoleAction) ||
+                IsRotationTransformation(job.Row, a) ||
                 (job.Row == 31 && a.RowId is 2876 or 7414 or 36981 or 36982) ||
                 (job.Row == 23 && a.RowId is 36976 or 36977) ||
                 (job.Row == 39 && a.RowId == 24388 && a.ClassJobCategory.RowId == 180) ||
-                (job.Row == 38 && (a.RowId is 25790 or 25792 or 36983 or 36984 or 36985 || DanceSteps.Contains(a.RowId) || StandardFinish.Contains(a.RowId) || TechnicalFinish.Contains(a.RowId)))))
+                (job.Row == 38 && (a.RowId is 25790 or 25792 or 36983 or 36984 or 36985 || DanceSteps.Contains(a.RowId) || StandardFinish.Contains(a.RowId) || TechnicalFinish.Contains(a.RowId) || a.RowId == AlternateTechnicalFinish))))
             .Select(a =>
             {
                 var name = a.Name.ToString();
