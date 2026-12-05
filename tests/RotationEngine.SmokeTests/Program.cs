@@ -56,6 +56,7 @@ XaiverCasterLivePolicyTests.Run();
 XaiverActionTraceTests.Run();
 XaiverTimelinePlanTests.Run();
 XaiverTimelineInspectionTests.Run();
+XaiverDiagnosticsExportTests.Run();
 XaiverTrainingHintTests.Run();
 XaiverHealerLivePolicyTests.Run();
 XaiverSkillSwitchTests.Run();

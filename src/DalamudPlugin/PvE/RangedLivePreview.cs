@@ -483,9 +483,9 @@ internal sealed class RangedLivePreview
     {
         // The standard native result is authoritative even if the charge counter lags.
         // A verified partial charge can ignore only recast, never targeting or other game checks.
-        return manager->GetActionStatus(ActionType.Action, row, target) == 0 ||
+        return XaiverLiveDiagnostics.Ready(row, manager->GetActionStatus(ActionType.Action, row, target) == 0 ||
             (charged && manager->GetCurrentCharges(row) > 0 &&
-             manager->GetActionStatus(ActionType.Action, row, target, false) == 0);
+             manager->GetActionStatus(ActionType.Action, row, target, false) == 0));
     }
 
     private static unsafe bool ActionReadyWithin(ActionManager* manager, Dictionary<string, uint> actions,

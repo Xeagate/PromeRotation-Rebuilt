@@ -82,8 +82,18 @@ public sealed class Plugin : IDalamudPlugin
 
     internal static XaiverTargetPriority AutoTargetPriority =>
         skillConfiguration?.TargetPriorityFor(ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0) ?? XaiverTargetPriority.HighestHp;
-    internal static bool AllowsSkill(uint row, uint adjusted = 0) => XaiverSkillSwitches.Allows(
-        skillConfiguration?.DisabledSkillsByJob, ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0, row, adjusted);
+    internal static bool AllowsSkill(uint row, uint adjusted = 0)
+    {
+        var disabled = skillConfiguration?.DisabledSkillsByJob;
+        var job = ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+        var allowed = XaiverSkillSwitches.Allows(disabled, job, row, adjusted);
+        if (!allowed && job != 0 && row != 0)
+        {
+            var blockedRow = adjusted != 0 && XaiverSkillSwitches.Allows(disabled, job, row) ? adjusted : row;
+            XaiverLiveDiagnostics.Candidate(XaiverDecisionReason.SkillDisabled, blockedRow);
+        }
+        return allowed;
+    }
 
     internal static bool RotationEnabledFor(uint job) => skillConfiguration?.RotationEnabledFor(job) == true;
     internal static bool DefaultAreaFor(uint job) => skillConfiguration?.AreaFor(job) == true;
@@ -117,6 +127,7 @@ public sealed class Plugin : IDalamudPlugin
         NextAction.Observe(row, label, target, now, XaiverNextActionStage.Ready);
         if (!IsTraining) return false;
         TrainingHint.Observe(row, label, now);
+        XaiverLiveDiagnostics.Training(row);
         return true;
     }
     internal static void ClearActionHints()

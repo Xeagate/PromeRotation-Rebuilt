@@ -361,8 +361,13 @@ internal sealed class HealerAutoRotation : IRotation
                 _ => default,
             });
 
-        if (!action.Valid || !Plugin.AllowsSkill(action.Row) || Plugin.TrainingBlocksSubmission(action.Row, action.Name, action.Target) ||
-            !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
+        if (!action.Valid || !Plugin.AllowsSkill(action.Row) || Plugin.TrainingBlocksSubmission(action.Row, action.Name, action.Target)) return;
+        if (!manager->UseAction(ActionType.Action, action.Row, action.Target))
+        {
+            XaiverLiveDiagnostics.SubmissionResult(false, action.Row);
+            return;
+        }
+        XaiverLiveDiagnostics.SubmissionResult(true, action.Row);
         nextAttempt = now + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
         if (action.Name == "Summon Eos") lastEosAt = now;
         if (job == 40)
@@ -591,6 +596,7 @@ internal sealed class HealerAutoRotation : IRotation
         if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action, adjusted),stationary))
             return default;
         var nativeRejected = m->GetActionStatus(ActionType.Action, adjusted, target) != 0;
+        if (nativeRejected) XaiverLiveDiagnostics.Candidate(XaiverDecisionReason.NativeNotReady, adjusted);
         var observedCharges = nativeRejected && charged ? (int)m->GetCurrentCharges(adjusted) : 0;
         if (!XaiverChargeReadiness.Allows(!nativeRejected, charged, observedCharges,
             observedCharges > 0 && m->GetActionStatus(ActionType.Action, adjusted, target, false) == 0))

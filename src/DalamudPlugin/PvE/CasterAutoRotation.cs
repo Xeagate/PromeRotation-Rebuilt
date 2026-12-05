@@ -611,9 +611,9 @@ internal sealed class CasterAutoRotation : IRotation
         {
             // Both PvE actions are zero-range ground effects; submit to the current player's feet, without a reticle.
             if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z) ||
-                !m->UseActionLocation(ActionType.Action, choice.Row, Self, &position)) return;
+                !XaiverLiveDiagnostics.SubmissionResult(m->UseActionLocation(ActionType.Action, choice.Row, Self, &position), choice.Row)) return;
         }
-        else if (!m->UseAction(ActionType.Action, choice.Row, choice.Target))
+        else if (!XaiverLiveDiagnostics.SubmissionResult(m->UseAction(ActionType.Action, choice.Row, choice.Target), choice.Row))
         {
             if (job == 27) Status = $"召喚士：遊戲未接受 {UiZhTw.Label(choice.Name)}。";
             return;
@@ -655,7 +655,7 @@ internal sealed class CasterAutoRotation : IRotation
         var name = RowMatches(baseName, adjusted) ? baseName : upgrades.FirstOrDefault(x => RowMatches(x, adjusted));
         if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action,adjusted), stationary))
             return default;
-        var nativeReady = m->GetActionStatus(ActionType.Action, adjusted, target) == 0;
+        var nativeReady = XaiverLiveDiagnostics.Readiness(m->GetActionStatus(ActionType.Action, adjusted, target), adjusted) == 0;
         var observedCharges = !nativeReady && charged ? (int)m->GetCurrentCharges(adjusted) : 0;
         if (!XaiverChargeReadiness.Allows(nativeReady, charged, observedCharges,
             observedCharges > 0 && m->GetActionStatus(ActionType.Action, adjusted, target, false) == 0))

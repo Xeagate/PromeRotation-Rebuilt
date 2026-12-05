@@ -1311,14 +1311,14 @@ internal sealed class MeleeAutoRotation : IRotation
     private unsafe ActionChoice Ready(ActionManager* m, ulong target, string name, string[] upgrades)
     {
         var action = Resolve(m, name, upgrades);
-        return action.IsValid && m->GetActionStatus(ActionType.Action, action.Id, target) == 0
+        return action.IsValid && XaiverLiveDiagnostics.Readiness(m->GetActionStatus(ActionType.Action, action.Id, target), action.Id) == 0
             ? action with { Target = target } : default;
     }
 
     private unsafe bool Submit(ActionManager* m, ActionChoice action, long delay)
     {
         if (!action.IsValid || !Plugin.AllowsSkill(action.Id) || Plugin.TrainingBlocksSubmission(action.Id, action.Name, action.Target) ||
-            !m->UseAction(ActionType.Action, action.Id, action.Target)) return false;
+            !XaiverLiveDiagnostics.SubmissionResult(m->UseAction(ActionType.Action, action.Id, action.Target), action.Id)) return false;
         nextAttempt = Environment.TickCount64 + delay;
         Plugin.Trace.Accepted(action.Id, action.Name, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";

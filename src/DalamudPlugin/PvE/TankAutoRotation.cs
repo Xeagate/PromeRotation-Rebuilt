@@ -578,6 +578,7 @@ internal sealed class TankAutoRotation : IRotation
         if (!action.IsValid)
             return default;
         var nativeReady = manager->GetActionStatus(ActionType.Action, action.Id, target) == 0;
+        if (!nativeReady) XaiverLiveDiagnostics.Candidate(XaiverDecisionReason.NativeNotReady, action.Id);
         if (charged)
         {
             // Standard native readiness already validates recast. An observed partial charge is
@@ -597,7 +598,7 @@ internal sealed class TankAutoRotation : IRotation
     private unsafe bool Submit(ActionManager* manager, ResolvedAction action, bool weave = false)
     {
         if (!action.IsValid || !Plugin.AllowsSkill(action.Id) || Plugin.TrainingBlocksSubmission(action.Id, action.Name, action.Target) ||
-            !manager->UseAction(ActionType.Action, action.Id, action.Target))
+            !XaiverLiveDiagnostics.SubmissionResult(manager->UseAction(ActionType.Action, action.Id, action.Target), action.Id))
             return false;
         nextAttempt = Environment.TickCount64 + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
         if (!weave) weavesUsed = 0;

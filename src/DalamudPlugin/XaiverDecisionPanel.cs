@@ -4,6 +4,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
 
@@ -47,11 +48,77 @@ internal static class XaiverDecisionPanel
         }
         finally { ImGui.EndTable(); }
         ImGui.Spacing();
+        if (ImGui.CollapsingHeader("不出招診斷", ImGuiTreeNodeFlags.DefaultOpen))
+            DrawObservedDecisions();
         if (ImGui.CollapsingHeader("下一招與預計目標", ImGuiTreeNodeFlags.DefaultOpen))
             ControlWidgets.DrawNextAction(rotation);
         if (ImGui.CollapsingHeader("最近送出的技能", ImGuiTreeNodeFlags.DefaultOpen))
             ControlWidgets.DrawTrace(compact: false);
     }
+
+    private static void DrawObservedDecisions()
+    {
+        var job = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+        var entries = XaiverLiveDiagnostics.Recent.Snapshot(job);
+        if (entries.Count == 0)
+        {
+            ImGui.TextWrapped("尚未記錄此職業的判定。請選擇模式並進入 PvE 戰鬥；未能啟動時可先看上方的環境條件。");
+            return;
+        }
+
+        ImGui.TextWrapped("依來源分列近期判定。單一候選的停用或未就緒，不代表整個循環失敗。");
+        if (!ImGui.BeginTable("##RotationDiagnosticEvents", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable |
+            ImGuiTableFlags.ScrollY, new Vector2(0, 156))) return;
+        try
+        {
+            ImGui.TableSetupScrollFreeze(0, 1);
+            ImGui.TableSetupColumn("來源");
+            ImGui.TableSetupColumn("判定");
+            ImGui.TableSetupColumn("說明");
+            ImGui.TableHeadersRow();
+            var visible = 0;
+            foreach (var e in entries)
+            {
+                if (++visible > 24) break;
+                ImGui.TableNextRow();
+                ImGui.TableNextColumn();
+                ImGui.TextUnformatted(e.Stage switch
+                {
+                    XaiverDecisionStage.Activation => "啟動",
+                    XaiverDecisionStage.RotationGate => "當下狀態",
+                    XaiverDecisionStage.Candidate => "候選檢查",
+                    _ => "送出",
+                });
+                ImGui.TableNextColumn();
+                ImGui.TextWrapped(ReasonLabel(e.Reason));
+                ImGui.TableNextColumn();
+                var age = Math.Max(0, Environment.TickCount64 - e.Tick) / 1000d;
+                var row = e.Row == 0 ? "" : $"技能 #{e.Row}　";
+                var native = e.NativeStatus == 0 ? "" : $"遊戲狀態碼 {e.NativeStatus}　";
+                ImGui.TextWrapped($"{row}{native}{e.Detail}{(string.IsNullOrEmpty(e.Detail) ? "" : "　")}{age:F1} 秒前");
+            }
+        }
+        finally { ImGui.EndTable(); }
+    }
+
+    private static string ReasonLabel(XaiverDecisionReason reason) => reason switch
+    {
+        XaiverDecisionReason.HostUnavailable => "環境或角色資料未就緒",
+        XaiverDecisionReason.JobDisabled => "職業循環未啟用",
+        XaiverDecisionReason.SkillData => "循環或技能資料檢查失敗",
+        XaiverDecisionReason.TargetUnavailable => "缺少符合條件的攻擊目標",
+        XaiverDecisionReason.WaitingForCombat => "尚未進入戰鬥",
+        XaiverDecisionReason.Recovery => "倒下，等待戰鬥續接",
+        XaiverDecisionReason.ClientBusy => "詠唱或原生佇列忙碌",
+        XaiverDecisionReason.AnimationLock => "等待動畫鎖",
+        XaiverDecisionReason.Recast => "觀察到公共冷卻",
+        XaiverDecisionReason.SkillDisabled => "候選技能未啟用",
+        XaiverDecisionReason.NativeNotReady => "遊戲回報候選未就緒",
+        XaiverDecisionReason.Training => "練習模式，只提示",
+        XaiverDecisionReason.NativeRejected => "遊戲未接受送出",
+        XaiverDecisionReason.Accepted => "已送出，不等於命中",
+        _ => "本幀未送出，未確定單一原因",
+    };
 
     private static unsafe void DrawTiming()
     {

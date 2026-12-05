@@ -884,6 +884,7 @@ internal sealed class MachinistAutoRotation : IRotation
             manager->IsRecastTimerActive(ActionType.Action, action),
             chargeInterval, recast == null ? float.NaN : recast->Elapsed);
         var nativeReady = manager->GetActionStatus(ActionType.Action, action, targetId) == 0;
+        if (!nativeReady) XaiverLiveDiagnostics.Candidate(XaiverDecisionReason.NativeNotReady, action);
         if (!XaiverMachinistLivePolicy.CanUseDamageCharge(nativeReady,
             observed > 0 && manager->GetActionStatus(ActionType.Action, action, targetId, false) == 0, observed))
             return default;
@@ -1013,9 +1014,13 @@ internal sealed class MachinistAutoRotation : IRotation
 
     private unsafe bool SubmitAction(ActionManager* manager, uint action, string label, ulong target)
     {
-        if (!Plugin.AllowsSkill(action) || Plugin.TrainingBlocksSubmission(action, label, target) ||
-            !manager->UseAction(ActionType.Action, action, target))
+        if (!Plugin.AllowsSkill(action) || Plugin.TrainingBlocksSubmission(action, label, target)) return false;
+        if (!manager->UseAction(ActionType.Action, action, target))
+        {
+            XaiverLiveDiagnostics.SubmissionResult(false, action);
             return false;
+        }
+        XaiverLiveDiagnostics.SubmissionResult(true, action);
         Plugin.Trace.Accepted(action, label, Environment.TickCount64);
         Status = $"已送出：{UiZhTw.Label(label)}。";
         nextAttempt = Environment.TickCount64 + 600;

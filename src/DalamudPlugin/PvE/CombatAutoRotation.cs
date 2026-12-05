@@ -97,7 +97,12 @@ internal sealed class CombatAutoRotation
         var reason = ReadArmContext(out var player);
         if (reason is not null || player == null)
         {
-            Stop(reason ?? "目前角色資料不完整。");
+            var attemptedJob = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+            var failure = reason ?? "目前角色資料不完整。";
+            XaiverLiveDiagnostics.Record(attemptedJob, XaiverDecisionStage.Activation,
+                reason == "此職業未設定 PvE 預設。" ? XaiverDecisionReason.JobDisabled : XaiverDecisionReason.HostUnavailable,
+                failure);
+            Stop(failure);
             return;
         }
 
@@ -130,6 +135,7 @@ internal sealed class CombatAutoRotation
         if (executor is null)
         {
             status = "找不到此職業的 PvE 循環規則。";
+            XaiverLiveDiagnostics.Record(candidate.Job, XaiverDecisionStage.Activation, XaiverDecisionReason.SkillData, status);
             return false;
         }
         // Target-less sessions exist only for healer triage, and never run an attack executor.
@@ -137,6 +143,7 @@ internal sealed class CombatAutoRotation
             : !candidate.IsValid || candidate.Target != current.GameObjectId)
         {
             status = "目前戰鬥角色或目標資料不完整。";
+            XaiverLiveDiagnostics.Record(candidate.Job, XaiverDecisionStage.Activation, XaiverDecisionReason.TargetUnavailable, status);
             return false;
         }
         Plugin.Trace.Clear();
@@ -147,6 +154,7 @@ internal sealed class CombatAutoRotation
             if (!executor.Start(new XaiverRotationActivation(candidate.Job, area, current, resumePending, encounterStartedAt)))
             {
                 status = $"{startingJob} 啟動失敗：{executor.Status}";
+                XaiverLiveDiagnostics.Record(candidate.Job, XaiverDecisionStage.Activation, XaiverDecisionReason.SkillData, status);
                 executor.Stop(status);
                 return false;
             }
@@ -155,6 +163,7 @@ internal sealed class CombatAutoRotation
         {
             status = $"{startingJob} 啟動失敗：讀取遊戲技能資料時發生錯誤。可在 /xllog 查看詳細原因。";
             executor.Stop(status);
+            XaiverLiveDiagnostics.Record(candidate.Job, XaiverDecisionStage.Activation, XaiverDecisionReason.SkillData, status);
             Plugin.Log.Error(ex, $"Xaiver PvE activation failed for {startingJob}.");
             return false;
         }
@@ -290,6 +299,7 @@ internal sealed class CombatAutoRotation
             case XaiverRecoveryDecision.Suspend:
                 suspendedEnemy = encounteredEnemy;
                 timelineEnemy = 0;
+                XaiverLiveDiagnostics.Record(armed.Job, XaiverDecisionStage.RotationGate, XaiverDecisionReason.Recovery);
                 ResetSession("角色倒下，循環已暫停；若仍是同一場，復活後會從當前狀態續接。");
                 return;
             case XaiverRecoveryDecision.Wait:
@@ -313,6 +323,7 @@ internal sealed class CombatAutoRotation
             if (IsRunning) ResetSession("模式已選擇；等待進入戰鬥。");
             waitingForTarget = false;
             status = "模式已選擇；等待進入戰鬥。";
+            XaiverLiveDiagnostics.Record(armed.Job, XaiverDecisionStage.RotationGate, XaiverDecisionReason.WaitingForCombat);
             return;
         }
 
@@ -336,6 +347,7 @@ internal sealed class CombatAutoRotation
             if (first == null && PickRotation(armed.Job)?.AllowsTargetless != true)
             {
                 waitingForTarget = true;
+                XaiverLiveDiagnostics.Record(armed.Job, XaiverDecisionStage.RotationGate, XaiverDecisionReason.TargetUnavailable);
                 return;
             }
 
@@ -364,6 +376,8 @@ internal sealed class CombatAutoRotation
         {
             if (!waitingForTarget) Plugin.ClearActionHints();
             waitingForTarget = true;
+            XaiverLiveDiagnostics.Record(armed.Job, XaiverDecisionStage.RotationGate, XaiverDecisionReason.TargetUnavailable);
+            using var decision = XaiverLiveDiagnostics.Begin(armed.Job, actor);
             if (supportSession) activeRotation?.Update(actor, null);
             return;
         }
@@ -377,8 +391,13 @@ internal sealed class CombatAutoRotation
 
         if (activeRotation is { } executor)
         {
+            using var decision = XaiverLiveDiagnostics.Begin(armed.Job, actor);
             executor.Update(actor, target);
-            if (executor.Halted) Stop(executor.Status);
+            if (executor.Halted)
+            {
+                XaiverLiveDiagnostics.Record(armed.Job, XaiverDecisionStage.RotationGate, XaiverDecisionReason.NoCandidate, executor.Status);
+                Stop(executor.Status);
+            }
         }
     }
 }

@@ -23,6 +23,7 @@ internal sealed class ActionTimelineWindow : Window
     private string importStatus = "";
     private bool useBardSettings;
     private bool auditUndoneOnly;
+    private string exportStatus = "";
     private List<XaiverTimelineExecutor.PreflightFinding>? preflight;
     private readonly FileDialogManager dialogs = new();
     private readonly Dictionary<uint, uint> categories = new();
@@ -204,6 +205,7 @@ internal sealed class ActionTimelineWindow : Window
 
     private void LoadPlan(string json)
     {
+        exportStatus = "";
         try
         {
             var parsed = XaiverTimelinePlan.Parse(json);
@@ -218,6 +220,7 @@ internal sealed class ActionTimelineWindow : Window
 
     private void UnloadPlan()
     {
+        exportStatus = "";
         StopOldOpener();
         playback.Unload();
         preflight = null;
@@ -264,6 +267,28 @@ internal sealed class ActionTimelineWindow : Window
         ImGui.TextWrapped("只記錄目前／上一場已預備時間軸。同步來自實際觀察，按時鐘觸發不等同讀條同步。客戶端接受的技能不等於已命中。");
         ImGui.Checkbox("只看等待、略過或異常", ref auditUndoneOnly);
         var rows = playback.Journal.Snapshot();
+        if (!string.IsNullOrEmpty(exportStatus)) ImGui.TextWrapped(exportStatus);
+        if (rows.Count > 0 && playback.Plan is { } plan && ImGui.Button("匯出本場執行對照 JSON"))
+        {
+            // Snapshot at the click, not later when the file dialog returns.
+            var json = XaiverTimelineExport.Serialize(plan.Title, plan.Job, plan.Territory, rows);
+            dialogs.SaveFileDialog("儲存時間軸執行對照", ".json", "Xaiver-Timeline-Execution", "json",
+                (accepted, path) =>
+                {
+                    if (!accepted) return;
+                    try
+                    {
+                        using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                        using var writer = new StreamWriter(output, new UTF8Encoding(false));
+                        writer.Write(json);
+                        exportStatus = "已儲存本次執行對照。檔案只寫入你選擇的位置，不上傳。";
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+                    {
+                        exportStatus = "無法儲存；請選擇可寫入的位置及新的檔名。原有檔案不會覆蓋。";
+                    }
+                });
+        }
         if (rows.Count == 0)
         {
             ImGui.TextDisabled("尚無本次時間軸的同步或送出紀錄。");
