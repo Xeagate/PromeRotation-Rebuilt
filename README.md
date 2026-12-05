@@ -39,6 +39,7 @@ https://raw.githubusercontent.com/Xeagate/XaiverRotation/plugin-dist/repo.json
 - **機工士決策實驗室**：在 Windows 執行 [start-mch-testbench.cmd](scripts/start-mch-testbench.cmd)，或執行 `dotnet run --project tools/MchTestBench`。支援單體、群怪、過熱與自訂測試情境。
 - **本機時間軸編輯器**：執行 [start-timeline.cmd](scripts/start-timeline.cmd)，或執行 `node web/server.mjs` 後開啟 [本機編輯器](http://127.0.0.1:4173)。
 - **建置與回歸**：使用 .NET 10 SDK，並依[插件建置說明](docs/DALAMUD_PLUGIN.md)準備 Dalamud API 15。Windows 可執行 `.\scripts\verify.ps1`。
+- **PromeRotation 參考**：[繁中開發手冊](docs/reference/PROMEROTATION_1_5_1_8_ZH_TW.md) · [Xaiver 整合與匯入指南](docs/PROMEROTATION_INTEGRATION_ZH_TW.md)。
 - **開發文件**：[架構](docs/ARCHITECTURE.md)、[職業規則 JSON 格式](docs/XAIVER_PROFILE_FORMAT.md)、[路線圖](docs/ROADMAP.md)、[專案驗證紀錄](https://github.com/Xeagate/XaiverRotation/actions)。
 
 本專案不是 Square Enix 或其他插件作者的官方作品。CI 通過代表建置和離線回歸通過，不代表國際服實測完成。專案原創程式碼採 MIT 授權；第三方素材與依賴仍依各自授權。

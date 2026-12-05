@@ -63,12 +63,15 @@ public sealed class XaiverPromeTimeline
                 segments = p.ReadSegments(anchors, entries);
             }
             else if (Text(Field(Field(top, "meta"), "source")) == "WebTimeline" &&
-                Text(Field(root, "Name")) == "WebTimeline 导出" && Field(top, "manual").ValueKind == JsonValueKind.Array)
+                Text(Field(root, "Name")) is ("WebTimeline 导出" or "WebTimeline 導出" or "WebTimeline 匯出"))
             {
                 // WebTimeline can export a synthetic Root with no delays at all. For that
                 // specific form the authoritative seconds live in the manual track export.
+                var manual = Field(top, "manual");
+                if (manual.ValueKind != JsonValueKind.Array)
+                    throw new FormatException("WebTimeline 匯出缺少 manual 時間資料，請重新匯出 JSON。");
                 format = "Prome WebTimeline";
-                tree = p.ReadWebExport(Field(top, "manual"));
+                tree = p.ReadWebExport(manual);
             }
             else if (root.ValueKind == JsonValueKind.Object)
             {

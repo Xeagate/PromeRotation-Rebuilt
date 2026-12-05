@@ -2,6 +2,8 @@
 
 [Prome WebTimeline 的讀入與錨點程式碼](https://github.com/PromeRotation/WebTimeline/blob/e854ea01b2928217c2afc1bc72924f0d9ff079f9/public/timeline-import-parser.js)、[Prome ACR 文件的 Timeline 職業節點](https://github.com/PromeRotation/PromeRotation-Docs/blob/63349994ef854326e3863facfa3bc047877e8a82/ACR%20%E6%96%B0%E6%89%8B%E6%95%99%E7%A8%8B%EF%BC%9A%E4%BB%8E%20Rider%20%E5%88%B0%E8%AF%97%E4%BA%BA%E5%AE%9E%E6%88%98.md#10-%E5%8A%A0-timeline-%E8%81%8C%E4%B8%9A%E8%8A%82%E7%82%B9%E8%BF%9B%E9%98%B6)是本次相容介面的參照。不是把 PR 宿主 DLL 裝進 Xaiver，也不聲稱是相同的完整執行引擎。
 
+[PromeRotation 繁中手冊及 Xaiver 開發對照](PROMEROTATION_INTEGRATION_ZH_TW.md)
+
 ## 入口
 
 1. 在遊戲輸入 `/xaiver timeline`，選「時間軸規劃」。
@@ -15,6 +17,7 @@
 | --- | --- |
 | 傳統 `Meta/Root` | 序列、並行、延遲、啟用開關，等待 `InCombat` 或具體技能 ID 的 `CastStart`，有讀到才繼續。 |
 | PTL `Anchors/Entries` | 機制錨點加 Offset，Offset 可為零但必須嚴格小於下一錨點的間距。無效事件列為警告；技術／註解錨點不切段。支援的同步錨點改用實際讀條時刻。 |
+| Prome WebTimeline 扁平匯出 | 已知原始與繁中匯出標題使用 `manual.timeMs`，缺少 `manual` 時拒絕，避免誤把提示排在 0 秒。 |
 | Xaiver Web 編輯器的 v1 JSON | 以相對進戰秒數提示事件，不改原本編輯器檔案格式。 |
 | `ShowHint`、`Action`、`EnqueueSkill` | 顯示提示或技能名稱，**不送出技能**。沒有讀條時不猜時間，也不在卡頓後補發很久以前的提醒。 |
 | `bardsongduration` | 進戰前另外勾選允許、且當前職業為詩人時，套用本場歌長。驗證後四捨五入至整秒，不寫入固定歌軸設定。 |

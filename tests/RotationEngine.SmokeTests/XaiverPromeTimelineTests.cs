@@ -47,14 +47,29 @@ internal static class XaiverPromeTimelineTests
         if (own.Evaluate(2999, []).Count != 0 || own.Evaluate(3000, []).Single().Label != "自己按")
             throw new Exception("Xaiver editor JSON must work without a converter.");
 
-        var web = XaiverPromeTimeline.Parse("""
+        const string webJson = """
           {"meta":{"source":"WebTimeline"},"Meta":{"Name":"test"},
            "Root":{"Name":"WebTimeline 导出","Type":"folder","Children":[
                 {"Type":"action","Actions":[{"Type":"Action","ActionId":111}]}]},
            "manual":[{"kind":"player-action","timeMs":5500,"actionId":111,"name":"late"}]}
-          """);
-        if (web.Evaluate(0, []).Count != 0 || web.Evaluate(5500, []).Single().ActionId != 111)
-            throw new Exception("Synthetic WebTimeline Root must not move flat export markers to zero.");
+          """;
+        foreach (var name in new[] { "WebTimeline 导出", "WebTimeline 導出", "WebTimeline 匯出" })
+        {
+            var web = XaiverPromeTimeline.Parse(webJson.Replace("WebTimeline 导出", name, StringComparison.Ordinal));
+            if (web.Evaluate(0, []).Count != 0 || web.Evaluate(5499, []).Count != 0 ||
+                web.Evaluate(5500, []).Single().ActionId != 111)
+                throw new Exception("Localized synthetic WebTimeline Root must not move flat export markers to zero.");
+        }
+        try
+        {
+            XaiverPromeTimeline.Parse(webJson.Replace("WebTimeline 导出", "WebTimeline 匯出", StringComparison.Ordinal)
+                .Replace("\"manual\"", "\"missing\"", StringComparison.Ordinal));
+            throw new Exception("A localized WebTimeline export without timing data must fail closed.");
+        }
+        catch (FormatException ex) when (ex.Message.Contains("manual 時間資料", StringComparison.Ordinal))
+        {
+            // Explicit diagnostic rather than guessing from the synthetic Root.
+        }
 
         var run = new XaiverTimelinePlayback();
         var bard = new XaiverTimelineContext(10, 23, 55);
