@@ -172,29 +172,29 @@ XaiverOpenerRetryGrant? ObserveRetry(long tick, bool alive = true, bool inCombat
     => wipeRetry.Consume(loaded ?? autoPlan, observed ?? wipeOwner, tick, allowed, alive, inCombat, transitioning, countdown);
 Require(ObserveRetry(1500, alive: false) is null && ObserveRetry(2000) is null,
     "未收到團滅事件的死亡與復活不能重新預備起手");
-wipeRetry.Queue(new(sectioned, wipeOwner, false), 1000);
+wipeRetry.Queue(new(sectioned, wipeOwner, false, false), 1000);
 Require(!wipeRetry.IsPending, "提示軸不能取得自動起手權限");
-wipeRetry.Queue(new(autoPlan, wipeOwner, true), 1000);
-wipeRetry.Queue(new(autoPlan, wipeOwner, false), 1500);
+wipeRetry.Queue(new(autoPlan, wipeOwner, true, true), 1000);
+wipeRetry.Queue(new(autoPlan, wipeOwner, false, false), 1500);
 Require(ObserveRetry(1500) is null && ObserveRetry(2000, alive: false) is null &&
         ObserveRetry(2100, inCombat: true) is null && ObserveRetry(2200, transitioning: true) is null &&
         ObserveRetry(2300, countdown: true) is null && ObserveRetry(2400, observed: default(XaiverTimelineContext)) is null &&
         wipeRetry.IsPending, "等待重置與復活，不沿用舊倒數");
-Require(ObserveRetry(2500) is { AutomaticTargeting: true } restored &&
+Require(ObserveRetry(2500) is { AutomaticTargeting: true, AreaMode: true } restored &&
         ReferenceEquals(restored.Plan, autoPlan) && ObserveRetry(3500) is null,
-    "同情境只重新預備一次，保留原選敵模式且不被重複團滅通知改寫");
-wipeRetry.Queue(new(autoPlan, wipeOwner, false), 4000);
+    "同情境只重新預備一次，保留原選敵及群怪模式且不被重複團滅通知改寫");
+wipeRetry.Queue(new(autoPlan, wipeOwner, false, false), 4000);
 Require(ObserveRetry(5200, observed: wipeOwner with { Territory = 1001 }) is null && !wipeRetry.IsPending,
     "換區後取消重新預備");
-wipeRetry.Queue(new(autoPlan, wipeOwner, false), 6000);
+wipeRetry.Queue(new(autoPlan, wipeOwner, false, false), 6000);
 Require(ObserveRetry(7200, loaded: sectioned) is null && !wipeRetry.IsPending,
     "更換檔案不重用舊授權");
-wipeRetry.Queue(new(autoPlan, wipeOwner, false), 8000);
+wipeRetry.Queue(new(autoPlan, wipeOwner, false, false), 8000);
 Require(ObserveRetry(9200, allowed: false) is null && !wipeRetry.IsPending,
     "關閉控制或進入練習模式不重新預備");
-wipeRetry.Queue(new(autoPlan, wipeOwner, false), 10000);
+wipeRetry.Queue(new(autoPlan, wipeOwner, false, false), 10000);
 Require(ObserveRetry(55000) is null && !wipeRetry.IsPending, "等待過久不保留授權");
-wipeRetry.Queue(new(autoPlan, wipeOwner, false), 56000);
+wipeRetry.Queue(new(autoPlan, wipeOwner, false, false), 56000);
 wipeRetry.Cancel();
 Require(ObserveRetry(58000) is null, "手動停止後不重新預備");
 Console.WriteLine("PASS：團滅後只重新預備同一個已啟用的自動起手；單人死亡不重播。");
