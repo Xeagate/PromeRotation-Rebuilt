@@ -8,6 +8,8 @@
 
 ## 開發對照
 
+PR 手冊作為 Xaiver 的開發架構參考。新職業與功能依 [Xaiver 開發架構](XAIVER_ACR_ARCHITECTURE.md) 拆分決策、執行、事件、設定與回歸測試；不要直接依賴 PR 的宿主介面。
+
 | PR 參考概念 | Xaiver 目前怎麼做 |
 | --- | --- |
 | `IRotation`、`IDecisionResolver` 與優先順序 | 先讀取角色、技能與目標狀態，再由職業規則挑候選技能。新增規則時，分開測單體、AoE、冷卻、狀態將過期與等級同步。 |
