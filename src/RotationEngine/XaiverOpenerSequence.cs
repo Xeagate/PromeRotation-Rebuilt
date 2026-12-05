@@ -6,6 +6,9 @@ public sealed class XaiverOpenerSequence
     private IReadOnlyList<XaiverOpenerAction> actions = [];
     private int index;
     private int acceptedGcdSlot;
+    private int confirmedWeaves;
+    private const int ReadinessPollMs = 25;
+    private const int NativeRejectBackoffMs = 100;
     private long nextAttempt;
     private long lastCountdown = long.MaxValue;
     private long incompletePullAt = -1;
@@ -13,6 +16,7 @@ public sealed class XaiverOpenerSequence
     private bool inCombat;
 
     public bool IsActive => index < actions.Count;
+    public int ConfirmedWeaves => confirmedWeaves;
 
     public void Arm(IReadOnlyList<XaiverOpenerAction> plan)
     {
@@ -25,6 +29,7 @@ public sealed class XaiverOpenerSequence
         actions = [];
         index = 0;
         acceptedGcdSlot = 0;
+        confirmedWeaves = 0;
         nextAttempt = 0;
         incompletePullAt = -1;
         lastCountdown = long.MaxValue;
@@ -67,15 +72,24 @@ public sealed class XaiverOpenerSequence
             index++;
         if (!IsActive || elapsed < actions[index].At || now < nextAttempt)
             return null;
-        nextAttempt = now + 100;
+        nextAttempt = now + ReadinessPollMs;
         return actions[index];
     }
+
+    // Only an actual declined native submission gets the longer retry delay. A readiness
+    // or animation-lock poll must not consume the full short-GCD weave window.
+    public void BackoffNativeReject(long now) => nextAttempt = Math.Max(nextAttempt, now + NativeRejectBackoffMs);
 
     public void Accepted()
     {
         if (!IsActive) return;
-        if (actions[index].Kind == XaiverOpenerActionKind.Gcd)
-            acceptedGcdSlot = actions[index].Slot;
-        index++;
+        var accepted = actions[index++];
+        if (accepted.Kind == XaiverOpenerActionKind.Gcd)
+        {
+            acceptedGcdSlot = accepted.Slot;
+            confirmedWeaves = 0;
+        }
+        else if (accepted.At >= 0 && accepted.Kind == XaiverOpenerActionKind.Ability && accepted.Slot == acceptedGcdSlot)
+            confirmedWeaves++;
     }
 }

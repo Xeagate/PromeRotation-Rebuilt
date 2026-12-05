@@ -157,7 +157,7 @@ internal sealed class XaiverTimelineExecutor
         return (long)(agent->TimeRemaining * 1000);
     }
 
-    private static unsafe bool Submit(IPlayerCharacter player, IBattleNpc? enemy, XaiverOpenerAction step,
+    private unsafe bool Submit(IPlayerCharacter player, IBattleNpc? enemy, XaiverOpenerAction step,
         bool fighting, long? countdown)
     {
         var manager = ActionManager.Instance();
@@ -174,7 +174,13 @@ internal sealed class XaiverTimelineExecutor
             return SubmitNative(manager, ActionType.Item, itemAction, step, 0xE0000000, 65535);
         }
 
-        if (ValidateAction(step, player.ClassJob.RowId) != XaiverOpenerIssue.None || !Plugin.AllowsSkill(step.Row))
+        var job = player.ClassJob.RowId;
+        if (ValidateAction(step, job) != XaiverOpenerIssue.None || !AllowsActionForm(step.Row, job))
+            return false;
+        var parent = XaiverOpenerValidation.RequiredActionParent(job, step.Row);
+        if (parent != 0 && !XaiverOpenerValidation.MatchesObservedForm(step.Row, parent,
+                manager->GetAdjustedActionId(parent), HasOwnStatus(player, 3865), HasOwnStatus(player, 3866),
+                HasOwnStatus(player, 851)))
             return false;
 
         var targetId = step.Self ? player.GameObjectId : enemy?.GameObjectId ?? 0;
@@ -197,20 +203,25 @@ internal sealed class XaiverTimelineExecutor
             if (gcd == null || !gcd->IsActive) return false;
             var remaining = gcd->Total - gcd->Elapsed;
             if (player.ClassJob.RowId == 31 && step.Row is 36979 or 36980 && XaiverWeaveBudget.IsShortCycle(gcd->Total)
-                ? !XaiverMachinistLivePolicy.CanWeaveOverheatDamage(0, remaining, 0)
-                : !XaiverWeaveBudget.CanWeave(0, remaining, XaiverWeaveBudget.IsShortCycle(gcd->Total)))
+                ? !XaiverMachinistLivePolicy.CanWeaveOverheatDamage(sequence.ConfirmedWeaves, remaining, 0)
+                : !XaiverWeaveBudget.CanWeave(sequence.ConfirmedWeaves, remaining, XaiverWeaveBudget.IsShortCycle(gcd->Total)))
                 return false;
         }
 
         return SubmitNative(manager, ActionType.Action, step.Row, step, targetId);
     }
 
-    private static unsafe bool SubmitNative(ActionManager* manager, ActionType type, uint id,
+    private unsafe bool SubmitNative(ActionManager* manager, ActionType type, uint id,
         XaiverOpenerAction step, ulong target, uint extra = 0)
     {
         if (Plugin.TrainingBlocksSubmission(step.Row, step.Label) ||
-            manager->GetActionStatus(type, id, target) != 0 || !manager->UseAction(type, id, target, extra))
+            manager->GetActionStatus(type, id, target) != 0)
             return false;
+        if (!manager->UseAction(type, id, target, extra))
+        {
+            sequence.BackoffNativeReject(Environment.TickCount64);
+            return false;
+        }
         Plugin.Trace.Accepted(step.Row, step.Label, Environment.TickCount64);
         return true;
     }
@@ -252,7 +263,7 @@ internal sealed class XaiverTimelineExecutor
             if (issue == XaiverOpenerIssue.None && hasMatchingActor)
             {
                 if (step.Kind == XaiverOpenerActionKind.Item && !HasItem(step)) issue = XaiverOpenerIssue.ItemMissing;
-                if (step.Kind != XaiverOpenerActionKind.Item && !Plugin.AllowsSkill(step.Row)) issue = XaiverOpenerIssue.SkillDisabled;
+                if (step.Kind != XaiverOpenerActionKind.Item && !AllowsActionForm(step.Row, plan.Job)) issue = XaiverOpenerIssue.SkillDisabled;
             }
             if (issue != XaiverOpenerIssue.None) findings.Add(new(step, issue));
         }
@@ -281,6 +292,21 @@ internal sealed class XaiverTimelineExecutor
             return XaiverOpenerValidation.CheckAction(step, default);
         return XaiverOpenerValidation.CheckAction(step, new(true, row.IsPvP,
             BelongsTo(row, job), row.ActionCategory.RowId, row.TargetArea, row.CanTargetSelf, row.CanTargetHostile));
+    }
+
+    private static bool AllowsActionForm(uint row, uint job)
+    {
+        var parent = XaiverOpenerValidation.RequiredActionParent(job, row);
+        return parent == 0 ? Plugin.AllowsSkill(row) : Plugin.AllowsSkill(parent, row);
+    }
+
+    private static bool HasOwnStatus(IPlayerCharacter player, uint id)
+    {
+        foreach (var status in player.StatusList)
+            if (status.StatusId == id && status.SourceId == player.EntityId &&
+                float.IsFinite(status.RemainingTime) && status.RemainingTime > 0)
+                return true;
+        return false;
     }
 
     private static bool BelongsTo(GameAction action, uint job)

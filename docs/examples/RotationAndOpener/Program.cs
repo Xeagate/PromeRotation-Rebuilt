@@ -251,6 +251,49 @@ Require(XaiverOpenerValidation.CheckItem(false, false) == XaiverOpenerIssue.Unkn
     "設定錯誤阻擋預備；庫存不足與停用技能保留警告、允許略過");
 Console.WriteLine("PASS：起手預備與執行共用技能形態、職業、目標與爆發藥檢查。");
 
+var dispatchGroups = new Dictionary<string, int> { ["Tank"] = 4, ["Healer"] = 4, ["Melee"] = 6,
+    ["Physical ranged"] = 3, ["Caster"] = 4 };
+Require(XaiverRoleLab.Jobs.Count == 21 && XaiverRoleLab.Jobs.Select(job => job.Row).Distinct().Count() == 21 &&
+        XaiverRoleLab.Jobs.All(job => job.Capability == XaiverJobCapability.ManualStart) &&
+        XaiverRoleLab.Jobs.GroupBy(job => job.Role).All(g => dispatchGroups.GetValueOrDefault(g.Key) == g.Count()),
+    "21 職能清單與五類分派不重疊；專用遠距路徑另由控制器接線");
+Require(XaiverOpenerValidation.RequiredActionParent(31, 36981) == 25788 &&
+        XaiverOpenerValidation.RequiredActionParent(31, 36982) == 7414 &&
+        XaiverOpenerValidation.RequiredActionParent(30, 36981) == 0 &&
+        !XaiverOpenerValidation.MatchesObservedForm(25788, 25788, 25788, true, false, false) &&
+        !XaiverOpenerValidation.MatchesObservedForm(36981, 25788, 36981, false, false, false) &&
+        XaiverOpenerValidation.MatchesObservedForm(36981, 25788, 36981, true, false, false) &&
+        !XaiverOpenerValidation.MatchesObservedForm(36982, 7414, 36982, false, true, true) &&
+        XaiverOpenerValidation.MatchesObservedForm(36982, 7414, 36982, false, true, false),
+    "原按鈕、原生變招與 Buff 同時對上才送出；整備不誤用在全金屬爆發");
+
+var cadence = new XaiverOpenerSequence();
+cadence.Arm([
+    new(0, 1250, 36978, "烈焰彈", XaiverOpenerActionKind.Gcd, false, Slot: 1),
+    new(650, 1500, 36979, "第一插", XaiverOpenerActionKind.Ability, false, Slot: 1),
+    new(765, 1500, 36980, "第二插", XaiverOpenerActionKind.Ability, false, Slot: 1),
+]);
+Require(cadence.Next(1000, true, 0, null)?.Row == 36978, "起手先出主技能");
+cadence.Accepted();
+Require(cadence.Next(1650, true, 650, null)?.Row == 36979 &&
+        cadence.Next(1674, true, 674, null) is null &&
+        cadence.Next(1675, true, 675, null)?.Row == 36979, "動畫鎖未清可以在短窗內快速重新確認");
+cadence.BackoffNativeReject(1675);
+Require(cadence.Next(1774, true, 774, null) is null &&
+        cadence.Next(1775, true, 775, null)?.Row == 36979, "原生拒絕保留 100ms 重試間隔");
+cadence.Accepted();
+Require(cadence.ConfirmedWeaves == 1 &&
+        !XaiverMachinistLivePolicy.CanWeaveOverheatDamage(cadence.ConfirmedWeaves, .82f, 0),
+    "若實際公冷較短，已確認的第一插會限制第二插");
+
+var openerRecovery = new XaiverEncounterRecovery();
+Require(openerRecovery.Observe(true, true, false, false, 1000) == XaiverRecoveryDecision.Continue &&
+        openerRecovery.Observe(false, false, true, false, 2000) == XaiverRecoveryDecision.Suspend &&
+        openerRecovery.Observe(true, true, true, false, 3000) == XaiverRecoveryDecision.ResumeCurrentFight &&
+        openerRecovery.Observe(false, false, false, true, 4000) == XaiverRecoveryDecision.RequireRearm,
+    "時間軸中途死亡以原敵人與隊友作為同場證據；團滅不能冒充單人復活");
+Console.WriteLine("PASS：21 職清單、變招形態、短公冷送出間隔與起手復活邊界。");
+
 static void RejectSectioned(string json)
 {
     try { _ = XaiverTimelinePlan.Parse(json); }

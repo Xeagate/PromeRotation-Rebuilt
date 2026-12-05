@@ -22,6 +22,7 @@ internal sealed class CombatAutoRotation
     private bool resumePending;
     private long encounterStartedAt = -1;
     private ulong suspendedEnemy;
+    private ulong timelineEnemy;
     private bool area;
     private bool waitingForTarget;
     private bool supportSession;
@@ -197,7 +198,7 @@ internal sealed class CombatAutoRotation
         recovery.Reset();
         resumePending = false;
         encounterStartedAt = -1;
-        suspendedEnemy = 0;
+        suspendedEnemy = timelineEnemy = 0;
         ResetSession(reason);
     }
 
@@ -233,15 +234,18 @@ internal sealed class CombatAutoRotation
         var now = Environment.TickCount64;
         var inCombat = Plugin.Condition[ConditionFlag.InCombat];
         var alive = actor.CurrentHp > 0 && !Plugin.Condition[ConditionFlag.Unconscious];
+        var encounteredEnemy = suspendedEnemy != 0 ? suspendedEnemy :
+            session.Target != 0 ? session.Target : timelineEnemy;
         var allyFighting = (!alive || recovery.IsSuspended) &&
-            AllyStillFightingEncounter(actor.GameObjectId, suspendedEnemy != 0 ? suspendedEnemy : session.Target);
+            AllyStillFightingEncounter(actor.GameObjectId, encounteredEnemy);
         switch (recovery.Observe(alive, inCombat, allyFighting, confirmedWipe: false, now))
         {
             case XaiverRecoveryDecision.RequireRearm:
                 Stop("無法確認仍是原戰鬥，上一場循環已重設。請重新啟動。", preserveConfirmedWipeCandidate: true);
                 return;
             case XaiverRecoveryDecision.Suspend:
-                suspendedEnemy = session.Target;
+                suspendedEnemy = encounteredEnemy;
+                timelineEnemy = 0;
                 ResetSession("角色倒下，循環已暫停；若仍是同一場，復活後會從當前狀態續接。");
                 return;
             case XaiverRecoveryDecision.Wait:
@@ -261,13 +265,22 @@ internal sealed class CombatAutoRotation
                 return;
             }
             encounterStartedAt = -1;
+            timelineEnemy = 0;
             if (IsRunning) ResetSession("模式已選擇；等待進入戰鬥。");
             waitingForTarget = false;
             status = "模式已選擇；等待進入戰鬥。";
             return;
         }
 
-        if (timelineOwnsActions) return; // Recovery still observes the encounter while the timeline owns submission.
+        if (timelineOwnsActions)
+        {
+            // Preserve only an observed hostile. Do not dispatch the regular rotation while
+            // the timeline owns submission, but recovery must remember the encounter even before ActivateSession.
+            if (timelineEnemy == 0 && Plugin.TargetManager.Target is IBattleNpc timelineTarget &&
+                XaiverPveTarget.IsAttackable(timelineTarget))
+                timelineEnemy = timelineTarget.GameObjectId;
+            return;
+        }
 
         var dragonLine = armed.Job == 22 && area;
         if (!IsRunning)

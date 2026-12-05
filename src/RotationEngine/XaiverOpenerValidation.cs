@@ -39,6 +39,28 @@ public static class XaiverOpenerValidation
         return XaiverOpenerIssue.None;
     }
 
+    public static uint RequiredActionParent(uint job, uint actionRow)
+        => job == 31 ? actionRow switch
+        {
+            25788 or 36981 => 25788u,  // Chain Saw / Excavator
+            7414 or 36982 => 7414u,    // Barrel Stabilizer / Full Metal Field
+            _ => 0u
+        } : 0u;
+
+    public static bool MatchesObservedForm(uint requested, uint parent, uint adjusted, bool excavatorReady,
+        bool fullMetalReady, bool reassembled)
+    {
+        if (parent == 0) return true;
+        if (adjusted != requested) return false;
+        return requested switch
+        {
+            25788 => !excavatorReady,    // Status and button replacement can arrive on different frames.
+            36981 => excavatorReady,
+            36982 => fullMetalReady && !reassembled,
+            _ => true
+        };
+    }
+
     public static XaiverOpenerIssue CheckItem(bool exists, bool isBurstMedicine)
         => !exists ? XaiverOpenerIssue.UnknownItem : !isBurstMedicine
             ? XaiverOpenerIssue.NotBurstMedicine : XaiverOpenerIssue.None;

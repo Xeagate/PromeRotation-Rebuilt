@@ -48,5 +48,7 @@ class LiveSessionRecovery(unittest.TestCase):
         self.assertIn("activation.Resuming", mch)
         self.assertIn("openerStep = resumedEncounter ? XaiverMachinistOpener.Done", mch)
         self.assertIn("enemy.GameObjectId == enemyId", body)
-        self.assertIn("suspendedEnemy = session.Target;", body)
+        self.assertIn("session.Target != 0 ? session.Target : timelineEnemy;", body)
+        self.assertIn("suspendedEnemy = encounteredEnemy;", body)
+        self.assertIn("timelineEnemy = timelineTarget.GameObjectId;", body)
         self.assertLess(body.index("case XaiverRecoveryDecision.Suspend:"), body.index("executor.Update(actor, target)"))
