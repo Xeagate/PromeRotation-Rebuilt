@@ -24,3 +24,8 @@ class Audit106(unittest.TestCase):
         panel = (PLUGIN / "XaiverSkillPanel.cs").read_text()
         self.assertIn("job == live && (rotation.IsEnabled || Plugin.TimelineExecutor.RetryPending)", panel)
         self.assertNotIn("job == live && rotation.IsRunning", panel)
+
+    def test_skill_search_also_accepts_canonical_english_in_japanese_client(self):
+        panel = (PLUGIN / "XaiverSkillPanel.cs").read_text()
+        self.assertIn("s.CanonicalName?.Contains(search, StringComparison.OrdinalIgnoreCase) == true", panel)
+        self.assertIn("name, XaiverLocalActionRows.Key(a), XaiverLocalActionRows.DisplayName(a)", panel)
