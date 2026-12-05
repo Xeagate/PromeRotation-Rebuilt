@@ -19,10 +19,11 @@ public sealed class ResolverPipeline
     public ResolverPipeline(IEnumerable<IResolver> resolvers)
     {
         ArgumentNullException.ThrowIfNull(resolvers);
-        _resolvers = resolvers.OrderByDescending(x => x.Priority)
+        var entries = resolvers.ToArray();
+        if (entries.Any(x => x is null || string.IsNullOrWhiteSpace(x.Name)))
+            throw new ArgumentException("Every resolver must be non-null and have a non-empty name.", nameof(resolvers));
+        _resolvers = entries.OrderByDescending(x => x.Priority)
             .ThenBy(x => x.Name, StringComparer.Ordinal).ToArray();
-        if (_resolvers.Any(x => string.IsNullOrWhiteSpace(x.Name)))
-            throw new ArgumentException("Every resolver must have a non-empty name.", nameof(resolvers));
     }
 
     public RotationDecision Evaluate(RotationContext context) => EvaluateDetailed(context).Decision;
@@ -48,10 +49,11 @@ public sealed class ResolverPipeline
         var trace = new List<ResolverTraceEntry>();
         foreach (var resolver in _resolvers)
         {
-            if (!resolver.TryResolve(context, out var proposed))
+            var matched = resolver.TryResolve(context, out var proposed);
+            if (proposed is null || !matched)
             {
-                trace.Add(new ResolverTraceEntry(resolver.Name, resolver.Priority, false, false,
-                    proposed.ActionId, proposed.Reason));
+                trace.Add(new ResolverTraceEntry(resolver.Name, resolver.Priority, matched, false,
+                    proposed?.ActionId ?? 0, proposed?.Reason ?? (matched ? "Resolver returned no decision." : "Resolver did not match.")));
                 continue;
             }
 

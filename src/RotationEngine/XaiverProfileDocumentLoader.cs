@@ -214,7 +214,7 @@ public static class XaiverProfileDocumentLoader
                     continue;
                 }
 
-                if (!string.Equals(scenario.Snapshot.Job, document.Job, StringComparison.OrdinalIgnoreCase))
+                if (!string.Equals(scenario.Snapshot.Job?.Trim(), document.Job?.Trim(), StringComparison.OrdinalIgnoreCase))
                     errors.Add($"Scenario '{scenario.Name}' does not match profile job '{document.Job}'.");
 
                 try
@@ -282,7 +282,7 @@ public static class XaiverProfileDocumentLoader
 
         return new CombatSnapshot(
             snapshot.CapturedAt,
-            snapshot.Job,
+            snapshot.Job?.Trim().ToUpperInvariant() ?? string.Empty,
             snapshot.InCombat,
             snapshot.GlobalCooldownRemainingSeconds,
             actions,

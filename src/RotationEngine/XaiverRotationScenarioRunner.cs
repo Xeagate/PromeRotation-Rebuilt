@@ -39,14 +39,17 @@ public static class XaiverRotationScenarioRunner
 
         var evaluation = rotation.EvaluateDetailed(new RotationContext(scenario.Snapshot, scenario.Toggles));
         var actual = evaluation.Decision?.ActionId;
-        var passed = actual == scenario.ExpectedActionId;
+        var invalidSnapshot = evaluation.Trace is [{ Rule: "snapshot-validation", Eligible: false }] &&
+            XaiverSnapshotValidator.Validate(scenario.Snapshot).Count > 0;
+        var passed = !invalidSnapshot && actual == scenario.ExpectedActionId;
         return new XaiverScenarioResult(
             scenario.Name,
             passed,
             scenario.ExpectedActionId,
             actual,
             evaluation,
-            passed ? "Expected action matched." : "Expected and actual action IDs differ.");
+            invalidSnapshot ? evaluation.Trace[0].Explanation :
+                passed ? "Expected action matched." : "Expected and actual action IDs differ.");
     }
 
     public static IReadOnlyList<XaiverScenarioResult> RunAll(

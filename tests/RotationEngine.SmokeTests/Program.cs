@@ -5,6 +5,12 @@ using XaiverRotation.Simulation;
 using XaiverRotation.Spatial;
 using XaiverRotation.Extensions;
 
+if (args is ["--audit-108", var auditRound] && int.TryParse(auditRound, out var round108))
+{
+    XaiverOfflineAudit108.Run(round108);
+    return;
+}
+XaiverOfflineAudit108.Run();
 XaiverMachinistPlannerTests.Run();
 XaiverStatusDurationTests.Run();
 XaiverMachinistLivePolicyTests.Run();

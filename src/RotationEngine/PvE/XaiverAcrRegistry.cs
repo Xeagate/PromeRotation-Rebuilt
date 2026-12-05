@@ -69,7 +69,7 @@ public sealed class XaiverAcrRegistry
 
     public bool IsKnownJob(string job) =>
         !string.IsNullOrWhiteSpace(job) &&
-        Definitions.Any(definition => definition.Id.Equals(job, StringComparison.OrdinalIgnoreCase));
+        Definitions.Any(definition => definition.Id.Equals(job.Trim(), StringComparison.OrdinalIgnoreCase));
 
     public void Register(string job, Func<RotationContext, RotationDecision?> resolver)
     {

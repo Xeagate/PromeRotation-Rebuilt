@@ -34,7 +34,8 @@ public sealed class SimulationState
     public void RegisterAction(SimulatedActionState action)
     {
         ArgumentNullException.ThrowIfNull(action);
-        _actions[action.ActionId] = action;
+        if (!_actions.TryAdd(action.ActionId, action))
+            throw new ArgumentException("An action with this ID is already registered.", nameof(action));
     }
 
     public void SetGlobalCooldownReadyAt(DateTimeOffset readyAt) => GlobalCooldownReadyAt = readyAt;

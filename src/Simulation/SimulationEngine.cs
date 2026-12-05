@@ -28,10 +28,11 @@ public sealed class SimulationEngine
 
     public void BeginActionRecharge(uint actionId, DateTimeOffset firstRecoveryAt)
     {
-        if (!State.Actions.ContainsKey(actionId))
+        if (!State.Actions.TryGetValue(actionId, out var action))
             throw new ArgumentException("Action must be registered before scheduling recovery.", nameof(actionId));
         if (firstRecoveryAt < Clock.Now)
             throw new ArgumentOutOfRangeException(nameof(firstRecoveryAt));
+        if (action.CurrentCharges >= action.MaximumCharges) return;
         if (_rechargeScheduled.Add(actionId))
             _events.Enqueue(firstRecoveryAt, SimulationEventKind.ActionChargeRestored, actionId);
     }

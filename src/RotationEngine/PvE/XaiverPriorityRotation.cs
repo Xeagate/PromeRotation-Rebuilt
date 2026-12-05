@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace XaiverRotation.Engine;
 
 /// <summary>How a rule is allowed to interact with combat state.</summary>
@@ -42,15 +44,22 @@ public sealed class XaiverPriorityRotation
     public XaiverPriorityRotation(IEnumerable<XaiverActionRule> rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        this.rules = rules
+        var entries = rules.ToArray();
+        if (entries.Any(rule => rule is null || string.IsNullOrWhiteSpace(rule.Name) || rule.ActionId == 0))
+            throw new ArgumentException("Every rule requires a name and a non-zero action ID.", nameof(rules));
+        this.rules = entries
             .Select((rule, index) => (Rule: rule, Index: index))
             .OrderByDescending(item => item.Rule.Priority)
             .ThenBy(item => item.Index)
-            .Select(item => item.Rule)
+            .Select(item => item.Rule with
+            {
+                RequiredPlayerStatuses = item.Rule.RequiredPlayerStatuses?.ToFrozenSet(),
+                ForbiddenPlayerStatuses = item.Rule.ForbiddenPlayerStatuses?.ToFrozenSet(),
+                RequiredTargetStatuses = item.Rule.RequiredTargetStatuses?.ToFrozenSet(),
+                ForbiddenTargetStatuses = item.Rule.ForbiddenTargetStatuses?.ToFrozenSet(),
+            })
             .ToArray();
 
-        if (this.rules.Any(rule => rule is null || string.IsNullOrWhiteSpace(rule.Name) || rule.ActionId == 0))
-            throw new ArgumentException("Every rule requires a name and a non-zero action ID.", nameof(rules));
 
         foreach (var rule in this.rules)
             ValidateRule(rule);
@@ -116,6 +125,9 @@ public sealed class XaiverPriorityRotation
             rule.RequiredTargetStatuses?.Contains(0) == true ||
             rule.ForbiddenTargetStatuses?.Contains(0) == true)
             throw new ArgumentException("Status requirements cannot contain status ID zero.", nameof(rule));
+        if (rule.RequiredPlayerStatuses is { } player && rule.ForbiddenPlayerStatuses?.Overlaps(player) == true ||
+            rule.RequiredTargetStatuses is { } target && rule.ForbiddenTargetStatuses?.Overlaps(target) == true)
+            throw new ArgumentException("A rule cannot require and forbid the same status on the same subject.", nameof(rule));
     }
 
     private static void ValidateMinimumMap(IReadOnlyDictionary<string, double>? values, string label)
@@ -130,7 +142,7 @@ public sealed class XaiverPriorityRotation
         IReadOnlyDictionary<string, double>? actual,
         IReadOnlyDictionary<string, double>? minimums)
     {
-        if (minimums is null)
+        if (minimums is null or { Count: 0 })
             return true;
         if (actual is null)
             return false;
