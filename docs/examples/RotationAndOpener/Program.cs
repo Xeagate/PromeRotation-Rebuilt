@@ -83,6 +83,32 @@ Require(handoff.Count == 6 && handoff[^1].At == 10000 &&
     "同一進戰錨點接循環，沒有施法、設定覆寫或循環重播");
 Console.WriteLine("PASS：獨立起手、職業限制和同一時間軸銜接。");
 
+var fifteenGcd = XaiverTimelinePlan.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+    "xaiver-mch-level100-opener-15-gcd.json")));
+var gcdStarts = new long[] { 0, 2500, 5000, 7500, 10000, 12500, 14000, 15500, 17000,
+    18500, 20000, 22500, 25000, 27500, 30000, 32500 };
+var openerCues = fifteenGcd.Evaluate(32500, []);
+Require(fifteenGcd.Matches(job: 31, territory: 0) && !fifteenGcd.Matches(job: 25, territory: 0) &&
+        fifteenGcd.Evaluate(-1, []).Count == 0,
+    "15 格機工士範例不在倒數播放或套用至其他職業");
+Require(openerCues.Count == 30 && openerCues.All(c => c.ActionId == 0 && !c.SongDurations.HasValue),
+    "15 格機工士範例只提供提示");
+for (int i = 0; i < 15; i++)
+{
+    var slot = openerCues.Where(c => c.At >= gcdStarts[i] && c.At < gcdStarts[i + 1]).ToArray();
+    Require(slot.Length >= 1 && slot[0].At == gcdStarts[i] &&
+            slot[0].Label.StartsWith($"第 {i + 1} 個 GCD：", StringComparison.Ordinal) &&
+            slot.Skip(1).All(c => c.At > slot[0].At &&
+                c.Label.StartsWith($"GCD {i + 1}｜", StringComparison.Ordinal)),
+        $"第 {i + 1} 格的 GCD 與插技須同格");
+    Require(slot.Length - 1 <= (i is >= 5 and <= 9 ? 1 : 2),
+        $"第 {i + 1} 格不得超出插技數");
+}
+Require(openerCues.Single(c => c.Label.Contains("野火", StringComparison.Ordinal)).At == 9150 &&
+        openerCues.Single(c => c.At == 20000).Label.Contains("鑽頭", StringComparison.Ordinal),
+    "野火先於全金屬爆發，第 2 發鑽頭接在第 5 發烈焰彈後");
+Console.WriteLine("PASS：機工士第 1～15 個 GCD 與超荷單插。");
+
 Require(XaiverWeaveBudget.CanWeave(used: 0, gcdRemaining: 1.45f, shortGcd: false, animationLock: 0f) &&
         !XaiverWeaveBudget.CanWeave(used: 0, gcdRemaining: .70f, shortGcd: false, animationLock: 0f) &&
         !XaiverWeaveBudget.CanWeave(used: 1, gcdRemaining: 1.45f, shortGcd: true, animationLock: 0f),
