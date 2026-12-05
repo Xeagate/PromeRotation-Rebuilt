@@ -6,7 +6,6 @@ using Dalamud.Game.ClientState.Conditions;
 using System.Numerics;
 using Dalamud;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game;
 using Dalamud.Interface.Windowing;
 using Dalamud.Interface.ImGuiFileDialog;
 using XaiverRotation.Engine;
@@ -234,8 +233,8 @@ internal sealed class ActionTimelineWindow : Window
     internal static string CueLabel(XaiverTimelineCue cue)
     {
         if (cue.ActionId == 0) return cue.Label;
-        return Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English).TryGetRow(cue.ActionId, out var row) && !row.IsPvP
-            ? UiZhTw.Label(row.Name.ToString()) : $"{cue.Label}（技能 {cue.ActionId}）";
+        return Plugin.DataManager.GetExcelSheet<GameAction>().TryGetRow(cue.ActionId, out var row) && !row.IsPvP
+            ? XaiverLocalActionRows.DisplayName(row) : $"{cue.Label}（技能 {cue.ActionId}）";
     }
 
     private static string FormatTime(long elapsed) =>

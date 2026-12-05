@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game;
 using Dalamud.Interface.Textures;
 using Lumina.Excel.Sheets;
 using XaiverRotation.Engine;
@@ -137,11 +136,11 @@ internal sealed class XaiverSkillPanel
         };
         // ClassJobCategory exposes one boolean per job abbreviation for shared role skills.
         var roleField = typeof(ClassJobCategory).GetProperty(job.Code);
-        skills = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English)
+        skills = Plugin.DataManager.GetExcelSheet<GameAction>()
             .Where(a => !a.IsPvP && a.RowId != 0 && a.Icon != 0 && !a.Name.IsEmpty &&
                 ((a.IsPlayerAction && (a.ClassJob.RowId == job.Row || a.ClassJob.RowId == baseClass)) ||
                 (a.IsRoleAction && a.ClassJobCategory.IsValid && roleField?.GetValue(a.ClassJobCategory.Value) is true) ||
-                (job.Role == "Healer" && a.Name.ToString() == "Lucid Dreaming") ||
+                (job.Role == "Healer" && a.RowId == 7562 && a.IsRoleAction) ||
                 (job.Row == 31 && a.RowId is 2876 or 7414 or 36981 or 36982) ||
                 (job.Row == 23 && a.RowId is 36976 or 36977) ||
                 (job.Row == 39 && a.RowId == 24388 && a.ClassJobCategory.RowId == 180) ||
@@ -151,7 +150,7 @@ internal sealed class XaiverSkillPanel
                 var name = a.Name.ToString();
                 var gcd = a.CooldownGroup == 58 || a.AdditionalCooldownGroup == 58;
                 var friendly = !a.CanTargetHostile && (a.CanTargetAlly || a.CanTargetParty || a.CanTargetSelf);
-                return new Skill(a.RowId, a.Icon, name, UiZhTw.Label(name),
+                return new Skill(a.RowId, a.Icon, name, XaiverLocalActionRows.DisplayName(a),
                     a.IsRoleAction ? 4 : (gcd ? 0 : 2) + (friendly ? 1 : 0));
             }).OrderBy(a => a.Group).ThenBy(a => a.Id).ToArray();
         catalog[job.Row] = skills;

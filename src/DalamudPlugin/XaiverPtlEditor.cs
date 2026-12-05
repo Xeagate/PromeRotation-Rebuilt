@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.Json;
-using Dalamud.Game;
 using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
@@ -17,11 +16,11 @@ internal static class XaiverPtlEditor
     {
         if (localNames is not null) return localNames;
         var names = new Dictionary<uint, string>();
-        foreach (var row in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+        foreach (var row in Plugin.DataManager.GetExcelSheet<GameAction>())
         {
             if (row.RowId == 0 || row.IsPvP) continue;
             var label = row.Name.ToString();
-            if (!string.IsNullOrWhiteSpace(label)) names[row.RowId] = UiZhTw.Label(label);
+            if (!string.IsNullOrWhiteSpace(label)) names[row.RowId] = XaiverLocalActionRows.DisplayName(row);
         }
         // Default JSON escaping protects the script element from delimiters in data.
         return localNames = JsonSerializer.Serialize(names);

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
-using Dalamud.Game;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Interface.Textures;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -83,8 +82,8 @@ internal static class ControlWidgets
         if (!RecastRows.TryGetValue(job, out var row))
         {
             uint baseClass = job switch { 19=>1, 20=>2, 21=>3, 22=>4, 23=>5, 24=>6, 25=>7, 27 or 28=>26, 30=>29, _=>job };
-            foreach (var x in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
-                if (!x.IsPvP && (x.ClassJob.RowId == job || x.ClassJob.RowId == baseClass) && x.Name.ToString() == baseline)
+            foreach (var x in XaiverLocalActionRows.KnownPveRows())
+                if (!x.IsPvP && (x.ClassJob.RowId == job || x.ClassJob.RowId == baseClass) && XaiverLocalActionRows.Key(x) == baseline)
                 {
                     if (row != 0) return false;
                     row = x.RowId;
@@ -112,7 +111,7 @@ internal static class ControlWidgets
             ImGui.TextDisabled("練習模式・不會送出技能");
             if (Plugin.TrainingHint.Read(Environment.TickCount64) is { } hint)
             {
-                var action = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English);
+                var action = Plugin.DataManager.GetExcelSheet<GameAction>();
                 if (action.TryGetRow(hint.Row, out var iconRow) && iconRow.Icon != 0 &&
                     Plugin.Textures.TryGetFromGameIcon(new GameIconLookup((uint)iconRow.Icon), out var icon) &&
                     icon.TryGetWrap(out var iconWrap, out _))
@@ -133,7 +132,7 @@ internal static class ControlWidgets
         }
         var last = trace[0];
         var drawIcon = false;
-        var sheet = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English);
+        var sheet = Plugin.DataManager.GetExcelSheet<GameAction>();
         if (sheet.TryGetRow(last.Row, out var row) && row.Icon != 0 &&
             Plugin.Textures.TryGetFromGameIcon(new GameIconLookup((uint)row.Icon), out var texture) &&
             texture.TryGetWrap(out var wrap, out _))

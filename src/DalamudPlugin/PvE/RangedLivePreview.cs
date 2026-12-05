@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Dalamud.Game;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.Types;
@@ -396,7 +395,7 @@ internal sealed class RangedLivePreview
         if (XaiverRotationEngine.FindPve(job) is not { Adapter: XaiverPveAdapterKind.Ranged } rules)
             return result;
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var action in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+        foreach (var action in XaiverLocalActionRows.KnownPveRows())
         {
             var extraName = (job, action.RowId) switch
             {
@@ -415,7 +414,7 @@ internal sealed class RangedLivePreview
                     (Bard, _) => BardCategory,
                     _ => DancerCategory,
                 };
-                if (!action.IsPvP && action.ClassJobCategory.RowId == category && action.Name.ToString() == extraName)
+                if (!action.IsPvP && action.ClassJobCategory.RowId == category && XaiverLocalActionRows.Key(action) == extraName)
                 {
                     // English Action names are case-sensitive; the client actually spells this
                     // with a lowercase article. Keep the existing display/decision name.
@@ -425,7 +424,7 @@ internal sealed class RangedLivePreview
             }
             if (action.IsPvP || (action.ClassJob.RowId != job && action.ClassJob.RowId != rules.BaseJobRow))
                 continue;
-            var name = action.Name.ToString();
+            if (XaiverLocalActionRows.Key(action) is not { } name) continue;
             if (!result.TryAdd(name, action.RowId))
                 ambiguous.Add(name);
         }
@@ -542,9 +541,9 @@ internal sealed class RangedLivePreview
 
     private static unsafe Candidate? FindVerifiedStep(ActionManager* manager, uint rowId, string name)
     {
-        var sheet = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English);
+        var sheet = Plugin.DataManager.GetExcelSheet<GameAction>();
         if (!Plugin.AllowsSkill(rowId) || !sheet.TryGetRow(rowId, out var row) || row.IsPvP ||
-            row.ClassJobCategory.RowId != DancerCategory || row.Name.ToString() != name ||
+            row.ClassJobCategory.RowId != DancerCategory || XaiverLocalActionRows.Key(row) != name ||
             !XaiverRangedAutoPolicy.IsDancerStepRow(rowId, name))
             return null;
         return manager->GetActionStatus(ActionType.Action, rowId, NoExplicitTarget) == 0
@@ -553,7 +552,7 @@ internal sealed class RangedLivePreview
 
     private static unsafe Candidate? FindAdjustedFinish(ActionManager* manager, Dictionary<string, uint> actions)
     {
-        var sheet = Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English);
+        var sheet = Plugin.DataManager.GetExcelSheet<GameAction>();
         foreach (var baseName in new[] { "Standard Step", "Technical Step" })
         {
             if (!actions.TryGetValue(baseName, out var start))
@@ -563,7 +562,7 @@ internal sealed class RangedLivePreview
                 (adjusted == 33218 && !Plugin.AllowsSkill(16196)) ||
                 !sheet.TryGetRow(adjusted, out var row) || row.IsPvP || row.ClassJobCategory.RowId != DancerCategory)
                 continue;
-            var name = row.Name.ToString();
+            if (XaiverLocalActionRows.Key(row) is not { } name) continue;
             if (XaiverRangedAutoPolicy.IsDancerFinishRow(baseName, adjusted, name))
             {
                 if (manager->GetActionStatus(ActionType.Action, adjusted, NoExplicitTarget) == 0)

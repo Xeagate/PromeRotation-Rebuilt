@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Dalamud.Game;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.Enums;
@@ -10,7 +9,6 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using XaiverRotation.Engine;
-using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
 
@@ -74,11 +72,11 @@ internal sealed class HealerAutoRotation : IRotation
         var duplicates = new HashSet<string>(StringComparer.Ordinal);
         var verified = selectedJob switch { 28 => ScholarRows, 33 => AstrologianCardRows, 40 => SageEukrasiaRows, _ => null };
         var category = selectedJob switch { 28 => 29u, 33 => 99u, 40 => 181u, _ => 0u };
-        foreach (var row in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+        foreach (var row in XaiverLocalActionRows.KnownPveRows())
         {
             // Lucid Dreaming is a healer role action outside the job row; its live status checks unlock.
             if (row.IsPvP) continue;
-            var name = row.Name.ToString();
+            if (XaiverLocalActionRows.Key(row) is not { } name) continue;
             if (verified is not null &&
                 (verified.ContainsKey(row.RowId) || verified.ContainsValue(name)))
             {

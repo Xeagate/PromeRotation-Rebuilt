@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Dalamud.Game;
 using Dalamud.Game.ClientState.JobGauge.Enums;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.Enums;
@@ -10,7 +9,6 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using XaiverRotation.Engine;
-using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
 
@@ -70,10 +68,10 @@ internal sealed class MeleeAutoRotation : IRotation
         var required = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
         var baseJob = rules.BaseJobRow;
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var a in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+        foreach (var a in XaiverLocalActionRows.KnownPveRows())
         {
             if (a.IsPvP) continue;
-            var nativeName = a.Name.ToString();
+            if (XaiverLocalActionRows.Key(a) is not { } nativeName) continue;
             if (a.RowId == XaiverPositional.TrueNorthAction && a.IsRoleAction && nativeName == "True North")
             {
                 rows.TryAdd(nativeName, a.RowId);

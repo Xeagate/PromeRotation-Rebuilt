@@ -2,13 +2,11 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Numerics;
-using Dalamud.Game;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using XaiverRotation.Engine;
-using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
 
@@ -101,11 +99,11 @@ internal sealed class MachinistAutoRotation : IRotation
                 throw new InvalidOperationException("Machinist rotation rules are missing.");
             var knownActions = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
             skills.Clear();
-            foreach (var action in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+            foreach (var action in XaiverLocalActionRows.KnownPveRows())
             {
                 if (action.IsPvP || action.ClassJobCategory.RowId != XaiverMachinistActionRows.PlayerCategory)
                     continue;
-                var name = action.Name.ToString();
+                if (XaiverLocalActionRows.Key(action) is not { } name) continue;
                 if (knownActions.Contains(name) && XaiverMachinistActionRows.Matches(action.RowId, name,
                     action.ClassJob.RowId, action.ClassJobCategory.RowId, action.IsPvP))
                     skills.TryAdd(name, action.RowId);

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Dalamud.Game;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
@@ -10,7 +9,6 @@ using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using XaiverRotation.Engine;
-using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
 
@@ -50,10 +48,10 @@ internal sealed class CasterAutoRotation : IRotation
         var baseJob = rules.BaseJobRow;
         var allowed = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
         var duplicates = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var row in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+        foreach (var row in XaiverLocalActionRows.KnownPveRows())
         {
             if (row.IsPvP) continue;
-            var name = row.Name.ToString();
+            if (XaiverLocalActionRows.Key(row) is not { } name) continue;
             if (!allowed.Contains(name)) continue;
             if (row.ClassJob.RowId == selectedJob || row.ClassJob.RowId == baseJob)
                 unlockLinks[row.RowId] = row.UnlockLink.RowId;

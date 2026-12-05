@@ -2,14 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using Dalamud.Game;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Enums;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using XaiverRotation.Engine;
-using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
 
@@ -71,10 +69,10 @@ internal sealed class TankAutoRotation : IRotation
         rows.Clear();
         var expected = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var a in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
+        foreach (var a in XaiverLocalActionRows.KnownPveRows())
         {
             if (a.IsPvP) continue;
-            var name = a.Name.ToString();
+            if (XaiverLocalActionRows.Key(a) is not { } name) continue;
             if (a.ClassJob.RowId != jobRow && a.ClassJob.RowId != baseJob &&
                 !(a.ClassJob.RowId == 0 && XaiverTankActionRows.IsKnownTransformation(
                     jobRow, a.RowId, a.ClassJobCategory.RowId, name)))
