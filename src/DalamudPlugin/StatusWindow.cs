@@ -20,6 +20,8 @@ internal sealed class StatusWindow : Window
     private readonly XaiverJobDefaultsPanel jobDefaults = new();
     private readonly XaiverSkillPanel skillPanel = new();
     private readonly XaiverPvpPanel pvpPanel = new();
+    private readonly XaiverPvpPracticePanel pveAi = new();
+    private const int PveAiPage = 9;
     private readonly RangedLivePreview rangedPreview = new();
     private bool rangedPreviewArea;
     private uint labJob = 21;
@@ -44,6 +46,7 @@ internal sealed class StatusWindow : Window
         ("快捷列巨集", "熱鍵 快捷鍵 指令 複製 toggle"),
         ("遊戲狀態", "角色 區域 卡片 小隊 目標 血量"),
         ("PvP 職業參考", "pvp 競技 職能 職業 技能 唯讀"),
+        ("PVE_AI", "實戰情境 演練 離線 模擬 pvp 循環"),
     ];
     private bool copiedShortcut;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
@@ -122,6 +125,7 @@ internal sealed class StatusWindow : Window
                     case 6: DrawShortcuts(); break;
                     case 7: gameStatus.Draw(); break;
                     case 8: pvpPanel.Draw(); break;
+                    case PveAiPage: pveAi.Draw(); break;
                     default: DrawOverview(); break;
                 }
             }
@@ -509,6 +513,12 @@ internal sealed class StatusWindow : Window
         }
 
         var job = XaiverRoleLab.Find(labJob);
+        if (ImGui.Button("開啟 PVE_AI 實戰情境演練"))
+        {
+            pveAi.SelectJob(labJob);
+            page = PveAiPage;
+            return;
+        }
         if (job.Code == "MCH")
         {
             DrawMachinistSimulation();

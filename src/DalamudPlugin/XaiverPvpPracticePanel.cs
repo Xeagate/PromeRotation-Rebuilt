@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Dalamud.Bindings.ImGui;
 using XaiverRotation.Engine;
 
@@ -6,14 +7,32 @@ namespace Xaiver.Dalamud;
 /// <summary>Standalone simulation UI. No client-state reads or game action submission.</summary>
 internal sealed class XaiverPvpPracticePanel
 {
-    private static readonly string[] ScenarioNames = ["爆發銜接", "承壓保命", "對手交防禦"];
+    private static readonly string[] ScenarioNames = ["爆發銜接", "承壓保命", "防禦窗口"];
     private readonly List<XaiverPvpPractice.Beat> history = new();
     private int jobIndex, scenario;
     private XaiverPvpPractice? session;
+    private bool enabled;
+
+    internal void SelectJob(uint jobRow)
+    {
+        var index = 0;
+        foreach (var job in XaiverPvpCatalog.Jobs)
+        {
+            if (job.JobRow == jobRow)
+            {
+                if (jobIndex != index) Reset();
+                jobIndex = index;
+                return;
+            }
+            index++;
+        }
+    }
 
     internal void Draw()
     {
-        ImGui.TextWrapped("離線研究模式：只使用虛擬木人、虛構角色和回合，不讀取目前戰況或控制遊戲。回合冷卻、生命變動與接技窗口皆為教學模型，不是遊戲實際數值。");
+        ImGui.TextWrapped("實戰情境演練｜採用 PvP 技能樣本。無須進入 PvP；不讀取遊戲戰況、不送出技能。畫面上的回合與生命值是情境參數，不是遊戲數值。");
+        if (ImGui.Checkbox("啟用 PVE_AI 情境演練", ref enabled) && !enabled) Reset();
+        if (!enabled) return;
         var jobs = XaiverPvpCatalog.Jobs;
         var job = jobs[jobIndex];
         if (ImGui.BeginCombo("模擬職業", $"{UiZhTw.Label(job.Code)}（{job.Code}）"))
@@ -39,7 +58,7 @@ internal sealed class XaiverPvpPracticePanel
         if (ImGui.Button("示範到結束"))
             while (!run.Finished) Remember(run.StepDemo());
 
-        ImGui.TextWrapped($"回合 {run.Time}/{XaiverPvpPractice.Duration} ｜ 生命 {run.Health}% ｜ 木人演練分數 {run.TargetScore}{(run.TargetGuarded ? " ｜ 對手防禦中" : "")}{(run.Incoming ? " ｜ 即將受壓" : "")}");
+        ImGui.TextWrapped($"回合 {run.Time}/{XaiverPvpPractice.Duration} ｜ 生命 {run.Health}% ｜ 情境演練分數 {run.TargetScore}{(run.TargetGuarded ? " ｜ 防禦窗口中" : "")}{(run.Incoming ? " ｜ 即將受壓" : "")}");
         if (!run.Finished)
         {
             var suggestion = run.Suggest();

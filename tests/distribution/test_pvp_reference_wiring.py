@@ -17,9 +17,17 @@ class PvpReferenceWiring(unittest.TestCase):
 
     def test_practice_is_separate_from_player_state_and_action_submission(self):
         panel = (ROOT / "XaiverPvpPanel.cs").read_text(encoding="utf-8")
-        self.assertLess(panel.index("practice.Draw(); return;"), panel.index("Plugin.ObjectTable"))
+        menu = (ROOT / "StatusWindow.cs").read_text(encoding="utf-8")
+        self.assertIn('("PVE_AI",', menu)
+        self.assertIn("case PveAiPage: pveAi.Draw(); break;", menu)
+        self.assertIn("pveAi.SelectJob(labJob);", menu)
+        self.assertNotIn("XaiverPvpPracticePanel", panel)
         self.assertIn("GetExcelSheet<GameAction>(ClientLanguage.English)", panel)
         practice = (ROOT / "XaiverPvpPracticePanel.cs").read_text(encoding="utf-8")
+        self.assertIn("using System.Collections.Generic;", practice)
+        self.assertIn('ImGui.Checkbox("啟用 PVE_AI 情境演練", ref enabled)', practice)
+        self.assertIn("if (!enabled) return;", practice)
+        self.assertNotIn("木人", practice)
         model = (ROOT.parent / "RotationEngine/XaiverPvpPractice.cs").read_text(encoding="utf-8")
         for source in (practice, model):
             for operation in ("Plugin.", "UseAction", "ActionManager", "ObjectTable", "ClientState",
