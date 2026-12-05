@@ -70,8 +70,7 @@ internal sealed class HealerAutoRotation : IRotation
         var baseJob = rules.BaseJobRow;
         var allowed = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
         var duplicates = new HashSet<string>(StringComparer.Ordinal);
-        var verified = selectedJob switch { 28 => ScholarRows, 33 => AstrologianCardRows, 40 => SageEukrasiaRows, _ => null };
-        var category = selectedJob switch { 28 => 29u, 33 => 99u, 40 => 181u, _ => 0u };
+        var verified = VerifiedRows(selectedJob).Rows;
         foreach (var row in XaiverLocalActionRows.KnownPveRows())
         {
             // Lucid Dreaming is a healer role action outside the job row; its live status checks unlock.
@@ -80,8 +79,7 @@ internal sealed class HealerAutoRotation : IRotation
             if (verified is not null &&
                 (verified.ContainsKey(row.RowId) || verified.ContainsValue(name)))
             {
-                if (row.ClassJobCategory.RowId == category &&
-                    verified.TryGetValue(row.RowId, out var expectedName) && ExactName(row.RowId, name, expectedName))
+                if (IsKnownTransformation(selectedJob, row.RowId, row.ClassJobCategory.RowId, name) is { } expectedName)
                     rows.TryAdd(expectedName, row.RowId);
                 continue;
             }
@@ -100,6 +98,21 @@ internal sealed class HealerAutoRotation : IRotation
         cardDrawPendingUntil = eosAbsentSince = lastEosAt = 0;
         Status = "已啟動治療優先循環（預覽）。";
         return true;
+    }
+
+    private static (Dictionary<uint, string>? Rows, uint Category) VerifiedRows(uint job) => job switch
+    {
+        28 => (ScholarRows, 29u),
+        33 => (AstrologianCardRows, 99u),
+        40 => (SageEukrasiaRows, 181u),
+        _ => (null, 0u),
+    };
+
+    internal static string? IsKnownTransformation(uint job, uint id, uint category, string key)
+    {
+        var verified = VerifiedRows(job);
+        return category == verified.Category && verified.Rows is { } rows &&
+            rows.TryGetValue(id, out var expected) && ExactName(id, key, expected) ? expected : null;
     }
 
     private static bool ExactName(uint row, string sheetName, string logicalName) =>

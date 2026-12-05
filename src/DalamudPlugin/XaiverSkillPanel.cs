@@ -138,6 +138,7 @@ internal sealed class XaiverSkillPanel
         var category = row.ClassJobCategory.RowId;
         return XaiverTankActionRows.IsKnownTransformation(job, id, category, key) ||
                XaiverCasterActionBindings.MatchesMorph(job, id, category, key) ||
+               HealerAutoRotation.IsKnownTransformation(job, id, category, key) is not null ||
                XaiverMeleeActionRows.NativeException(job, id, category, key, row.IsPvP) is not null ||
                (job == 30 && XaiverNinjaTenChiJin.VerifyVariant(id, key, category, row.IsPvP));
     }

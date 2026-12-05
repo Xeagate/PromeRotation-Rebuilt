@@ -29,3 +29,9 @@ class Audit106(unittest.TestCase):
         panel = (PLUGIN / "XaiverSkillPanel.cs").read_text()
         self.assertIn("s.CanonicalName?.Contains(search, StringComparison.OrdinalIgnoreCase) == true", panel)
         self.assertIn("name, XaiverLocalActionRows.Key(a), XaiverLocalActionRows.DisplayName(a)", panel)
+
+    def test_healer_transforms_share_runtime_identity_checks(self):
+        panel = (PLUGIN / "XaiverSkillPanel.cs").read_text()
+        healer = (PLUGIN / "PvE/HealerAutoRotation.cs").read_text()
+        self.assertIn("HealerAutoRotation.IsKnownTransformation(job, id, category, key)", panel)
+        self.assertIn("IsKnownTransformation(selectedJob, row.RowId, row.ClassJobCategory.RowId, name)", healer)

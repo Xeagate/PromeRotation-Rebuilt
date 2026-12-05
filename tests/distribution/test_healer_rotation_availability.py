@@ -28,8 +28,9 @@ class HealerRotationAvailabilityTests(unittest.TestCase):
         self.assertIn('[17869] = "Ruin", [17870] = "Ruin II", [190] = "Physick"', SOURCE)
         self.assertIn('[167] = "Energy Drain", [16537] = "Whispering Dawn"', SOURCE)
         self.assertIn('var baseJob = rules.BaseJobRow;', SOURCE)
-        self.assertIn('28 => 29u, 33 => 99u, 40 => 181u', SOURCE)
-        self.assertIn('row.ClassJobCategory.RowId == category', SOURCE)
+        for binding in ('28 => (ScholarRows, 29u)', '33 => (AstrologianCardRows, 99u)', '40 => (SageEukrasiaRows, 181u)'):
+            self.assertIn(binding, SOURCE)
+        self.assertIn('category == verified.Category', SOURCE)
         self.assertIn('rows.TryAdd(expectedName, row.RowId)', SOURCE)
 
     def test_emergency_and_party_weaves_preserve_triage_path(self):
