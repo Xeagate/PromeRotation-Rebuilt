@@ -77,6 +77,8 @@ public sealed class Plugin : IDalamudPlugin
 
     private static XaiverCombatTimeline Timeline { get; } = new();
     internal static XaiverTimelinePlayback TimelinePlayback { get; } = new();
+    internal static bool TryClaimMachinistOpener(ulong actor, long now) =>
+        Timeline.TryClaimOpener(actor, ClientState.TerritoryType, now);
     internal static XaiverActionTrace Trace { get; } = new(onAccepted: Timeline.RecordAccepted);
     internal static XaiverTrainingHint TrainingHint { get; } = new();
     internal static bool IsTraining => skillConfiguration?.TrainingMode == true;

@@ -237,7 +237,7 @@ internal sealed class MachinistAutoRotation
                 skills.TryGetValue("Air Anchor", out var openingAir) && Plugin.AllowsSkill(openingAir)
                     ? ReadWeaponToolRecast(manager, openingAir) : null);
             if (openerStep != XaiverMachinistOpener.Done &&
-                !Plugin.Timeline.TryClaimOpener(player.GameObjectId, Plugin.ClientState.TerritoryType, now))
+                !Plugin.TryClaimMachinistOpener(player.GameObjectId, now))
                 openerStep = XaiverMachinistOpener.Done;
         }
         if (wildfireRemaining > 0)
