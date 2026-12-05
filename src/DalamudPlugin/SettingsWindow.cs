@@ -23,10 +23,10 @@ internal sealed class SettingsWindow : Window
     private static readonly (string Tab, string Keywords)[] OptionSearch =
     [
         ("通用", "手動 技能 巨集 排隊 佇列 macro /ac"),
-        ("系統", "副本 完成 復活 死亡 倒下 團滅 起手 重試 伺服器 資訊列 DTR 過場 區域"),
+        ("系統", "副本 完成 復活 死亡 倒下 團滅 起手 重試 伺服器 資訊列 DTR 模式 通知 過場 區域"),
         ("自動與目標", "自動 選敵 目標 更新 頻率 毫秒 練習 真北 PvE"),
-        ("顯示", "主題 液態玻璃 外觀 色系 配色 透明 懸浮窗 診斷"),
-        ("視窗與提示", "小型控制 技能 HUD 滑鼠 穿透 鎖定 冷卻 GCD 高度 戰鬥 視窗"),
+        ("顯示", "主題 液態玻璃 外觀 色系 配色 透明 懸浮窗 診斷 文字 字型 縮放 間距 緊湊 排版 內距"),
+        ("視窗與提示", "小型控制 技能 HUD 滑鼠 穿透 鎖定 冷卻 GCD 高度 戰鬥 視窗 時間軸 紀錄 oGCD 能力"),
         ("快捷指令", "快捷鍵 巨集 時間軸 toggle /xaiver jobs"),
     ];
 
@@ -105,6 +105,10 @@ internal sealed class SettingsWindow : Window
         ImGui.Separator();
         Toggle("在伺服器資訊列顯示 Xaiver 狀態", configuration.ShowStatusOnServerBar, v => configuration.ShowStatusOnServerBar = v);
         ImGui.TextWrapped("只顯示關閉、自動、手動或練習狀態，不會從資訊列啟動循環。");
+        if (configuration.ShowStatusOnServerBar)
+            Toggle("伺服器資訊列使用簡短名稱", configuration.CompactServerBarStatus, v => configuration.CompactServerBarStatus = v);
+        Toggle("顯示模式切換提示", configuration.ModeChangeNotifications, v => configuration.ModeChangeNotifications = v);
+        ImGui.TextWrapped("只在模式變更時提示一次；不會在每次進退戰時重複提醒。");
     }
 
     private void Toggle(string label, bool current, Action<bool> saveValue)
@@ -212,6 +216,22 @@ internal sealed class SettingsWindow : Window
 
     private void DrawDisplay()
     {
+        ImGui.TextUnformatted("介面尺寸");
+        DrawScale("文字大小", () => configuration.UiTextScale, v => configuration.UiTextScale = v, applyOnRelease: true);
+        DrawScale("控制項內距", () => configuration.UiControlScale, v => configuration.UiControlScale = v);
+        DrawScale("視窗與項目間距", () => configuration.UiSpacingScale, v => configuration.UiSpacingScale = v);
+        Toggle("緊湊排版", configuration.UiCompactLayout, v => configuration.UiCompactLayout = v);
+        ImGui.TextWrapped("只影響 Xaiver 介面。文字大小在放開滑桿後套用；懸浮窗仍可獨立拖曳縮放。");
+        if (ImGui.SmallButton("還原介面尺寸"))
+        {
+            configuration.UiTextScale = XaiverPresentationOptions.DefaultScale;
+            configuration.UiControlScale = XaiverPresentationOptions.DefaultScale;
+            configuration.UiSpacingScale = XaiverPresentationOptions.DefaultScale;
+            configuration.UiCompactLayout = false;
+            scaleDrafts.Clear();
+            configuration.Save();
+        }
+        ImGui.Separator();
         var native = configuration.UseNativeGlass;
         if (ImGui.Checkbox("液態玻璃風格（半透明）", ref native))
         {
@@ -416,6 +436,25 @@ internal sealed class SettingsWindow : Window
         configuration.Save();
     }
 
+    private readonly System.Collections.Generic.Dictionary<string, int> scaleDrafts = new();
+
+    private void DrawScale(string label, Func<int> get, Action<int> set, bool applyOnRelease = false)
+    {
+        var value = scaleDrafts.TryGetValue(label, out var draft) ? draft : XaiverPresentationOptions.ScalePercent(get());
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.SliderInt($"##XaiverScale{label}", ref value, XaiverPresentationOptions.MinScale,
+            XaiverPresentationOptions.MaxScale, $"{label}：%d%%"))
+        {
+            if (applyOnRelease) scaleDrafts[label] = value;
+            else set(value);
+        }
+        if (ImGui.IsItemDeactivatedAfterEdit())
+        {
+            if (scaleDrafts.Remove(label, out var committed)) set(committed);
+            configuration.Save();
+        }
+    }
+
     private void DrawQuickPanelSettings()
     {
         ImGui.TextUnformatted("視窗顯示");
@@ -444,6 +483,14 @@ internal sealed class SettingsWindow : Window
                 configuration.GcdBarHeight = barHeight;
             if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
         }
+        ImGui.Separator();
+        ImGui.TextUnformatted("時間軸顯示");
+        Toggle("鎖定時間軸視窗位置與尺寸", configuration.TimelineLocked, v => configuration.TimelineLocked = v);
+        Toggle("戰鬥紀錄只在戰鬥中顯示", configuration.TimelineRecordCombatOnly, v => configuration.TimelineRecordCombatOnly = v);
+        Toggle("戰鬥紀錄只在循環啟用時顯示", configuration.TimelineRecordActiveOnly, v => configuration.TimelineRecordActiveOnly = v);
+        Toggle("戰鬥紀錄顯示能力（oGCD）", configuration.TimelineRecordShowAbilities, v => configuration.TimelineRecordShowAbilities = v);
+        DrawScale("戰鬥紀錄列高", () => configuration.TimelineRecordRowScale, v => configuration.TimelineRecordRowScale = v);
+        ImGui.TextWrapped("只調整戰鬥紀錄的顯示，不改變紀錄資料、已載入的時間軸或起手。");
         ImGui.Separator();
         ImGui.TextUnformatted("小型控制內容");
         var cooldown = configuration.QuickShowCooldown;

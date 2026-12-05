@@ -93,6 +93,17 @@ public sealed class Configuration : IPluginConfiguration
     public bool HudClickThrough { get; set; }
     public bool ControlLocked { get; set; }
     public int GcdBarHeight { get; set; }
+    public int UiTextScale { get; set; } = XaiverPresentationOptions.DefaultScale;
+    public int UiControlScale { get; set; } = XaiverPresentationOptions.DefaultScale;
+    public int UiSpacingScale { get; set; } = XaiverPresentationOptions.DefaultScale;
+    public bool UiCompactLayout { get; set; }
+    public bool ModeChangeNotifications { get; set; }
+    public bool CompactServerBarStatus { get; set; }
+    public bool TimelineLocked { get; set; }
+    public bool TimelineRecordCombatOnly { get; set; }
+    public bool TimelineRecordActiveOnly { get; set; }
+    public bool TimelineRecordShowAbilities { get; set; } = true;
+    public int TimelineRecordRowScale { get; set; } = XaiverPresentationOptions.DefaultScale;
 
     // New and existing installations use Xaiver's independently implemented provider by default.
     // A provider selection is not a claim that a job profile or live host adapter is available.

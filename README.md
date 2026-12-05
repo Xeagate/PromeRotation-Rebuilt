@@ -46,7 +46,7 @@ See the [21-job review and in-game test checklist](docs/PVE_ROTATION_AUDIT_076.m
 
 ## Development and offline tools
 
-[System options](docs/XAIVER_SYSTEM_OPTIONS_ZH_TW.md) · [Job and plugin options](docs/XAIVER_JOB_AND_PLUGIN_OPTIONS_ZH_TW.md) · [Manual skill macro queue](docs/XAIVER_MANUAL_MACRO_QUEUE_ZH_TW.md) (Traditional Chinese).
+[Presentation and timeline display](docs/XAIVER_PRESENTATION_OPTIONS_ZH_TW.md) · [System options](docs/XAIVER_SYSTEM_OPTIONS_ZH_TW.md) · [Job and plugin options](docs/XAIVER_JOB_AND_PLUGIN_OPTIONS_ZH_TW.md) · [Manual skill macro queue](docs/XAIVER_MANUAL_MACRO_QUEUE_ZH_TW.md) (Traditional Chinese).
 
 ### Rotation source by job
 

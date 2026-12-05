@@ -86,7 +86,8 @@ internal sealed class StatusWindow : Window
     {
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
             XaiverWindowSurface.DrawGlass(appearance, 0.75f);
-        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(9, 7));
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(9, 7) *
+            XaiverPresentationOptions.Spacing(configuration.UiSpacingScale, configuration.UiCompactLayout));
         try
         {
             var showNavigation = XaiverWindowSurface.BeginRegion("XaiverNavigation", new Vector2(148, 0), false,

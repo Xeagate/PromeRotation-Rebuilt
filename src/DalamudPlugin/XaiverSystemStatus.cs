@@ -1,6 +1,7 @@
 using System;
 using Dalamud.Game.Gui.Dtr;
 using Dalamud.Game.Text.SeStringHandling;
+using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
 
@@ -11,7 +12,7 @@ internal sealed class XaiverSystemStatus : IDisposable
     private string? last;
     private bool failed;
 
-    internal void Update(bool enabled, bool loggedIn, bool pvp, bool training, CombatAutoRotation rotation)
+    internal void Update(bool enabled, bool compact, bool loggedIn, XaiverModeIndicator indicator)
     {
         if (failed) return;
         try
@@ -22,12 +23,19 @@ internal sealed class XaiverSystemStatus : IDisposable
                 return;
             }
             entry ??= Plugin.DtrBar.Get("XaiverRotation");
-            var state = pvp ? "PvP OFF" : !rotation.IsEnabled ? "OFF" :
-                training ? "PRACTICE" : rotation.AutomaticTargeting ? "AUTO" : "MANUAL";
-            if (state != last)
+            var state = indicator switch
             {
-                entry.Text = (SeString)$"Xaiver: {state}";
-                last = state;
+                XaiverModeIndicator.PvpOff => "PvP OFF",
+                XaiverModeIndicator.Auto => "AUTO",
+                XaiverModeIndicator.Manual => "MANUAL",
+                XaiverModeIndicator.Practice => "PRACTICE",
+                _ => "OFF",
+            };
+            var text = compact ? $"X: {state}" : $"Xaiver: {state}";
+            if (text != last)
+            {
+                entry.Text = (SeString)text;
+                last = text;
             }
             if (!entry.Shown) entry.Shown = true;
         }

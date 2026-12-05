@@ -19,20 +19,22 @@ internal sealed class ActionTimelineWindow : Window
     private readonly XaiverCombatTimeline timeline;
     private readonly XaiverTimelinePlayback playback;
     private readonly CombatAutoRotation rotation;
+    private readonly Configuration configuration;
     private string importStatus = "";
     private bool useBardSettings;
     private List<XaiverTimelineExecutor.PreflightFinding>? preflight;
     private readonly FileDialogManager dialogs = new();
-    private readonly Dictionary<uint, string> categoryLabels = new();
+    private readonly Dictionary<uint, uint> categories = new();
 
     internal ActionTimelineWindow(XaiverAppearance appearance, XaiverCombatTimeline timeline,
-        XaiverTimelinePlayback playback, CombatAutoRotation rotation)
+        XaiverTimelinePlayback playback, CombatAutoRotation rotation, Configuration configuration)
         : base("Xaiver 戰鬥時間軸###XaiverCombatTimeline")
     {
         this.appearance = appearance;
         this.timeline = timeline;
         this.playback = playback;
         this.rotation = rotation;
+        this.configuration = configuration;
         Flags |= ImGuiWindowFlags.NoBackground;
         Size = new Vector2(560, 420);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -254,6 +256,13 @@ internal sealed class ActionTimelineWindow : Window
 
     private void DrawRecord()
     {
+        if (!XaiverPresentationOptions.ShowRecord(configuration.TimelineRecordCombatOnly,
+            configuration.TimelineRecordActiveOnly, Plugin.Condition[ConditionFlag.InCombat], rotation.IsEnabled))
+        {
+            ImGui.TextWrapped("目前條件不顯示戰鬥紀錄。紀錄仍可累積；可在「設定 → 視窗與提示」調整，規劃與起手不受影響。");
+            return;
+        }
+
         var snapshot = timeline.Snapshot();
         ImGui.TextUnformatted(snapshot.InCombat ? "目前戰鬥" : "最近一場戰鬥");
         ImGui.TextWrapped("時間從偵測到進入戰鬥起算。只記錄 Xaiver 已送出、客戶端接受的技能；最新在上，不等於已命中，也不包含手動施放、自動攻擊或被動效果。");
@@ -263,6 +272,15 @@ internal sealed class ActionTimelineWindow : Window
             return;
         }
 
+        var recordRowHeight = (ImGui.GetTextLineHeightWithSpacing() + 4) *
+            XaiverPresentationOptions.Scale(configuration.TimelineRecordRowScale);
+        if (!configuration.TimelineRecordShowAbilities &&
+            !System.Linq.Enumerable.Any(snapshot.Entries, entry =>
+                XaiverPresentationOptions.IncludeRecordRow(ActionCategory(entry.Row), showAbilities: false)))
+        {
+            ImGui.TextDisabled("沒有符合顯示條件的紀錄。");
+            return;
+        }
         if (!ImGui.BeginTable("XaiverCombatTimelineRows", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.ScrollY |
                 ImGuiTableFlags.SizingStretchProp, ImGui.GetContentRegionAvail()))
             return;
@@ -275,32 +293,32 @@ internal sealed class ActionTimelineWindow : Window
             ImGui.TableHeadersRow();
             foreach (var entry in snapshot.Entries)
             {
-                ImGui.TableNextRow();
+                var category = ActionCategory(entry.Row);
+                if (!XaiverPresentationOptions.IncludeRecordRow(category, configuration.TimelineRecordShowAbilities)) continue;
+                ImGui.TableNextRow(ImGuiTableRowFlags.None, recordRowHeight);
                 ImGui.TableSetColumnIndex(0);
                 var elapsed = entry.ElapsedMilliseconds;
                 ImGui.TextUnformatted($"{elapsed / 60_000:00}:{elapsed / 1_000 % 60:00}.{elapsed % 1_000:000}");
                 ImGui.TableSetColumnIndex(1);
                 ImGui.TextUnformatted(UiZhTw.Label(entry.Name));
                 ImGui.TableSetColumnIndex(2);
-                ImGui.TextUnformatted(ActionCategoryLabel(entry.Row));
+                ImGui.TextUnformatted(category switch
+                {
+                    2 => "法術",
+                    3 => "武器技",
+                    4 => "能力",
+                    0 => "未分類",
+                    _ => "其他",
+                });
             }
         }
         finally { ImGui.EndTable(); }
     }
 
-    private string ActionCategoryLabel(uint row)
+    private uint ActionCategory(uint row)
     {
-        if (categoryLabels.TryGetValue(row, out var label)) return label;
-        label = Plugin.DataManager.GetExcelSheet<GameAction>().TryGetRow(row, out var action)
-            ? action.ActionCategory.RowId switch
-            {
-                2 => "法術",
-                3 => "武器技",
-                4 => "能力",
-                _ => "其他",
-            }
-            : "未分類";
-        categoryLabels[row] = label;
-        return label;
+        if (categories.TryGetValue(row, out var category)) return category;
+        if (!Plugin.DataManager.GetExcelSheet<GameAction>().TryGetRow(row, out var action)) return 0;
+        return categories[row] = action.ActionCategory.RowId;
     }
 }

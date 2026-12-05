@@ -1,6 +1,7 @@
 using Dalamud;
 using Dalamud.Interface;
 using Dalamud.Interface.ManagedFontAtlas;
+using Dalamud.Interface.ImGuiNotification;
 using Dalamud.Interface.Utility;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.Command;
@@ -67,6 +68,9 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static IDtrBar DtrBar { get; private set; } = null!;
 
+    [PluginService]
+    internal static INotificationManager Notifications { get; private set; } = null!;
+
     private static Configuration? skillConfiguration;
 
     internal static int AutoTargetRefresh => XaiverSystemOptions.TargetRefresh(
@@ -113,7 +117,10 @@ public sealed class Plugin : IDalamudPlugin
     public Configuration Configuration { get; }
     private readonly WindowSystem windowSystem = new("XaiverRotation");
     private readonly XaiverAppearance appearance;
-    private readonly IFontHandle uiFont;
+    private IFontHandle uiFont;
+    private IFontHandle? pendingUiFont;
+    private int requestedTextScale;
+    private XaiverModeIndicator? previousModeIndicator;
     private readonly StatusWindow statusWindow;
     private readonly SettingsWindow settingsWindow;
     private readonly ControlWindow controlWindow;
@@ -134,22 +141,14 @@ public sealed class Plugin : IDalamudPlugin
         TimelinePlayback.ResetForNewSession();
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         skillConfiguration = Configuration;
-        uiFont = PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(toolkit =>
-        {
-            var config = new SafeFontConfig
-            {
-                FontNo = 3, // Noto Sans CJK TC in Dalamud’s NotoSansCJK-Regular collection.
-                SizePx = UiBuilder.DefaultFontSizePx,
-                GlyphRanges = ImGuiHelpers.CreateImGuiRangesFrom(UiZhTw.FontRanges()),
-            };
-            toolkit.Font = toolkit.AddDalamudAssetFont(DalamudAsset.NotoSansCjkRegular, config);
-        }));
+        requestedTextScale = XaiverPresentationOptions.ScalePercent(Configuration.UiTextScale);
+        uiFont = CreateUiFont(requestedTextScale);
         appearance = new XaiverAppearance();
         statusWindow = new StatusWindow(Configuration, autoRotation, appearance);
         settingsWindow = new SettingsWindow(Configuration, appearance);
         controlWindow = new ControlWindow(Configuration, autoRotation, appearance, () => statusWindow.IsOpen = true);
         actionHud = new ActionHudWindow(appearance, Configuration);
-        actionTimeline = new ActionTimelineWindow(appearance, Timeline, TimelinePlayback, autoRotation);
+        actionTimeline = new ActionTimelineWindow(appearance, Timeline, TimelinePlayback, autoRotation, Configuration);
         settingsWindow.OpenTimeline = () => actionTimeline.IsOpen = true;
         floatingControl = new FloatingControlWindow(Configuration, autoRotation, appearance, StartRotation,
             () => settingsWindow.IsOpen = true, () => SetFloating(false));
@@ -230,9 +229,41 @@ public sealed class Plugin : IDalamudPlugin
             ? current.Handler : null))
             CommandManager.RemoveHandler(CommandName);
         windowSystem.RemoveAllWindows();
+        pendingUiFont?.Dispose();
         uiFont.Dispose();
 
         Log.Information("XaiverRotation API 15 unloaded.");
+    }
+
+    private static IFontHandle CreateUiFont(int percent) =>
+        PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(toolkit =>
+        {
+            var config = new SafeFontConfig
+            {
+                FontNo = 3, // Noto Sans CJK TC in Dalamud’s NotoSansCJK-Regular collection.
+                SizePx = UiBuilder.DefaultFontSizePx * XaiverPresentationOptions.Scale(percent),
+                GlyphRanges = ImGuiHelpers.CreateImGuiRangesFrom(UiZhTw.FontRanges()),
+            };
+            toolkit.Font = toolkit.AddDalamudAssetFont(DalamudAsset.NotoSansCjkRegular, config);
+        }));
+
+    private void RefreshUiFont()
+    {
+        var target = XaiverPresentationOptions.ScalePercent(Configuration.UiTextScale);
+        if (target != requestedTextScale)
+        {
+            var replacement = CreateUiFont(target);
+            pendingUiFont?.Dispose();
+            pendingUiFont = replacement;
+            requestedTextScale = target;
+        }
+        // Continue drawing with the existing Traditional Chinese font until the atlas is ready.
+        if (pendingUiFont is { Available: true } ready)
+        {
+            uiFont.Dispose();
+            uiFont = ready;
+            pendingUiFont = null;
+        }
     }
 
     private void DrawWindows()
@@ -240,6 +271,7 @@ public sealed class Plugin : IDalamudPlugin
         if (!statusWindow.IsOpen && !settingsWindow.IsOpen && !controlWindow.IsOpen && !actionHud.IsOpen && !actionTimeline.IsOpen && !floatingControl.IsOpen)
             return;
 
+        RefreshUiFont();
         var look = settingsWindow.SelectedLook;
         if (appearance.Look != look)
             appearance.Look = look;
@@ -254,12 +286,18 @@ public sealed class Plugin : IDalamudPlugin
         SetWindowFlag(controlWindow, ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize, Configuration.ControlLocked);
         SetWindowFlag(actionHud, ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize, Configuration.HudLocked);
         SetWindowFlag(actionHud, ImGuiWindowFlags.NoInputs, Configuration.HudClickThrough);
+        SetWindowFlag(actionTimeline, ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize, Configuration.TimelineLocked);
         // The floating controller has its own dark Liquid profile, independent of the other windows.
         floatingControl.Flags |= ImGuiWindowFlags.NoBackground;
         var titleOpacity = native ? XaiverSurfaceStyle.ControlOpacity(appearance.Density, look.IsLight) : 1f;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding,
             (native ? XaiverWindowSurface.NativeRadius : look.RadiusMedium) * appearance.Scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
+        var style = ImGui.GetStyle();
+        var spacing = XaiverPresentationOptions.Spacing(Configuration.UiSpacingScale, Configuration.UiCompactLayout);
+        ImGui.PushStyleVar(ImGuiStyleVar.FramePadding, style.FramePadding * XaiverPresentationOptions.Scale(Configuration.UiControlScale));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, style.WindowPadding * spacing);
+        ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, style.ItemSpacing * spacing);
         var colorCount = 0;
         Push(ImGuiCol.Text, look.Label);
         Push(ImGuiCol.TextDisabled, look.SecondaryLabel);
@@ -294,7 +332,7 @@ public sealed class Plugin : IDalamudPlugin
         finally
         {
             ImGui.PopStyleColor(colorCount);
-            ImGui.PopStyleVar(2);
+            ImGui.PopStyleVar(5);
         }
 
         void Push(ImGuiCol slot, XaiverColor color)
@@ -325,7 +363,7 @@ public sealed class Plugin : IDalamudPlugin
         var dutyDone = System.Threading.Interlocked.Exchange(ref dutyCompletedPending, 0) != 0;
         var wiped = System.Threading.Interlocked.Exchange(ref dutyWipePending, 0) != 0;
         var pvp = ClientState.IsPvP;
-        systemStatus.Update(Configuration.ShowStatusOnServerBar, ClientState.IsLoggedIn, pvp, IsTraining, autoRotation);
+        UpdateSystemIndicator(pvp);
         var actor = ObjectTable.LocalPlayer;
         var stop = XaiverSystemOptions.StopReason(Transitioning, ViewingCutscene, dutyDone,
             actor is { CurrentHp: 0 } || Condition[ConditionFlag.Unconscious],
@@ -432,6 +470,40 @@ public sealed class Plugin : IDalamudPlugin
             autoRotation.Stop("循環執行中發生錯誤，已停止。可在 /xllog 查看詳細原因。");
             Log.Error(ex, "Xaiver automatic rotation stopped.");
         }
+    }
+
+    private void UpdateSystemIndicator(bool pvp)
+    {
+        var loggedIn = ClientState.IsLoggedIn;
+        var indicator = XaiverPresentationOptions.Indicator(pvp, IsTraining, autoRotation.SelectedMode);
+        systemStatus.Update(Configuration.ShowStatusOnServerBar, Configuration.CompactServerBarStatus, loggedIn, indicator);
+        if (!loggedIn)
+        {
+            previousModeIndicator = null;
+            return;
+        }
+        var notify = XaiverPresentationOptions.Notify(previousModeIndicator, indicator, Configuration.ModeChangeNotifications);
+        previousModeIndicator = indicator;
+        if (!notify) return;
+        var label = indicator switch
+        {
+            XaiverModeIndicator.Auto => "自動選敵",
+            XaiverModeIndicator.Manual => "手動選敵",
+            XaiverModeIndicator.Practice => "練習模式，只提示",
+            XaiverModeIndicator.PvpOff => "PvP：已停用",
+            _ => "已關閉",
+        };
+        try
+        {
+            Notifications.AddNotification(new Notification
+            {
+                Title = "XaiverRotation",
+                Content = $"循環模式：{label}",
+                Type = NotificationType.Info,
+                InitialDuration = System.TimeSpan.FromSeconds(2.5),
+            });
+        }
+        catch (System.Exception ex) { Log.Warning(ex, "無法顯示 Xaiver 模式切換提示。"); }
     }
 
     private void OnCommand(string command, string arguments)

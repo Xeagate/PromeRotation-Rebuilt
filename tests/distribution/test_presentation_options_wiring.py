@@ -1,0 +1,37 @@
+from pathlib import Path
+import unittest
+
+SRC = Path(__file__).resolve().parents[2] / "src/DalamudPlugin"
+
+
+class PresentationOptionsWiringTests(unittest.TestCase):
+    def read(self, name):
+        return (SRC / name).read_text(encoding="utf-8")
+
+    def test_layout_controls_preserve_original_font_and_scope(self):
+        settings = self.read("SettingsWindow.cs")
+        plugin = self.read("Plugin.cs")
+        for key in ("UiTextScale", "UiControlScale", "UiSpacingScale", "UiCompactLayout"):
+            self.assertIn(f"configuration.{key}", settings)
+            self.assertIn(f"Configuration.{key}", plugin)
+        self.assertIn("pendingUiFont is { Available: true } ready", plugin)
+        self.assertIn("NotoSansCjkRegular", plugin)
+        self.assertIn("ImGui.PopStyleVar(5)", plugin)
+
+    def test_status_settings_are_display_only(self):
+        plugin = self.read("Plugin.cs")
+        status = self.read("XaiverSystemStatus.cs")
+        text = plugin.split("private void UpdateSystemIndicator(bool pvp)", 1)[1].split("private void OnCommand", 1)[0]
+        self.assertIn("XaiverPresentationOptions.Notify", text)
+        self.assertIn("Notifications.AddNotification", text)
+        self.assertNotIn("rotation.Start(", text)
+        self.assertIn('compact ? $"X: {state}" : $"Xaiver: {state}"', status)
+
+    def test_record_filters_never_gate_planning_or_submission(self):
+        timeline = self.read("ActionTimelineWindow.cs")
+        self.assertNotIn("ShowRecord(", timeline.split("private void DrawRecord()", 1)[0])
+        record = timeline.split("private void DrawRecord()", 1)[1]
+        self.assertIn("XaiverPresentationOptions.IncludeRecordRow", record)
+        self.assertNotIn("playback.Stop(", record)
+        self.assertIn("Configuration.TimelineLocked", self.read("Plugin.cs"))
+        self.assertNotIn("TimelineRecord", self.read("XaiverTimelineExecutor.cs"))
