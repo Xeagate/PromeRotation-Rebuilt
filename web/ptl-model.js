@@ -1,0 +1,177 @@
+/* Xaiver's local PureTimeline interchange model. Data only: no game, script or IPC execution. */
+(() => {
+  const syncs = {
+    None:'無同步', InCombat:'進入戰鬥', CastStart:'開始讀條', ActionEffect:'技能判定', Weather:'天氣',
+    ChatLog:'聊天紀錄', Countdown:'倒數', ActorControl:'角色事件', AddedCombatant:'新增戰鬥成員',
+    NpcYell:'NPC 喊話', Lua:'Lua 事件', Manual:'手動'
+  };
+  const nodes = {
+    serial:'依序', parallel:'並行', condition:'條件', action:'動作', branch:'分支',
+    delay:'延遲', csharprunningaction:'C# 持續動作'
+  };
+  // Interchange field keys, with Xaiver labels. Advanced or vendor keys can be
+  // edited as JSON without losing unknown fields on round-trip.
+  const conditions = {
+    caststart:['讀條','ActionId:#','Regex','Immediate:?'], hasbufffriendly:['友方狀態','BuffId:#','Target','Negate:?'],
+    BuffTimeFriendly:['友方狀態剩餘時間','BuffId:#','Target','Mode','Value:#','Immediate:?'], incombat:['戰鬥狀態'],
+    actioneffect:['技能判定','ActionId:#','Regex','Params.sourceMode','Params.targetMode','Immediate:?'],
+    SkillCooldown:['技能冷卻','ActionId:#','Mode','Value:#','Immediate:?'], weather:['天氣','ActionId:#','Immediate:?'],
+    chatlog:['聊天觸發','Regex','Immediate:?'], instancecontenttext:['台詞','Params.textId:#'],
+    TargetSelectable:['目標可選取','ActionId:#','Value:#','Immediate:?'],
+    playerposition:['自身位置','Params.mode','Params.compare','Params.value:#','Params.x:#','Params.y:#','Params.z:#','Params.range:#','Params.ignoreY:?'],
+    timelinerole:['職能','Params.role'], selfjob:['職業','Params.mode','Params.job','Params.category'],
+    TimelineVariable:['變數','Params.name','Params.compare','Params.value:#'], csharpcondition:['C# 條件','Script']
+  };
+  const skill = ['ActionId:#','SkillType','Target'];
+  const target = ['TargetDataId:#','TargetName','TargetNearest:?'];
+  const coord = ['PositionX:#','PositionY:#','PositionZ:#'];
+  const actions = {
+    triggerqt:['快捷設定','Qt','Enabled:?'], BatchTriggerQt:['批次快捷設定','QtStates:*'],
+    enqueueskill:['技能佇列',...skill,'HighPriority:?',...target], enqueueskillgroup:['技能組','Skills:*','HighPriority:?'],
+    forceuseskill:['強制使用技能',...skill,...target], enqueuelocation:['位置技能佇列',...skill,...coord],
+    forceuselocation:['強制位置技能',...skill,...coord], teleporttoposition:['傳送位置',...coord],
+    greenmovetoposition:['移動位置',...coord,'Params.replacePath:?','Params.ignoreY:?'],
+    usepotion:['爆發藥','Mode'], clearallqueues:['清空佇列'], settarget:['設定目標','TargetMode',...target],
+    executecommand:['遊戲指令','Params.command'], headingcontrol:['面向','Params.mode','Params.angleDegrees:#',...coord],
+    settargetselectormode:['目標選擇模式','Params.mode'], toggleacr:['切換循環','Message'],
+    SetTimelineVariable:['設定時間軸變數','Params.name','Params.mode','Params.value:#'], customlog:['自訂紀錄','Message'],
+    showhint:['顯示提示','Message','Duration:#','Mode'], csharpaction:['C# 動作','Script'],
+    'xszbox.pr.preset_skill':['外部預設技能','Params.role','Params.preset','Params.skillId'],
+    'xszbox.pr.role_skill':['外部職能技能','Params.role','Params.skillId','Params.useTarget:?'],
+    'xszbox.pr.role_position':['外部職能位置','Params.role','Params.mode','Params.x:#','Params.y:#','Params.z:#','Params.durationMs:#']
+  };
+  const skillTypes={Gcd:"GCD",OffGcd:"oGCD",Always:"不限",Item:"物品",LimitBreak:"極限技"};
+  const initialNames = {
+    9:'先鋒劍', 141:'火炎', 2874:'熱彈', 16497:'鑽頭', 16498:'空氣錨',
+    25788:'迴轉飛鋸', 36981:'掘地飛輪', 36982:'全金屬爆發', 2878:'野火', 17209:'超荷'
+  };
+  const guid = () => globalThis.crypto.randomUUID?.() ?? [...globalThis.crypto.getRandomValues(new Uint8Array(16))]
+    .map((x,i)=> (i===6?(x&15)|64:i===8?(x&63)|128:x).toString(16).padStart(2,'0'))
+    .join('').replace(/^(........)(....)(....)(....)(............)$/,'$1-$2-$3-$4-$5');
+  const ms = x => Math.round(x * 1000);
+  const num = x => typeof x === 'number' && Number.isFinite(x);
+  const record = x => x && typeof x === 'object' && !Array.isArray(x);
+  const sort = (a,b) => a.Time - b.Time || String(a.Guid).localeCompare(String(b.Guid));
+  const functional = d => d.Anchors.filter(x => !x.IsCommentAnchor && !x.IsTechnicalAnchor).sort(sort);
+  const sync = Type => ({Type, Params:{}, MatchTime:null, JumpTargetTime:null, IsForceJump:false, WindowBefore:0, WindowAfter:0});
+  const anchor = (time=0, name='新錨點', type='None') => ({
+    Guid:guid(), Name:name, Time:time, IsPhaseAnchor:false, IsEndAnchor:false, IsCommentAnchor:false,
+    IsTechnicalAnchor:false, Enabled:true, Sync:sync(type)
+  });
+  const newDocument = () => ({Version:1, Meta:{Name:'未命名時間軸',JobId:0,TerritoryId:0}, Variables:[],
+    Anchors:[anchor(0,'進戰','InCombat'),{...anchor(60,'結束'),IsEndAnchor:true}],Entries:[]});
+  function sample() {
+    const d=newDocument();
+    d.Meta.Name='Xaiver PR｜讀條同步與技能提示';
+    d.Meta.Remark='只示範提示。900001 是示意讀條 ID，使用前換成副本的真實 ID。';
+    const pull=d.Anchors[0], end=d.Anchors[1];
+    pull.Guid='00000000-0000-4000-8000-000000000001';
+    end.Guid='00000000-0000-4000-8000-000000000003';
+    const mid={...anchor(15,'示範讀條','CastStart'),Guid:'00000000-0000-4000-8000-000000000002'};
+    Object.assign(mid.Sync,{Params:{ActionId:'900001'},WindowBefore:2,WindowAfter:3});
+    d.Anchors.splice(1,0,mid);
+    d.Entries=[
+      {Guid:'00000000-0000-4000-8000-000000000010',Name:'進戰提示',StartAnchorGuid:pull.Guid,Offset:1,Enabled:true,
+        EntryGroup:{...makeNode('action',1),Actions:[{Type:'showhint',Message:'開場：確認增益與技能。'}]}},
+      {Guid:'00000000-0000-4000-8000-000000000011',Name:'機工士工具提示',StartAnchorGuid:mid.Guid,Offset:1.5,Enabled:true,
+        EntryGroup:{...makeNode('serial',2),Children:[
+          {...makeNode('action',3),Actions:[{Type:'showhint',Message:'讀條已對齊，照情境手動安排技能。'}]},
+          {...makeNode('delay',4),DelayMs:250},
+          {...makeNode('action',5),Actions:[{Type:'enqueueskillgroup',Skills:[
+            {ActionId:16498,SkillType:'Gcd',Target:'Target'},
+            {ActionId:2878,SkillType:'OffGcd',Target:'Target'}]}]}]}}
+    ];
+    return d;
+  }
+  function maxNodeId(d) {
+    let max=0;
+    function walk(n) { if (!n) return; if (Number.isSafeInteger(n.Id)) max=Math.max(max,n.Id);
+      for(const c of n.Children ?? []) walk(c); }
+    for(const e of d.Entries) walk(e.EntryGroup ?? e.EntryGroupDef);
+    return max;
+  }
+  function makeNode(type, id) {
+    const n={Id:id,Type:type,Name:nodes[type],Enabled:true};
+    if (['serial','parallel'].includes(type)) n.Children=[];
+    if (type==='condition') Object.assign(n,{Mode:'wait',UseAndLogic:true,Conditions:[]});
+    if (type==='action') n.Actions=[];
+    if (type==='delay') n.DelayMs=1000;
+    if (type==='branch') Object.assign(n,{UseAndLogic:true,Conditions:[],Children:[
+      {...makeNode('serial',id+1),Name:'條件成立'},{...makeNode('serial',id+2),Name:'條件不成立'}]});
+    if (type==='csharprunningaction') Object.assign(n,{Duration:0,Script:''});
+    return n;
+  }
+  function copyBranch(value,d) {
+    const n=structuredClone(value); let id=maxNodeId(d);
+    const visit=x=>{x.Id=++id; for(const c of x.Children ?? []) visit(c);};
+    visit(n);return n;
+  }
+  function errors(d) {
+    const out=[];
+    if (!d || !Array.isArray(d.Anchors) || !Array.isArray(d.Entries)) return ['必須含 Anchors 與 Entries 陣列。'];
+    const fn=functional(d);
+    if(fn.length<2) out.push('至少兩個功能錨點。');
+    if(fn[0] && (fn[0].Time!==0 || fn[0].Sync?.Type!=='InCombat' || fn[0].Enabled===false))
+      out.push('第一個功能錨點必須啟用、時間為 0 且同步為 InCombat。');
+    if(fn.length>0 && !fn.at(-1).IsEndAnchor) out.push('最後一個功能錨點必須標記為結束。');
+    const keys=new Set(), entryIds=new Set();
+    for(const a of d.Anchors) {
+      const id=String(a.Guid??'').toLowerCase();
+      if(!id || keys.has(id)) out.push('錨點識別碼不可空白或重複。');
+      keys.add(id);
+      if(!num(a.Time) || a.Time<0 || a.Time>3600) out.push(`「${a.Name}」時間必須介於 0 到 3600 秒。`);
+      const s=a.Sync;
+      for(const k of ['WindowBefore','WindowAfter','MatchTime','JumpTargetTime'])
+        if(s?.[k]!=null && (!num(s[k]) || s[k]<0 || s[k]>3600)) out.push(`「${a.Name}」的 ${k} 不在 0–3600 秒。`);
+    }
+    for (let i=0;i<fn.length;i++) {
+      const a=fn[i];
+      if(i && ms(a.Time)<=ms(fn[i-1].Time)) out.push(`「${a.Name}」功能錨點須遞增，精度為 1 毫秒。`);
+      if(a.IsEndAnchor && (a.IsPhaseAnchor || i!==fn.length-1)) out.push(`「${a.Name}」不能在中段結束或同時標為階段與結束。`);
+    }
+    for(const e of d.Entries) {
+      const id=String(e.Guid??'').toLowerCase();
+      if(!id || entryIds.has(id)) out.push('行為組識別碼不可空白或重複。');
+      entryIds.add(id);
+      const i=fn.findIndex(a=>a.Guid===e.StartAnchorGuid);
+      if(i<0 || i===fn.length-1) {out.push(`「${e.Name}」須綁定非結束的功能錨點。`);continue;}
+      const span=ms(fn[i+1].Time)-ms(fn[i].Time);
+      if(!num(e.Offset)||e.Offset<0||ms(e.Offset)>=span) out.push(`「${e.Name}」偏移須為 0 ≤ Offset < ${span/1000} 秒。`);
+    }
+    return out;
+  }
+  function checkShape(d) {
+    if(!record(d)||!record(d.Meta)||!Array.isArray(d.Anchors)||!Array.isArray(d.Entries))
+      throw new Error('請選擇包含 Meta、Anchors 和 Entries 的 PR JSON。');
+    let total=d.Anchors.length+d.Entries.length;
+    const walk=(n,depth)=>{
+      if(!record(n)||depth>32||++total>1000) throw new Error('節點格式不正確，或超出 32 層／1000 個節點。');
+      for(const k of ['Children','Actions','Conditions'])
+        if(n[k]!=null && (!Array.isArray(n[k]) || n[k].some(x=>!record(x))))
+          throw new Error(`${k} 必須是物件陣列。`);
+      for(const c of n.Children??[]) walk(c,depth+1);
+    };
+    if(d.Anchors.some(a=>!record(a)||(a.Sync!=null&&!record(a.Sync)))||total>1000) throw new Error('錨點格式無效或超出上限。');
+    for(const e of d.Entries) { if(!record(e)) throw new Error('行為組格式無效。'); walk(e.EntryGroup??e.EntryGroupDef,0); }
+    return d;
+  }
+  function catalog(raw) {
+    if(!record(raw)) throw new Error('技能名稱表須為 ID → 名稱或 ID → { n: 名稱 } 的 JSON。');
+    const map={...initialNames};
+    for(const [id,x] of Object.entries(raw)) {
+      if(!/^[1-9]\d{0,9}$/.test(id)) continue;
+      const name=typeof x==='string'?x:x?.n??x?.Name;
+      if(typeof name==='string'&&name.trim()) map[id]=name.trim().slice(0,120);
+    }
+    return map;
+  }
+  // Prototype keys are not used by the fixed specs and are never accepted as a field path.
+  function set(o,path,value) {
+    const parts=path.split('.');
+    if(parts.some(k=>['__proto__','prototype','constructor'].includes(k))) throw new Error('不支援的欄位。');
+    for(const k of parts.slice(0,-1)) {if(!record(o[k]))o[k]={};o=o[k];}
+    o[parts.at(-1)]=value;
+  }
+  const get=(o,path)=>path.split('.').reduce((a,k)=>a?.[k],o);
+  globalThis.XaiverPtl={syncs,nodes,conditions,actions,skillTypes,anchor,sync,newDocument,sample,makeNode,maxNodeId,copyBranch,catalog,errors,checkShape,functional,guid,sort,set,get};
+})();

@@ -115,8 +115,21 @@ public sealed class XaiverTimelinePlan
             var anchor = Math.Max(0, segment.Nominal + correction);
             if (segment.Anchor is { } condition)
             {
-                var observed = Observed(condition, previous + 1, elapsed, casts);
-                if (!observed.HasValue) break;
+                var lower = previous + 1;
+                var upper = elapsed;
+                if (segment.Window is { } window)
+                {
+                    lower = Math.Max(lower, anchor - window.Before);
+                    upper = Math.Min(upper, anchor + window.After);
+                }
+                var observed = Observed(condition, lower, upper, casts);
+                if (!observed.HasValue)
+                {
+                    // A bounded editor rule can expire. Never play the missed section using
+                    // a guess; later independent anchors can still use the nominal clock.
+                    if (segment.Window is not { } missed || elapsed <= anchor + missed.After) break;
+                    continue;
+                }
                 anchor = observed.Value;
                 correction = anchor - segment.Nominal;
             }
@@ -173,7 +186,8 @@ public sealed class XaiverTimelinePlan
 
     private sealed record Trigger(bool InCombat, uint[] Actions);
     private sealed record Node(string Kind, long Delay, Trigger? Trigger, Node[] Children, XaiverTimelineCue[] Cues);
-    private sealed record Segment(long Nominal, Trigger? Anchor, Entry[] Entries);
+    private sealed record SyncWindow(long Before, long After);
+    private sealed record Segment(long Nominal, Trigger? Anchor, Entry[] Entries, SyncWindow? Window);
     private sealed record Entry(long Offset, Node Tree);
     private static Node Empty(string kind = "serial") => new(kind, 0, null, [], []);
 
@@ -217,7 +231,7 @@ public sealed class XaiverTimelinePlan
                 Warn($"{name}：不支援的節點類型 {Label(type, "未知")}，不會猜測其分支。");
                 return Empty("blocked");
             }
-            var cues = type == "action" ? Items(obj, "Actions", "Action").Select(x => ReadAction(x, name)).OfType<XaiverTimelineCue>().ToArray() : [];
+            var cues = type == "action" ? Items(obj, "Actions", "Action").SelectMany(x => ReadActions(x, name)).ToArray() : [];
             var children = Array(Field(obj, "Children")).Select(ReadNode).ToArray();
             return new(type == "parallel" ? "parallel" : "serial", 0, null, children, cues);
         }
@@ -371,7 +385,7 @@ public sealed class XaiverTimelinePlan
 
         public Segment[] ReadSegments(JsonElement sourceAnchors, JsonElement sourceEntries)
         {
-            var anchors = new List<(string Key, long At, JsonElement Sync)>();
+            var anchors = new List<(string Key, long At, JsonElement Sync, bool Enabled, bool Phase, bool End)>();
             var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var a in Array(sourceAnchors))
             {
@@ -382,11 +396,17 @@ public sealed class XaiverTimelinePlan
                     throw new FormatException("PTL 錨點 Guid 不可空白或重複。");
                 var at = Number(Field(a, "Time")) * 1000;
                 if (!double.IsFinite(at) || at is < -600_000 or > MaxTime) throw new FormatException("PTL 錨點時間超出支援範圍。");
-                anchors.Add((key, (long)Math.Round(at, MidpointRounding.AwayFromZero), Field(a, "Sync")));
+                anchors.Add((key, (long)Math.Round(at, MidpointRounding.AwayFromZero), Field(a, "Sync"),
+                    Field(a, "Enabled").ValueKind != JsonValueKind.False,
+                    True(Field(a, "IsPhaseAnchor")), True(Field(a, "IsEndAnchor"))));
             }
             anchors.Sort((x, y) => x.At.CompareTo(y.At));
             if (anchors.Count < 2 || anchors.Zip(anchors.Skip(1)).Any(pair => pair.First.At == pair.Second.At))
                 throw new FormatException("PTL 至少要有兩個時間不同的功能錨點。");
+            if (anchors.Any(a => a.End && a.Phase) || anchors.Take(anchors.Count - 1).Any(a => a.End))
+                throw new FormatException("PTL 結束錨點必須是最後一個功能錨點，不能同時是階段錨點。");
+            if (anchors[0].At != 0 || !string.Equals(Text(Field(anchors[0].Sync, "Type")), "InCombat", StringComparison.OrdinalIgnoreCase))
+                Warn("建議將第一個功能錨點設為 0 秒／InCombat；以相容模式讀入。");
             var entries = new Dictionary<string, List<Entry>>(StringComparer.OrdinalIgnoreCase);
             foreach (var e in Array(sourceEntries))
             {
@@ -422,27 +442,69 @@ public sealed class XaiverTimelinePlan
                 {
                     Warn("不播放進戰前的 PTL 段落；不執行倒數或預拉。"); continue;
                 }
-                var syncType = Text(Field(a.Sync, "Type"));
-                var sync = ReadTrigger(a.Sync);
-                if (!string.IsNullOrEmpty(syncType) && !syncType.Equals("none", StringComparison.OrdinalIgnoreCase) && sync is null)
+                var syncType = a.Enabled ? Text(Field(a.Sync, "Type")) : null;
+                var sync = a.Enabled ? ReadTrigger(a.Sync) : null;
+                var parameters = Field(a.Sync, "Params");
+                var before = Field(a.Sync, "WindowBefore");
+                var after = Field(a.Sync, "WindowAfter");
+                SyncWindow? window = null;
+                if (sync is { InCombat: false } &&
+                    (parameters.ValueKind == JsonValueKind.Object || before.ValueKind != JsonValueKind.Undefined ||
+                        after.ValueKind != JsonValueKind.Undefined))
                 {
-                    Warn($"不支援錨點 {syncType}；從該錨點起不播放。"); break;
+                    var left = before.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? 0 : Milliseconds(before, 1000);
+                    var right = after.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? 0 : Milliseconds(after, 1000);
+                    window = left == 0 && right == 0 ? new(a.Phase ? 10_000 : 2_500, a.Phase ? 10_000 : 2_500) : new(left, right);
                 }
-                segments.Add(new(a.At, sync, entries.TryGetValue(a.Key, out var list) ? list.OrderBy(x => x.Offset).ToArray() : []));
+                if ((a.Enabled && (True(Field(a.Sync, "IsForceJump")) || !MatchesAnchorTime(a.Sync, "MatchTime", a.At) ||
+                    !MatchesAnchorTime(a.Sync, "JumpTargetTime", a.At))) ||
+                    (!string.IsNullOrEmpty(syncType) && !syncType.Equals("none", StringComparison.OrdinalIgnoreCase) && sync is null))
+                {
+                    Warn($"不支援錨點 {syncType} 或強制／自訂跳時；從該錨點起不播放。"); break;
+                }
+                segments.Add(new(a.At, sync, entries.TryGetValue(a.Key, out var list) ? list.OrderBy(x => x.Offset).ToArray() : [], window));
             }
             return segments.ToArray();
+        }
+
+        private static bool MatchesAnchorTime(JsonElement sync, string field, long anchor)
+        {
+            var value = Field(sync, field);
+            return value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ||
+                Math.Abs(Number(value) * 1000 - anchor) < .5;
         }
 
         private Trigger? ReadTrigger(JsonElement condition)
         {
             var type = Text(Field(condition, "Type"))?.ToLowerInvariant();
+            if (True(Field(condition, "Negate")) || True(Field(condition, "Immediate"))) return null;
             if (type == "incombat") return new(true, []);
             if (type != "caststart") return null;
-            var raw = Text(Field(condition, "ActionId")) ?? Text(Field(condition, "Regex"));
+            var param = Field(condition, "Params");
+            var raw = new[] { Text(Field(param, "ActionId")), Text(Field(param, "Regex")),
+                Text(Field(condition, "ActionId")), Text(Field(condition, "Regex")) }
+                .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && x != "0");
             var ids = raw?.Split('|').Select(x => uint.TryParse(x.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0).ToArray();
             if (ids is not { Length: > 0 and <= 30 } || ids.Any(x => x == 0)) return null;
             foreach (var id in ids) Watched.Add(id);
             return new(false, ids);
+        }
+
+        private IEnumerable<XaiverTimelineCue> ReadActions(JsonElement action, string nodeName)
+        {
+            if (string.Equals(Text(Field(action, "Type")), "EnqueueSkillGroup", StringComparison.OrdinalIgnoreCase))
+            {
+                Count();
+                foreach (var row in Array(Field(action, "Skills")))
+                {
+                    Count();
+                    var id = UInt(Field(row, "ActionId"));
+                    if (id != 0) yield return Cue(nodeName, id, null);
+                    else Warn($"{nodeName}：技能組含無效的技能 ID，已略過。");
+                }
+                yield break;
+            }
+            if (ReadAction(action, nodeName) is { } cue) yield return cue;
         }
 
         private XaiverTimelineCue? ReadAction(JsonElement action, string nodeName)

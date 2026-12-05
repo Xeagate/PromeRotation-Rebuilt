@@ -87,6 +87,7 @@ internal static class XaiverTimelinePlanTests
         if (!track.Recent.Select(x => x.At).SequenceEqual(new long[] { 700, 200, 100 }))
             throw new Exception("Cast deduplication must keep separate targets and genuinely new casts.");
 
+        TestEditorPtl();
         var own = XaiverTimelinePlan.Parse("""
           {"schemaVersion":1,"title":"自己規劃","durationSeconds":5,
            "events":[{"name":"自己按","id":"a","startSeconds":3,"durationSeconds":1,"category":"manual"}]}
@@ -166,4 +167,32 @@ internal static class XaiverTimelinePlanTests
         if (run.SongOverride.HasValue || !run.Recent.Single().Label.StartsWith("未套用", StringComparison.Ordinal))
             throw new Exception("Loaded job settings must stay inactive without explicit opt-in.");
     }
+
+    private static void TestEditorPtl()
+    {
+        var path = "docs/examples/timeline/xaiver-pr-cast-sync.json";
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, path))) root = root.Parent;
+        if (root is null) throw new FileNotFoundException(path);
+        var text = File.ReadAllText(Path.Combine(root.FullName, path));
+        var plan = XaiverTimelinePlan.Parse(text);
+        if (!plan.WatchedActions.SetEquals(new uint[] { 900001 }) || plan.ExecutesOpener ||
+            plan.Warnings.Count != 0 || plan.CueCount != 4)
+            throw new Exception("Editor PTL must import nested ActionId and skill group as hints, not executable actions.");
+        if (plan.Evaluate(20_000, [new(900001, 12_999),new(900001, 18_001)]).Count != 1)
+            throw new Exception("Cast outside the editor sync window must never fire its section.");
+        if (plan.Evaluate(20_000, [new(900001, 16_000)]).Select(x => x.At)
+            .SequenceEqual(new long[] { 1000, 17500, 17750, 17750 }) is false)
+            throw new Exception("Matching a real cast must shift the segment and preserve offsets and serial delay.");
+        if (plan.Evaluate(20_000, [new(900001, 13_000)]).Count != 4 ||
+            plan.Evaluate(20_000, [new(900001, 18_000)]).Count != 4)
+            throw new Exception("Cast window edges must be inclusive.");
+        var blocked = XaiverTimelinePlan.Parse(text.Replace("CastStart", "ActionEffect", StringComparison.Ordinal));
+        if (blocked.Evaluate(20_000, [new(900001, 16_000)]).Count != 1 || blocked.WatchedActions.Count != 0)
+            throw new Exception("An observed cast may not satisfy ActionEffect.");
+        var jump = XaiverTimelinePlan.Parse(text.Replace("\"WindowAfter\": 3", "\"JumpTargetTime\": 1, \"WindowAfter\": 3", StringComparison.Ordinal));
+        if (jump.Evaluate(20_000, [new(900001, 16_000)]).Count != 1 || jump.ExecutesOpener)
+            throw new Exception("Unsupported custom jumps must never be treated as normal playback.");
+    }
+
 }

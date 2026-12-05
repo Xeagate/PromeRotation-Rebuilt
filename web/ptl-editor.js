@@ -1,0 +1,229 @@
+(() => {
+  'use strict';
+  const M=globalThis.XaiverPtl,$=id=>document.getElementById(id);
+  let doc=M.newDocument(), aid=doc.Anchors[0].Guid, eid=null, current=null, drag=null, dirty=false;
+  const nativeNames=JSON.parse($('ptl-native-names')?.textContent??'{}');
+  let names=M.catalog(nativeNames);
+  const E=(tag,text)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;return e;};
+  const tell=s=>{$('notice').textContent=s;};
+  const help=()=>{const problems=M.errors(doc);$('validation').replaceChildren();
+    if(problems.length){const list=E('ul');list.className='error';for(const p of problems)list.append(E('li',p));$('validation').append(list);}
+    else {const p=E('p','錨點、區間與行為組校驗通過。');p.className='success';$('validation').append(p);}
+    $('save').disabled=problems.length>0;
+  };
+  const touch=()=>{dirty=true;help();};
+  const B=(text,fn)=>{const b=E('button',text);b.type='button';b.onclick=fn;return b;};
+  function field(parent,label,value,update,options) {
+    const wrap=E('label'),legend=E('span',label);
+    const input=E(options?.list?'select':options?.kind==='*'?'textarea':'input');
+    wrap.append(legend,input);
+    if(options?.list){
+      const list=options.list;
+      if(value!=null && !Object.hasOwn(list,value))input.append(new Option(`保留：${value}`,value));
+      for(const [key,title] of Object.entries(list))input.append(new Option(title,key));
+    } else if(options?.kind!=='*')input.type=options?.kind==='#'?'number':options?.kind==='?'?'checkbox':'text';
+    if(options?.kind==='#') input.step='any';
+    if(input.type==='checkbox')input.checked=!!value;
+    else input.value=options?.kind==='*'?JSON.stringify(value??[],null,2):value??'';
+    let h;
+    if(label.includes('ActionId') || label.endsWith('skillId') || label==='技能 ID') {
+      h=E('div',names[value]??(value?`未知技能 #${value}`:''));h.className='hint';wrap.append(h);
+    }
+    const change=()=>{try {
+      const v=input.type==='checkbox'?input.checked:input.type==='number'?
+        (input.value===''?null:input.valueAsNumber):options?.kind==='*'?JSON.parse(input.value):input.value;
+      update(v);touch();input.setCustomValidity('');
+      if(h)h.textContent=names[v]??(v?`未知技能 #${v}`:'');
+    } catch(ex) {input.setCustomValidity(ex.message);input.reportValidity();tell(ex.message);}};
+    input.addEventListener(input.tagName==='SELECT'||input.type==='checkbox'||options?.kind==='*'?'change':'input',change);
+    parent.append(wrap);
+  }
+  const F=(parent,label,obj,path,kind,list)=>field(parent,label,M.get(obj,path),v=>M.set(obj,path,v),{kind,list});
+  function switchDoc(next) {doc=M.checkShape(next);aid=M.functional(doc)[0]?.Guid??doc.Anchors[0]?.Guid;eid=null;current=null;dirty=false;draw();}
+  function protect(action) {if(!dirty||confirm('目前有尚未匯出的修改，要繼續嗎？'))action();}
+  function moveChildren(array,from,to) {if(to<0||to>=array.length||from===to)return;array.splice(to,0,array.splice(from,1)[0]);touch();draw();}
+  const activeAnchor=()=>doc.Anchors.find(a=>a.Guid===aid),activeEntry=()=>doc.Entries.find(e=>e.Guid===eid);
+  const group=e=>e.EntryGroup??e.EntryGroupDef;
+  function selectAnchor(id){aid=id;eid=null;current=null;draw();}
+  function dnd(el,kind,list,indexOrObject,onDrop) {
+    el.draggable=true;
+    el.addEventListener('dragstart',ev=>{ev.stopPropagation();drag={kind,list,item:indexOrObject};ev.dataTransfer.setData('text/plain',kind);ev.dataTransfer.effectAllowed='move';});
+    el.addEventListener('dragend',()=>{drag=null;});
+    el.addEventListener('dragover',ev=>{if(drag){ev.stopPropagation();ev.preventDefault();}});
+    el.addEventListener('drop',ev=>{ev.stopPropagation();ev.preventDefault();if(drag)onDrop(drag);drag=null;});
+  }
+  function draw() {
+    const a=activeAnchor(), e=activeEntry();
+    for(const id of ['meta','anchors','anchor','entries','entry'])$(id).replaceChildren();
+    F($('meta'),'檔名',doc.Meta,'Name');F($('meta'),'職業 ID（0 不限）',doc.Meta,'JobId','#');
+    F($('meta'),'區域 ID（0 不限）',doc.Meta,'TerritoryId','#');
+    for (const x of [...doc.Anchors].sort(M.sort)) {
+      const r=E('div'),b=B(`${x.Time??'?'} 秒 · ${x.Name??'未命名'}${x.IsEndAnchor?'〔結束〕':''}`,()=>selectAnchor(x.Guid));r.className='row';
+      if(x.Guid===aid)b.className='active'; r.append(b);
+      r.ondragover=ev=>{if(drag?.kind==='entry')ev.preventDefault();};
+      r.ondrop=ev=>{if(drag?.kind==='entry'){ev.preventDefault();drag.item.StartAnchorGuid=x.Guid;aid=x.Guid;eid=drag.item.Guid;drag=null;touch();draw();}};
+      $('anchors').append(r);
+    }
+    if(a){
+      const o=$('anchor'),box=E('div');box.className='fields';o.append(E('h3','所選錨點'),box);
+      F(box,'名稱',a,'Name');F(box,'時間（秒）',a,'Time','#');
+      for(const [k,l] of Object.entries({Enabled:'啟用同步',IsPhaseAnchor:'階段',IsEndAnchor:'結束',IsTechnicalAnchor:'技術標記',IsCommentAnchor:'註解標記'}))
+        field(box,l,a[k]??(k==='Enabled'),v=>{a[k]=v;draw();},{kind:'?'});
+      field(box,'同步規則',a.Sync?.Type??'None',v=>{a.Sync={...M.sync(v),...a.Sync,Type:v};draw();},{list:M.syncs});
+      if(a.Sync&&a.Sync.Type!=='None'){
+        const s=a.Sync;
+        for(const [k,l] of Object.entries({WindowBefore:'提前範圍（秒）',WindowAfter:'延後範圍（秒）',MatchTime:'指定匹配時間',JumpTargetTime:'指定跳轉時間'}))F(box,l,s,k,'#');
+        F(box,'強制跳時（只保存）',s,'IsForceJump','?');
+        if(['CastStart','ActionEffect'].includes(s.Type))F(box,'技能 ID',s,'Params.ActionId');
+        F(box,'同步 Params（JSON）',s,'Params','*');
+        const l=E('p',['InCombat','CastStart'].includes(s.Type)?'Xaiver 可讀取進戰或所選敵人的讀條。':'此規則可以編輯與保存，Xaiver 目前不播放。');
+        l.className='muted';o.append(l);
+      }
+      o.append(B('重新整理順序',draw),B('刪除錨點',()=>{
+        if(doc.Entries.some(x=>x.StartAnchorGuid===a.Guid)){tell('先移走或刪除這個錨點的行為組。');return;}
+        doc.Anchors=doc.Anchors.filter(x=>x!==a);aid=doc.Anchors[0]?.Guid;touch();draw();
+      }));
+    }
+    const entries=doc.Entries.filter(x=>x.StartAnchorGuid===aid).sort((a,b)=>a.Offset-b.Offset);
+    const orphan=doc.Entries.filter(x=>!doc.Anchors.some(v=>v.Guid===x.StartAnchorGuid));
+    for(const x of [...entries,...orphan]) {
+      const r=E('div'),b=B(`+${x.Offset??'?'} 秒 · ${x.Name??'行為組'}${orphan.includes(x)?'（未掛載）':''}`,()=>{eid=x.Guid;current=null;draw();});
+      r.className='row';if(eid===x.Guid)b.className='active';r.append(b);
+      dnd(r,'entry',null,x,()=>{});$('entries').append(r);
+    }
+    $('add-entry').disabled=!a||!M.functional(doc).slice(0,-1).includes(a);
+    if(e) {
+      const o=$('entry'),box=E('div');box.className='fields';o.append(E('h3','所選行為組'),box);
+      F(box,'名稱',e,'Name');F(box,'偏移（秒）',e,'Offset','#');F(box,'啟用',e,'Enabled','?');
+      field(box,'掛載錨點',e.StartAnchorGuid,v=>{e.StartAnchorGuid=v;aid=v;draw();},
+        {list:Object.fromEntries(M.functional(doc).slice(0,-1).map(x=>[x.Guid,x.Name??x.Guid]))});
+      o.append(B('刪除行為組',()=>{doc.Entries=doc.Entries.filter(x=>x!==e);eid=null;current=null;touch();draw();}));
+      o.append(renderNode(group(e),null,0));
+    }
+    help();
+  }
+  function renderSpec(o,n,kind){
+    const plural=kind==='condition'?'Conditions':'Actions',single=kind==='condition'?'Condition':'Action';
+    const specs=kind==='condition'?M.conditions:M.actions;
+    const list=n[plural]??(n[single]?[n[single]]:[]);
+    if(!n[plural]){n[plural]=list;delete n[single];}
+    for(const [i,x] of list.entries()) {
+      const b=E('div');b.className='item';
+      field(b,kind==='condition'?'條件規格':'動作規格',x.Type,v=>{x.Type=v;draw();},
+        {list:Object.fromEntries(Object.entries(specs).map(([k,[title]])=>[k,`${title} · ${k}`]))});
+      const fields=E('div');fields.className='fields';b.append(fields);
+      const spec=Object.entries(specs).find(([k])=>k.toLowerCase()===String(x.Type??'').toLowerCase())?.[1];
+      for(const item of spec?.slice(1)??[]) {
+        const [path,type]=item.split(':');
+        if(path==='Skills'||path==='QtStates'){
+          const rows=Array.isArray(x[path])?x[path]:[];
+          for(const [index,data] of rows.entries()){
+            if(!data||typeof data!=='object')continue;
+            const pane=E('div');pane.className='item';pane.append(E('small',`${path} #${index+1}`));
+            if(path==='Skills'){F(pane,'技能 ID',data,'ActionId','#');F(pane,'類型',data,'SkillType',null,M.skillTypes);F(pane,'目標',data,'Target');}
+            else {F(pane,'名稱',data,'Name');F(pane,'啟用',data,'Enabled','?');}
+            pane.append(B('刪除此列',()=>{rows.splice(index,1);touch();draw();}));b.append(pane);
+          }
+          b.append(B(path==='Skills'?'＋ 技能列':'＋ 設定列',()=>{
+            x[path]=rows;rows.push(path==='Skills'?{ActionId:0,SkillType:'OffGcd',Target:'Target'}:{Name:'',Enabled:true});touch();draw();
+          }));
+        }else F(fields,path,x,path,type,path==='SkillType'?M.skillTypes:null);
+      }
+      field(b,'完整規格 JSON（保留外掛和進階欄位）',x,v=>{
+        if(!v||typeof v!=='object'||Array.isArray(v))throw new Error('規格必須是 JSON 物件。');
+        list[i]=v;draw();
+      },{kind:'*'});
+      b.append(B('移除',()=>{list.splice(i,1);touch();draw();}));o.append(b);
+    }
+    const b=B(kind==='condition'?'＋ 條件':'＋ 動作',()=>{list.push(kind==='condition'?{Type:'caststart',ActionId:0}:{Type:'showhint',Message:''});touch();draw();});
+    o.append(b);
+  }
+  function renderNode(n,siblings,index) {
+    const section=E('details');section.open=true;section.className='node';
+    const title=E('summary',`${M.nodes[n.Type]??n.Type} · ${n.Name??'未命名'}`);section.append(title);
+    if(siblings && siblings.length>1)dnd(title,'node',siblings,index,d=>{if(d.kind==='node'&&d.list===siblings)moveChildren(siblings,d.item,index);});
+    const toolbar=E('div');toolbar.className='toolbar';section.append(toolbar);
+    toolbar.append(B('選取',()=>{current=n;tell(`已選取：${n.Name??n.Type}`);}),B('複製節點',()=>copy({kind:'node',value:n})));
+    if(siblings)toolbar.append(B('↑',()=>moveChildren(siblings,index,index-1)),B('↓',()=>moveChildren(siblings,index,index+1)),
+      B('移除',()=>{siblings.splice(index,1);current=null;touch();draw();}));
+    const box=E('div');box.className='fields';section.append(box);
+    F(box,'節點名稱',n,'Name');F(box,'啟用',n,'Enabled','?');
+    if(n.Type==='delay') F(box,'延遲毫秒',n,'DelayMs','#');
+    if(n.Type==='csharprunningaction'){F(box,'持續秒數',n,'Duration','#');F(box,'C# 原文（只保存）',n,'Script');}
+    if(n.Type==='condition'){
+      F(box,'判斷模式',n,'Mode',null,{auto:'自動',wait:'等待',immediate:'立即'});
+      F(box,'所有條件都需成立',n,'UseAndLogic','?');
+    }
+    if(['condition','branch'].includes(n.Type))renderSpec(section,n,'condition');
+    if(n.Type==='action')renderSpec(section,n,'action');
+    if(['serial','parallel'].includes(n.Type)) {
+      const row=E('div'),kind=E('select');row.className='toolbar';
+      for(const [k,l] of Object.entries(M.nodes))kind.append(new Option(l,k));
+      row.append(kind,B('＋ 子節點',()=>{(n.Children??=[]).push(M.makeNode(kind.value,M.maxNodeId(doc)+1));touch();draw();}));
+      section.append(row);
+    }
+    if(n.Type==='branch' && !n.Children?.length) section.append(B('建立兩個分支',()=>{
+      n.Children=M.makeNode('branch',M.maxNodeId(doc)+1).Children;touch();draw();}));
+    for(const [i,c] of (n.Children??[]).entries())section.append(renderNode(c,n.Type==='branch'?null:n.Children,i));
+    return section;
+  }
+  function copy(data) {
+    $('clip').value=JSON.stringify(data,null,2);
+    navigator.clipboard?.writeText($('clip').value).catch(()=>{});
+    tell('已放入傳輸欄，也可手動複製。換檔不會清空傳輸欄。');
+  }
+  function paste(kind) {
+    const c=$('clip').value.trim();
+    if(c.length>1_000_000)throw new Error('傳輸內容不得超過 1 MB。');
+    const p=JSON.parse(c);
+    if(p.kind!==kind||!p.value)throw new Error('傳輸欄的資料類型不符。');
+    if(kind==='group'){
+      const a=activeAnchor();if(!a||!M.functional(doc).slice(0,-1).includes(a))throw new Error('請先選擇非結束的功能錨點。');
+      M.checkShape({...M.newDocument(),Entries:[p.value]});
+      const e={...structuredClone(p.value),Guid:M.guid(),StartAnchorGuid:a.Guid,EntryGroup:M.copyBranch(group(p.value),doc)};
+      delete e.EntryGroupDef;eid=e.Guid;doc.Entries.push(e);
+    }else{
+      const parent=current??(activeEntry()?group(activeEntry()):null);
+      if(!parent||!['serial','parallel'].includes(parent.Type))throw new Error('請先選取串行或並行節點。');
+      M.checkShape({...M.newDocument(),Entries:[{EntryGroup:p.value}]});
+      (parent.Children??=[]).push(M.copyBranch(p.value,doc));
+    }
+    touch();draw();
+  }
+  $('new').onclick=()=>protect(()=>{switchDoc(M.newDocument());tell('已開新檔。');});
+  $('sample').onclick=()=>protect(()=>{switchDoc(M.sample());tell('範例中的讀條 900001 是示意 ID，請換成對應副本的真實 ID。');});
+  $('open').onchange=async ev=>{
+    const file=ev.target.files[0];ev.target.value='';if(!file)return;
+    if(file.size>1_000_000){tell('PTL 檔案不能超過 1 MB。');return;}
+    try {const next=JSON.parse((await file.text()).replace(/^\uFEFF/,''));protect(()=>{switchDoc(next);tell('已讀取 '+file.name);});}
+    catch(ex){tell(ex.message);}
+  };
+  $('names').onchange=async ev=>{
+    const file=ev.target.files[0];ev.target.value='';if(!file)return;
+    try {if(file.size>12_000_000)throw new Error('技能名稱表上限 12 MB。');names={...names,...M.catalog(JSON.parse(await file.text()))};draw();tell('已讀取技能名稱表。');}
+    catch(ex){tell(ex.message);}
+  };
+  $('save').onclick=()=>{
+    try{M.checkShape(doc);if(M.errors(doc).length)return;const body=JSON.stringify(doc,null,2);
+      if(new Blob([body]).size>1_000_000)throw new Error('輸出超過插件的 1 MB 匯入上限。');
+      const url=URL.createObjectURL(new Blob([body],{type:'application/json'}));
+      const a=E('a');a.href=url;a.download=(doc.Meta.Name?.replace(/[^\p{L}\p{N} -]/gu,'_')||'Xaiver-PTL')+'.json';a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1500);dirty=false;tell('已匯出。遊戲內請使用「匯入 JSON 檔」。');
+    }catch(ex){tell(ex.message);}
+  };
+  $('add-anchor').onclick=()=>{
+    const end=M.functional(doc).at(-1);
+    const a=M.anchor(end?.IsEndAnchor&&end.Time>0?end.Time/2:20);
+    while(M.functional(doc).some(b=>Math.round(b.Time*1000)===Math.round(a.Time*1000)))a.Time+=.01;
+    doc.Anchors.push(a);aid=a.Guid;eid=null;touch();draw();
+  };
+  $('add-entry').onclick=()=>{
+    if($('add-entry').disabled)return;
+    const e={Guid:M.guid(),Name:'新行為組',Enabled:true,StartAnchorGuid:aid,Offset:0,EntryGroup:M.makeNode('serial',M.maxNodeId(doc)+1)};
+    doc.Entries.push(e);eid=e.Guid;current=e.EntryGroup;touch();draw();
+  };
+  $('copy-group').onclick=()=>{const e=activeEntry();if(e)copy({kind:'group',value:e});else tell('請先選擇行為組。');};
+  $('paste-group').onclick=()=>{try{paste('group');}catch(ex){tell(ex.message);}};
+  $('paste-node').onclick=()=>{try{paste('node');}catch(ex){tell(ex.message);}};
+  draw();
+})();

@@ -1,0 +1,149 @@
+{
+  "Version": 1,
+  "Meta": {
+    "Name": "Xaiver PR｜讀條同步與技能提示",
+    "JobId": 0,
+    "TerritoryId": 0,
+    "Remark": "只示範提示。900001 是示意讀條 ID，使用前換成副本的真實 ID。"
+  },
+  "Variables": [],
+  "Anchors": [
+    {
+      "Guid": "00000000-0000-4000-8000-000000000001",
+      "Name": "進戰",
+      "Time": 0,
+      "IsPhaseAnchor": false,
+      "IsEndAnchor": false,
+      "IsCommentAnchor": false,
+      "IsTechnicalAnchor": false,
+      "Enabled": true,
+      "Sync": {
+        "Type": "InCombat",
+        "Params": {},
+        "MatchTime": null,
+        "JumpTargetTime": null,
+        "IsForceJump": false,
+        "WindowBefore": 0,
+        "WindowAfter": 0
+      }
+    },
+    {
+      "Guid": "00000000-0000-4000-8000-000000000002",
+      "Name": "示範讀條",
+      "Time": 15,
+      "IsPhaseAnchor": false,
+      "IsEndAnchor": false,
+      "IsCommentAnchor": false,
+      "IsTechnicalAnchor": false,
+      "Enabled": true,
+      "Sync": {
+        "Type": "CastStart",
+        "Params": {
+          "ActionId": "900001"
+        },
+        "MatchTime": null,
+        "JumpTargetTime": null,
+        "IsForceJump": false,
+        "WindowBefore": 2,
+        "WindowAfter": 3
+      }
+    },
+    {
+      "Guid": "00000000-0000-4000-8000-000000000003",
+      "Name": "結束",
+      "Time": 60,
+      "IsPhaseAnchor": false,
+      "IsEndAnchor": true,
+      "IsCommentAnchor": false,
+      "IsTechnicalAnchor": false,
+      "Enabled": true,
+      "Sync": {
+        "Type": "None",
+        "Params": {},
+        "MatchTime": null,
+        "JumpTargetTime": null,
+        "IsForceJump": false,
+        "WindowBefore": 0,
+        "WindowAfter": 0
+      }
+    }
+  ],
+  "Entries": [
+    {
+      "Guid": "00000000-0000-4000-8000-000000000010",
+      "Name": "進戰提示",
+      "StartAnchorGuid": "00000000-0000-4000-8000-000000000001",
+      "Offset": 1,
+      "Enabled": true,
+      "EntryGroup": {
+        "Id": 1,
+        "Type": "action",
+        "Name": "動作",
+        "Enabled": true,
+        "Actions": [
+          {
+            "Type": "showhint",
+            "Message": "開場：確認增益與技能。"
+          }
+        ]
+      }
+    },
+    {
+      "Guid": "00000000-0000-4000-8000-000000000011",
+      "Name": "機工士工具提示",
+      "StartAnchorGuid": "00000000-0000-4000-8000-000000000002",
+      "Offset": 1.5,
+      "Enabled": true,
+      "EntryGroup": {
+        "Id": 2,
+        "Type": "serial",
+        "Name": "依序",
+        "Enabled": true,
+        "Children": [
+          {
+            "Id": 3,
+            "Type": "action",
+            "Name": "動作",
+            "Enabled": true,
+            "Actions": [
+              {
+                "Type": "showhint",
+                "Message": "讀條已對齊，照情境手動安排技能。"
+              }
+            ]
+          },
+          {
+            "Id": 4,
+            "Type": "delay",
+            "Name": "延遲",
+            "Enabled": true,
+            "DelayMs": 250
+          },
+          {
+            "Id": 5,
+            "Type": "action",
+            "Name": "動作",
+            "Enabled": true,
+            "Actions": [
+              {
+                "Type": "enqueueskillgroup",
+                "Skills": [
+                  {
+                    "ActionId": 16498,
+                    "SkillType": "Gcd",
+                    "Target": "Target"
+                  },
+                  {
+                    "ActionId": 2878,
+                    "SkillType": "OffGcd",
+                    "Target": "Target"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
