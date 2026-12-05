@@ -3,7 +3,6 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Interface.Windowing;
-using Glasswork.Dalamud;
 using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
@@ -12,19 +11,19 @@ internal sealed class ControlWindow : Window
 {
     private readonly Configuration configuration;
     private readonly CombatAutoRotation rotation;
-    private readonly GlassworkHost glasswork;
+    private readonly XaiverAppearance appearance;
     private readonly Action openWorkspace;
     private readonly XaiverSkillPanel skillPanel = new();
     private readonly RangedLivePreview rangedPreview = new();
     internal Action? ToggleHud { get; set; }
     internal Action? OpenShortcuts { get; set; }
 
-    public ControlWindow(Configuration configuration, CombatAutoRotation rotation, GlassworkHost glasswork, Action openWorkspace)
+    public ControlWindow(Configuration configuration, CombatAutoRotation rotation, XaiverAppearance appearance, Action openWorkspace)
         : base("Xaiver 小型控制###XaiverControlWindow")
     {
         this.configuration = configuration;
         this.rotation = rotation;
-        this.glasswork = glasswork;
+        this.appearance = appearance;
         this.openWorkspace = openWorkspace;
         Size = new Vector2(460, 355);
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(380, 275), MaximumSize = new Vector2(740, 570) };
@@ -35,7 +34,7 @@ internal sealed class ControlWindow : Window
     public override void Draw()
     {
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
-            XaiverWindowSurface.DrawGlass(glasswork, 0.75f);
+            XaiverWindowSurface.DrawGlass(appearance, 0.75f);
         ControlWidgets.Header(rotation);
         if (ImGui.BeginTabBar("XaiverQuickTabs"))
         {

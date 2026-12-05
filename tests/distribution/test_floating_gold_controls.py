@@ -20,12 +20,12 @@ class FloatingGoldControls(unittest.TestCase):
         self.assertIn("Flags &= ~lockedFlags", src)
         self.assertIn("configuration.FloatingControlLocked = !configuration.FloatingControlLocked;", src)
 
-    def test_liquid_optics_cover_both_rows_with_fallback(self):
+    def test_own_translucent_panels_cover_both_rows(self):
         src = (Path(__file__).parents[2] / "src/DalamudPlugin/FloatingControlWindow.cs").read_text()
-        self.assertIn("glasswork.Glass.DrawWindowBackground(in shell", src)
-        self.assertIn("glasswork.Glass.TryDraw(draw, shapes[..count], in glass)", src)
-        self.assertIn("glasswork.Glass.TryDraw(draw, in rail, in glass)", src)
-        self.assertIn("DrawFrame(layout, glasswork.Glass.CanRecord())", src)
+        self.assertIn("DrawFrame(layout)", src)
+        self.assertIn("DrawControlFill", src)
+        self.assertIn("draw.AddRectFilled", src)
+        self.assertNotIn("Texture", src.partition("private void DrawFrame")[2].partition("private void DrawCompactRow")[0])
 
 
     def test_compact_row_keeps_expand_and_lock_beside_icon_and_modes(self):
@@ -33,7 +33,7 @@ class FloatingGoldControls(unittest.TestCase):
         row = src.split("private void DrawCompactRow(", 1)[1].split("private bool DrawCompactIcon(", 1)[0]
         compact = src.split("private bool DrawCompactIcon(", 1)[1].split("private void DrawExpandedHeader(", 1)[0]
         self.assertLess(row.index("DrawCompactIcon("), row.index("DrawModes("))
-        self.assertLess(row.index("DrawModes("), row.index("DrawCollapseToggle(layout, headerGlass, collapsed: true)"))
+        self.assertLess(row.index("DrawModes("), row.index("DrawCollapseToggle(layout, collapsed: true)"))
         self.assertLess(row.index("DrawCollapseToggle("), row.index("DrawLockToggle("))
         self.assertNotIn('Pill("設定##Settings"', row)
         self.assertIn('Pill("##CompactExpand"', compact)
@@ -58,24 +58,23 @@ class FloatingGoldControls(unittest.TestCase):
         commands = src.split("private void DrawCommandGroup(", 1)[1].split("private static void DrawGear(", 1)[0]
         self.assertIn("DrawLeft(Title,", header)
         self.assertIn('var modeText = "目前：" + mode;', header)
-        self.assertIn("DrawCommandGroup(layout, glass, command)", header)
+        self.assertIn("DrawCommandGroup(layout, command)", header)
         self.assertIn("3 * commandWidth", commands)
         self.assertIn("if (clicked) openSettings();", commands)
         self.assertIn("if (clicked) SetCollapsed(true, layout);", commands)
         self.assertIn("if (clicked) hide();", commands)
 
-    def test_original_glass_chrome_does_not_depend_on_button_arrangement(self):
+    def test_own_gold_chrome_does_not_depend_on_button_arrangement(self):
         src = (Path(__file__).parents[2] / "src/DalamudPlugin/FloatingControlWindow.cs").read_text()
-        self.assertIn("AppearanceCatalog.FamilyOf(glasswork.Look.Name) == AppearanceCatalog.Amethyst", src)
-        self.assertIn("DrawWindowBackground(in shell, 24 * layout.Scale)", src)
+        self.assertIn("AppearanceCatalog.FamilyOf(appearance.Look.Name) == AppearanceCatalog.Amethyst", src)
         self.assertIn("Outline(start + new Vector2(7 * scale)", src)
         self.assertEqual(src.count("private void Ornament("), 1)
         self.assertEqual(src.count("Ornament(new Vector2(middle,"), 2)
-        self.assertIn("new Vector2(railWidth, layout.RailHeight), layout.RailHeight * .5f", src)
-        self.assertIn("Palette(0xFFF388E9, glasswork.Look.Accent, .95f)", src)
-        self.assertIn("var (brand, command) = layout.ExpandedHeader(width);", src)
-        self.assertIn("cursor.X += brand + layout.Gap;", src)
+        self.assertIn("DrawControlFill(start, end, height * .5f", src)
+        self.assertIn("Palette(0xFFF388E9, appearance.Look.Accent, .95f)", src)
+        self.assertIn("var (brand, command) = layout.ExpandedHeader(ImGui.GetContentRegionAvail().X);", src)
+        self.assertIn("ImGui.SameLine(0, layout.Gap);", src)
         self.assertIn('ImGui.InvisibleButton("XaiverRotation##Move"', src)
         self.assertIn("var side = layout.ExpandedArtworkSide;", src)
         self.assertIn("ImGui.SetCursorPos(new Vector2(left, railTop));", src)
-        self.assertIn("DrawModes(layout, railGlass, ImGui.GetContentRegionAvail().X, expanded: true)", src)
+        self.assertIn("DrawModes(layout, ImGui.GetContentRegionAvail().X, expanded: true)", src)

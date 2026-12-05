@@ -9,6 +9,6 @@
     <Compile Include="../../src/DalamudPlugin/AppearanceCatalog.cs" Link="AppearanceCatalog.cs" />
     <Compile Include="../../src/DalamudPlugin/UiZhTw.cs" Link="UiZhTw.cs" />
     <ProjectReference Include="../../src/RotationEngine/RotationEngine.csproj" />
-    <ProjectReference Include="../../third_party/Glasswork/src/Glasswork/Glasswork.csproj" />
+    <Compile Include="../../src/DalamudPlugin/XaiverLook.cs" Link="XaiverLook.cs" />
   </ItemGroup>
 </Project>

@@ -35,15 +35,18 @@ if (!groupedFamilies.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(persi
 
 var amethyst = AppearanceCatalog.ResolveDisplay(AppearanceCatalog.Amethyst, AppearanceCatalog.Night, 0);
 var lightAmethyst = AppearanceCatalog.ResolveDisplay(AppearanceCatalog.Amethyst, AppearanceCatalog.Day, 0);
-var glassAmethyst = AppearanceCatalog.ResolveNative(AppearanceCatalog.Amethyst, AppearanceCatalog.Night, 0);
+var tinted = AppearanceCatalog.ResolveDisplay(AppearanceCatalog.Amethyst, AppearanceCatalog.Night, 0xBEA6F4);
 if (amethyst.IsLight || !lightAmethyst.IsLight ||
     AppearanceCatalog.GroupFor(lightAmethyst.Name).Label != "黑金紫晶" ||
-    glassAmethyst.Name != amethyst.Name ||
-    glassAmethyst.Background != amethyst.Background || glassAmethyst.Separator != amethyst.Separator ||
-    Glasswork.Color.ContrastRatio(amethyst.Label, amethyst.Background) < 4.5f ||
-    Glasswork.Color.ContrastRatio(lightAmethyst.Label, lightAmethyst.Background) < 4.5f)
+    tinted.Name != amethyst.Name || tinted.Background == amethyst.Background ||
+    XaiverColor.ContrastRatio(amethyst.Label, amethyst.Background) < 4.5f ||
+    XaiverColor.ContrastRatio(lightAmethyst.Label, lightAmethyst.Background) < 4.5f)
     throw new InvalidOperationException("Black/gold/amethyst must remain a named adaptive palette in both rendering modes.");
-Console.WriteLine("PASS: grouped appearances, legacy names, Amethyst Gold look and its glass/day/night variants.");
+if (AppearanceCatalog.Resolve("Nord Light").Name != "Winter Mist Light" ||
+    AppearanceCatalog.Resolve("Catppuccin").Name != "Lavender Mist" ||
+    XaiverColor.FromHex(0xA55724).WithAlpha(.5f).ToAbgr() != 0x802457A5)
+    throw new InvalidOperationException("Saved appearance migration or ImGui color byte order failed.");
+Console.WriteLine("PASS: independent palettes, day/night variants, legacy migration, and contrast.");
 
 var terms = XaiverRoleLab.Jobs.Select(x => x.Code)
     .Concat(Enum.GetNames<XaiverMachinistIntent>())

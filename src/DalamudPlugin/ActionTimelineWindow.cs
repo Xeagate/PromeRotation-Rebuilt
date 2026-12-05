@@ -9,7 +9,6 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game;
 using Dalamud.Interface.Windowing;
 using Dalamud.Interface.ImGuiFileDialog;
-using Glasswork.Dalamud;
 using XaiverRotation.Engine;
 using GameAction = Lumina.Excel.Sheets.Action;
 
@@ -17,7 +16,7 @@ namespace Xaiver.Dalamud;
 
 internal sealed class ActionTimelineWindow : Window
 {
-    private readonly GlassworkHost glasswork;
+    private readonly XaiverAppearance appearance;
     private readonly XaiverCombatTimeline timeline;
     private readonly XaiverTimelinePlayback playback;
     private readonly CombatAutoRotation rotation;
@@ -26,11 +25,11 @@ internal sealed class ActionTimelineWindow : Window
     private readonly FileDialogManager dialogs = new();
     private readonly Dictionary<uint, string> categoryLabels = new();
 
-    internal ActionTimelineWindow(GlassworkHost glasswork, XaiverCombatTimeline timeline,
+    internal ActionTimelineWindow(XaiverAppearance appearance, XaiverCombatTimeline timeline,
         XaiverTimelinePlayback playback, CombatAutoRotation rotation)
         : base("Xaiver 戰鬥時間軸###XaiverCombatTimeline")
     {
-        this.glasswork = glasswork;
+        this.appearance = appearance;
         this.timeline = timeline;
         this.playback = playback;
         this.rotation = rotation;
@@ -42,7 +41,7 @@ internal sealed class ActionTimelineWindow : Window
     public override void Draw()
     {
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
-            XaiverWindowSurface.DrawGlass(glasswork, 0.75f);
+            XaiverWindowSurface.DrawGlass(appearance, 0.75f);
         dialogs.Draw();
         if (!ImGui.BeginTabBar("XaiverTimelineTabs")) return;
         try

@@ -2,8 +2,6 @@ using System;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
-using Glasswork.Dalamud;
-using Glasswork.Glass;
 using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
@@ -12,35 +10,33 @@ internal sealed class FloatingControlWindow : Window
 {
     private const string Title = "XaiverRotation";
     private static readonly string VersionLabel = "v" + (typeof(Plugin).Assembly.GetName().Version?.ToString(3) ?? "?");
-    private uint Gold => Palette(0xFF6CA6C5, glasswork.Look.Separator, .9f);
-    private uint SoftGold => Palette(0xAA497C9D, glasswork.Look.Separator, .52f);
-    private uint Lavender => Palette(0xFFECC6DB, glasswork.Look.Accent, .94f);
-    private uint Ink => Palette(0xFFF6EDF2, glasswork.Look.Label, 1f);
-    private uint MutedInk => Palette(0xFFD9B7CB, glasswork.Look.SecondaryLabel, 1f);
+    private uint Gold => Palette(0xFF6CA6C5, appearance.Look.Separator, .9f);
+    private uint SoftGold => Palette(0xAA497C9D, appearance.Look.Separator, .52f);
+    private uint Lavender => Palette(0xFFECC6DB, appearance.Look.Accent, .94f);
+    private uint Ink => Palette(0xFFF6EDF2, appearance.Look.Label, 1f);
+    private uint MutedInk => Palette(0xFFD9B7CB, appearance.Look.SecondaryLabel, 1f);
     private bool Ornate => !configuration.FloatingFollowTheme ||
-        AppearanceCatalog.FamilyOf(glasswork.Look.Name) == AppearanceCatalog.Amethyst;
+        AppearanceCatalog.FamilyOf(appearance.Look.Name) == AppearanceCatalog.Amethyst;
 
-    private uint Palette(uint legacy, Glasswork.Color color, float alpha) =>
+    private uint Palette(uint legacy, XaiverColor color, float alpha) =>
         configuration.FloatingFollowTheme ? color.WithAlpha(alpha).ToAbgr() : legacy;
 
-    private Glasswork.Color Tint(uint legacy, Glasswork.Color color) =>
-        configuration.FloatingFollowTheme ? color : Glasswork.Color.FromHex(legacy);
     private static readonly string[] Modes = ["自動", "手動", "關閉"];
     private readonly Configuration configuration;
     private readonly CombatAutoRotation rotation;
-    private readonly GlassworkHost glasswork;
+    private readonly XaiverAppearance appearance;
     private readonly Action<bool> startRotation;
     private readonly Action openSettings;
     private readonly Action hide;
     private float previousScale = 1;
     private XaiverFloatingDrag drag;
 
-    internal FloatingControlWindow(Configuration configuration, CombatAutoRotation rotation, GlassworkHost glasswork,
+    internal FloatingControlWindow(Configuration configuration, CombatAutoRotation rotation, XaiverAppearance appearance,
         Action<bool> startRotation, Action openSettings, Action hide) : base(Title + "###XaiverFloatingControl")
     {
         this.configuration = configuration;
         this.rotation = rotation;
-        this.glasswork = glasswork;
+        this.appearance = appearance;
         this.startRotation = startRotation;
         this.openSettings = openSettings;
         this.hide = hide;
@@ -61,7 +57,7 @@ internal sealed class FloatingControlWindow : Window
 
         var collapsed = configuration.FloatingControlCollapsed;
         var padding = ImGui.GetStyle().WindowPadding;
-        var layout = Measure(collapsed, glasswork.Scale, padding);
+        var layout = Measure(collapsed, appearance.Scale, padding);
         ApplyConstraints(layout);
         var actual = ImGui.GetWindowSize();
         var clamped = layout.Clamp(actual);
@@ -75,77 +71,27 @@ internal sealed class FloatingControlWindow : Window
         else if (!locked && !ImGui.IsMouseDown(ImGuiMouseButton.Left) && !collapsed)
             SaveExpandedSize(layout);
 
-        var shell = GlassMaterial.Tinted(Tint(0x170E19, glasswork.Look.Background), .54f)
-            .WithAmount(.43f).Scaled(layout.Scale);
-        glasswork.Glass.DrawWindowBackground(in shell, 24 * layout.Scale);
-        DrawFrame(layout, glasswork.Glass.CanRecord());
+        DrawFrame(layout);
 
         var left = ImGui.GetCursorPosX();
         var top = ImGui.GetCursorPosY() + layout.ContentTopInset(ImGui.GetWindowSize().Y);
         ImGui.SetCursorPosY(top);
         var railTop = collapsed ? top : layout.RailTop(top + layout.HeaderHeight);
-        var (headerGlass, railGlass) = DrawLiquidControls(collapsed, layout, railTop - top);
         if (collapsed)
         {
-            DrawCompactRow(layout, headerGlass, railGlass);
+            DrawCompactRow(layout);
             return;
         }
 
-        DrawExpandedHeader(layout, headerGlass);
+        DrawExpandedHeader(layout);
         if (IsOpen && !configuration.FloatingControlCollapsed)
         {
             ImGui.SetCursorPos(new Vector2(left, railTop));
-            DrawModes(layout, railGlass, ImGui.GetContentRegionAvail().X, expanded: true);
+            DrawModes(layout, ImGui.GetContentRegionAvail().X, expanded: true);
         }
     }
 
-    private (bool Header, bool Rail) DrawLiquidControls(bool collapsed, XaiverFloatingLayout layout, float railOffset)
-    {
-        var scale = layout.Scale;
-        var origin = ImGui.GetCursorScreenPos();
-        var width = ImGui.GetContentRegionAvail().X;
-        var action = layout.ActionWidth;
-        var yInset = collapsed ? 4 * scale : layout.ExpandedCommandInset;
-        var pillHeight = Math.Max(1, layout.HeaderHeight - 2 * yInset);
-        var cursor = origin + new Vector2(0, yInset);
-        Span<GlassShape> shapes = stackalloc GlassShape[4];
-        var count = 0;
-        if (collapsed)
-        {
-            AddPill(shapes, ref count, ref cursor, layout.CompactIconWidth, pillHeight, layout.Gap);
-            cursor.X += layout.AvailableCompactRailWidth(width) + layout.Gap;
-            AddPill(shapes, ref count, ref cursor, action, pillHeight, layout.Gap);
-            AddPill(shapes, ref count, ref cursor, action, pillHeight, layout.Gap);
-        }
-        else
-        {
-            var (brand, command) = layout.ExpandedHeader(width);
-            cursor.X += brand + layout.Gap;
-            AddPill(shapes, ref count, ref cursor, 3 * command, pillHeight, 0);
-        }
-
-        var glass = GlassMaterial.Tinted(Tint(0x322039, glasswork.Look.SecondaryBackground), .34f).WithAmount(.37f);
-        glass.Depth *= .62f;
-        glass.Bezel *= .55f;
-        glass.EdgeLineStrength *= 1.15f;
-        glass = glass.Scaled(scale);
-        var draw = ImGui.GetWindowDrawList();
-        using var group = glasswork.Glass.Group();
-        var header = glasswork.Glass.TryDraw(draw, shapes[..count], in glass);
-        var railLeft = collapsed ? layout.CompactIconWidth + layout.Gap : 0;
-        var railWidth = collapsed ? layout.AvailableCompactRailWidth(width) : width;
-        var rail = GlassShape.FromRect(origin + new Vector2(railLeft, railOffset),
-            new Vector2(railWidth, layout.RailHeight), layout.RailHeight * .5f);
-        return (header, glasswork.Glass.TryDraw(draw, in rail, in glass));
-    }
-
-    private static void AddPill(Span<GlassShape> shapes, ref int count, ref Vector2 cursor, float width, float height, float gap)
-    {
-        shapes[count++] = GlassShape.FromRect(cursor, new Vector2(width, height), height * .5f);
-        cursor.X += width + gap;
-    }
-
-    private void DrawFrame(XaiverFloatingLayout layout, bool glass)
+    private void DrawFrame(XaiverFloatingLayout layout)
     {
         var scale = layout.Scale;
         var draw = ImGui.GetWindowDrawList();
@@ -153,7 +99,7 @@ internal sealed class FloatingControlWindow : Window
         var size = ImGui.GetWindowSize();
         var end = start + size;
         var radius = Math.Min(23 * scale, size.Y * .45f);
-        draw.AddRectFilled(start + new Vector2(2 * scale), end - new Vector2(2 * scale), Palette(glass ? 0x78130D14u : 0xF5130D14u, glasswork.Look.Background, glass ? .44f : .95f), radius);
+        draw.AddRectFilled(start + new Vector2(2 * scale), end - new Vector2(2 * scale), Palette(0xD9130D14u, appearance.Look.Background, .85f), radius);
         Outline(start + new Vector2(3 * scale), end - new Vector2(3 * scale), Gold, radius, 1.1f * scale);
         Outline(start + new Vector2(7 * scale), end - new Vector2(7 * scale), SoftGold, radius - 4 * scale);
         var middle = start.X + size.X * .5f;
@@ -164,24 +110,24 @@ internal sealed class FloatingControlWindow : Window
         }
     }
 
-    private void DrawCompactRow(XaiverFloatingLayout layout, bool headerGlass, bool railGlass)
+    private void DrawCompactRow(XaiverFloatingLayout layout)
     {
         var railWidth = layout.AvailableCompactRailWidth(ImGui.GetContentRegionAvail().X);
-        if (DrawCompactIcon(layout, headerGlass) || !IsOpen) return;
+        if (DrawCompactIcon(layout) || !IsOpen) return;
 
         ImGui.SameLine(0, layout.Gap);
-        DrawModes(layout, railGlass, railWidth);
+        DrawModes(layout, railWidth);
         // The last mode's hit rect ends at the inside edge of the rail.
         ImGui.SameLine(0, layout.Gap + layout.ModeRailInset);
-        DrawCollapseToggle(layout, headerGlass, collapsed: true);
+        DrawCollapseToggle(layout, collapsed: true);
         ImGui.SameLine(0, layout.Gap);
-        DrawLockToggle(layout, headerGlass);
+        DrawLockToggle(layout);
     }
 
-    private bool DrawCompactIcon(XaiverFloatingLayout layout, bool glass)
+    private bool DrawCompactIcon(XaiverFloatingLayout layout)
     {
         var scale = layout.Scale;
-        var clicked = Pill("##CompactExpand", layout.CompactIconWidth, layout.HeaderHeight, scale, glass, out var center);
+        var clicked = Pill("##CompactExpand", layout.CompactIconWidth, layout.HeaderHeight, scale, out var center);
         CaptureHeaderDrag();
         DrawArtwork(center, Math.Min(27 * scale, layout.HeaderHeight - 8 * scale));
         if (ImGui.IsItemHovered())
@@ -193,7 +139,7 @@ internal sealed class FloatingControlWindow : Window
         return true;
     }
 
-    private void DrawExpandedHeader(XaiverFloatingLayout layout, bool glass)
+    private void DrawExpandedHeader(XaiverFloatingLayout layout)
     {
         var scale = layout.Scale;
         var (brand, command) = layout.ExpandedHeader(ImGui.GetContentRegionAvail().X);
@@ -220,10 +166,10 @@ internal sealed class FloatingControlWindow : Window
         DrawHeaderMenu();
 
         ImGui.SameLine(0, layout.Gap);
-        DrawCommandGroup(layout, glass, command);
+        DrawCommandGroup(layout, command);
     }
 
-    private void DrawCommandGroup(XaiverFloatingLayout layout, bool glass, float commandWidth)
+    private void DrawCommandGroup(XaiverFloatingLayout layout, float commandWidth)
     {
         var scale = layout.Scale;
         var start = ImGui.GetCursorScreenPos();
@@ -232,8 +178,7 @@ internal sealed class FloatingControlWindow : Window
         var min = start + new Vector2(0, inset);
         var max = start + new Vector2(3 * commandWidth, layout.HeaderHeight - inset);
         var radius = (max.Y - min.Y) * .5f;
-        draw.AddRectFilled(min, max, Palette(glass ? 0x6C281A2Au : 0xEF281A2Au,
-            glasswork.Look.SecondaryBackground, glass ? .45f : .94f), radius);
+        DrawControlFill(min, max, radius, Palette(0xAF281A2Au, appearance.Look.SecondaryBackground, .66f), scale);
         Outline(min, max, Gold, radius, scale);
         for (var i = 0; i < 3; i++)
         {
@@ -254,7 +199,7 @@ internal sealed class FloatingControlWindow : Window
             if (hovered)
             {
                 draw.AddRectFilled(at + new Vector2(3 * scale, 7 * scale), at + size - new Vector2(3 * scale, 7 * scale),
-                    Palette(0x8848384Bu, glasswork.Look.TertiaryBackground, .85f), 6 * scale);
+                    Palette(0x8848384Bu, appearance.Look.TertiaryBackground, .85f), 6 * scale);
                 Tooltip(i == 0 ? "設定（右鍵可鎖定位置）" : i == 1 ? "縮小" : "關閉懸浮窗");
             }
             var ink = Ink;
@@ -293,10 +238,10 @@ internal sealed class FloatingControlWindow : Window
         }
     }
 
-    private void DrawCollapseToggle(XaiverFloatingLayout layout, bool glass, bool collapsed)
+    private void DrawCollapseToggle(XaiverFloatingLayout layout, bool collapsed)
     {
         var scale = layout.Scale;
-        if (Pill("##CollapseToggle", layout.ActionWidth, layout.HeaderHeight, scale, glass, out var center))
+        if (Pill("##CollapseToggle", layout.ActionWidth, layout.HeaderHeight, scale, out var center))
             SetCollapsed(!collapsed, layout);
         var draw = ImGui.GetWindowDrawList();
         var stroke = 5 * layout.CompactUtilityGlyphScale;
@@ -306,10 +251,10 @@ internal sealed class FloatingControlWindow : Window
         if (ImGui.IsItemHovered()) Tooltip(collapsed ? "展開" : "縮小");
     }
 
-    private void DrawLockToggle(XaiverFloatingLayout layout, bool glass)
+    private void DrawLockToggle(XaiverFloatingLayout layout)
     {
         var scale = layout.Scale;
-        if (Pill("##FloatingLock", layout.ActionWidth, layout.HeaderHeight, scale, glass, out var lockCenter))
+        if (Pill("##FloatingLock", layout.ActionWidth, layout.HeaderHeight, scale, out var lockCenter))
         {
             ToggleLock();
         }
@@ -355,14 +300,14 @@ internal sealed class FloatingControlWindow : Window
             DrawCentered("X", center, Lavender);
     }
 
-    private void DrawModes(XaiverFloatingLayout layout, bool glass, float width, bool expanded = false)
+    private void DrawModes(XaiverFloatingLayout layout, float width, bool expanded = false)
     {
         var scale = layout.Scale;
         var draw = ImGui.GetWindowDrawList();
         var start = ImGui.GetCursorScreenPos();
         var height = layout.RailHeight;
         var end = start + new Vector2(width, height);
-        draw.AddRectFilled(start, end, Palette(glass ? 0x61211423u : 0xF3211423u, glasswork.Look.SecondaryBackground, glass ? .42f : .96f), height * .5f);
+        DrawControlFill(start, end, height * .5f, Palette(0xA4211423u, appearance.Look.SecondaryBackground, .64f), scale);
         Outline(start, end, Gold, height * .5f, 1.1f * scale);
 
         var selected = rotation.SelectedMode;
@@ -385,17 +330,17 @@ internal sealed class FloatingControlWindow : Window
             {
                 var pillMin = min + new Vector2(2 * scale, inset);
                 var pillMax = max - new Vector2(2 * scale, inset);
-                var highlightBackground = Glasswork.Color.Lerp(glasswork.Look.TertiaryBackground, glasswork.Look.Accent, .40f);
+                var highlightBackground = XaiverColor.Lerp(appearance.Look.TertiaryBackground, appearance.Look.Accent, .40f);
                 var fill = highlight
-                    ? Palette(glass ? 0xBB864C73u : 0xFF6F3D56u, highlightBackground, glass ? .84f : 1f)
-                    : Palette(0x99413244, glasswork.Look.Fill, .58f);
+                    ? Palette(0xDB864C73u, highlightBackground, .86f)
+                    : Palette(0x99413244, appearance.Look.Fill, .58f);
                 draw.AddRectFilled(pillMin, pillMax, fill, height * .5f);
                 if (highlight)
                 {
-                    Outline(pillMin - new Vector2(scale), pillMax + new Vector2(scale), Palette(0x887F3CF0, glasswork.Look.Accent, .43f), height * .5f, 3 * scale);
-                    Outline(pillMin, pillMax, Palette(0xFFF388E9, glasswork.Look.Accent, .95f), height * .5f, 1.4f * scale);
+                    Outline(pillMin - new Vector2(scale), pillMax + new Vector2(scale), Palette(0x887F3CF0, appearance.Look.Accent, .43f), height * .5f, 3 * scale);
+                    Outline(pillMin, pillMax, Palette(0xFFF388E9, appearance.Look.Accent, .95f), height * .5f, 1.4f * scale);
                     draw.AddLine(new Vector2(pillMin.X + cellWidth * .26f, pillMax.Y - scale),
-                        new Vector2(pillMin.X + cellWidth * .68f, pillMax.Y - scale), Palette(0xAAFAD1FF, glasswork.Look.Label, .63f), scale);
+                        new Vector2(pillMin.X + cellWidth * .68f, pillMax.Y - scale), Palette(0xAAFAD1FF, appearance.Look.Label, .63f), scale);
                 }
                 else if (ImGui.IsItemFocused()) Outline(pillMin, pillMax, Lavender, height * .5f);
             }
@@ -425,7 +370,7 @@ internal sealed class FloatingControlWindow : Window
         }
     }
 
-    private bool Pill(string id, float width, float height, float scale, bool glass, out Vector2 center)
+    private bool Pill(string id, float width, float height, float scale, out Vector2 center)
     {
         var start = ImGui.GetCursorScreenPos();
         var size = new Vector2(width, height);
@@ -434,13 +379,24 @@ internal sealed class FloatingControlWindow : Window
         var min = start + new Vector2(0, 4 * scale);
         var max = start + size - new Vector2(0, 4 * scale);
         var radius = (max.Y - min.Y) * .5f;
-        var fill = glass
-            ? ImGui.IsItemActive() ? 0xA8422641u : ImGui.IsItemHovered() ? 0x78372637u : 0x50281A2Au
-            : ImGui.IsItemActive() ? 0xF7422641u : ImGui.IsItemHovered() ? 0xF1372637u : 0xED281A2Au;
-        var token = ImGui.IsItemActive() || ImGui.IsItemHovered() ? glasswork.Look.TertiaryBackground : glasswork.Look.SecondaryBackground;
-        ImGui.GetWindowDrawList().AddRectFilled(min, max, Palette(fill, token, glass ? .40f : .94f), radius);
+        var fill = ImGui.IsItemActive() ? 0xDF422641u : ImGui.IsItemHovered() ? 0xC7372637u : 0xAA281A2Au;
+        var token = ImGui.IsItemActive() || ImGui.IsItemHovered() ? appearance.Look.TertiaryBackground : appearance.Look.SecondaryBackground;
+        DrawControlFill(min, max, radius, Palette(fill, token, .65f), scale);
         Outline(min, max, ImGui.IsItemFocused() ? Lavender : Gold, radius, scale);
         return pressed;
+    }
+
+    // A thin highlight defines the material without a backdrop capture or extra render pass.
+    private void DrawControlFill(Vector2 min, Vector2 max, float radius, uint fill, float scale)
+    {
+        if (max.X <= min.X || max.Y <= min.Y) return;
+        var draw = ImGui.GetWindowDrawList();
+        draw.AddRectFilled(min, max, fill, radius);
+        var halfWidth = (max.X - min.X) * .5f;
+        var inset = MathF.Min(radius * .8f + scale, halfWidth * .85f);
+        var y = min.Y + MathF.Min(3 * scale, (max.Y - min.Y) * .24f);
+        draw.AddLine(new Vector2(min.X + inset, y), new Vector2(max.X - inset, y),
+            Palette(0x407D6985u, appearance.Look.Label, .18f), MathF.Max(1, scale));
     }
 
     private void Ornament(Vector2 at, float scale, float windowWidth)
@@ -490,7 +446,7 @@ internal sealed class FloatingControlWindow : Window
             ink, 4 * scale, 1.3f * scale);
         var min = center + new Vector2(-6 * scale, -1 * scale);
         var max = center + new Vector2(6 * scale, 8 * scale);
-        draw.AddRectFilled(min, max, Palette(0xFF2C1B2A, glasswork.Look.SecondaryBackground, 1f), 2 * scale);
+        draw.AddRectFilled(min, max, Palette(0xFF2C1B2A, appearance.Look.SecondaryBackground, 1f), 2 * scale);
         Outline(min, max, ink, 2 * scale, 1.3f * scale);
         draw.AddCircleFilled(center + new Vector2(0, 3 * scale), 1.2f * scale, ink);
     }
@@ -531,7 +487,7 @@ internal sealed class FloatingControlWindow : Window
 
     private XaiverFloatingLayout Measure(bool collapsed, float scale, Vector2 padding)
     {
-        var look = glasswork.Look;
+        var look = appearance.Look;
         return XaiverFloatingLayout.Measure(collapsed, scale, padding.X, padding.Y,
             Plugin.UsesNativeGlass ? look.ControlHeightSmall : 27, look.ControlHeight, look.MinHit);
     }

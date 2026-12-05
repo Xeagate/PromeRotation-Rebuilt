@@ -6,7 +6,6 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
-using Glasswork.Dalamud;
 using XaiverRotation.Engine;
 using StatusRow = Lumina.Excel.Sheets.Status;
 
@@ -14,9 +13,9 @@ namespace Xaiver.Dalamud;
 
 internal sealed class XaiverGameStatusPanel
 {
-    private readonly GlassworkHost glasswork;
+    private readonly XaiverAppearance appearance;
     private bool expand;
-    internal XaiverGameStatusPanel(GlassworkHost glasswork) => this.glasswork = glasswork;
+    internal XaiverGameStatusPanel(XaiverAppearance appearance) => this.appearance = appearance;
 
     internal void Draw()
     {
@@ -95,7 +94,7 @@ internal sealed class XaiverGameStatusPanel
             if (expand) ImGui.SetNextItemOpen(true);
             if (!ImGui.CollapsingHeader(title, ImGuiTreeNodeFlags.DefaultOpen)) return;
             var visible = XaiverWindowSurface.BeginRegion("Body", new Vector2(0, height), true,
-                0.48f, glasswork.Look.SecondaryBackground.ToAbgr());
+                0.48f, appearance.Look.SecondaryBackground.ToAbgr());
             try { if (visible) body(); }
             finally { ImGui.EndChild(); }
         }

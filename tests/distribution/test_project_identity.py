@@ -16,7 +16,14 @@ class ProjectIdentityTests(unittest.TestCase):
             step = (ROOT / ".github/workflows" / name).read_text()
             self.assertIn("src/DalamudPlugin/XaiverRotation.Dalamud.csproj", step)
         self.assertIn("CopyToOutputDirectory", project)
-        self.assertIn("THIRD-PARTY-NOTICES.md", project)
+        self.assertIn('Link="XaiverRotation-LICENSE.txt"', project)
+        self.assertNotIn("third_party", project)
+        self.assertFalse((ROOT / "third_party").exists())
+
+    def test_package_guard_requires_own_assemblies_only(self):
+        ci = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn('$_.Name -notin @("XaiverRotation.dll","RotationEngine.dll")', ci)
+        self.assertIn('Unexpected bundled assemblies', ci)
 
     def test_owned_engine_namespaces_are_xaiver(self):
         for path in (ROOT / "src/RotationEngine").glob("*.cs"):

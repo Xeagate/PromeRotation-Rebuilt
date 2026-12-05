@@ -2,7 +2,7 @@
 
 XaiverRotation is a standalone Final Fantasy XIV plugin for **Dalamud API 15**. It covers **all 21 standard combat jobs** with built-in PvE rotation logic, per-job presets, and individual action toggles. The in-game interface remains in Traditional Chinese. The rotation engine does not run in PvP. A separate read-only PvP job and action reference covers the same 21 jobs. Limited jobs are not supported.
 
-**Verification status:** The API 15 build and offline regression tests have passed. Real rotations, openers, and encounter transitions still need in-game verification on the Global client.
+**Verification status:** The release record and CI show what was built and tested for each version. Rotation behavior, encounter transitions, and appearance still require in-game verification on the Global client.
 
 ## Supported jobs
 
@@ -40,14 +40,15 @@ See the [21-job review and in-game test checklist](docs/PVE_ROTATION_AUDIT_076.m
 | `/xaiver timeline` | Open timeline planning, opener preview, and the combat log. Xaiver and compatible legacy imports display encounter cues; skill nodes do not cast actions. |
 | **PvP Job Reference** | Browse client-tagged PvP actions by job. This reference never picks targets or submits actions. |
 | **Settings → General** | Enable practice mode (suggestions only) or configure automatic True North for melee positionals. |
-| **Settings → Display** | Choose the color scheme and Liquid Glass appearance independently. |
+| **Settings → Display** | Choose a color scheme and a self-drawn opaque or translucent appearance. Translucency is a visual style, not live scene refraction. |
 | **Settings → Bard Song Timings** | Configure how long to stay in each of the three songs before switching. |
 
 ## Development and offline tools
 
-- **Development architecture:** [XaiverRotation developer manual (Traditional Chinese)](docs/reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md) · [Development architecture](docs/XAIVER_ACR_ARCHITECTURE.md) · [Timeline compatibility](docs/XAIVER_TIMELINE_RUNTIME.md) · [PvP architecture](docs/PVP_ARCHITECTURE.md) · [Job profile format](docs/XAIVER_PROFILE_FORMAT.md).
+The [XaiverRotation developer manual](docs/reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md) documents the architecture, timeline, and verification in Traditional Chinese. See the [installation and build guide](docs/DALAMUD_PLUGIN.md) for setup.
+
 - **Offline timeline editor:** Run [start-timeline.cmd](scripts/start-timeline.cmd) on Windows, or run `node web/server.mjs` and open [the local editor](http://127.0.0.1:4173).
 - **Machinist test bench:** Run [start-mch-testbench.cmd](scripts/start-mch-testbench.cmd) or `dotnet run --project tools/MchTestBench` to replay Machinist burst and resource scenarios. This is a dedicated test tool, not the scope of the plugin.
 - **Build and regression:** Use the .NET 10 SDK and [Dalamud API 15 setup](docs/DALAMUD_PLUGIN.md). On Windows, run `.\scripts\verify.ps1`. See [GitHub Actions](https://github.com/Xeagate/XaiverRotation/actions) for checks.
 
-XaiverRotation is an independent project and is not affiliated with Square Enix. Original project code is MIT-licensed; bundled dependencies retain their own license and attribution notices.
+XaiverRotation is an independent project and is not affiliated with Square Enix. Its interface uses Xaiver's own ImGui drawing code. The installation package does not bundle other plugins' components, rendering libraries, shaders, or assets. Dalamud remains the required host. XaiverRotation is [MIT-licensed](LICENSE).

@@ -335,7 +335,7 @@ internal static class UiZhTw
     {
         ["Amethyst Gold"] = "黑金紫晶", ["Neutral"] = "中性", ["Liquid"] = "流光", ["Eorzea"] = "艾奧澤亞", ["Aurora"] = "極光",
         ["Classic"] = "經典", ["Minimal"] = "極簡", ["High contrast"] = "高對比",
-        ["Retro"] = "復古", ["Catppuccin"] = "貓咖", ["Nord"] = "北歐",
+        ["Retro"] = "復古", ["Lavender Mist"] = "暮紫柔霧", ["Winter Mist"] = "冬藍柔霧",
         ["Clear Blue"] = "透明藍", ["Clear Grey"] = "透明灰", ["Clear Green"] = "透明綠", ["Clear Pink"] = "透明粉",
     };
 

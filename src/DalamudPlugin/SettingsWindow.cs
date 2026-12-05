@@ -1,10 +1,7 @@
 using System;
 using System.Numerics;
-using Glasswork;
-using Glasswork.Backend;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
-using Glasswork.Dalamud;
 using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
@@ -12,7 +9,6 @@ namespace Xaiver.Dalamud;
 internal sealed class SettingsWindow : Window
 {
     private static readonly string[] TargetPriorities = ["血量最高", "血量最低", "生命％最高", "生命％最低"];
-    private static readonly string[] NativeVariants = ["原版", "日間", "夜間"];
     private static readonly (uint Rgb, string Label)[] AccentChoices =
     [
         (0, "主題原色"),
@@ -22,13 +18,13 @@ internal sealed class SettingsWindow : Window
         (0xA3CBFA, "天際藍"),
     ];
     private readonly Configuration configuration;
-    private readonly GlassworkHost glasswork;
+    private readonly XaiverAppearance appearance;
 
-    public SettingsWindow(Configuration configuration, GlassworkHost glasswork)
+    public SettingsWindow(Configuration configuration, XaiverAppearance appearance)
         : base("XaiverRotation 設定###XaiverSettings")
     {
         this.configuration = configuration;
-        this.glasswork = glasswork;
+        this.appearance = appearance;
         Flags |= ImGuiWindowFlags.NoBackground;
         SelectedLook = ResolveLook();
         Size = new Vector2(470, 440);
@@ -41,12 +37,12 @@ internal sealed class SettingsWindow : Window
     internal Action? OpenTimeline { get; set; }
     internal Action<bool>? SetFloating { get; set; }
     internal Action<bool>? ChangeTrainingMode { get; set; }
-    internal Look SelectedLook { get; private set; }
+    internal XaiverLook SelectedLook { get; private set; }
 
     public override void Draw()
     {
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
-            XaiverWindowSurface.DrawGlass(glasswork, 0.75f);
+            XaiverWindowSurface.DrawGlass(appearance, 0.75f);
         if (!ImGui.BeginTabBar("XaiverSettingsTabs")) return;
         try
         {
@@ -100,10 +96,18 @@ internal sealed class SettingsWindow : Window
         var priority = (int)configuration.AutomaticTargetPriority - 1;
         if (priority is < 0 or > 3) priority = 0;
         ImGui.SetNextItemWidth(-1);
-        if (Gw.Segmented(ref priority, TargetPriorities))
+        if (ImGui.BeginCombo("##TargetPriority", TargetPriorities[priority]))
         {
-            configuration.AutomaticTargetPriority = (XaiverTargetPriority)(priority + 1);
-            configuration.Save();
+            try
+            {
+                for (var i = 0; i < TargetPriorities.Length; i++)
+                    if (ImGui.Selectable(TargetPriorities[i], i == priority) && i != priority)
+                    {
+                        configuration.AutomaticTargetPriority = (XaiverTargetPriority)(i + 1);
+                        configuration.Save();
+                    }
+            }
+            finally { ImGui.EndCombo(); }
         }
         ImGui.TextWrapped("自動只選已交戰的 PvE 敵人，不主動開怪。手動會依你自行切換的敵方目標執行循環。");
         ImGui.Separator();
@@ -124,12 +128,12 @@ internal sealed class SettingsWindow : Window
     private void DrawDisplay()
     {
         var native = configuration.UseNativeGlass;
-        if (Gw.Toggle(ref native, "液態玻璃"u8))
+        if (ImGui.Checkbox("液態玻璃風格（半透明）", ref native))
         {
             configuration.UseNativeGlass = native;
             ApplyTheme();
         }
-        ImGui.TextWrapped("玻璃材質與配色可分開調整。想用原版 Liquid 配色，可選「流光」與「主題原色」。");
+        ImGui.TextWrapped("Xaiver 自繪半透明面板與柔光邊框，不擷取背景或即時折射。風格與配色可分開調整。");
         ImGui.Separator();
         ImGui.TextUnformatted("戰鬥懸浮窗");
         var floating = configuration.FloatingControlVisible;
@@ -143,17 +147,7 @@ internal sealed class SettingsWindow : Window
         ImGui.TextWrapped("取消跟隨會保留原本的黑金紫晶。拖曳標題可移動；拖曳右下角可縮放。");
         ImGui.Separator();
         ImGui.TextUnformatted("介面主題");
-        if (native)
-        {
-            ImGui.SetNextItemWidth(-1);
-            var variant = configuration.AppearanceVariant;
-            if (Gw.Segmented(ref variant, NativeVariants))
-            {
-                configuration.AppearanceVariant = variant;
-                ApplyTheme();
-            }
-        }
-        else if (ImGui.BeginTable("XaiverThemeModes", 3, ImGuiTableFlags.SizingStretchSame))
+        if (ImGui.BeginTable("XaiverThemeModes", 3, ImGuiTableFlags.SizingStretchSame))
         {
             try
             {
@@ -269,13 +263,13 @@ internal sealed class SettingsWindow : Window
         }
         var center = ImGui.GetItemRectMin() + new Vector2(18.5f);
         var draw = ImGui.GetWindowDrawList();
-        var fill = rgb == 0 ? AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, 0).Accent : Color.FromHex(rgb);
+        var fill = rgb == 0 ? AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, 0).Accent : XaiverColor.FromHex(rgb);
         draw.AddCircleFilled(center, 11, fill.ToAbgr());
         if (configuration.AppearanceAccent == rgb)
         {
             draw.AddCircle(center, 15, SelectedLook.Label.ToAbgr(), 24, 2);
-            var ink = Color.ContrastRatio(Color.White, fill) >= Color.ContrastRatio(Color.Black, fill)
-                ? Color.White : Color.Black;
+            var ink = XaiverColor.ContrastRatio(XaiverColor.White, fill) >= XaiverColor.ContrastRatio(XaiverColor.Black, fill)
+                ? XaiverColor.White : XaiverColor.Black;
             draw.AddLine(center + new Vector2(-4, 0), center + new Vector2(-1, 3), ink.ToAbgr(), 2);
             draw.AddLine(center + new Vector2(-1, 3), center + new Vector2(5, -4), ink.ToAbgr(), 2);
         }
@@ -288,9 +282,8 @@ internal sealed class SettingsWindow : Window
         ImGui.PopID();
     }
 
-    private Look ResolveLook() => configuration.UseNativeGlass
-        ? AppearanceCatalog.ResolveNative(configuration.Appearance, configuration.AppearanceVariant, configuration.AppearanceAccent)
-        : AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, configuration.AppearanceAccent);
+    private XaiverLook ResolveLook() =>
+        AppearanceCatalog.ResolveDisplay(configuration.Appearance, configuration.AppearanceVariant, configuration.AppearanceAccent);
 
     private void ApplyTheme()
     {

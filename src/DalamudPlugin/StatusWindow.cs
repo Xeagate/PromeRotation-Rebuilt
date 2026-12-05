@@ -7,7 +7,6 @@ using System.Linq;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
-using Glasswork.Dalamud;
 using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
@@ -16,7 +15,7 @@ internal sealed class StatusWindow : Window
 {
     private readonly Configuration configuration;
     private readonly CombatAutoRotation autoRotation;
-    private readonly GlassworkHost glasswork;
+    private readonly XaiverAppearance appearance;
     private readonly XaiverGameStatusPanel gameStatus;
     private readonly XaiverJobDefaultsPanel jobDefaults = new();
     private readonly XaiverSkillPanel skillPanel = new();
@@ -65,12 +64,12 @@ internal sealed class StatusWindow : Window
     private XaiverSemanticRotationEvaluation? preview;
     private readonly XaiverAcrRegistry acrRegistry = new();
 
-    public StatusWindow(Configuration configuration, CombatAutoRotation autoRotation, GlassworkHost glasswork) : base("XaiverRotation###XaiverRotation — Read-only Preview")
+    public StatusWindow(Configuration configuration, CombatAutoRotation autoRotation, XaiverAppearance appearance) : base("XaiverRotation###XaiverRotation — Read-only Preview")
     {
         this.configuration = configuration;
         this.autoRotation = autoRotation;
-        this.glasswork = glasswork;
-        gameStatus = new XaiverGameStatusPanel(glasswork);
+        this.appearance = appearance;
+        gameStatus = new XaiverGameStatusPanel(appearance);
         Flags |= ImGuiWindowFlags.NoBackground;
         Size = new Vector2(850, 560);
         SizeConstraints = new WindowSizeConstraints { MinimumSize = new Vector2(610, 390), MaximumSize = new Vector2(1800, 1200) };
@@ -80,12 +79,12 @@ internal sealed class StatusWindow : Window
     public override void Draw()
     {
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
-            XaiverWindowSurface.DrawGlass(glasswork, 0.75f);
+            XaiverWindowSurface.DrawGlass(appearance, 0.75f);
         ImGui.PushStyleVar(ImGuiStyleVar.ItemSpacing, new Vector2(9, 7));
         try
         {
             var showNavigation = XaiverWindowSurface.BeginRegion("XaiverNavigation", new Vector2(148, 0), false,
-                0.55f, glasswork.Look.SecondaryBackground.WithAlpha(1f).ToAbgr());
+                0.55f, appearance.Look.SecondaryBackground.WithAlpha(1f).ToAbgr());
             if (showNavigation)
             {
                 DrawBrandCard();
@@ -111,7 +110,7 @@ internal sealed class StatusWindow : Window
             ImGui.SameLine();
             if (XaiverWindowSurface.BeginRegion("XaiverPage", new Vector2(0, 0), false, 0.34f))
             {
-                ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(glasswork.Look.Accent.ToAbgr()), Pages[page].Name);
+                ImGui.TextColored(ImGui.ColorConvertU32ToFloat4(appearance.Look.Accent.ToAbgr()), Pages[page].Name);
                 ImGui.Separator();
                 switch (page)
                 {
@@ -134,7 +133,7 @@ internal sealed class StatusWindow : Window
     private void DrawBrandCard()
     {
         var visible = XaiverWindowSurface.BeginRegion("XaiverBrand", new Vector2(0, 174), true, 0.48f,
-            glasswork.Look.SecondaryBackground.ToAbgr());
+            appearance.Look.SecondaryBackground.ToAbgr());
         try
         {
             if (!visible) return;
@@ -264,7 +263,7 @@ internal sealed class StatusWindow : Window
     private void DrawOverview()
     {
         if (XaiverWindowSurface.BeginRegion("XaiverHint", new Vector2(0, 46), true,
-            0.48f, glasswork.Look.SecondaryBackground.WithAlpha(1f).ToAbgr()))
+            0.48f, appearance.Look.SecondaryBackground.WithAlpha(1f).ToAbgr()))
         {
             ImGui.TextWrapped("用左側搜尋跳到設定。切換職業後，在總覽選好敵方目標再啟動。");
         }

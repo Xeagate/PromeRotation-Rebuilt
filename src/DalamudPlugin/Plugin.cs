@@ -9,8 +9,6 @@ using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using Dalamud.Interface.Windowing;
-using Glasswork.Backend;
-using Glasswork.Dalamud;
 using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
@@ -96,8 +94,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public Configuration Configuration { get; }
     private readonly WindowSystem windowSystem = new("XaiverRotation");
-    private readonly GlassworkHost glasswork;
-    private readonly ImGuiFontSource traditionalChineseWidgets = new();
+    private readonly XaiverAppearance appearance;
     private readonly IFontHandle uiFont;
     private readonly StatusWindow statusWindow;
     private readonly SettingsWindow settingsWindow;
@@ -121,14 +118,14 @@ public sealed class Plugin : IDalamudPlugin
             };
             toolkit.Font = toolkit.AddDalamudAssetFont(DalamudAsset.NotoSansCjkRegular, config);
         }));
-        glasswork = new GlassworkHost(PluginInterface, Log);
-        statusWindow = new StatusWindow(Configuration, autoRotation, glasswork);
-        settingsWindow = new SettingsWindow(Configuration, glasswork);
-        controlWindow = new ControlWindow(Configuration, autoRotation, glasswork, () => statusWindow.IsOpen = true);
-        actionHud = new ActionHudWindow(glasswork);
-        actionTimeline = new ActionTimelineWindow(glasswork, Timeline, TimelinePlayback, autoRotation);
+        appearance = new XaiverAppearance();
+        statusWindow = new StatusWindow(Configuration, autoRotation, appearance);
+        settingsWindow = new SettingsWindow(Configuration, appearance);
+        controlWindow = new ControlWindow(Configuration, autoRotation, appearance, () => statusWindow.IsOpen = true);
+        actionHud = new ActionHudWindow(appearance);
+        actionTimeline = new ActionTimelineWindow(appearance, Timeline, TimelinePlayback, autoRotation);
         settingsWindow.OpenTimeline = () => actionTimeline.IsOpen = true;
-        floatingControl = new FloatingControlWindow(Configuration, autoRotation, glasswork, StartRotation,
+        floatingControl = new FloatingControlWindow(Configuration, autoRotation, appearance, StartRotation,
             () => settingsWindow.IsOpen = true, () => SetFloating(false));
         floatingControl.IsOpen = Configuration.FloatingControlVisible;
         statusWindow.ToggleFloating = () => SetFloating(!floatingControl.IsOpen);
@@ -171,7 +168,6 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleSettingsUi;
         CommandManager.RemoveHandler(CommandName);
         windowSystem.RemoveAllWindows();
-        glasswork.Dispose();
         uiFont.Dispose();
 
         Log.Information("XaiverRotation API 15 unloaded.");
@@ -183,8 +179,8 @@ public sealed class Plugin : IDalamudPlugin
             return;
 
         var look = settingsWindow.SelectedLook;
-        if (glasswork.Look != look)
-            glasswork.Look = look;
+        if (appearance.Look != look)
+            appearance.Look = look;
 
         var native = UsesNativeGlass;
         SetBackground(statusWindow);
@@ -194,10 +190,9 @@ public sealed class Plugin : IDalamudPlugin
         SetBackground(actionTimeline);
         // The floating controller has its own dark Liquid profile, independent of the other windows.
         floatingControl.Flags |= ImGuiWindowFlags.NoBackground;
-        glasswork.BeginFrame();
         var titleOpacity = native ? 0.62f : 1f;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding,
-            (native ? XaiverWindowSurface.NativeRadius : look.RadiusMedium) * glasswork.Scale);
+            (native ? XaiverWindowSurface.NativeRadius : look.RadiusMedium) * appearance.Scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);
         var colorCount = 0;
         Push(ImGuiCol.Text, look.Label);
@@ -219,8 +214,8 @@ public sealed class Plugin : IDalamudPlugin
         Push(ImGuiCol.Border, look.Separator);
         Push(ImGuiCol.Separator, look.Separator);
         Push(ImGuiCol.Tab, look.SecondaryBackground.WithAlpha(1f));
-        Push(ImGuiCol.TabHovered, Glasswork.Color.Lerp(look.Background, look.Accent, 0.22f).WithAlpha(1f));
-        Push(ImGuiCol.TabActive, Glasswork.Color.Lerp(look.Background, look.Accent, 0.32f).WithAlpha(1f));
+        Push(ImGuiCol.TabHovered, XaiverColor.Lerp(look.Background, look.Accent, 0.22f).WithAlpha(1f));
+        Push(ImGuiCol.TabActive, XaiverColor.Lerp(look.Background, look.Accent, 0.32f).WithAlpha(1f));
         Push(ImGuiCol.TextSelectedBg, look.Accent.WithAlpha(0.28f));
         Push(ImGuiCol.CheckMark, look.Accent);
         Push(ImGuiCol.SliderGrab, look.Accent);
@@ -228,21 +223,15 @@ public sealed class Plugin : IDalamudPlugin
         try
         {
             using (uiFont.Push())
-            {
-                // Native Glasswork widgets reuse Xaiver's active Traditional Chinese font.
-                Frame.Begin(look, traditionalChineseWidgets, glasswork.Glass, glasswork.Scale,
-                    ImGui.GetIO().DeltaTime, ImGui.GetFrameCount());
                 windowSystem.Draw();
-            }
         }
         finally
         {
             ImGui.PopStyleColor(colorCount);
             ImGui.PopStyleVar(2);
-            glasswork.EndFrame();
         }
 
-        void Push(ImGuiCol slot, Glasswork.Color color)
+        void Push(ImGuiCol slot, XaiverColor color)
         {
             ImGui.PushStyleColor(slot, color.ToAbgr());
             colorCount++;

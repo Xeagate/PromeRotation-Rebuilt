@@ -41,6 +41,8 @@ XaiverRotation 內建 21 個標準戰鬥職業的 PvE 循環：4 坦克、4 治�
 
 技能開關按職業儲存，不影響玩家手動施放。介面使用繁體中文；升級時須保留既有指令和設定鍵。
 
+「設定 → 顯示」的霧面與半透明外觀由 Xaiver 自行用 ImGui 繪製。半透明效果來自底色、邊框與高光的疊層，不擷取遊戲畫面，也沒有即時折射。安裝包不內附其他插件的元件、渲染器、著色器或素材；遊戲內仍須由 Dalamud API 15 載入，Dalamud 不包含在安裝 ZIP。
+
 <a name="xaiver-opener"></a>
 
 ## 5. 起手與戰鬥生命週期
@@ -89,4 +91,4 @@ dotnet build src/DalamudPlugin/XaiverRotation.Dalamud.csproj -c Release
 
 Windows 可執行 [scripts/verify.ps1](../../scripts/verify.ps1)。循環變更要有單體、範圍、不同同步等級、沒有目標、資源上限、變招及爆發測試；時間軸則要測有效時刻、超界、未支援節點、停止和清除狀態。CI 通過且版本遞增才更新安裝來源；發布時核對提交、API 15、ZIP、雜湊和 `repo.json`。只改文件不發新安裝包。**國際服實際出招、延遲、團輔對齊及副本轉場另行驗收，不用 CI 結果代替。**
 
-[開發架構](../XAIVER_ACR_ARCHITECTURE.md) · [安裝及建置](../DALAMUD_PLUGIN.md) · [目前發布版本](https://github.com/Xeagate/XaiverRotation/blob/plugin-dist/latest.json)
+安裝方式與發布驗收流程請見[安裝及建置指南](../DALAMUD_PLUGIN.md)。
