@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "title": "機工士：獨立起手與一般循環",
+  "Meta": { "JobId": 31 },
+  "durationSeconds": 12,
+  "events": [
+    { "id": "opener-mch-gcd-01", "name": "【起手｜第 1 個 GCD】空氣錨，先確認已進戰", "startSeconds": 0, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "opener-mch-ogcd-01", "name": "【起手｜第 1 個 GCD 後 oGCD】有合法窗口才插雙重將軍", "startSeconds": 0.8, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "opener-mch-gcd-02", "name": "【起手｜第 2 個 GCD】鑽頭，等原生公冷就緒", "startSeconds": 2.5, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "opener-mch-gcd-03", "name": "【起手｜第 3 個 GCD】迴轉飛鋸，等原生公冷就緒", "startSeconds": 5, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "opener-mch-gcd-04", "name": "【起手｜第 4 個 GCD】掘進機，確認變招已觸發", "startSeconds": 7.5, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "loop-mch-handoff", "name": "【循環】起手提示結束；按目前公冷、熱量與電量繼續", "startSeconds": 10, "durationSeconds": 0.5, "category": "manual" }
+  ]
+}

@@ -65,6 +65,24 @@ foreach (var fixture in new[] { "xaiver-mch-opener-cues.json", "xaiver-blm-opene
         $"{fixture}：所有節點只顯示文字");
 }
 
+var independent = XaiverTimelinePlan.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+    "xaiver-mch-timeline-independent-opener.json")));
+Require(independent.Matches(job: 31, territory: 0) && !independent.Matches(job: 25, territory: 0),
+    "獨立起手只適用機工士");
+Require(independent.Evaluate(-1, []).Count == 0, "獨立起手不在倒數播放");
+var opening = independent.Evaluate(9999, []);
+Require(opening.Select(c => c.At).SequenceEqual(new long[] { 0, 800, 2500, 5000, 7500 }) &&
+        opening.All(c => c.Label.StartsWith("【起手｜", StringComparison.Ordinal)) &&
+        opening.Where(c => !c.Label.Contains("oGCD", StringComparison.Ordinal)).Select((c, i) =>
+            c.Label.StartsWith($"【起手｜第 {i + 1} 個 GCD】", StringComparison.Ordinal)).SequenceEqual(new[] { true, true, true, true }), "正確排列起手 GCD 和 oGCD");
+var handoff = independent.Evaluate(10000, []);
+Require(handoff.Count == 6 && handoff[^1].At == 10000 &&
+        handoff[^1].Label.StartsWith("【循環】", StringComparison.Ordinal) &&
+        handoff.All(c => c.ActionId == 0 && !c.SongDurations.HasValue) &&
+        independent.Evaluate(12000, []).SequenceEqual(handoff),
+    "同一進戰錨點接循環，沒有施法、設定覆寫或循環重播");
+Console.WriteLine("PASS：獨立起手、職業限制和同一時間軸銜接。");
+
 Require(XaiverWeaveBudget.CanWeave(used: 0, gcdRemaining: 1.45f, shortGcd: false, animationLock: 0f) &&
         !XaiverWeaveBudget.CanWeave(used: 0, gcdRemaining: .70f, shortGcd: false, animationLock: 0f) &&
         !XaiverWeaveBudget.CanWeave(used: 1, gcdRemaining: 1.45f, shortGcd: true, animationLock: 0f),

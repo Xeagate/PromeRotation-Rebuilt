@@ -40,6 +40,50 @@
 - `name` 裡的 GCD／oGCD 是給玩家看的。兩種都用 `category: "manual"`，它不會把提示轉成技能。玩家常寫的「0GCD」在這裡是 **oGCD**（off-GCD）。
 - 要寫可用於內建職業循環的邏輯，**GCD 等原生公冷可用，oGCD 用當下的剩餘 GCD、動畫鎖和短週期判斷**。不要照固定的「+0.8 秒」送出能力。
 
+<a id="independent-opener"></a>
+
+## 在同一條時間軸內寫獨立起手
+
+用同一份 JSON、同一個進戰零點。把開場事件放在 `events` 前段，使用 `opener-` 開頭的事件 ID 與「【起手】」標籤；後續事件用 `loop-` 與「【循環】」。這是**編排慣例**，不是新的執行指令或自動重播設定。v1 沒有原生 `opener` 區塊，也不需要把檔案匯入兩次。
+
+[下載機工士獨立起手 JSON](../examples/timeline/xaiver-mch-timeline-independent-opener.json)。這份機工士範例將倒數操作與第幾個 GCD 分開寫。下列秒數是 **2.50 秒公冷的排版示例**，不是最佳爆發軸或固定施放時間。
+
+| 何時 | 操作或提示 |
+| --- | --- |
+| 倒數剩 15.0 秒（−15.0 秒） | 檢查目標、資源與藥劑。 |
+| 倒數剩 2.0 秒（−2.0 秒） | 示例：手動使用爆發藥；留出道具動作鎖，不寫進匯入 JSON。 |
+| 進戰後第 1 個 GCD（+0.0 秒） | 空氣錨。 |
+| 第 1 個 GCD 後的 oGCD（+0.8 秒） | 有合法窗口才插雙重將軍，否則跳過；不算下一個 GCD。 |
+| 第 2 個 GCD（+2.5 秒） | 鑽頭。 |
+| 第 3 個 GCD（+5.0 秒） | 迴轉飛鋸。 |
+| 第 4 個 GCD（+7.5 秒） | 掘進機；只有確認變招已觸發且就緒才使用。 |
+| +10.0 秒 | 顯示接回一般循環的提示；實際技能依當下狀態決定。 |
+
+寫自己的軸時，`id` 可用 `opener-職業-gcd-01`、`opener-職業-gcd-02` 依序編號，`name` 寫明第幾個 GCD 與技能；插技可以寫成 `opener-職業-ogcd-01` 並標明插在哪個 GCD 後。一般等長公冷可用「第 1 個 GCD 的時間 +（序號 − 1）× 公冷秒數」先排提示；遇到短 GCD、詠唱或停手，逐格調整。實際使用一律看原生公冷與技能是否就緒。
+
+```json
+{
+  "schemaVersion": 1,
+  "title": "機工士：獨立起手與一般循環",
+  "Meta": { "JobId": 31 },
+  "durationSeconds": 12,
+  "events": [
+    { "id": "opener-mch-gcd-01", "name": "【起手｜第 1 個 GCD】空氣錨，先確認已進戰", "startSeconds": 0, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "opener-mch-ogcd-01", "name": "【起手｜第 1 個 GCD 後 oGCD】有合法窗口才插雙重將軍", "startSeconds": 0.8, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "opener-mch-gcd-02", "name": "【起手｜第 2 個 GCD】鑽頭，等原生公冷就緒", "startSeconds": 2.5, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "opener-mch-gcd-03", "name": "【起手｜第 3 個 GCD】迴轉飛鋸，等原生公冷就緒", "startSeconds": 5, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "opener-mch-gcd-04", "name": "【起手｜第 4 個 GCD】掘進機，確認變招已觸發", "startSeconds": 7.5, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "loop-mch-handoff", "name": "【循環】起手提示結束；按目前公冷、熱量與電量繼續", "startSeconds": 10, "durationSeconds": 0.5, "category": "manual" }
+  ]
+}
+```
+
+1. **倒數另寫在手動表。** 例如 -2 秒由玩家自行用藥。進戰前預讀也由玩家操作，不把負秒數混入 `events`。
+2. **起手從 0 秒開始。** `startSeconds` 一律是距離進戰的絕對秒數，不是距離上一個事件的延遲。GCD 和 oGCD 都是 `manual`；+0.8 秒只是插技提示，公冷、動畫鎖或技能狀態不符就跳過。
+3. **接回一般循環不歸零。** 這份範例在 +10 秒顯示銜接提示；其他副本或循環事件繼續沿同一個零點填。只想匯入起手時，刪除 `loop-mch-handoff` 即可，不必改起手秒數。複製到另一份軸時，請保持事件 ID 不重複，並保證每個事件結束時間不超過 `durationSeconds`。
+4. **鎖定適用職業。** `Meta.JobId: 31` 只適用機工士；改寫給另一職業時，同時更新職業 ID 與技能提示。不要把這段貼進有 `Root` 或 `Anchors/Entries` 的不同匯入格式。請到 `/xaiver timeline` →「時間軸規劃」匯入，在脫戰時「預備下一場戰鬥」。
+5. **不要用時間軸補打。** 死亡會停止這份提示軸，同場復活不補播起手；內建循環的同場續接獨立判斷。團滅後下一把要重新預備。這份檔案沒有施法、用藥或更改職業設定的節點。
+
 ## C#：檢查插技窗口
 
 在現行 [Xaiver 插技預算](../../src/RotationEngine/XaiverWeaveBudget.cs) 中，短週期最多一次，其他週期最多兩次。如下只評估窗口，不提交技能：

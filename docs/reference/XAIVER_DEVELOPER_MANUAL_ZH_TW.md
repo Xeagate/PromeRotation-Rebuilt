@@ -141,7 +141,7 @@ dotnet run --project docs/examples/RotationAndOpener
 
 ## 6. Xaiver 時間軸
 
-[時間軸起手寫法與職業範例](XAIVER_TIMELINE_OPENER_ZH_TW.md)：倒數用藥、手動預讀與進戰後的 GCD／oGCD 提示。
+[時間軸起手寫法與職業範例](XAIVER_TIMELINE_OPENER_ZH_TW.md)：倒數用藥、手動預讀與進戰後的 GCD／oGCD 提示。另見[時間軸內的獨立起手](XAIVER_TIMELINE_OPENER_ZH_TW.md#independent-opener)，包含同一進戰零點與銜接一般循環的 JSON。
 
 資料解析、遊戲觀測與播放分離。技能提示不會自動施放；白名單職業設定由使用者另外勾選，例如詩人歌長僅套用當場，離開戰鬥後還原。
 
