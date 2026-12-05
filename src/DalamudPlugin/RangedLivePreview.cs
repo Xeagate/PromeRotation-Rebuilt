@@ -164,7 +164,7 @@ internal sealed class RangedLivePreview
                     XaiverRangedAutoPolicy.IsBardMidcycleApexWindow(gauge.Song.ToString(), seconds, level,
                         ready.Contains(XaiverBardAction.BattleVoice) ||
                         CoolingReadyWithin(manager, actions, "Battle Voice", 25)),
-                SharedChargeCappingSoon: chargeCappingSoon));
+                SharedChargeCappingSoon: chargeCappingSoon, HawksEyeActive: HasOwnStatus(3861)));
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         bool HasOwnStatus(uint status) => Plugin.ObjectTable.LocalPlayer is { } bard &&

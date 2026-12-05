@@ -231,7 +231,7 @@ internal sealed class CombatAutoRotation
             if (now < nextInitialTargetCheck) return;
             nextInitialTargetCheck = now + 250;
             var first = XaiverTargetSelector.Select(actor,
-                AutomaticTargeting ? Plugin.AutoTargetPriority : XaiverTargetPriority.Manual, 0, dragonLine);
+                AutomaticTargeting ? Plugin.AutoTargetPriority : XaiverTargetPriority.Manual, 0, dragonLine, area);
             if (first == null && XaiverRoleLab.Find(armed.Job).Role != "Healer")
             {
                 waitingForTarget = true;
@@ -254,12 +254,12 @@ internal sealed class CombatAutoRotation
             // Keep a confirmed Wildfire/mudra sequence together unless its target is no longer eligible.
             var keepTarget = session.Job == 31 && machinist.KeepTargetForWildfire ||
                              session.Job == 30 && melee.KeepTargetForMudra;
-            if (!keepTarget || activeEnemy is not { } existing || !XaiverTargetSelector.CanContinueAuto(actor, existing, dragonLine))
-                activeEnemy = XaiverTargetSelector.Select(actor, Plugin.AutoTargetPriority, session.Target, dragonLine);
+            if (!keepTarget || activeEnemy is not { } existing || !XaiverTargetSelector.CanContinueAuto(actor, existing))
+                activeEnemy = XaiverTargetSelector.Select(actor, Plugin.AutoTargetPriority, session.Target, dragonLine, area);
         }
 
         if (activeEnemy is not { IsTargetable: true, CurrentHp: > 0 } target ||
-            (AutomaticTargeting && !XaiverTargetSelector.CanContinueAuto(actor, target, dragonLine)))
+            (AutomaticTargeting && !XaiverTargetSelector.CanContinueAuto(actor, target)))
         {
             if (!waitingForTarget) Plugin.TrainingHint.Clear();
             waitingForTarget = true;

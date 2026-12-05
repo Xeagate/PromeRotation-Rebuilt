@@ -5,6 +5,10 @@ public readonly record struct XaiverHealingNeed(ulong Target, bool Group, double
 
 public static class XaiverHealerLivePolicy
 {
+    public static bool MayRecoverMpWhenTriageBlocked(bool nativeWeaveOpen, bool hasHostileAnchor,
+        bool healReady, uint currentMp) =>
+        nativeWeaveOpen && hasHostileAnchor && !healReady && currentMp < 7500;
+
     public static bool UseBenediction(double hpPercent) => double.IsFinite(hpPercent) && hpPercent is > 0 and <= 25;
 
     public static bool InSelfAreaDamageRange(float enemyEdgeDistance, float radius) =>

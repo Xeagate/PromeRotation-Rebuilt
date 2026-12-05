@@ -26,16 +26,16 @@ internal sealed class MeleeAutoRotation
         [22] = ["True Thrust","Raiden Thrust","Vorpal Thrust","Lance Barrage","Full Thrust","Heavens' Thrust","Disembowel","Spiral Blow",
             "Chaos Thrust","Chaotic Spring","Fang and Claw","Wheeling Thrust","Drakesbane",
             "Doom Spike","Draconian Fury","Sonic Thrust","Coerthan Torment","Lance Charge","Battle Litany","Geirskogul","Nastrond",
-            "Mirage Dive","Wyrmwind Thrust","Jump","High Jump","Rise of the Dragon","Starcross","Life Surge"],
+            "Mirage Dive","Wyrmwind Thrust","Jump","High Jump","Rise of the Dragon","Starcross","Life Surge","Piercing Talon"],
         [30] = ["Spinning Edge","Gust Slash","Aeolian Edge","Armor Crush","Death Blossom","Hakke Mujinsatsu","Ten","Chi","Jin","Kassatsu","Ninjutsu",
-            "Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Suiton","Huton","Trick Attack","Kunai's Bane","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi","Fleeting Raiju","Doton","Ten Chi Jin","Tenri Jindo","Meisui"],
+            "Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Suiton","Huton","Trick Attack","Kunai's Bane","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi","Fleeting Raiju","Doton","Ten Chi Jin","Tenri Jindo","Meisui","Throwing Dagger"],
         [34] = ["Hakaze","Gyofu","Jinpu","Shifu","Gekko","Kasha","Yukikaze","Fuga","Fuko","Mangetsu","Oka",
             "Iaijutsu","Higanbana","Tenka Goken","Midare Setsugekka","Tendo Goken","Tendo Setsugekka",
             "Tsubame-gaeshi","Kaeshi: Goken","Kaeshi: Setsugekka","Tendo Kaeshi Goken","Tendo Kaeshi Setsugekka",
             "Hissatsu: Shinten","Hissatsu: Kyuten","Hissatsu: Senei","Hissatsu: Guren","Meikyo Shisui","Ikishoten","Shoha","Ogi Namikiri","Kaeshi: Namikiri","Zanshin"],
         [39] = ["Slice","Waxing Slice","Infernal Slice","Spinning Scythe","Nightmare Scythe","Shadow of Death","Whorl of Death",
             "Soul Slice","Soul Scythe","Gibbet","Gallows","Guillotine","Executioner's Gibbet","Executioner's Gallows","Executioner's Guillotine","Blood Stalk","Unveiled Gibbet","Unveiled Gallows","Grim Swathe","Gluttony",
-            "Enshroud","Void Reaping","Cross Reaping","Grim Reaping","Communio","Arcane Circle","Lemure's Slice","Lemure's Scythe","Plentiful Harvest","Sacrificium","Perfectio"],
+            "Enshroud","Void Reaping","Cross Reaping","Grim Reaping","Communio","Arcane Circle","Lemure's Slice","Lemure's Scythe","Plentiful Harvest","Sacrificium","Perfectio","Soulsow","Harvest Moon","Harpe"],
         [41] = ["Steel Fangs","Reaving Fangs","Hunter's Sting","Swiftskin's Sting","Flanksting Strike","Flanksbane Fang","Hindsting Strike","Hindsbane Fang",
             "Steel Maw","Reaving Maw","Hunter's Bite","Swiftskin's Bite","Jagged Maw","Bloodied Maw",
             "Vicewinder","Vicepit","Hunter's Coil","Swiftskin's Coil","Hunter's Den","Swiftskin's Den","Uncoiled Fury",
@@ -212,7 +212,9 @@ internal sealed class MeleeAutoRotation
         if (!float.IsFinite(distance)) return;
         var near = distance <= (area ? 5 : 3.5f);
         var dragoonOuterLine = job == 22 && XaiverDragoonPolicy.CanUseOuterLine(area, near, distance);
-        if (!near && job != 30 && !(reaperTiming && distance <= 25) && !dragoonOuterLine) return;
+        var engaged = (target.StatusFlags & StatusFlags.InCombat) != 0;
+        if (!near && job != 30 && !dragoonOuterLine &&
+            !XaiverMeleeUptime.MayUseRangedFiller(job, distance, near, true, engaged)) return;
         var enemy = target.GameObjectId;
         var source = actor.EntityId;
         float Remaining(uint id, bool onTarget = false)
@@ -356,11 +358,12 @@ internal sealed class MeleeAutoRotation
         var firstName = Allowed[job][0];
         var referenceId = rows[firstName];
         bool gcd = !m->IsRecastTimerActive(ActionType.Action, referenceId);
-        var remaining = gcd ? 0 : m->GetRecastTime(ActionType.Action, referenceId) - m->GetRecastTimeElapsed(ActionType.Action, referenceId);
+        var baseCycle = gcd ? 0 : m->GetRecastTime(ActionType.Action, referenceId);
+        var remaining = gcd ? 0 : baseCycle - m->GetRecastTimeElapsed(ActionType.Action, referenceId);
         if (!float.IsFinite(remaining)) return;
         bool recentWeaponskill = lastWeaponskillId != 0 && now - lastWeaponskillAt <= 4000;
         float? viperMeasuredCycle = null;
-        var reaperObservedCycle = reaperTiming && !gcd ? m->GetRecastTime(ActionType.Action, referenceId) : float.NaN;
+        var reaperObservedCycle = reaperTiming && !gcd ? baseCycle : float.NaN;
         var recentNinjutsu = ninjaTiming && recentWeaponskill && now - lastWeaponskillAt <= 1900 &&
             XaiverNinjaBurstPolicy.IsNinjutsuGcd(lastWeaponskillId);
         if (recentWeaponskill && (recentNinjutsu || XaiverMeleeLivePolicy.HasMeleeSpecialRecast(job, lastWeaponskill)) &&
@@ -383,7 +386,7 @@ internal sealed class MeleeAutoRotation
         if (gcd || remaining > lastRemaining + 0.15f) weavesUsed = 0;
         lastRemaining = remaining;
         // These transformation GCDs can run shorter than the ordinary melee clock.
-        bool shortGcd = recentNinjutsu || reaperTiming && XaiverReaperPolicy.UseSingleWeave(reaperObservedCycle,
+        bool shortGcd = (baseCycle > 0 && XaiverWeaveBudget.IsShortCycle(baseCycle)) || recentNinjutsu || reaperTiming && XaiverReaperPolicy.UseSingleWeave(reaperObservedCycle,
                 recentWeaponskill ? lastWeaponskill : null) ||
             viperTiming && XaiverViperTiming.UseSingleWeave(Plugin.JobGauges.Get<VPRGauge>().AnguineTribute,
                 recentWeaponskill ? lastWeaponskill : null, viperMeasuredCycle);
@@ -496,12 +499,15 @@ internal sealed class MeleeAutoRotation
                 break;
 
             case 22: // Dragoon: share the observed weaponskill route between GCDs and their setup.
-                if (dragoonOuterLine)
+                if (!near)
                 {
                     if (!gcd) return;
-                    action = First(Prev("Sonic Thrust") ? Target("Coerthan Torment") : default,
-                        Prev("Doom Spike", "Draconian Fury") ? Target("Sonic Thrust") : default,
-                        Target("Doom Spike", "Draconian Fury"));
+                    action = First(
+                        dragoonOuterLine && Prev("Sonic Thrust") ? Target("Coerthan Torment") : default,
+                        dragoonOuterLine && Prev("Doom Spike", "Draconian Fury") ? Target("Sonic Thrust") : default,
+                        dragoonOuterLine ? Target("Doom Spike", "Draconian Fury") : default,
+                        XaiverMeleeUptime.MayUseRangedFiller(job, distance, near, gcd, engaged)
+                            ? Target("Piercing Talon") : default);
                     if (!action.IsValid) return;
                     break;
                 }
@@ -711,6 +717,10 @@ internal sealed class MeleeAutoRotation
                             : Prev("Gust Slash") && Known("Aeolian Edge")
                                 ? NinjaComboFinisher(preview: false)
                                 : Prev("Spinning Edge") && Known("Gust Slash") ? Target("Gust Slash") : Target(firstName);
+                    else if (!action.IsValid && !setupSuiton && !holdPlainMudraForKassatsu &&
+                        !holdMudraForStrike && !kassatsuActive && !manualMudra &&
+                        XaiverMeleeUptime.MayUseRangedFiller(job, distance, near, gcd, engaged))
+                        action = Target("Throwing Dagger");
                 }
                 else
                 {
@@ -935,6 +945,20 @@ internal sealed class MeleeAutoRotation
                             ? Prev("Spinning Scythe") && Known("Nightmare Scythe") ? Around("Nightmare Scythe") : Around("Spinning Scythe")
                             : Prev("Waxing Slice") && Known("Infernal Slice") ? Target("Infernal Slice") :
                               Prev("Slice") && Known("Waxing Slice") ? Target("Waxing Slice") : Target(firstName);
+                    if (!action.IsValid && !pendingPerfectio && !pendingOcculta &&
+                        XaiverMeleeUptime.MayUseRangedFiller(job, distance, near, gcd, engaged))
+                    {
+                        var moon = Morph("Soulsow", "Harvest Moon");
+                        if (XaiverMeleeUptime.MayUseHarvestMoon(moon.IsValid, hasSoulFinisher || enshrouded, reaper.Soul))
+                            action = moon;
+                        else if (!hasSoulFinisher && !enshrouded)
+                        {
+                            // Don't attempt a cast-time Harpe while the player is moving. Only native instant Harpe.
+                            var harpe = Target("Harpe");
+                            if (harpe.IsValid && ActionManager.GetAdjustedCastTime(ActionType.Action, harpe.Id) == 0)
+                                action = harpe;
+                        }
+                    }
                 }
                 else
                 {

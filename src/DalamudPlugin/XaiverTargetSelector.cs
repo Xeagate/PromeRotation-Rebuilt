@@ -13,7 +13,7 @@ namespace Xaiver.Dalamud;
 internal static class XaiverTargetSelector
 {
     internal static IBattleNpc? Select(IPlayerCharacter actor, XaiverTargetPriority priority, ulong previousTarget,
-        bool dragonLine = false)
+        bool dragonLine = false, bool area = false)
     {
         if (priority == XaiverTargetPriority.Manual)
             return Plugin.TargetManager.Target is IBattleNpc current &&
@@ -29,9 +29,9 @@ internal static class XaiverTargetSelector
 
         IBattleNpc? best = null;
         XaiverTargetSample bestSample = default;
-        var ordinaryRange = EffectiveRange(actor);
-        var maximumRange = MaximumRange(actor, dragonLine);
-        var bestWithinOrdinaryRange = false;
+        var ordinaryRange = EffectiveRange(actor, area);
+        var maximumRange = MaximumRange(actor);
+        var bestRangeBand = int.MaxValue;
         foreach (var obj in Plugin.ObjectTable)
         {
             if (obj is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy ||
@@ -42,30 +42,30 @@ internal static class XaiverTargetSelector
                 continue;
             var toHitbox = Math.Max(0, distance - Math.Max(0, enemy.HitboxRadius));
             var sample = new XaiverTargetSample(enemy.GameObjectId, enemy.CurrentHp, enemy.MaxHp);
-            var withinOrdinaryRange = toHitbox <= ordinaryRange;
-            var comparisonSample = withinOrdinaryRange && !bestWithinOrdinaryRange ? default : bestSample;
-            if (toHitbox > maximumRange || (!withinOrdinaryRange && bestWithinOrdinaryRange) ||
+            var rangeBand = toHitbox <= ordinaryRange ? 0 : dragonLine && toHitbox <= 10 ? 1 : 2;
+            var comparisonSample = rangeBand < bestRangeBand ? default : bestSample;
+            if (toHitbox > maximumRange || rangeBand > bestRangeBand ||
                 !XaiverTargetRanking.AllowsAutoCandidate(true, true, toHitbox) ||
                 !XaiverTargetRanking.Prefers(priority, sample, comparisonSample, previousTarget) ||
                 !XaiverPveTarget.IsAttackable(enemy))
                 continue;
             best = enemy;
             bestSample = sample;
-            bestWithinOrdinaryRange = withinOrdinaryRange;
+            bestRangeBand = rangeBand;
         }
         // An explicitly selected striking dummy may not face or target any player.
         // Never scan for additional dummies and never treat a non-engaged target as engaged.
         if (best is null && Plugin.TargetManager.Target is IBattleNpc selected &&
-            IsSelectedEngagedDummy(selected) && CanContinueAuto(actor, selected, dragonLine))
+            IsSelectedEngagedDummy(selected) && CanContinueAuto(actor, selected))
             return selected;
         return best;
     }
 
-    internal static bool CanContinueAuto(IPlayerCharacter actor, IBattleNpc enemy, bool dragonLine = false)
+    internal static bool CanContinueAuto(IPlayerCharacter actor, IBattleNpc enemy)
     {
         if (!IsFighting(enemy) || !XaiverPveTarget.IsAttackable(enemy)) return false;
         var separation = Vector3.Distance(actor.Position, enemy.Position);
-        var maximumRange = MaximumRange(actor, dragonLine);
+        var maximumRange = MaximumRange(actor);
         if (!float.IsFinite(separation) || !float.IsFinite(enemy.HitboxRadius) ||
             Math.Max(0, separation - Math.Max(0, enemy.HitboxRadius)) > maximumRange)
             return false;
@@ -79,16 +79,18 @@ internal static class XaiverTargetSelector
         return false;
     }
 
-    private static float MaximumRange(IPlayerCharacter actor, bool dragonLine) => actor.ClassJob.RowId switch
+    private static float MaximumRange(IPlayerCharacter actor) => actor.ClassJob.RowId switch
     {
         19 => 25,           // Holy Spirit / Shield Lob
         21 or 32 or 37 => 20, // Tomahawk / Unmend / Lightning Shot
-        22 when dragonLine => 10,
+        var job when XaiverMeleeUptime.RangedAnchor(job) > 0 => XaiverMeleeUptime.RangedAnchor(job),
         _ => EffectiveRange(actor)
     };
 
-    private static float EffectiveRange(IPlayerCharacter actor) =>
-        XaiverRoleLab.Find(actor.ClassJob.RowId).Role is "Melee" or "Tank" ? 5 : 25;
+    private static float EffectiveRange(IPlayerCharacter actor, bool area = false) =>
+        XaiverMeleeUptime.RangedAnchor(actor.ClassJob.RowId) > 0 && !area
+            ? 3.5f
+            : XaiverRoleLab.Find(actor.ClassJob.RowId).Role is "Melee" or "Tank" ? 5 : 25;
 
     private static bool IsSelectedEngagedDummy(IBattleNpc npc) =>
         XaiverTargetRanking.AllowsEngagedDummy(Plugin.Condition[ConditionFlag.InCombat] && !Plugin.ClientState.IsPvP,

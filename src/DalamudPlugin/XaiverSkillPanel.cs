@@ -144,6 +144,7 @@ internal sealed class XaiverSkillPanel
                 (job.Role == "Healer" && a.Name.ToString() == "Lucid Dreaming") ||
                 (job.Row == 31 && a.RowId is 2876 or 7414 or 36981 or 36982) ||
                 (job.Row == 23 && a.RowId is 36976 or 36977) ||
+                (job.Row == 39 && a.RowId == 24388 && a.ClassJobCategory.RowId == 180) ||
                 (job.Row == 38 && (a.RowId is 25790 or 25792 or 36983 or 36984 or 36985 || DanceSteps.Contains(a.RowId) || StandardFinish.Contains(a.RowId) || TechnicalFinish.Contains(a.RowId)))))
             .Select(a =>
             {

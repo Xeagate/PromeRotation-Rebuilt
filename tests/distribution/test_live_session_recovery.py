@@ -18,9 +18,9 @@ class LiveSessionRecovery(unittest.TestCase):
         self.assertIn("!IsFighting(enemy) || !engagedTargets.Contains(enemy.TargetObjectId)", target)
         self.assertIn("if (best is null && Plugin.TargetManager.Target is IBattleNpc selected", target)
         self.assertIn("if (attacked == 0) return IsSelectedEngagedDummy(enemy)", target)
-        self.assertIn("22 when dragonLine => 10", target)
+        self.assertIn("dragonLine && toHitbox <= 10 ? 1 : 2", target)
         self.assertIn("21 or 32 or 37 => 20", target)
-        self.assertIn("(!withinOrdinaryRange && bestWithinOrdinaryRange)", target)
+        self.assertIn("rangeBand > bestRangeBand", target)
 
 
     def test_action_stall_is_reported_without_restarting_or_changing_modes(self):

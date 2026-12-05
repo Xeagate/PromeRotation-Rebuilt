@@ -22,6 +22,7 @@ XaiverFloatingControlStateTests.Run();
 XaiverFloatingLayoutTests.Run();
 XaiverTargetRankingTests.Run();
 XaiverWeaveBudgetTests.Run();
+XaiverRsrFollowupTests.Run();
 XaiverPveTargetPolicyTests.Run();
 XaiverRangedAutoPolicyTests.Run();
 XaiverMeleeLivePolicyTests.Run();

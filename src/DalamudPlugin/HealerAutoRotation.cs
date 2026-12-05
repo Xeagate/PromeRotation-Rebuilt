@@ -270,7 +270,10 @@ internal sealed class HealerAutoRotation
                 33 => ChooseAstrologian(t, need.Group),
                 _ => ChooseSage(t, need.Group, need.TargetHpPercent),
             };
-            // Do not spend a damage GCD while a party member still needs healing.
+            // Do not spend a damage GCD while an ally needs healing. If no healing
+            // weave is possible, let native Lucid readiness recover MP for the next GCD.
+            if (XaiverHealerLivePolicy.MayRecoverMpWhenTriageBlocked(weave, hasEnemy, action.Valid, actor.CurrentMp))
+                action = Center("Lucid Dreaming");
         }
         else if (!hasEnemy)
         {

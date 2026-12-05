@@ -20,7 +20,7 @@ public sealed record XaiverBardMaintenance(
     double? OwnPoisonSeconds = null, double? OwnWindSeconds = null, bool TargetWillLiveForDots = false,
     double? SongRemainingSeconds = null, XaiverBardAction NextSong = XaiverBardAction.None,
     bool BattleVoiceExpected = false, bool BattleVoiceActive = false,
-    bool MidcycleApexWindow = false, bool SharedChargeCappingSoon = false);
+    bool MidcycleApexWindow = false, bool SharedChargeCappingSoon = false, bool HawksEyeActive = false);
 
 public sealed record XaiverDancerTiming(
     bool DevilmentExpected = false, bool FlourishWouldOverwrite = false,
@@ -99,7 +99,7 @@ public static class XaiverRangedRotation
                 offGcd = XaiverBardAction.RagingStrikes;
             else if (pitchReady && repertoire == 3)
                 offGcd = XaiverBardAction.PitchPerfect;
-            else if (!waitingForVoice && ready.Contains(XaiverBardAction.Barrage))
+            else if (!waitingForVoice && maintenance?.HawksEyeActive != true && ready.Contains(XaiverBardAction.Barrage))
                 offGcd = XaiverBardAction.Barrage;
             if (offGcd == XaiverBardAction.None)
             {
@@ -185,10 +185,11 @@ public static class XaiverRangedRotation
                 offGcd = XaiverDancerAction.FanDanceIII;
             else if (ready.Contains(XaiverDancerAction.FanDanceIV))
                 offGcd = XaiverDancerAction.FanDanceIV;
-            else if (timing is not { FlourishWouldOverwrite: true } and not { TechnicalStepApproaching: true } &&
+            else if (timing is not { FlourishWouldOverwrite: true } and not { TechnicalStepApproaching: true }
+                          and not { DevilmentExpected: true } &&
                      ready.Contains(XaiverDancerAction.Flourish))
                 offGcd = XaiverDancerAction.Flourish;
-            else if (feathers == 4 || (feathers > 0 && (burstWindow || timing?.DevilmentUnavailableAtLevel == true)))
+            else if (feathers == 4 || (feathers > 0 && (burstWindow && timing?.DevilmentExpected != true || timing?.DevilmentUnavailableAtLevel == true)))
                 offGcd = SelectMode(ready, areaMode, XaiverDancerAction.FanDanceII, XaiverDancerAction.FanDance);
         }
         return new(gcd, offGcd);

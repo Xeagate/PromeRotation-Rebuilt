@@ -48,6 +48,7 @@ public static class XaiverMeleeActionRows
         [36970] = new(39, 180, "Executioner's Gibbet"),
         [36971] = new(39, 180, "Executioner's Gallows"),
         [36972] = new(39, 180, "Executioner's Guillotine"),
+        [24388] = new(39, 180, "Harvest Moon"),
         [24390] = new(39, 180, "Unveiled Gibbet"),
         [24391] = new(39, 180, "Unveiled Gallows"),
         [24395] = new(39, 180, "Void Reaping"),
