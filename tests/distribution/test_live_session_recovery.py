@@ -7,9 +7,9 @@ PLUGIN = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin"
 class LiveSessionRecovery(unittest.TestCase):
     def test_only_healers_continue_without_a_hostile_target(self):
         body = (PLUGIN / "CombatAutoRotation.cs").read_text()
-        self.assertIn('first == null && XaiverRoleLab.Find(armed.Job).Role != "Healer"', body)
-        self.assertIn("if (supportSession) healer.Update(actor, null);", body)
-        self.assertIn("supportSession = isHealer;", body)
+        self.assertIn('first == null && !PickRotation(armed.Job).AllowsTargetless', body)
+        self.assertIn("if (supportSession) activeRotation?.Update(actor, null);", body)
+        self.assertIn("supportSession = executor.AllowsTargetless;", body)
         self.assertIn("supportSession = false;", body)
         self.assertIn("first?.GameObjectId ?? 0", body)
 
@@ -31,3 +31,21 @@ class LiveSessionRecovery(unittest.TestCase):
         self.assertIn("8 秒未送出技能", read)
         self.assertNotIn("Stop(", read)
         self.assertNotIn("Start(", read)
+
+    def test_wipe_event_is_framework_owned_and_resets_context(self):
+        source = (PLUGIN / "Plugin.cs").read_text()
+        self.assertIn("DutyState.DutyWiped += dutyWipeHandler", source)
+        self.assertIn("DutyState.DutyWiped -= dutyWipeHandler", source)
+        self.assertLess(source.index("autoRotation.OnDutyWipe();"), source.index("autoRotation.Update();"))
+        self.assertIn('Timeline.ObserveCombat(0, 0, false, 0);', source)
+        self.assertIn('TimelinePlayback.Stop("團滅', source)
+
+    def test_resurrection_uses_real_executor_and_never_restarts_opener(self):
+        body = (PLUGIN / "CombatAutoRotation.cs").read_text()
+        mch = (PLUGIN / "MachinistAutoRotation.cs").read_text()
+        self.assertIn("private IRotation? activeRotation;", body)
+        self.assertIn("activation.Resuming", mch)
+        self.assertIn("openerStep = resumedEncounter ? XaiverMachinistOpener.Done", mch)
+        self.assertIn("enemy.GameObjectId == enemyId", body)
+        self.assertIn("suspendedEnemy = session.Target;", body)
+        self.assertLess(body.index("case XaiverRecoveryDecision.Suspend:"), body.index("executor.Update(actor, target)"))

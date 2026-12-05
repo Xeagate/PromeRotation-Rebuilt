@@ -37,27 +37,37 @@ XaiverRotation 內建 21 個標準戰鬥職業的 PvE 循環：4 坦克、4 治�
 
 ### 3.1 `IRotation`：職業決策介面的寫法
 
-`IRotation` 在這份手冊是**範例對職業決策介面的命名**，不是 Xaiver 目前可讓外部 DLL 註冊的 API。現有機工士離線介面是 [`IXaiverSemanticRotation`](../../src/RotationEngine/XaiverSemanticRotation.cs)，遊戲內則由 [`CombatAutoRotation`](../../src/DalamudPlugin/CombatAutoRotation.cs) 派送給各職能執行器。兩者不要混接；這個範例也不是其他 20 職已實作相同介面的承諾。
+[`IRotation`](../../src/DalamudPlugin/IRotation.cs) 是插件內部已接線的介面。[共用 PvE 控制器](../../src/DalamudPlugin/CombatAutoRotation.cs) 以它啟動、更新及停止內建的機工士、坦克、治療、近戰、遠程物理及法系執行器。它不是供外部 DLL 註冊的介面。
 
-| 職責 | Xaiver 的寫法 |
-| --- | --- |
-| 識別職業 | 以 `Job` 與 `Name` 識別決策實作；在離線例中辨認機工士為 `MCH`。 |
-| GCD、oGCD、第二插技 | 對同一份狀態呼叫一次 `Evaluate`，再讀 `Gcd`、`FirstOffGcd`、`SecondOffGcd`，避免兩條路徑使用不同時間的狀態。沒有適合候選時回 `None`。 |
-| 除錯 | `Decisions` 提供決策路徑、是否選用和原因，不代表遊戲已收到或命中。 |
-| 起手、事件、介面 | 起手和進戰生命週期獨立管理。決策介面不註冊快捷列、不繪製視窗、不送技能；真正的原生檢查留給插件端。 |
+```csharp
+internal interface IRotation
+{
+    string Status { get; }
+    bool AllowsTargetless => false;
+    bool Halted => false;
+    bool Start(XaiverRotationActivation activation);
+    void Update(IPlayerCharacter player, IBattleNpc? enemy);
+    void Stop(string reason);
+}
+```
+
+- `Start` 收到職業、單體／範圍、目標、是否為復活續接，以及戰鬥開始時間。執行器要清空舊的暫存與待送技能，不自己選敵或加入戰鬥。
+- `Update` 只用目前遊戲狀態判定 GCD 與插技；控制器只在符合 PvE 會話條件時呼叫。治療職能可在缺敵時進行隊伍急救，其餘不執行。
+- `Stop` 取消該執行器的會話；`Halted` 表示執行器發現風險要求停下。調整現有職業優先序時，直接在對應執行器或決策規則加回歸，不新增外掛載入點。
+- [`IXaiverSemanticRotation`](../../src/RotationEngine/XaiverSemanticRotation.cs) 是機工士的離線決策介面。對同一份快照一次 `Evaluate`，讀取 `Gcd`、`FirstOffGcd`、`SecondOffGcd` 及推論原因，不會送遊戲技能。
 
 以下是本專案類別的離線包裝範例，不依賴外部宿主：
 
 ```csharp
 using XaiverRotation.Engine;
 
-interface IRotation
+interface IOfflineRotation
 {
     string Job { get; }
     XaiverSemanticRotationEvaluation Decide(XaiverMachinistState state);
 }
 
-sealed class MachinistRotationExample : IRotation
+sealed class MachinistRotationExample : IOfflineRotation
 {
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
 
@@ -66,7 +76,7 @@ sealed class MachinistRotationExample : IRotation
 }
 ```
 
-完整程式在 [RotationAndOpener](../examples/RotationAndOpener/Program.cs)。它用明確的模擬快照驗證「GCD 可用、沒有插技窗口」、「沒有目標」等情況。未來要新增通用介面時，先對不同職業的資料與回傳型別訂出規格，再接到現有執行器，不強迫所有職業都接受機工士量譜。
+離線範例用 `IOfflineRotation` 避免與正式介面混淆。完整程式在 [RotationAndOpener](../examples/RotationAndOpener/Program.cs)。它用明確的模擬快照驗證「GCD 可用、沒有插技窗口」、「沒有目標」等情況。正式介面不強迫每個職業都使用機工士量譜；每職保留自己的即時判定。
 
 <a name="xaiver-controls"></a>
 
@@ -120,6 +130,12 @@ dotnet run --project docs/examples/RotationAndOpener
 ```
 
 預期會顯示 `GCD=ContinueCombo`、沒有插技，並列出「空氣錨 → 鑽頭 → 迴轉飛鋸 → 掘進機」。範例也會檢查同場二次起手被拒絕、超時回退、某步未被接受便停止，以及下一場重新判定。整段不連遊戲、不送按鍵。
+
+### 5.2 復活銜接與團滅重設
+
+- **個人倒下**：控制器立即停用執行器，丟棄舊的連段推測、結印或發牌請求，只保留原本選的自動／手動模式與會話身分；不在倒下時送技能。
+- **同一場復活**：角色已復活且重新進入戰鬥後，必須還有同一場的證據。若倒下時本機戰鬥旗標曾掉落，須觀察到原敵人仍在與自己隊伍交戰，不能只看隊友在打別隻怪。新的執行器以 `Resuming=true` 起動，再讀原生冷卻、量譜和合法變招；機工士不再領取起手。
+- **團滅**：由衛月的副本團滅事件停掉循環、清除戰鬥紀錄與本場覆寫；匯入規劃仍保留，但要另行預備。若無法確認是原戰鬥達 10 秒，也採保守重設並提示重新啟動。不自動復活或重開戰鬥。
 
 <a name="xaiver-timeline"></a>
 

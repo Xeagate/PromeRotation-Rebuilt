@@ -11,8 +11,22 @@ using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
 
-internal sealed class MachinistAutoRotation
+internal sealed class MachinistAutoRotation : IRotation
 {
+    bool IRotation.Halted => !IsRunning;
+
+    bool IRotation.Start(XaiverRotationActivation activation)
+    {
+        if (activation.Job != 31 || activation.Target is not { } enemy) return false;
+        Start(activation.Area, enemy, activation.Resuming, activation.EncounterStartedAt);
+        return IsRunning;
+    }
+
+    void IRotation.Update(IPlayerCharacter player, IBattleNpc? enemy)
+    {
+        if (enemy is not null) Update(player, enemy);
+    }
+
     private const uint MachinistCategory = 96;
     private const uint RookRow = 2864;
     private const uint QueenRow = 16501;
@@ -60,6 +74,7 @@ internal sealed class MachinistAutoRotation
     private long excavatorPendingUntil;
     private float excavatorRemaining;
     private long startedAt;
+    private bool resumedEncounter;
     private bool initialWindowRead;
     private bool sawOwnWildfire;
     private bool repeatingBurst;
@@ -88,7 +103,7 @@ internal sealed class MachinistAutoRotation
     public string BurstStatus { get; private set; } = "";
     public string Status { get; private set; } = "關閉";
 
-    public void Start(bool areaMode, IBattleNpc target)
+    public void Start(bool areaMode, IBattleNpc target, bool resuming = false, long encounterStartedAt = -1)
     {
         try
         {
@@ -142,7 +157,9 @@ internal sealed class MachinistAutoRotation
             doubleBurst = default;
             chainSawPendingUntil = excavatorPendingUntil = 0;
             excavatorRemaining = 0;
-            startedAt = Environment.TickCount64;
+            var startNow = Environment.TickCount64;
+            startedAt = resuming && encounterStartedAt >= 0 && encounterStartedAt <= startNow ? encounterStartedAt : startNow;
+            resumedEncounter = resuming;
             initialWindowRead = sawOwnWildfire = repeatingBurst = false;
             openerExcavatorAt = openerToolBlockedAt = 0;
             queenPendingUntil = 0;
@@ -232,8 +249,8 @@ internal sealed class MachinistAutoRotation
         if (!initialWindowRead)
         {
             initialWindowRead = true;
-            repeatingBurst = wildfireRecast is > 0 && wildfireRemaining == 0;
-            openerStep = XaiverMachinistLivePolicy.BeginOpener(level, UseAreaTools, wildfireRecast, gauge.Heat, gauge.Battery,
+            repeatingBurst = resumedEncounter || (wildfireRecast is > 0 && wildfireRemaining == 0);
+            openerStep = resumedEncounter ? XaiverMachinistOpener.Done : XaiverMachinistLivePolicy.BeginOpener(level, UseAreaTools, wildfireRecast, gauge.Heat, gauge.Battery,
                 skills.TryGetValue("Air Anchor", out var openingAir) && Plugin.AllowsSkill(openingAir)
                     ? ReadWeaponToolRecast(manager, openingAir) : null);
             if (openerStep != XaiverMachinistOpener.Done &&

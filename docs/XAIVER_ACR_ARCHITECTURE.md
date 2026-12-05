@@ -13,7 +13,7 @@ The [XaiverRotation developer manual](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md
 | [Opener and encounter events](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md#xaiver-opener) | Put named opener sequences in `XaiverInCombatOpener` or a dedicated job policy. Claim once per observed fight and progress only after the relevant client action is accepted. Reset on new fights and cancel on invalid context. The current dedicated opener integration is Machinist's level-100 single-target tool sequence; it does not replace other jobs' existing opening logic. No pre-pull action queue. |
 | [Diagnostics and verification](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md#xaiver-verification) | Surface the selected action, rejected candidates where available, and unmet requirements. Keep suggestions and client-accepted submissions distinct. Neither is proof of a server-side hit. |
 
-For a runnable example of the decision adapter and opener lifecycle, see the [IRotation and opener chapter](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md#xaiver-irotation). The teaching `IRotation` interface is local to that example; it is not a runtime plugin-loading contract.
+For a runnable example of the decision adapter and opener lifecycle, see the [IRotation and opener chapter](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md#xaiver-irotation). The plugin uses its internal `IRotation` to dispatch the live lifecycle; the offline example does not register external DLLs. The controller owns wipe/reset, same-encounter resurrection and targeting.
 
 ## Live and offline paths
 

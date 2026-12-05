@@ -10,7 +10,7 @@ var sample = new XaiverMachinistState(
     FullMetalFieldReady: false, ComboAvailable: true, SingleTargetChargeActionReady: false,
     AreaChargeActionReady: false, BarrelStabilizerReady: false, AvailableOgcdSlots: 0);
 
-IRotation rotation = new MachinistRotationExample();
+IOfflineRotation rotation = new MachinistRotationExample();
 var decision = rotation.Decide(sample);
 Console.WriteLine($"{rotation.Job}: GCD={decision.Gcd}, oGCD={decision.FirstOffGcd}, 第二插技={decision.SecondOffGcd}");
 Require(decision.Gcd == XaiverMachinistIntent.ContinueCombo &&
@@ -60,13 +60,13 @@ static void Require(bool ok, string description)
 }
 
 // Teaching adapter in this example only. Xaiver does not discover or register it.
-interface IRotation
+interface IOfflineRotation
 {
     string Job { get; }
     XaiverSemanticRotationEvaluation Decide(XaiverMachinistState state);
 }
 
-sealed class MachinistRotationExample : IRotation
+sealed class MachinistRotationExample : IOfflineRotation
 {
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
 

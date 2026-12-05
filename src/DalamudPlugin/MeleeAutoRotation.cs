@@ -14,8 +14,17 @@ using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
 
-internal sealed class MeleeAutoRotation
+internal sealed class MeleeAutoRotation : IRotation
 {
+    bool IRotation.Halted => IsHalted;
+
+    bool IRotation.Start(XaiverRotationActivation activation) => Start(activation.Job, activation.Area);
+
+    void IRotation.Update(IPlayerCharacter player, IBattleNpc? enemy)
+    {
+        if (enemy is not null) Update(player, enemy);
+    }
+
     private const ulong Self = 0xE000_0000;
     private static readonly IReadOnlyDictionary<uint, string[]> Allowed = new Dictionary<uint, string[]>
     {

@@ -1,3 +1,4 @@
+using Dalamud.Game.ClientState.Objects.SubKinds;
 using System;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -5,8 +6,20 @@ using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
 
-internal sealed class RangedAutoRotation
+internal sealed class RangedAutoRotation : IRotation
 {
+    private bool runtimeArea;
+    bool IRotation.Start(XaiverRotationActivation activation)
+    {
+        runtimeArea = activation.Area;
+        return Start(activation.Job);
+    }
+
+    void IRotation.Update(IPlayerCharacter player, IBattleNpc? enemy)
+    {
+        if (enemy is not null) Update(runtimeArea, enemy);
+    }
+
     private readonly RangedLivePreview policy = new();
     private long nextAttempt;
     private int weavesUsed;

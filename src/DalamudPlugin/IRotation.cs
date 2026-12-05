@@ -1,0 +1,19 @@
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Game.ClientState.Objects.Types;
+
+namespace Xaiver.Dalamud;
+
+internal readonly record struct XaiverRotationActivation(
+    uint Job, bool Area, IBattleNpc? Target, bool Resuming, long EncounterStartedAt);
+
+/// <summary>Built-in PvE executor lifecycle. The controller owns targeting, combat identity and recovery.
+/// No external registration, pre-pull action queue or independent auto-start.</summary>
+internal interface IRotation
+{
+    string Status { get; }
+    bool AllowsTargetless => false;
+    bool Halted => false;
+    bool Start(XaiverRotationActivation activation);
+    void Update(IPlayerCharacter player, IBattleNpc? enemy);
+    void Stop(string reason);
+}

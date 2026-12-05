@@ -14,8 +14,11 @@ using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
 
-internal sealed class HealerAutoRotation
+internal sealed class HealerAutoRotation : IRotation
 {
+    bool IRotation.AllowsTargetless => true;
+    bool IRotation.Start(XaiverRotationActivation activation) => Start(activation.Job, activation.Area);
+
     private const ulong Self = 0xE000_0000;
     private const uint SacredSightStatus = 3879;
     private const uint ChainStratagemStatus = 1221;

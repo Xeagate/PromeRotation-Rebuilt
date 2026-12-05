@@ -49,6 +49,9 @@ public sealed class Plugin : IDalamudPlugin
     internal static IDataManager DataManager { get; private set; } = null!;
 
     [PluginService]
+    internal static IDutyState DutyState { get; private set; } = null!;
+
+    [PluginService]
     internal static IFramework Framework { get; private set; } = null!;
 
     [PluginService]
@@ -103,6 +106,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ActionTimelineWindow actionTimeline;
     private readonly FloatingControlWindow floatingControl;
     private readonly CombatAutoRotation autoRotation = new();
+    private readonly IDutyState.DutyWipedDelegate dutyWipeHandler;
+    private int dutyWipePending;
 
     public Plugin()
     {
@@ -153,6 +158,9 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw += DrawWindows;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleSettingsUi;
+        // Queue the signal for the same framework thread that owns executor state.
+        dutyWipeHandler = _ => System.Threading.Interlocked.Exchange(ref dutyWipePending, 1);
+        DutyState.DutyWiped += dutyWipeHandler;
         Framework.Update += OnFrameworkUpdate;
 
         Log.Information("XaiverRotation API 15 loaded.");
@@ -161,6 +169,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         Framework.Update -= OnFrameworkUpdate;
+        DutyState.DutyWiped -= dutyWipeHandler;
         TimelinePlayback.Stop();
         autoRotation.Stop();
         PluginInterface.UiBuilder.Draw -= DrawWindows;
@@ -249,6 +258,13 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnFrameworkUpdate(IFramework framework)
     {
+        if (System.Threading.Interlocked.Exchange(ref dutyWipePending, 0) != 0 && !ClientState.IsPvP)
+        {
+            autoRotation.OnDutyWipe();
+            Timeline.ObserveCombat(0, 0, false, 0);
+            TimelinePlayback.Stop("團滅：已停止規劃並清除本場覆寫，下一場請重新預備。");
+            return;
+        }
         if (ClientState.IsLoggedIn && !ClientState.IsPvP && ObjectTable.LocalPlayer is { } timelineActor)
             Timeline.ObserveCombat(timelineActor.GameObjectId, ClientState.TerritoryType,
                 Condition[ConditionFlag.InCombat], System.Environment.TickCount64);
