@@ -78,6 +78,52 @@ sealed class MachinistRotationExample : IOfflineRotation
 
 離線範例用 `IOfflineRotation` 避免與正式介面混淆。完整程式在 [RotationAndOpener](../examples/RotationAndOpener/Program.cs)。它用明確的模擬快照驗證「GCD 可用、沒有插技窗口」、「沒有目標」等情況。正式介面不強迫每個職業都使用機工士量譜；每職保留自己的即時判定。
 
+<a id="xaiver-action-forms"></a>
+
+### 3.2 `IRotation` 備註：技能形態、目標與 ID
+
+`IRotation` 管的是職業執行器的生命週期，**不用另外替每個技能實作 `IRotation`**。寫 `Update` 或起手時，每個候選先標明四件事：**GCD／oGCD／道具、原技能與實際變招、作用目標、放行條件**。不把技能名稱或圖示當成判斷條件。
+
+| 技能形態 | 在 Xaiver 的寫法 | 送出前還要確認 |
+| --- | --- | --- |
+| 一般 GCD（武器技、法術） | 內建循環回傳 GCD 候選；自動起手 JSON 寫在 `opener[]` 的 `gcd`、`actionId`、`gcdSeconds`。 | 原生公冷、技能自身冷卻／充能、連段、等級與同步。詠唱技能另判斷施法狀態，不因排到這格就強送。 |
+| 短 GCD／狀態限定 GCD | 仍是 GCD，不是插技。例如烈焰彈用 `actionId: 36978`，起手格寫 `gcdSeconds: 1.5`。 | 需要實際超荷狀態；短格最多一個 oGCD。 |
+| oGCD（能力） | 寫在該格的 `weaves[]`，填 `name`、`actionId`、`offsetSeconds`。例如雙重將軍 `36979`、將死 `36980`。 | 原生能力就緒、充能、動畫鎖和下一個 GCD 的剩餘窗口。普通格最多兩插，並非保證兩插都能用。 |
+| 倒數能力／詠唱預讀 | 對自己施放的倒數能力，例如整備，寫在 `countdown[]`；詠唱預讀另標 `precast: true`。 | 必須讀到有效原生倒數；預讀用當下的實際詠唱時間核對。瞬發攻擊不提前開怪。 |
+| 道具（爆發藥） | 寫在 `countdown[]`，填 `itemId`；HQ 加 `hq: true`，不自行換算 HQ ID。這不是 GCD，也不算一般 oGCD。 | 只使用指定且支援的爆發藥，檢查品質、庫存、原生就緒和動作鎖。沒有就跳過，不換別的物品。 |
+| 極限技、地面指定、指定個別隊友 | 不是自動起手 JSON 已支援的形態；不要當成一般能力硬填。 | 外掛式目標選項（焦點、滑鼠指向、目標的目標）也不是這個 JSON 的通用欄位；內建職業若已有專用支援，仍走各自的驗證路徑。 |
+
+**作用目標和範圍形態要分開。** 自動起手以目前選定的敵人為預設；像整備、超荷、后式等自身能力，在戰鬥格加 `self: true`。內建循環還要區分單體、目標中心範圍、自身中心範圍、前方扇形或直線，不能只用總敵人數判斷。命中範圍和作用目標不是同一件事；也不要把「對目前選定敵人」和「替玩家切換目標」混為一談。
+
+**原技能 ID、當前變招 ID、狀態 ID 不可互換。** 機工士的迴轉飛鋸是 `25788`，變招掘進機是 `36981`；掘進機可用狀態 `3865` 只拿來讀 Buff，不能填 `actionId`。槍管加熱 `7414` 是自身 oGCD；同一按鈕變成全金屬爆發 `36982` 後，後者是傷害 GCD，不能放回 oGCD 格。
+
+- **內建 `IRotation`**：從原按鈕呼叫 `GetAdjustedActionId`，只接收該步預期的形態；同時檢查技能開關、原生就緒和目標。見[機工士執行器的變招與提交路徑](../../src/DalamudPlugin/MachinistAutoRotation.cs)。
+- **自動起手 JSON**：每步寫實際想放的技能 ID，例如掘進機直接填 `36981`。解析器不會把 `25788` 猜成掘進機，也不透過中、日、英文名稱查找技能。條件不符時就等候或跳過，不拿另一招替代。見[自動起手寫法](XAIVER_TIMELINE_OPENER_ZH_TW.md#automated-opener)及[時間軸執行器](../../src/DalamudPlugin/XaiverTimelineExecutor.cs)。
+
+在機工士執行器內，判定「現在是不是掘進機」可以這樣寫（`manager` 是已驗證非空的 `ActionManager*`）。這只是候選判定，不代替後面的原生就緒檢查：
+
+```csharp
+const uint chainSaw = 25788;
+const uint excavator = 36981;
+uint adjusted = manager->GetAdjustedActionId(chainSaw);
+bool isExcavatorCandidate = adjusted == excavator && Plugin.AllowsSkill(chainSaw, adjusted);
+```
+
+以下是可放入 `opener` 陣列的**單格示例**；前一格應先安排迴轉飛鋸，不能把這一格單獨當成第一招：
+
+```json
+{
+  "gcd": "掘進機",
+  "actionId": 36981,
+  "gcdSeconds": 2.5,
+  "weaves": [
+    { "name": "后式", "actionId": 16501, "offsetSeconds": 0.7, "self": true }
+  ]
+}
+```
+
+開發驗收至少覆蓋「原形態可用／預期變招可用／Buff 過期或等級同步導致變招不可用」、「普通雙插／短格拒絕第二插」及「道具缺貨」。**只有客戶端接受才推進成功步驟和計入已用插技；接受不等於已命中或已觸發 Buff。**
+
 <a name="xaiver-controls"></a>
 
 ## 4. 指令與介面
@@ -147,7 +193,7 @@ dotnet run --project docs/examples/RotationAndOpener
 
 [時間軸起手寫法與職業範例](XAIVER_TIMELINE_OPENER_ZH_TW.md)：倒數用藥、手動預讀與進戰後的 GCD／oGCD 提示。另見[時間軸內的獨立起手](XAIVER_TIMELINE_OPENER_ZH_TW.md#independent-opener)，包含同一進戰零點與銜接一般循環的 JSON。
 
-資料解析、遊戲觀測與播放分離。技能提示不會自動施放；白名單職業設定由使用者另外勾選，例如詩人歌長僅套用當場，離開戰鬥後還原。
+資料解析、遊戲觀測與播放分離。普通技能提示不會自動施放；明確開啟的[自動起手](XAIVER_TIMELINE_OPENER_ZH_TW.md#automated-opener)是獨立的受限執行路徑。白名單職業設定由使用者另外勾選，例如詩人歌長僅套用當場，離開戰鬥後還原。
 
 以下是可直接匯入的 **Xaiver 編輯器 v1 JSON**：進戰 5 秒顯示文字提醒。
 
