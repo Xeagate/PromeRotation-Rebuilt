@@ -69,6 +69,7 @@ internal sealed class CombatAutoRotation
         actor = null;
         if (!Plugin.ClientState.IsLoggedIn) return "尚未登入遊戲。";
         if (Plugin.ClientState.IsPvP) return "PvP 不支援自動循環。";
+        if (Plugin.Transitioning || Plugin.ViewingCutscene) return "區域切換或過場期間不能啟動循環。";
         if (Plugin.ObjectTable.LocalPlayer is not { } player)
             return "無法取得玩家角色。";
         if (requireAlive && (player.CurrentHp == 0 || Plugin.Condition[ConditionFlag.Unconscious]))
@@ -321,7 +322,7 @@ internal sealed class CombatAutoRotation
             activeEnemy = XaiverTargetSelector.Select(actor, XaiverTargetPriority.Manual, session.Target);
         else if (now >= nextAutoSelection || activeEnemy is { CurrentHp: 0 })
         {
-            nextAutoSelection = now + 350;
+            nextAutoSelection = now + Plugin.AutoTargetRefresh;
             // Keep a confirmed Wildfire/mudra sequence together unless its target is no longer eligible.
             var keepTarget = session.Job == 31 && machinist.KeepTargetForWildfire ||
                              session.Job == 30 && melee.KeepTargetForMudra;

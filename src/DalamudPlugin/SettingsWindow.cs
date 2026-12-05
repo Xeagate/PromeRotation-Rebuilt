@@ -18,6 +18,17 @@ internal sealed class SettingsWindow : Window
     ];
     private readonly Configuration configuration;
     private readonly XaiverAppearance appearance;
+    private string optionSearch = "";
+    private string? requestedTab;
+    private static readonly (string Tab, string Keywords)[] OptionSearch =
+    [
+        ("通用", "手動 技能 巨集 排隊 佇列 macro /ac"),
+        ("系統", "副本 完成 復活 死亡 倒下 團滅 起手 重試 伺服器 資訊列 DTR 過場 區域"),
+        ("自動與目標", "自動 選敵 目標 更新 頻率 毫秒 練習 真北 PvE"),
+        ("顯示", "主題 液態玻璃 外觀 色系 配色 透明 懸浮窗 診斷"),
+        ("視窗與提示", "小型控制 技能 HUD 滑鼠 穿透 鎖定 冷卻 GCD 高度 戰鬥 視窗"),
+        ("快捷指令", "快捷鍵 巨集 時間軸 toggle /xaiver jobs"),
+    ];
 
     public SettingsWindow(Configuration configuration, XaiverAppearance appearance)
         : base("XaiverRotation 設定###XaiverSettings")
@@ -36,6 +47,10 @@ internal sealed class SettingsWindow : Window
     internal Action? OpenTimeline { get; set; }
     internal Action? OpenJobs { get; set; }
     internal Action<bool>? SetFloating { get; set; }
+    internal Action<bool>? ChangeHudVisible { get; set; }
+    internal Func<bool>? HudVisible { get; set; }
+    internal Action<bool>? ChangeControlVisible { get; set; }
+    internal Func<bool>? ControlVisible { get; set; }
     internal Action<bool>? ChangeTrainingMode { get; set; }
     internal Action<bool>? ChangeManualMacroQueue { get; set; }
     internal bool ManualMacroQueueUnavailable { get; set; }
@@ -45,16 +60,58 @@ internal sealed class SettingsWindow : Window
     {
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
             XaiverWindowSurface.DrawGlass(appearance, 0.75f);
+        DrawOptionSearch();
         if (!ImGui.BeginTabBar("XaiverSettingsTabs", ImGuiTabBarFlags.FittingPolicyScroll)) return;
         try
         {
             DrawTab("通用", DrawGeneral);
+            DrawTab("系統", DrawSystem);
             DrawTab("自動與目標", DrawCombatOptions);
             DrawTab("顯示", DrawDisplay);
             DrawTab("視窗與提示", DrawQuickPanelSettings);
             DrawTab("快捷指令", DrawShortcuts);
         }
         finally { ImGui.EndTabBar(); }
+    }
+
+    private void DrawOptionSearch()
+    {
+        ImGui.SetNextItemWidth(-1);
+        ImGui.InputTextWithHint("##PluginOptionSearch", "搜尋插件設定（例：團滅、冷卻、HUD）", ref optionSearch, 80);
+        if (string.IsNullOrWhiteSpace(optionSearch)) return;
+        var found = false;
+        foreach (var (tab, keywords) in OptionSearch)
+        {
+            if (!XaiverSystemOptions.Matches(optionSearch, tab, keywords)) continue;
+            found = true;
+            if (ImGui.Selectable($"前往：{tab}"))
+            {
+                requestedTab = tab;
+                optionSearch = "";
+                break;
+            }
+        }
+        if (!found) ImGui.TextDisabled("找不到相符的設定分頁。");
+        ImGui.Separator();
+    }
+
+    private void DrawSystem()
+    {
+        ImGui.TextUnformatted("戰鬥停止與恢復");
+        Toggle("副本完成時停止循環", configuration.StopRotationOnDutyCompleted, v => configuration.StopRotationOnDutyCompleted = v);
+        Toggle("倒下後停止，復活時需手動啟動", configuration.StopRotationOnDeath, v => configuration.StopRotationOnDeath = v);
+        Toggle("團滅後重新預備已啟用的起手", configuration.RetryOpenerAfterWipe, v => configuration.RetryOpenerAfterWipe = v);
+        ImGui.TextWrapped("不勾選倒下停止時，只有確認仍是同一場戰鬥才會續接。團滅重試不會載入新時間軸，也不會重啟沒有授權起手的一般循環。切換區域、職業或進入過場仍會停止。");
+        ImGui.Separator();
+        Toggle("在伺服器資訊列顯示 Xaiver 狀態", configuration.ShowStatusOnServerBar, v => configuration.ShowStatusOnServerBar = v);
+        ImGui.TextWrapped("只顯示關閉、自動、手動或練習狀態，不會從資訊列啟動循環。");
+    }
+
+    private void Toggle(string label, bool current, Action<bool> saveValue)
+    {
+        if (!ImGui.Checkbox(label, ref current)) return;
+        saveValue(current);
+        configuration.Save();
     }
 
     internal static void DrawBardSongSettings(Configuration configuration)
@@ -114,6 +171,19 @@ internal sealed class SettingsWindow : Window
             configuration.Save();
         }
         ImGui.TextWrapped("自動只選已交戰的 PvE 敵人；手動跟隨你選擇的目標。各職業可覆寫自動選敵優先順序。");
+        var refresh = XaiverSystemOptions.TargetRefresh(configuration.AutoTargetRefreshMilliseconds);
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.SliderInt("##TargetRefresh", ref refresh, XaiverSystemOptions.MinTargetRefresh,
+            XaiverSystemOptions.MaxTargetRefresh, "自動重新評估目標：%d 毫秒"))
+            configuration.AutoTargetRefreshMilliseconds = refresh;
+        if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        ImGui.TextWrapped("只調整自動選敵重新評估的間隔，不變更技能送出速度或動畫鎖。");
+        if (ImGui.SmallButton("還原選敵間隔"))
+        {
+            configuration.AutoTargetRefreshMilliseconds = XaiverSystemOptions.DefaultTargetRefresh;
+            configuration.Save();
+        }
+        ImGui.Separator();
         var training = configuration.TrainingMode;
         if (ImGui.Checkbox("練習模式：只提示、不代打", ref training)) ChangeTrainingMode?.Invoke(training);
         ImGui.TextWrapped("在戰鬥中由技能 HUD 顯示當下可用建議，不會送出技能。切換此設定會先停止循環；請重新選擇自動或手動選敵。");
@@ -348,6 +418,34 @@ internal sealed class SettingsWindow : Window
 
     private void DrawQuickPanelSettings()
     {
+        ImGui.TextUnformatted("視窗顯示");
+        var showControl = ControlVisible?.Invoke() == true;
+        if (ImGui.Checkbox("顯示小型控制", ref showControl)) ChangeControlVisible?.Invoke(showControl);
+        var showHud = HudVisible?.Invoke() == true;
+        if (ImGui.Checkbox("顯示技能 HUD", ref showHud)) ChangeHudVisible?.Invoke(showHud);
+        Toggle("技能 HUD 僅在戰鬥中顯示", configuration.HudCombatOnly, v => configuration.HudCombatOnly = v);
+        Toggle("鎖定技能 HUD 位置與尺寸", configuration.HudLocked, v => configuration.HudLocked = v);
+        Toggle("技能 HUD 滑鼠穿透", configuration.HudClickThrough, v => configuration.HudClickThrough = v);
+        Toggle("鎖定小型控制位置與尺寸", configuration.ControlLocked, v => configuration.ControlLocked = v);
+        ImGui.TextWrapped("滑鼠穿透時，可從這裡或用 /xaiver hud 關閉視窗。小型控制鎖定後仍可點按按鈕。");
+        var barHeight = XaiverSystemOptions.GcdBarHeight(configuration.GcdBarHeight);
+        var customBar = barHeight != 0;
+        if (ImGui.Checkbox("自訂公共冷卻列高度", ref customBar))
+        {
+            configuration.GcdBarHeight = customBar ? 16 : 0;
+            configuration.Save();
+            barHeight = configuration.GcdBarHeight;
+        }
+        if (customBar)
+        {
+            ImGui.SetNextItemWidth(-1);
+            if (ImGui.SliderInt("##GcdBarHeight", ref barHeight, XaiverSystemOptions.MinBarHeight,
+                XaiverSystemOptions.MaxBarHeight, "公共冷卻列高度：%d"))
+                configuration.GcdBarHeight = barHeight;
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        }
+        ImGui.Separator();
+        ImGui.TextUnformatted("小型控制內容");
         var cooldown = configuration.QuickShowCooldown;
         var trace = configuration.QuickShowTrace;
         if (ImGui.Checkbox("顯示公共冷卻", ref cooldown))
@@ -370,9 +468,11 @@ internal sealed class SettingsWindow : Window
         if (ImGui.Button("開啟小型控制")) OpenControl?.Invoke();
     }
 
-    private static void DrawTab(string title, Action draw)
+    private void DrawTab(string title, Action draw)
     {
-        if (!ImGui.BeginTabItem(title)) return;
+        var selectedBySearch = requestedTab == title;
+        if (!ImGui.BeginTabItem(title, selectedBySearch ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None)) return;
+        if (selectedBySearch) requestedTab = null;
         try
         {
             if (!Plugin.UsesNativeGlass) { draw(); return; }

@@ -1,0 +1,39 @@
+import unittest
+from pathlib import Path
+
+PLUGIN = Path(__file__).resolve().parents[2] / "src/DalamudPlugin"
+
+
+class SystemOptionsWiringTests(unittest.TestCase):
+    def read(self, path):
+        return (PLUGIN / path).read_text(encoding="utf-8")
+
+    def test_interruption_policy_precedes_submission_and_wipe_respects_opt_in(self):
+        plugin = self.read("Plugin.cs")
+        guard = plugin.index("if (stop != XaiverSystemStop.None)")
+        self.assertLess(plugin.index("autoRotation.OnDutyWipe();"), guard)
+        self.assertLess(guard, plugin.index("TimelineExecutor.Tick("))
+        self.assertIn("Configuration.RetryOpenerAfterWipe && controlsVisible", plugin)
+        self.assertIn("preserveConfirmedWipeCandidate: Configuration.RetryOpenerAfterWipe", plugin)
+        self.assertIn("DutyState.DutyCompleted += dutyCompletedHandler", plugin)
+        self.assertIn("DutyState.DutyCompleted -= dutyCompletedHandler", plugin)
+        self.assertIn("Plugin.Transitioning || Plugin.ViewingCutscene", self.read("PvE/CombatAutoRotation.cs"))
+
+    def test_window_flags_and_timer_reach_their_consumers(self):
+        plugin = self.read("Plugin.cs")
+        self.assertIn("ImGuiWindowFlags.NoInputs, Configuration.HudClickThrough", plugin)
+        self.assertIn("Configuration.ControlLocked", plugin)
+        self.assertIn("Configuration.HudLocked", plugin)
+        self.assertIn("!configuration.HudCombatOnly", self.read("ActionHudWindow.cs"))
+        self.assertIn("Plugin.GcdBarHeight", self.read("ControlWidgets.cs"))
+        self.assertIn("nextAutoSelection = now + Plugin.AutoTargetRefresh", self.read("PvE/CombatAutoRotation.cs"))
+        self.assertIn("systemStatus.Dispose()", plugin)
+        self.assertNotIn("rotation.Start(", self.read("XaiverSystemStatus.cs"))
+
+    def test_settings_search_and_general_are_preserved(self):
+        settings = self.read("SettingsWindow.cs")
+        self.assertIn('DrawTab("通用", DrawGeneral)', settings)
+        self.assertIn('DrawTab("系統", DrawSystem)', settings)
+        self.assertIn("XaiverSystemOptions.Matches(optionSearch", settings)
+        self.assertIn("ImGuiTabItemFlags.SetSelected", settings)
+        self.assertIn("ChangeManualMacroQueue?.Invoke(macroQueue)", settings)

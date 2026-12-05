@@ -49,7 +49,7 @@ internal sealed class StatusWindow : Window
         ("遊戲狀態", "角色 區域 卡片 小隊 目標 血量"),
         ("PvP 職業參考", "pvp 競技 職能 職業 技能 唯讀"),
         ("PVE_AI", "實戰情境 演練 離線 模擬 pvp 循環"),
-        ("插件選項", "設定 通用 自動選敵 真北 佇列 巨集 外觀 視窗 HUD 提示"),
+        ("插件選項", "設定 系統 停止 恢復 團滅 伺服器資訊列 通用 自動選敵 真北 佇列 巨集 外觀 視窗 HUD 提示"),
     ];
     private bool copiedShortcut;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
@@ -482,6 +482,7 @@ internal sealed class StatusWindow : Window
         if (ImGui.Button("開啟職業選項")) OpenJobs();
         ImGui.Separator();
         ImGui.BulletText("通用：手動技能巨集排隊");
+        ImGui.BulletText("系統：副本停止、團滅重試、伺服器資訊列");
         ImGui.BulletText("自動與目標：預設選敵、練習模式、真北");
         ImGui.BulletText("顯示：外觀與懸浮窗");
         ImGui.BulletText("視窗與提示：小型控制的冷卻、技能紀錄與按下動畫");

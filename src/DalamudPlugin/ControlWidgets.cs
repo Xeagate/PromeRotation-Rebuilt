@@ -68,7 +68,7 @@ internal static class ControlWidgets
         }
         var remain = Math.Clamp(total - elapsed, 0, total);
         XaiverWindowSurface.ResourceBar(Math.Clamp(elapsed / total, 0, 1),
-            $"公共冷卻（GCD）　{remain:F2} / {total:F2} 秒");
+            $"公共冷卻（GCD）　{remain:F2} / {total:F2} 秒", Plugin.GcdBarHeight);
     }
 
     private static unsafe bool TryReadRecast(out float elapsed, out float total)

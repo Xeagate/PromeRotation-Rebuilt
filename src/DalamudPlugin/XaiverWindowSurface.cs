@@ -44,18 +44,20 @@ internal static class XaiverWindowSurface
         }
     }
 
-    internal static void ResourceBar(float value, string label)
+    internal static void ResourceBar(float value, string label, float height = 0)
     {
         if (!Plugin.UsesNativeGlass)
         {
-            ImGui.ProgressBar(value, new Vector2(-1, 0), label);
+            // An intentionally thin bar cannot fit the label; draw it above instead.
+            if (height > 0) ImGui.TextUnformatted(label);
+            ImGui.ProgressBar(value, new Vector2(-1, height), height > 0 ? string.Empty : label);
             return;
         }
 
         ImGui.TextUnformatted(label);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameRounding, 6);
         ImGui.PushStyleColor(ImGuiCol.FrameBg, WithOpacity(ImGui.GetColorU32(ImGuiCol.FrameBg), .54f));
-        try { ImGui.ProgressBar(value, new Vector2(-1, 0), string.Empty); }
+        try { ImGui.ProgressBar(value, new Vector2(-1, height), string.Empty); }
         finally
         {
             ImGui.PopStyleColor();

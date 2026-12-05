@@ -64,7 +64,17 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static IGameInteropProvider Interop { get; private set; } = null!;
 
+    [PluginService]
+    internal static IDtrBar DtrBar { get; private set; } = null!;
+
     private static Configuration? skillConfiguration;
+
+    internal static int AutoTargetRefresh => XaiverSystemOptions.TargetRefresh(
+        skillConfiguration?.AutoTargetRefreshMilliseconds ?? XaiverSystemOptions.DefaultTargetRefresh);
+    internal static int GcdBarHeight => XaiverSystemOptions.GcdBarHeight(skillConfiguration?.GcdBarHeight ?? 0);
+    internal static bool Transitioning => Condition[ConditionFlag.BetweenAreas] || Condition[ConditionFlag.BetweenAreas51];
+    internal static bool ViewingCutscene => Condition[ConditionFlag.WatchingCutscene] ||
+        Condition[ConditionFlag.WatchingCutscene78] || Condition[ConditionFlag.OccupiedInCutSceneEvent];
 
     internal static XaiverTargetPriority AutoTargetPriority =>
         skillConfiguration?.TargetPriorityFor(ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0) ?? XaiverTargetPriority.HighestHp;
@@ -113,7 +123,9 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CombatAutoRotation autoRotation = new();
     private readonly XaiverManualMacroQueue manualMacroQueue = new();
     private readonly IDutyState.DutyWipedDelegate dutyWipeHandler;
-    private int dutyWipePending;
+    private int dutyWipePending, dutyCompletedPending;
+    private readonly IDutyState.DutyCompletedDelegate dutyCompletedHandler;
+    private readonly XaiverSystemStatus systemStatus = new();
 
     public Plugin()
     {
@@ -136,7 +148,7 @@ public sealed class Plugin : IDalamudPlugin
         statusWindow = new StatusWindow(Configuration, autoRotation, appearance);
         settingsWindow = new SettingsWindow(Configuration, appearance);
         controlWindow = new ControlWindow(Configuration, autoRotation, appearance, () => statusWindow.IsOpen = true);
-        actionHud = new ActionHudWindow(appearance);
+        actionHud = new ActionHudWindow(appearance, Configuration);
         actionTimeline = new ActionTimelineWindow(appearance, Timeline, TimelinePlayback, autoRotation);
         settingsWindow.OpenTimeline = () => actionTimeline.IsOpen = true;
         floatingControl = new FloatingControlWindow(Configuration, autoRotation, appearance, StartRotation,
@@ -154,6 +166,10 @@ public sealed class Plugin : IDalamudPlugin
         settingsWindow.OpenControl = () => controlWindow.IsOpen = true;
         settingsWindow.OpenShortcuts = statusWindow.OpenShortcuts;
         settingsWindow.OpenJobs = statusWindow.OpenJobs;
+        settingsWindow.ChangeHudVisible = visible => actionHud.IsOpen = visible;
+        settingsWindow.HudVisible = () => actionHud.IsOpen;
+        settingsWindow.ChangeControlVisible = visible => controlWindow.IsOpen = visible;
+        settingsWindow.ControlVisible = () => controlWindow.IsOpen;
         windowSystem.AddWindow(actionHud);
         windowSystem.AddWindow(actionTimeline);
         windowSystem.AddWindow(floatingControl);
@@ -176,6 +192,8 @@ public sealed class Plugin : IDalamudPlugin
         // Queue the signal for the same framework thread that owns executor state.
         dutyWipeHandler = _ => System.Threading.Interlocked.Exchange(ref dutyWipePending, 1);
         DutyState.DutyWiped += dutyWipeHandler;
+        dutyCompletedHandler = _ => System.Threading.Interlocked.Exchange(ref dutyCompletedPending, 1);
+        DutyState.DutyCompleted += dutyCompletedHandler;
         Framework.Update += OnFrameworkUpdate;
 
         if (Configuration.ManualMacroQueue && !manualMacroQueue.SetEnabled(true))
@@ -200,6 +218,8 @@ public sealed class Plugin : IDalamudPlugin
         manualMacroQueue.Dispose();
         Framework.Update -= OnFrameworkUpdate;
         DutyState.DutyWiped -= dutyWipeHandler;
+        DutyState.DutyCompleted -= dutyCompletedHandler;
+        systemStatus.Dispose();
         TimelineExecutor.Forget();
         autoRotation.Stop();
         TimelinePlayback.ResetForNewSession();
@@ -231,6 +251,9 @@ public sealed class Plugin : IDalamudPlugin
         SetBackground(controlWindow);
         SetBackground(actionHud);
         SetBackground(actionTimeline);
+        SetWindowFlag(controlWindow, ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize, Configuration.ControlLocked);
+        SetWindowFlag(actionHud, ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize, Configuration.HudLocked);
+        SetWindowFlag(actionHud, ImGuiWindowFlags.NoInputs, Configuration.HudClickThrough);
         // The floating controller has its own dark Liquid profile, independent of the other windows.
         floatingControl.Flags |= ImGuiWindowFlags.NoBackground;
         var titleOpacity = native ? XaiverSurfaceStyle.ControlOpacity(appearance.Density, look.IsLight) : 1f;
@@ -289,13 +312,29 @@ public sealed class Plugin : IDalamudPlugin
         }
     }
 
+    private static void SetWindowFlag(Window window, ImGuiWindowFlags flags, bool enabled)
+    {
+        if (enabled) window.Flags |= flags;
+        else window.Flags &= ~flags;
+    }
+
     private void OnFrameworkUpdate(IFramework framework)
     {
         var now = System.Environment.TickCount64;
         var controlsVisible = statusWindow.IsOpen || controlWindow.IsOpen || floatingControl.IsOpen || actionTimeline.IsOpen;
-        if (System.Threading.Interlocked.Exchange(ref dutyWipePending, 0) != 0 && !ClientState.IsPvP)
+        var dutyDone = System.Threading.Interlocked.Exchange(ref dutyCompletedPending, 0) != 0;
+        var wiped = System.Threading.Interlocked.Exchange(ref dutyWipePending, 0) != 0;
+        var pvp = ClientState.IsPvP;
+        systemStatus.Update(Configuration.ShowStatusOnServerBar, ClientState.IsLoggedIn, pvp, IsTraining, autoRotation);
+        var actor = ObjectTable.LocalPlayer;
+        var stop = XaiverSystemOptions.StopReason(Transitioning, ViewingCutscene, dutyDone,
+            actor is { CurrentHp: 0 } || Condition[ConditionFlag.Unconscious],
+            Configuration.StopRotationOnDutyCompleted, Configuration.StopRotationOnDeath);
+        // A wipe takes priority over individual death and may rearm only the already-authorized opener.
+        if (wiped && !pvp)
         {
-            var retry = controlsVisible
+            var retry = Configuration.RetryOpenerAfterWipe && controlsVisible && !dutyDone &&
+                        !Transitioning && !ViewingCutscene
                 ? TimelineExecutor.CaptureWipeRetry(TimelinePlayback, autoRotation.IsEnabled, autoRotation.AutomaticTargeting, autoRotation.AreaMode, now)
                 : null;
             autoRotation.OnDutyWipe();
@@ -303,6 +342,30 @@ public sealed class Plugin : IDalamudPlugin
             TimelineExecutor.Reset();
             TimelinePlayback.Stop("團滅：已停止規劃並清除本場覆寫。");
             if (retry is { } next) TimelineExecutor.QueueWipeRetry(next, now);
+            return;
+        }
+        if (stop != XaiverSystemStop.None)
+        {
+            var reason = stop switch
+            {
+                XaiverSystemStop.Transition => "區域切換，已停止自動循環。",
+                XaiverSystemStop.Cutscene => "正在播放過場，已停止自動循環。",
+                XaiverSystemStop.DutyCompleted => "副本已完成，已停止自動循環。",
+                _ => "角色倒下，已停止自動循環；復活後請手動啟動。",
+            };
+            if (stop == XaiverSystemStop.Death)
+            {
+                // Stop regular recovery but retain a short-lived authorization for a later native wipe.
+                // A confirmed wipe already queued while dead waits for a living frame.
+                if (autoRotation.IsEnabled || TimelineExecutor.Active)
+                    autoRotation.Stop(reason, preserveConfirmedWipeCandidate: Configuration.RetryOpenerAfterWipe);
+            }
+            else
+            {
+                if (autoRotation.IsEnabled || TimelineExecutor.RetryPending || TimelineExecutor.Active)
+                    autoRotation.Stop(reason);
+                else TimelineExecutor.Forget();
+            }
             return;
         }
         if (ClientState.IsLoggedIn && !ClientState.IsPvP && ObjectTable.LocalPlayer is { } timelineActor)
@@ -314,7 +377,11 @@ public sealed class Plugin : IDalamudPlugin
         {
             XaiverTimelineObservation.Update(TimelinePlayback, now);
             if (TimelineExecutor.RetryPending)
-                TimelineExecutor.ObserveWipeRetry(TimelinePlayback, autoRotation, now, controlsVisible);
+            {
+                if (Configuration.RetryOpenerAfterWipe)
+                    TimelineExecutor.ObserveWipeRetry(TimelinePlayback, autoRotation, now, controlsVisible);
+                else TimelineExecutor.Forget();
+            }
         }
         catch (System.Exception ex)
         {

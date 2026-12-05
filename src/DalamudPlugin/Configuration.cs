@@ -83,6 +83,16 @@ public sealed class Configuration : IPluginConfiguration
     public bool ShowSkillPressFeedback { get; set; } = true;
 
     public bool ShowAdvancedDiagnostics { get; set; } = true;
+    public bool StopRotationOnDeath { get; set; }
+    public bool StopRotationOnDutyCompleted { get; set; } = true;
+    public bool RetryOpenerAfterWipe { get; set; } = true;
+    public int AutoTargetRefreshMilliseconds { get; set; } = XaiverSystemOptions.DefaultTargetRefresh;
+    public bool ShowStatusOnServerBar { get; set; }
+    public bool HudCombatOnly { get; set; }
+    public bool HudLocked { get; set; }
+    public bool HudClickThrough { get; set; }
+    public bool ControlLocked { get; set; }
+    public int GcdBarHeight { get; set; }
 
     // New and existing installations use Xaiver's independently implemented provider by default.
     // A provider selection is not a claim that a job profile or live host adapter is available.
