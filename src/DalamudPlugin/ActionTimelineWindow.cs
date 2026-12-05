@@ -22,6 +22,12 @@ internal sealed class ActionTimelineWindow : Window
     private readonly Configuration configuration;
     private string importStatus = "";
     private bool useBardSettings;
+    private int previewGcdMs = 2500;
+    private bool previewWarningsOnly;
+    private bool auditUndoneOnly;
+    private XaiverTimelinePlan? previewSource;
+    private int cachedPreviewGcdMs;
+    private IReadOnlyList<XaiverOpenerPreviewRow> previewRows = [];
     private List<XaiverTimelineExecutor.PreflightFinding>? preflight;
     private readonly FileDialogManager dialogs = new();
     private readonly Dictionary<uint, uint> categories = new();
@@ -55,6 +61,14 @@ internal sealed class ActionTimelineWindow : Window
             if (ImGui.BeginTabItem("起手"))
             {
                 try { DrawOpener(); } finally { ImGui.EndTabItem(); }
+            }
+            if (ImGui.BeginTabItem("離線預演"))
+            {
+                try { DrawOfflinePreview(); } finally { ImGui.EndTabItem(); }
+            }
+            if (ImGui.BeginTabItem("執行對照"))
+            {
+                try { DrawExecutionJournal(); } finally { ImGui.EndTabItem(); }
             }
             if (ImGui.BeginTabItem("戰鬥紀錄"))
             {
@@ -252,6 +266,131 @@ internal sealed class ActionTimelineWindow : Window
             ImGui.TextUnformatted($"{(current == step ? "下一步：" : "・")} {XaiverInCombatOpener.Label(step)}");
         ImGui.TextWrapped("標記是下一個內建步驟，不代表已施放。原生技能不可用時會回到一般循環。");
         ImGui.TextDisabled("其他職業目前維持既有的循環規則。");
+    }
+
+    private void DrawOfflinePreview()
+    {
+        ImGui.TextWrapped("把已載入的倒數、GCD 和 oGCD 放在同一張表。只檢查時間，不啟動循環、不讀取即時冷卻，也不向遊戲送出操作。");
+        if (playback.Plan is not { } plan)
+        {
+            ImGui.TextDisabled("請先在「時間軸規劃」匯入起手 JSON。");
+            return;
+        }
+        if (plan.OpenerActions.Count == 0)
+        {
+            ImGui.TextDisabled("這份檔案只有提示或 PTL 行為組，未宣告可執行的 Xaiver 起手技能。以下僅列提示。");
+            foreach (var note in plan.Countdown) ImGui.TextWrapped($"{At(-note.RemainingMs)}　{note.Label}");
+            foreach (var cue in plan.Preview) ImGui.TextWrapped($"{At(cue.At)}　{cue.Label}");
+            return;
+        }
+        ImGui.SetNextItemWidth(-1);
+        ImGui.SliderInt("##PreviewGcdMs", ref previewGcdMs, 1000, 3500, "最後一格預設 GCD：%d 毫秒");
+        ImGui.Checkbox("只看可能卡 GCD 的項目", ref previewWarningsOnly);
+        ImGui.TextWrapped("使用相鄰 GCD 的編排間距與預設 650 毫秒動畫鎖。最後一格才套用上述估計值。實際延遲、同步等級與技能鎖需實機確認。");
+        if (!ReferenceEquals(previewSource, plan) || cachedPreviewGcdMs != previewGcdMs)
+        {
+            previewRows = XaiverOpenerPreview.Build(plan.OpenerActions, previewGcdMs);
+            previewSource = plan;
+            cachedPreviewGcdMs = previewGcdMs;
+        }
+        if (previewWarningsOnly && !System.Linq.Enumerable.Any(previewRows, x => x.Risk != XaiverOpenerPreviewRisk.None))
+        {
+            ImGui.TextDisabled("沒有符合估算警示的項目。");
+            return;
+        }
+        if (!ImGui.BeginTable("XaiverPreviewRows", 4, ImGuiTableFlags.RowBg | ImGuiTableFlags.Resizable |
+            ImGuiTableFlags.ScrollY, ImGui.GetContentRegionAvail())) return;
+        try
+        {
+            ImGui.TableSetupScrollFreeze(0, 1);
+            ImGui.TableSetupColumn("位置");
+            ImGui.TableSetupColumn("時間");
+            ImGui.TableSetupColumn("技能／物品");
+            ImGui.TableSetupColumn("預演結果");
+            ImGui.TableHeadersRow();
+            foreach (var entry in previewRows)
+            {
+                if (previewWarningsOnly && entry.Risk == XaiverOpenerPreviewRisk.None) continue;
+                var action = entry.Action;
+                ImGui.TableNextRow();
+                Cell(action.At < 0 ? "倒數" : $"GCD {action.Slot}／{(action.Kind == XaiverOpenerActionKind.Ability ? "oGCD" : "技能")}");
+                Cell(At(action.At));
+                Cell($"{action.Label}・#{action.Row}{(action.HighQuality ? " HQ" : "")}");
+                var warning = entry.Risk switch
+                {
+                    XaiverOpenerPreviewRisk.MissingGcd => "找不到本格 GCD",
+                    XaiverOpenerPreviewRisk.OverlappingLock => "與前一招的估算動畫鎖重疊",
+                    XaiverOpenerPreviewRisk.WouldClipGcd => "可能卡 GCD",
+                    XaiverOpenerPreviewRisk.ShortCycleLimit => "短 GCD 只估一插",
+                    _ => "未發現時間衝突",
+                };
+                Cell(entry.EndEstimated ? $"{warning}（估算）" : warning);
+            }
+        }
+        finally { ImGui.EndTable(); }
+    }
+
+    private void DrawExecutionJournal()
+    {
+        ImGui.TextWrapped("只記錄目前／上一場已預備時間軸。同步來自實際觀察，按時鐘觸發不等同讀條同步。客戶端接受的技能不等於已命中。");
+        ImGui.Checkbox("只看等待、略過或異常", ref auditUndoneOnly);
+        var rows = playback.Journal.Snapshot();
+        if (rows.Count == 0)
+        {
+            ImGui.TextDisabled("尚無本次時間軸的同步或送出紀錄。");
+            return;
+        }
+        if (!ImGui.BeginTable("XaiverTimelineExecutionJournal", 4, ImGuiTableFlags.RowBg |
+            ImGuiTableFlags.Resizable | ImGuiTableFlags.ScrollY, ImGui.GetContentRegionAvail())) return;
+        try
+        {
+            ImGui.TableSetupScrollFreeze(0, 1);
+            ImGui.TableSetupColumn("項目");
+            ImGui.TableSetupColumn("預定");
+            ImGui.TableSetupColumn("觀察／判定");
+            ImGui.TableSetupColumn("結果");
+            ImGui.TableHeadersRow();
+            foreach (var entry in rows)
+            {
+                if (auditUndoneOnly && entry.State is (XaiverTimelineJournalState.Synced or
+                    XaiverTimelineJournalState.Nominal or XaiverTimelineJournalState.Accepted)) continue;
+                ImGui.TableNextRow();
+                Cell(entry.Row == 0 ? entry.Label : $"{entry.Label}・#{entry.Row}");
+                Cell(At(entry.PlannedAt));
+                Cell(entry.ObservedAt is { } seen ? At(seen) : "—");
+                Cell(string.IsNullOrEmpty(entry.Detail) ? JournalLabel(entry.State) :
+                    $"{JournalLabel(entry.State)}：{entry.Detail}");
+            }
+        }
+        finally { ImGui.EndTable(); }
+    }
+
+    private static string JournalLabel(XaiverTimelineJournalState state) => state switch
+    {
+        XaiverTimelineJournalState.WaitingForAnchor => "等待同步",
+        XaiverTimelineJournalState.Synced => "已同步",
+        XaiverTimelineJournalState.Nominal => "按時鐘",
+        XaiverTimelineJournalState.AnchorMissed => "錯過同步",
+        XaiverTimelineJournalState.WaitingForTime => "等預定窗口",
+        XaiverTimelineJournalState.ClientBusy => "客戶端忙碌",
+        XaiverTimelineJournalState.AnimationLock => "等待動畫鎖",
+        XaiverTimelineJournalState.Unavailable => "尚未就緒",
+        XaiverTimelineJournalState.InvalidCondition => "條件不符",
+        XaiverTimelineJournalState.MissingTarget => "目標未就緒",
+        XaiverTimelineJournalState.WeaveWindow => "插技窗口不足",
+        XaiverTimelineJournalState.Rejected => "遊戲未接受",
+        XaiverTimelineJournalState.Accepted => "已送出",
+        XaiverTimelineJournalState.Expired => "逾時略過",
+        XaiverTimelineJournalState.MissingGcd => "缺少該格 GCD，略過",
+        _ => "已停止",
+    };
+
+    private static string At(long milliseconds) => $"{(milliseconds < 0 ? "-" : "+")}{Math.Abs(milliseconds) / 1000d:0.000} 秒";
+
+    private static void Cell(string text)
+    {
+        ImGui.TableNextColumn();
+        ImGui.TextWrapped(text);
     }
 
     private void DrawRecord()

@@ -16,6 +16,7 @@ public sealed class XaiverTimelinePlayback
     private long now;
     private bool allowBardSettings;
 
+    public XaiverTimelineJournal Journal { get; } = new();
     public XaiverTimelinePlan? Plan { get; private set; }
     public bool IsArmed => armed.IsValid;
     public bool InProgress => IsArmed && started >= 0;
@@ -30,6 +31,7 @@ public sealed class XaiverTimelinePlayback
         ArgumentNullException.ThrowIfNull(plan);
         Stop("已載入，尚未啟動。");
         Plan = plan;
+        Journal.Clear();
         recent.Clear();
     }
 
@@ -41,6 +43,7 @@ public sealed class XaiverTimelinePlayback
     {
         Stop(message);
         Plan = null;
+        Journal.Clear();
         now = 0;
         recent.Clear();
     }
@@ -54,6 +57,7 @@ public sealed class XaiverTimelinePlayback
         }
         Stop("已預備，等待下一場 PvE 戰鬥。");
         recent.Clear();
+        Journal.Clear();
         armed = context;
         allowBardSettings = useBardSettings && context.Job == 23;
         return true;
@@ -61,6 +65,8 @@ public sealed class XaiverTimelinePlayback
 
     public void Stop(string reason = "規劃已停止。")
     {
+        if (IsArmed) Journal.Record(new("session:end", "本次時間軸", 0, InProgress ? Elapsed : null,
+            XaiverTimelineJournalState.Cancelled, reason));
         armed = default;
         started = -1;
         casts.Clear();
@@ -109,7 +115,7 @@ public sealed class XaiverTimelinePlayback
     public void Process()
     {
         if (!InProgress || Plan is null) return;
-        foreach (var item in Plan.Evaluate(Elapsed, casts))
+        foreach (var item in Plan.Evaluate(Elapsed, casts, Journal.Record))
         {
             var cue = item;
             if (!fired.Add(cue.Key)) continue;

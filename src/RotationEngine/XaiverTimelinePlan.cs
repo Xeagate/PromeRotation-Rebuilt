@@ -110,15 +110,17 @@ public sealed class XaiverTimelinePlan
     }
 
     // Evaluate against observed start events. No prediction or synthetic event can satisfy a CastStart.
-    public IReadOnlyList<XaiverTimelineCue> Evaluate(long elapsed, IReadOnlyList<XaiverTimelineCast> casts)
+    public IReadOnlyList<XaiverTimelineCue> Evaluate(long elapsed, IReadOnlyList<XaiverTimelineCast> casts,
+        Action<XaiverTimelineJournalEntry>? observe = null)
     {
         var output = new List<XaiverTimelineCue>();
         if (elapsed < 0 || elapsed > MaxTime) return output;
         if (root is not null) Walk(root, 0, elapsed, casts, output);
         long correction = 0;
         long previous = -1;
-        foreach (var segment in segments)
+        for (var index = 0; index < segments.Length; index++)
         {
+            var segment = segments[index];
             var anchor = Math.Max(0, segment.Nominal + correction);
             if (segment.Anchor is { } condition)
             {
@@ -134,13 +136,19 @@ public sealed class XaiverTimelinePlan
                 {
                     // A bounded editor rule can expire. Never play the missed section using
                     // a guess; later independent anchors can still use the nominal clock.
-                    if (segment.Window is not { } missed || elapsed <= anchor + missed.After) break;
+                    var waiting = segment.Window is not { } missed || elapsed <= anchor + missed.After;
+                    observe?.Invoke(new($"anchor:{index}", segment.Label, segment.Nominal, elapsed,
+                        waiting ? XaiverTimelineJournalState.WaitingForAnchor : XaiverTimelineJournalState.AnchorMissed,
+                        waiting ? "尚未觀察到符合條件的同步事件" : "同步窗結束；略過此段"));
+                    if (waiting) break;
                     continue;
                 }
                 anchor = observed.Value;
                 correction = anchor - segment.Nominal;
             }
             if (anchor > elapsed) break;
+            observe?.Invoke(new($"anchor:{index}", segment.Label, segment.Nominal, anchor,
+                segment.Anchor is null ? XaiverTimelineJournalState.Nominal : XaiverTimelineJournalState.Synced));
             foreach (var entry in segment.Entries)
                 Walk(entry.Tree, anchor + entry.Offset, elapsed, casts, output);
             previous = anchor;
@@ -194,7 +202,7 @@ public sealed class XaiverTimelinePlan
     private sealed record Trigger(bool InCombat, uint[] Actions);
     private sealed record Node(string Kind, long Delay, Trigger? Trigger, Node[] Children, XaiverTimelineCue[] Cues);
     private sealed record SyncWindow(long Before, long After);
-    private sealed record Segment(long Nominal, Trigger? Anchor, Entry[] Entries, SyncWindow? Window);
+    private sealed record Segment(long Nominal, Trigger? Anchor, Entry[] Entries, SyncWindow? Window, string Label);
     private sealed record Entry(long Offset, Node Tree);
     private static Node Empty(string kind = "serial") => new(kind, 0, null, [], []);
 
@@ -490,7 +498,7 @@ public sealed class XaiverTimelinePlan
                 {
                     Warn($"不支援錨點 {syncType} 或強制／自訂跳時；從該錨點起不播放。"); break;
                 }
-                segments.Add(new(a.At, sync, entries.TryGetValue(a.Key, out var list) ? list.OrderBy(x => x.Offset).ToArray() : [], window));
+                segments.Add(new(a.At, sync, entries.TryGetValue(a.Key, out var list) ? list.OrderBy(x => x.Offset).ToArray() : [], window, a.Name));
             }
             return segments.ToArray();
         }

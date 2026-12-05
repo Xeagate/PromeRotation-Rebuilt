@@ -26,6 +26,19 @@ internal sealed class XaiverTimelineExecutor
     private (bool Automatic, bool Area)? suspendedWipeMode;
     private readonly XaiverWipeOpenerRetry retry = new();
     private ulong pinnedEnemy;
+    private int lastAttemptedIndex = -1;
+    private (XaiverTimelineJournalState State, string Detail) attemptDetail;
+    private Action<int, XaiverOpenerAction, XaiverTimelineJournalState, long>? onSkipped;
+
+    private bool Block(XaiverTimelineJournalState state, string detail)
+    {
+        attemptDetail = (state, detail);
+        return false;
+    }
+
+    private static void RecordStep(XaiverTimelineJournal journal, int index, XaiverOpenerAction step,
+        XaiverTimelineJournalState state, long? at, string detail = "") =>
+        journal.Record(new($"step:{index}", step.Label, step.At, at, state, detail, step.Row));
     internal string Status { get; private set; } = "";
     internal bool Active => sequence.IsActive;
     internal bool RetryPending => retry.IsPending;
@@ -104,6 +117,8 @@ internal sealed class XaiverTimelineExecutor
     {
         sequence.Stop();
         pinnedEnemy = 0;
+        lastAttemptedIndex = -1;
+        onSkipped = null;
         plan = null;
         Status = "";
     }
@@ -125,26 +140,43 @@ internal sealed class XaiverTimelineExecutor
         var target = Plugin.TargetManager.Target as IBattleNpc;
         if (pinnedEnemy != 0 && target?.GameObjectId != pinnedEnemy)
         {
+            if (sequence.PendingStep is { } abandoned)
+                RecordStep(playback.Journal, sequence.StepIndex, abandoned, XaiverTimelineJournalState.Cancelled,
+                    fighting ? playback.Elapsed : null, "原目標變更；不補放。");
             sequence.Stop();
             Status = "起手已停止：原目標已變更，不補放技能。";
             return false;
         }
 
         long? countdown = fighting ? null : ReadCountdown();
-        var next = sequence.Next(now, fighting, playback.Elapsed, countdown);
+        var at = fighting ? playback.Elapsed : countdown.HasValue ? -countdown.Value : (long?)null;
+        onSkipped ??= (index, step, state, when) => RecordStep(playback.Journal, index, step, state, when,
+            state == XaiverTimelineJournalState.MissingGcd ? "此格的 GCD 沒有送出。" : "已超過可送出的時限。");
+        var before = sequence.PendingStep;
+        var beforeIndex = sequence.StepIndex;
+        var next = sequence.Next(now, fighting, playback.Elapsed, countdown, onSkipped);
+        if (before is { } cancelled && !sequence.IsActive && sequence.StepIndex == 0)
+            RecordStep(playback.Journal, beforeIndex, cancelled, XaiverTimelineJournalState.Cancelled, at,
+                "倒數取消、重新開始，或原戰鬥已結束。");
         if (next is { } action)
         {
+            lastAttemptedIndex = sequence.StepIndex;
             if (Submit(player, target, action, fighting, countdown))
             {
+                RecordStep(playback.Journal, sequence.StepIndex, action, XaiverTimelineJournalState.Accepted,
+                    at, "客戶端已接受；不等於命中。");
                 if (!action.Self && target is not null) pinnedEnemy = target.GameObjectId;
                 sequence.Accepted();
                 Status = $"自動起手已送出：{action.Label}。";
                 return true;  // Never submit from the regular rotation in the same frame.
             }
-            Status = $"自動起手等待：{action.Label}（動作、冷卻或目標未就緒）。";
+            RecordStep(playback.Journal, sequence.StepIndex, action, attemptDetail.State, at, attemptDetail.Detail);
+            Status = $"自動起手等待：{action.Label}（{attemptDetail.Detail}）。";
         }
         if (sequence.PendingStep is { } pending && (fighting || countdown.HasValue))
         {
+            if (sequence.StepIndex != lastAttemptedIndex)
+                RecordStep(playback.Journal, sequence.StepIndex, pending, XaiverTimelineJournalState.WaitingForTime, at);
             var intended = pending.Self || pending.Kind == XaiverOpenerActionKind.Item
                 ? player.GameObjectId : target?.GameObjectId ?? 0;
             Plugin.NextAction.Observe(pending.Row, pending.Label, intended, now, XaiverNextActionStage.Scheduled);
@@ -168,50 +200,55 @@ internal sealed class XaiverTimelineExecutor
     {
         var manager = ActionManager.Instance();
         if (manager == null || manager->ActionQueued || player.IsCasting ||
-            !float.IsFinite(manager->AnimationLock) || manager->AnimationLock != 0 ||
             Plugin.Condition[ConditionFlag.BetweenAreas] || Plugin.Condition[ConditionFlag.OccupiedInCutSceneEvent])
-            return false;
+            return Block(XaiverTimelineJournalState.ClientBusy, "客戶端佇列、詠唱或區域狀態未就緒");
+        if (!float.IsFinite(manager->AnimationLock) || manager->AnimationLock != 0)
+            return Block(XaiverTimelineJournalState.AnimationLock, "等待動畫鎖結束");
 
         if (step.Kind == XaiverOpenerActionKind.Item)
         {
-            if (fighting || countdown is null) return false;
-            if (ValidateItem(step) != XaiverOpenerIssue.None || !HasItem(step)) return false;
+            if (fighting || countdown is null) return Block(XaiverTimelineJournalState.InvalidCondition, "物品只限有效倒數");
+            if (ValidateItem(step) != XaiverOpenerIssue.None || !HasItem(step))
+                return Block(XaiverTimelineJournalState.Unavailable, "物品不可用或背包沒有對應品質");
             var itemAction = step.Row + (step.HighQuality ? 1_000_000u : 0u);
             return SubmitNative(manager, ActionType.Item, itemAction, step, 0xE0000000, 65535);
         }
 
         var job = player.ClassJob.RowId;
-        if (ValidateAction(step, job) != XaiverOpenerIssue.None || !AllowsActionForm(step.Row, job))
-            return false;
+        var actionIssue = ValidateAction(step, job);
+        if (actionIssue != XaiverOpenerIssue.None || !AllowsActionForm(step.Row, job))
+            return Block(XaiverTimelineJournalState.InvalidCondition, "職業、技能形態或開關不符");
         var parent = XaiverOpenerValidation.RequiredActionParent(job, step.Row);
         if (parent != 0 && !XaiverOpenerValidation.MatchesObservedForm(step.Row, parent,
                 manager->GetAdjustedActionId(parent), HasOwnStatus(player, 3865), HasOwnStatus(player, 3866),
                 HasOwnStatus(player, 851)))
-            return false;
+            return Block(XaiverTimelineJournalState.InvalidCondition, "尚未確認所需的技能變招或狀態");
 
         var targetId = step.Self ? player.GameObjectId : enemy?.GameObjectId ?? 0;
         if (targetId == 0 || (!step.Self && (enemy is null || !enemy.IsTargetable || enemy.CurrentHp == 0 ||
                 (fighting ? !XaiverPveTarget.IsAttackable(enemy) :
                     (enemy.StatusFlags & (StatusFlags.Hostile | StatusFlags.Friend | StatusFlags.PartyMember | StatusFlags.AllianceMember)) != StatusFlags.Hostile))))
-            return false;
+            return Block(XaiverTimelineJournalState.MissingTarget, "沒有可用的預定目標");
 
         if (!fighting)
         {
-            if (countdown is not { } left) return false;
+            if (countdown is not { } left) return Block(XaiverTimelineJournalState.InvalidCondition, "沒有有效倒數");
             var castMs = ActionManager.GetAdjustedCastTime(ActionType.Action, step.Row);
             if (!step.Self && (step.Kind != XaiverOpenerActionKind.Gcd || castMs <= 0 || castMs < left || castMs > left + 500))
-                return false;
-            if (step.Self && step.Kind != XaiverOpenerActionKind.Ability) return false;
+                return Block(XaiverTimelineJournalState.WaitingForTime, "讀條長度與倒數窗口尚未對齊");
+            if (step.Self && step.Kind != XaiverOpenerActionKind.Ability)
+                return Block(XaiverTimelineJournalState.InvalidCondition, "倒數自身動作必須為能力");
         }
         else if (step.Kind == XaiverOpenerActionKind.Ability)
         {
             var gcd = manager->GetRecastGroupDetail(57); // Native global recast group, zero-based.
-            if (gcd == null || !gcd->IsActive) return false;
+            if (gcd == null || !gcd->IsActive)
+                return Block(XaiverTimelineJournalState.WeaveWindow, "尚未觀察到可插技的 GCD 窗口");
             var remaining = gcd->Total - gcd->Elapsed;
             if (player.ClassJob.RowId == 31 && step.Row is 36979 or 36980 && XaiverWeaveBudget.IsShortCycle(gcd->Total)
                 ? !XaiverMachinistLivePolicy.CanWeaveOverheatDamage(sequence.ConfirmedWeaves, remaining, 0)
                 : !XaiverWeaveBudget.CanWeave(sequence.ConfirmedWeaves, remaining, XaiverWeaveBudget.IsShortCycle(gcd->Total)))
-                return false;
+                return Block(XaiverTimelineJournalState.WeaveWindow, "插技次數或剩餘 GCD 窗口不足");
         }
 
         return SubmitNative(manager, ActionType.Action, step.Row, step, targetId);
@@ -220,13 +257,16 @@ internal sealed class XaiverTimelineExecutor
     private unsafe bool SubmitNative(ActionManager* manager, ActionType type, uint id,
         XaiverOpenerAction step, ulong target, uint extra = 0)
     {
-        if (manager->GetActionStatus(type, id, target) != 0 ||
-            Plugin.TrainingBlocksSubmission(step.Row, step.Label, target))
-            return false;
+        var nativeStatus = manager->GetActionStatus(type, id, target);
+        if (nativeStatus != 0)
+            return Block(XaiverTimelineJournalState.Unavailable, manager->IsRecastTimerActive(type, id) ?
+                "技能仍在冷卻" : $"遊戲回報尚未就緒（{nativeStatus}）");
+        if (Plugin.TrainingBlocksSubmission(step.Row, step.Label, target))
+            return Block(XaiverTimelineJournalState.InvalidCondition, "練習模式不會送出");
         if (!manager->UseAction(type, id, target, extra))
         {
             sequence.BackoffNativeReject(Environment.TickCount64);
-            return false;
+            return Block(XaiverTimelineJournalState.Rejected, "遊戲未接受這次送出");
         }
         Plugin.Trace.Accepted(step.Row, step.Label, Environment.TickCount64);
         return true;

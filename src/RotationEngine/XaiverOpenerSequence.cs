@@ -17,6 +17,7 @@ public sealed class XaiverOpenerSequence
 
     public bool IsActive => index < actions.Count;
     public int ConfirmedWeaves => confirmedWeaves;
+    public int StepIndex => index;
     public XaiverOpenerAction? PendingStep => IsActive ? actions[index] : null;
 
     public void Arm(IReadOnlyList<XaiverOpenerAction> plan)
@@ -39,13 +40,18 @@ public sealed class XaiverOpenerSequence
 
     // Input (negative while counting down, nonnegative in combat) comes from observed native state only.
     // Invalid/stale/cancelled countdowns never start a replacement pull or replay already accepted steps.
-    public XaiverOpenerAction? Next(long now, bool combat, long elapsed, long? countdown)
+    public XaiverOpenerAction? Next(long now, bool combat, long elapsed, long? countdown,
+        Action<int, XaiverOpenerAction, XaiverTimelineJournalState, long>? skipped = null)
     {
         if (!IsActive) return null;
         if (combat)
         {
             inCombat = true;
-            while (IsActive && actions[index].At < 0) index++;
+            while (IsActive && actions[index].At < 0)
+            {
+                skipped?.Invoke(index, actions[index], XaiverTimelineJournalState.Expired, elapsed);
+                index++;
+            }
         }
         else
         {
@@ -70,7 +76,11 @@ public sealed class XaiverOpenerSequence
         while (IsActive && (elapsed >= actions[index].ExpiresAt ||
             (combat && actions[index].Kind == XaiverOpenerActionKind.Ability &&
              actions[index].Slot != acceptedGcdSlot)))
+        {
+            skipped?.Invoke(index, actions[index], elapsed >= actions[index].ExpiresAt
+                ? XaiverTimelineJournalState.Expired : XaiverTimelineJournalState.MissingGcd, elapsed);
             index++;
+        }
         if (!IsActive || elapsed < actions[index].At || now < nextAttempt)
             return null;
         nextAttempt = now + ReadinessPollMs;
