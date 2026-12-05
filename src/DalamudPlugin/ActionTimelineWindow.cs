@@ -148,7 +148,8 @@ internal sealed class ActionTimelineWindow : Window
                      playback.Arm(XaiverTimelineObservation.Context(), Plugin.Condition[ConditionFlag.InCombat], useBardSettings) &&
                      plan.ExecutesOpener)
             {
-                rotation.Start(areaMode: false, automatic: rotation.AutomaticTargeting);
+                var area = rotation.IsEnabled ? rotation.AreaMode : Plugin.DefaultAreaFor(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0);
+                rotation.Start(areaMode: area, automatic: rotation.AutomaticTargeting);
                 if (rotation.IsEnabled)
                     Plugin.TimelineExecutor.Arm(plan);
                 else

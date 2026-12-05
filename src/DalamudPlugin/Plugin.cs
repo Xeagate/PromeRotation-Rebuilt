@@ -71,6 +71,7 @@ public sealed class Plugin : IDalamudPlugin
         skillConfiguration?.DisabledSkillsByJob, ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0, row, adjusted);
 
     internal static bool RotationEnabledFor(uint job) => skillConfiguration?.RotationEnabledFor(job) == true;
+    internal static bool DefaultAreaFor(uint job) => skillConfiguration?.AreaFor(job) == true;
     internal static XaiverBardSongDurations BardSongDurations =>
         TimelinePlayback.SongOverride ?? skillConfiguration?.BardSongDurations ?? XaiverBardSongDurations.Default;
 
@@ -275,7 +276,7 @@ public sealed class Plugin : IDalamudPlugin
         if (System.Threading.Interlocked.Exchange(ref dutyWipePending, 0) != 0 && !ClientState.IsPvP)
         {
             var retry = controlsVisible
-                ? TimelineExecutor.CaptureWipeRetry(TimelinePlayback, autoRotation.IsEnabled, autoRotation.AutomaticTargeting, now)
+                ? TimelineExecutor.CaptureWipeRetry(TimelinePlayback, autoRotation.IsEnabled, autoRotation.AutomaticTargeting, autoRotation.AreaMode, now)
                 : null;
             autoRotation.OnDutyWipe();
             Timeline.ObserveCombat(0, 0, false, 0);

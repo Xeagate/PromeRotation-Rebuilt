@@ -12,3 +12,10 @@ class Audit106(unittest.TestCase):
         self.assertIn("XaiverTankActionRows.IsKnownTransformation", panel)
         self.assertIn("XaiverCasterActionBindings.MatchesMorph", panel)
         self.assertIn("XaiverMeleeActionRows.NativeException", panel)
+
+    def test_timeline_arming_and_wipe_preserve_area(self):
+        window = (PLUGIN / "ActionTimelineWindow.cs").read_text()
+        executor = (PLUGIN / "XaiverTimelineExecutor.cs").read_text()
+        self.assertIn("rotation.IsEnabled ? rotation.AreaMode : Plugin.DefaultAreaFor(", window)
+        self.assertIn("suspendedWipeMode?.Area ?? area", executor)
+        self.assertIn("rotation.Start(areaMode: next.AreaMode", executor)

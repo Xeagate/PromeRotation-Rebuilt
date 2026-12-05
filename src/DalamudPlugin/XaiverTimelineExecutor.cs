@@ -23,21 +23,21 @@ internal sealed class XaiverTimelineExecutor
     private XaiverTimelinePlan? authorized;
     private XaiverTimelineContext owner;
     private long lastArmedAt;
-    private bool? suspendedWipeMode;
+    private (bool Automatic, bool Area)? suspendedWipeMode;
     private readonly XaiverWipeOpenerRetry retry = new();
     private ulong pinnedEnemy;
     internal string Status { get; private set; } = "";
     internal bool Active => sequence.IsActive;
     internal bool RetryPending => retry.IsPending;
 
-    internal XaiverOpenerRetryGrant? CaptureWipeRetry(XaiverTimelinePlayback playback, bool enabled, bool automatic, long now)
+    internal XaiverOpenerRetryGrant? CaptureWipeRetry(XaiverTimelinePlayback playback, bool enabled, bool automatic, bool area, long now)
     {
         // The timeline may have stopped just before the native wipe event because the local player died.
         var observed = XaiverTimelineObservation.Context(requireAlive: false);
         return (enabled || suspendedWipeMode.HasValue) && !Plugin.IsTraining && authorized is { } candidate &&
             ReferenceEquals(candidate, playback.Plan) && (!observed.IsValid || observed == owner) &&
             (playback.IsArmed || (now >= lastArmedAt && now - lastArmedAt < 30_000))
-            ? new(candidate, owner, suspendedWipeMode ?? automatic) : null;
+            ? new(candidate, owner, suspendedWipeMode?.Automatic ?? automatic, suspendedWipeMode?.Area ?? area) : null;
     }
 
     internal void QueueWipeRetry(XaiverOpenerRetryGrant grant, long now)
@@ -59,7 +59,7 @@ internal sealed class XaiverTimelineExecutor
         {
             if (playback.Arm(next.Owner, alreadyInCombat: false))
             {
-                rotation.Start(areaMode: false, automatic: next.AutomaticTargeting);
+                rotation.Start(areaMode: next.AreaMode, automatic: next.AutomaticTargeting);
                 if (rotation.IsEnabled)
                 {
                     Arm(next.Plan);
@@ -72,10 +72,10 @@ internal sealed class XaiverTimelineExecutor
         if (!retry.IsPending) Status = "已取消自動重新預備。";
     }
 
-    internal void SuspendWipeAuthorization(bool automatic)
+    internal void SuspendWipeAuthorization(bool automatic, bool area)
     {
         Reset();
-        if (authorized is not null) suspendedWipeMode = automatic;
+        if (authorized is not null) suspendedWipeMode = (automatic, area);
     }
 
     internal void Forget()

@@ -205,7 +205,7 @@ internal sealed class CombatAutoRotation
     {
         if (Plugin.TimelinePlayback.Plan?.ExecutesOpener == true && Plugin.TimelinePlayback.IsArmed)
             Plugin.TimelinePlayback.Stop(reason);
-        if (preserveConfirmedWipeCandidate) Plugin.TimelineExecutor.SuspendWipeAuthorization(AutomaticTargeting);
+        if (preserveConfirmedWipeCandidate) Plugin.TimelineExecutor.SuspendWipeAuthorization(AutomaticTargeting, AreaMode);
         else Plugin.TimelineExecutor.Forget();
         mode.Select(XaiverFloatingMode.Off);
         armed = default;

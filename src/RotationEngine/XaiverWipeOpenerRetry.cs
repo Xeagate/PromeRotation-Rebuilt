@@ -1,6 +1,6 @@
 namespace XaiverRotation.Engine;
 
-public readonly record struct XaiverOpenerRetryGrant(XaiverTimelinePlan Plan, XaiverTimelineContext Owner, bool AutomaticTargeting);
+public readonly record struct XaiverOpenerRetryGrant(XaiverTimelinePlan Plan, XaiverTimelineContext Owner, bool AutomaticTargeting, bool AreaMode);
 
 /// <summary>A native wipe can authorize one fresh arm of the very same, previously enabled plan.</summary>
 public sealed class XaiverWipeOpenerRetry
