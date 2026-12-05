@@ -14,7 +14,7 @@ XaiverRotation is a standalone Final Fantasy XIV plugin for **Dalamud API 15**. 
 | Physical ranged DPS (3) | Bard (BRD), Machinist (MCH), Dancer (DNC) |
 | Magical ranged DPS (4) | Black Mage (BLM), Summoner (SMN), Red Mage (RDM), Pictomancer (PCT) |
 
-See the [21-job review and in-game test checklist](docs/PVE_ROTATION_AUDIT_076.md) for known verification gaps.
+See the [21-job review and in-game test checklist](docs/XAIVER_21_JOB_REVIEW_ZH_TW.md) for known verification gaps.
 
 ## Install and update in game
 
@@ -37,7 +37,7 @@ See the [21-job review and in-game test checklist](docs/PVE_ROTATION_AUDIT_076.m
 | `/xaiver control`, `/xaiver float` | Open the compact control panel or toggle the floating controls. |
 | `/xaiver hotkeys` | Open the hotbar macro page, with Start and Stop controls and copyable commands. |
 | `/xaiver hud` | Toggle the action HUD. It does not start the rotation. |
-| `/xaiver timeline` | Open timeline planning, opener preview, and the combat log. Xaiver and compatible legacy imports display encounter cues; skill nodes do not cast actions. |
+| `/xaiver timeline` | Open timeline planning, opener preview, and the combat log. Ordinary timeline nodes display cues only. Native timelines that explicitly define and arm an executable opener can submit native actions. |
 | **PvP Job Reference / PVE_AI** | Browse client-tagged actions in the reference. Open the separate [PVE_AI offline PvE/PvP lab](docs/reference/XAIVER_PVP_PRACTICE_ZH_TW.md) from the sidebar or from the selected job’s offline workspace. Neither submits game actions. |
 | **Settings → General / Auto & Target** | Set experimental manual PvE macro queueing under General. Configure practice mode, target priority and automatic True North under Auto & Target. The last option lets an eligible manually pressed /ac use the normal game queue without another plugin. Leave other macro queue modules off. It does not chain actions, shorten locks, or change /xaiver toggle. |
 | **Settings → Display** | Choose a color scheme and a self-drawn opaque or translucent appearance. Translucency is a visual style, not live scene refraction. |
@@ -60,7 +60,7 @@ The [XaiverRotation developer manual](docs/reference/XAIVER_DEVELOPER_MANUAL_ZH_
 - **Xaiver Timeline Editor:** Open it from the plugin’s Timeline Planning tab or use the local browser editor. See the [Traditional Chinese guide](docs/reference/XAIVER_PR_TIMELINE_EDITOR_ZH_TW.md) and [importable PR example](docs/examples/timeline/xaiver-pr-cast-sync.json).
 - **Offline timeline editor:** Run [start-timeline.cmd](scripts/start-timeline.cmd) on Windows, or run `node web/server.mjs` and open [the local editor](http://127.0.0.1:4173/ptl.html).
 - **Machinist test bench:** Run [start-mch-testbench.cmd](scripts/start-mch-testbench.cmd) or `dotnet run --project tools/MchTestBench` to replay Machinist burst and resource scenarios. This is a dedicated test tool, not the scope of the plugin.
-- **Build and regression:** Use the .NET 10 SDK and [Dalamud API 15 setup](docs/DALAMUD_PLUGIN.md). On Windows, run `.\scripts\verify.ps1`. See [GitHub Actions](https://github.com/Xeagate/XaiverRotation/actions) for checks.
+- **Build and regression:** Use the .NET 10 SDK and [Dalamud API 15 setup](docs/DALAMUD_PLUGIN.md). On Windows, run `.\scripts\verify.ps1`. See [GitHub Actions](https://github.com/Xeagate/XaiverRotation/actions) for checks, including the [Chromium editor regression](docs/XAIVER_PTL_AND_COMBAT_OPTIONS_ZH_TW.md#ptl-browser-regression).
 
 ### Standalone project, host requirements
 

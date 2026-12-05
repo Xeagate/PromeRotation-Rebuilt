@@ -31,6 +31,20 @@ jobs:
         with:
           node-version: 22
       - run: node --test web/tests/*.test.mjs
+      - name: Install browser test dependencies
+        run: npm ci
+        working-directory: web
+      - name: Select browser for Chromium tests
+        run: |
+          if chrome="$(command -v google-chrome)" && "$chrome" --version; then
+            echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE=$chrome" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps --only-shell chromium
+          fi
+        working-directory: web
+      - name: Verify PTL in Chromium
+        run: npm run test:browser
+        working-directory: web
       - name: Validate Global MCH Action importer
         run: |
           node --check tools/global-mch-action-data/import-xivapi-mch-actions.mjs

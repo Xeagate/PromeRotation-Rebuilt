@@ -129,3 +129,13 @@ test('four built-in and locally saved custom presets insert independent prompt-o
   assert.throws(()=>M.makePreset('potion',d,d.Anchors.at(-1).Guid),/非結束/);
   assert.throws(()=>M.customPreset('不支援',{Type:'action',Actions:[{Type:'csharpaction',Script:'x'}]}),/只支援/);
 });
+
+test('CastStart field shows effective ID aliases and a manual edit replaces only those aliases', () => {
+  const rule={Type:'CastStart', ActionId:601, Params:{regex:'602|603', NpcNameId:123}};
+  assert.equal(M.castActionText(rule), '602|603');
+  M.setCastActionText(rule, '604|605');
+  assert.deepEqual(rule,{Type:'CastStart', ActionId:'604|605', Params:{NpcNameId:123}});
+  M.setCastActionText(rule, '');
+  assert.equal(M.castActionText(rule), '');
+  assert.deepEqual(rule.Params,{NpcNameId:123});
+});

@@ -198,11 +198,20 @@
     if(!record(value))return undefined;
     return Object.hasOwn(value,key) ? value[key] : value[key[0].toLowerCase()+key.slice(1)];
   }
-  function syncIds(sync) {
+  function castActionText(sync) {
     const param=readField(sync,'Params');
     const raw=[readField(param,'ActionId'),readField(param,'Regex'),readField(sync,'ActionId'),readField(sync,'Regex')]
       .find(x=>(typeof x==='string'||typeof x==='number')&&String(x).trim()&&String(x)!=='0');
-    const parts=raw===undefined?[]:String(raw).split('|').map(x=>x.trim());
+    return raw===undefined?'':String(raw);
+  }
+  function setCastActionText(sync,value) {
+    // An explicit edit replaces all supported selector aliases; preserve other sync parameters.
+    for(const o of [sync,readField(sync,'Params')].filter(record))
+      for(const key of ['ActionId','actionId','Regex','regex'])delete o[key];
+    if(value.trim())sync.ActionId=value.trim();
+  }
+  function syncIds(sync) {
+    const parts=castActionText(sync).split('|').map(x=>x.trim());
     return parts.length>0&&parts.length<=30&&parts.every(x=>/^\d+$/.test(x)&&Number(x)>0&&Number(x)<=4_294_967_295);
   }
   function validDelay(value) {
@@ -415,5 +424,5 @@
     o[parts.at(-1)]=value;
   }
   const get=(o,path)=>path.split('.').reduce((a,k)=>a?.[k],o);
-  globalThis.XaiverPtl={syncs,nodes,conditions,actions,skillTypes,anchor,sync,newDocument,sample,nativeBlank,nativeSample,nativeShape,nativeErrors,weaveLimit,makeNode,maxNodeId,copyBranch,catalog,errors,diagnostics,presets,makePreset,customPreset,insertCustomPreset,npc,setNpc,checkShape,functional,guid,guidEquals,sort,set,get};
+  globalThis.XaiverPtl={syncs,nodes,conditions,actions,skillTypes,anchor,sync,newDocument,sample,nativeBlank,nativeSample,nativeShape,nativeErrors,weaveLimit,makeNode,maxNodeId,copyBranch,catalog,errors,diagnostics,presets,makePreset,customPreset,insertCustomPreset,npc,setNpc,castActionText,setCastActionText,checkShape,functional,guid,guidEquals,sort,set,get};
 })();

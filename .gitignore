@@ -12,3 +12,5 @@ gha-creds-*.json
 # Python test and tooling caches
 __pycache__/
 *.py[cod]
+
+web/test-results/

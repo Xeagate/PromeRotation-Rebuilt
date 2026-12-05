@@ -23,3 +23,18 @@
 - **允許自保**：近戰、遠敏的 Second Wind，在自身血量不高於 35% 且有可用插技窗口時嘗試。這不等於自動減傷組合或治療優先策略。
 
 打斷與自保照既有原生技能可用條件與插技判定；PvP 維持唯讀／離線。本批不改群攻防誤開與標記選敵。國際服仍需核對指定 NPC 的名稱 ID、讀條旗標與各技能的實際觸發。
+
+<a id="ptl-browser-regression"></a>
+## PTL 編輯器瀏覽器回歸
+
+CI 的 `timeline` 在 Chromium 操作真正的檔案輸入與下載：檢查指定 NPC 的 PTL 範例、插入提示範本、匯出再匯入，及錯誤定位、阻止匯出與保留原稿。這不是遊戲內驗收，測試依賴也不包含在插件 ZIP。
+
+本機開發者可在專案根目錄執行：
+
+```sh
+npm --prefix web ci
+(cd web && npx playwright install --only-shell chromium)
+npm --prefix web run test:browser
+```
+
+Linux 若缺少瀏覽器系統套件，初次安裝加上 `--with-deps`。

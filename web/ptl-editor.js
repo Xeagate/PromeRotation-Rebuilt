@@ -130,8 +130,10 @@
         const s=a.Sync;
         for(const [k,l] of Object.entries({WindowBefore:'提前範圍（秒）',WindowAfter:'延後範圍（秒）',MatchTime:'指定匹配時間',JumpTargetTime:'指定跳轉時間'}))F(box,l,s,k,'#');
         F(box,'強制跳時（只保存）',s,'IsForceJump','?');
-        if(['caststart','actioneffect'].includes(String(s.Type).toLowerCase()))F(box,'技能 ID',s,'Params.ActionId');
-        if(String(s.Type).toLowerCase()==='caststart'){
+        const rule=String(s.Type).toLowerCase();
+        if(rule==='actioneffect')F(box,'技能 ID',s,'Params.ActionId');
+        if(rule==='caststart'){
+          field(box,'技能 ID',M.castActionText(s),v=>M.setCastActionText(s,v));
           field(box,'NPC 名稱 ID（留空僅匹配已選取目標）',M.npc(s),v=>{
             M.setNpc(s,v);
           },{kind:'#'});
