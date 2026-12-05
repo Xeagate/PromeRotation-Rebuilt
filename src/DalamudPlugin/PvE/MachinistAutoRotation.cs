@@ -28,14 +28,11 @@ internal sealed class MachinistAutoRotation : IRotation
         if (enemy is not null) Update(player, enemy);
     }
 
-    private const uint MachinistCategory = 96;
     private const uint RookRow = 2864;
     private const uint QueenRow = 16501;
     private const uint ChainSawRow = 25788;
     private const uint ExcavatorRow = 36981;
     private const uint ExcavatorReadyStatus = 3865;
-    private const uint DoubleCheckRow = 36979;
-    private const uint CheckmateRow = 36980;
     private const uint ReassembleRow = 2876;
     private const uint BarrelStabilizerRow = 7414;
     private const uint FullMetalFieldRow = 36982;
@@ -102,41 +99,25 @@ internal sealed class MachinistAutoRotation : IRotation
         {
             if (XaiverRotationEngine.FindPve(31) is not { Adapter: XaiverPveAdapterKind.Machinist } rules)
                 throw new InvalidOperationException("Machinist rotation rules are missing.");
-            var required = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
+            var knownActions = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
             skills.Clear();
             foreach (var action in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
             {
-                if (action.IsPvP)
+                if (action.IsPvP || action.ClassJobCategory.RowId != XaiverMachinistActionRows.PlayerCategory)
                     continue;
                 var name = action.Name.ToString();
-                // Validate newly connected action rows independently; their absence must not disable the job.
-                var optionalName = action.RowId switch
-                {
-                    RookRow => "Rook Autoturret",
-                    QueenRow => "Automaton Queen",
-                    ChainSawRow => "Chain Saw",
-                    ExcavatorRow => "Excavator",
-                    DoubleCheckRow => "Double Check",
-                    CheckmateRow => "Checkmate",
-                    ReassembleRow => "Reassemble",
-                    BarrelStabilizerRow => "Barrel Stabilizer",
-                    FullMetalFieldRow => "Full Metal Field",
-                    _ => null
-                };
-                if (optionalName != null)
-                {
-                    if (name == optionalName && action.ClassJobCategory.RowId == MachinistCategory)
-                        skills.TryAdd(name, action.RowId);
-                    continue;
-                }
-                if (action.ClassJob.RowId != 31 || name is "Rook Autoturret" or "Automaton Queen")
-                    continue;
-                if (required.Contains(name) && !skills.TryAdd(name, action.RowId))
-                    throw new InvalidOperationException($"Ambiguous action: {name}.");
+                if (knownActions.Contains(name) && XaiverMachinistActionRows.Matches(action.RowId, name,
+                    action.ClassJob.RowId, action.ClassJobCategory.RowId, action.IsPvP))
+                    skills.TryAdd(name, action.RowId);
             }
-
-            if (!required.All(skills.ContainsKey))
-                throw new InvalidOperationException("Machinist skill rows are incomplete.");
+            if (!XaiverMachinistActionRows.HasStarter(skills))
+            {
+                Stop("機工士無法啟動：找不到已驗證的「分裂彈」技能資料（2866）。");
+                return;
+            }
+            var missing = rules.ActionNames.Where(name => !skills.ContainsKey(name)).ToArray();
+            if (missing.Length > 0)
+                Plugin.Log.Warning($"Machinist will skip unverified action rows: {string.Join(", ", missing)}.");
 
             targetId = target.GameObjectId;
             nextAttempt = 0;
@@ -223,10 +204,13 @@ internal sealed class MachinistAutoRotation : IRotation
             nextAreaSample = now + 150;
         }
         var gauge = Plugin.JobGauges.Get<MCHGauge>();
-        var split = skills["Split Shot"];
-        var adjustedSplit = manager->GetAdjustedActionId(split);
-        if (adjustedSplit != split && adjustedSplit != skills["Heated Split Shot"])
+        var split = SkillRow("Split Shot");
+        var adjustedSplit = ReadWeaponClock(manager);
+        if (adjustedSplit == 0)
+        {
+            Status = "機工士：等待可驗證的武器技能公冷資料。";
             return;
+        }
         var level = player.Level;
         var freeHeatSeconds = ReadOwnStatus(player, player.EntityId, HyperchargedStatus);
         var freeHypercharge = freeHeatSeconds > 0;
@@ -495,19 +479,22 @@ internal sealed class MachinistAutoRotation : IRotation
             TryUse(manager, "Spread Shot", "Scattergun", targetId))
             return;
 
-        if (manager->Combo.Timer > 0)
+        if (manager->Combo.Timer > 0 && manager->Combo.Action != 0)
         {
             var previous = manager->Combo.Action;
-            if (level >= 26 && (previous == skills["Slug Shot"] || previous == skills["Heated Slug Shot"]))
+            if (level >= 26 && (previous == SkillRow("Slug Shot") || previous == SkillRow("Heated Slug Shot")))
             {
                 if (TryUse(manager, "Clean Shot", "Heated Clean Shot", targetId)) return;
             }
-            if (level >= 2 && (previous == split || previous == skills["Heated Split Shot"]))
+            if (level >= 2 && (previous == split || previous == SkillRow("Heated Split Shot")))
             {
                 if (TryUse(manager, "Slug Shot", "Heated Slug Shot", targetId)) return;
             }
         }
-        TryUse(manager, "Split Shot", "Heated Split Shot", targetId);
+        if (TryUse(manager, "Split Shot", "Heated Split Shot", targetId) || Plugin.IsTraining) return;
+        var starter = ResolveAction(manager, "Split Shot", "Heated Split Shot", 0);
+        Status = starter == 0 ? "機工士：分裂彈未開啟，或遊戲回傳的技能形態尚未驗證。" :
+            $"機工士：分裂彈未送出（遊戲判定 {manager->GetActionStatus(ActionType.Action, starter, targetId)}）。";
     }
 
     private unsafe bool TryOpeningTool(ActionManager* manager, int level, long now)
@@ -547,8 +534,8 @@ internal sealed class MachinistAutoRotation : IRotation
             TrySawTool(manager, level, XaiverMachinistSawForm.ChainSaw) ||
             TryUse(manager, "Hot Shot", "Air Anchor", targetId))
             return true;
-        return !UseAreaTools && level >= 26 && manager->Combo.Timer > 0 &&
-            (manager->Combo.Action == skills["Slug Shot"] || manager->Combo.Action == skills["Heated Slug Shot"]) &&
+        return !UseAreaTools && level >= 26 && manager->Combo.Timer > 0 && manager->Combo.Action != 0 &&
+            (manager->Combo.Action == SkillRow("Slug Shot") || manager->Combo.Action == SkillRow("Heated Slug Shot")) &&
             TryUse(manager, "Clean Shot", "Heated Clean Shot", targetId);
     }
 
@@ -777,11 +764,11 @@ internal sealed class MachinistAutoRotation : IRotation
         var canExcavate = level >= 96 && tools.ChainSaw.HasValue && skills.ContainsKey("Excavator") &&
             Plugin.AllowsSkill(ChainSawRow, ExcavatorRow);
         var combo = 0;
-        if (manager->Combo.Timer > 0)
+        if (manager->Combo.Timer > 0 && manager->Combo.Action != 0)
         {
             var previous = manager->Combo.Action;
-            if (previous == skills["Slug Shot"] || previous == skills["Heated Slug Shot"]) combo = 2;
-            else if (previous == skills["Split Shot"] || previous == skills["Heated Split Shot"]) combo = 1;
+            if (previous == SkillRow("Slug Shot") || previous == SkillRow("Heated Slug Shot")) combo = 2;
+            else if (previous == SkillRow("Split Shot") || previous == SkillRow("Heated Split Shot")) combo = 1;
         }
         var canCombo = level >= 26 && !UseAreaTools &&
             EnabledFamily("Split Shot", "Heated Split Shot") &&
@@ -889,7 +876,7 @@ internal sealed class MachinistAutoRotation : IRotation
         if (action == 0) return default;
         var max = (int)ActionManager.GetMaxCharges(action, (uint)level);
         var group = manager->GetRecastGroup((int)ActionType.Action, action);
-        var baseAction = skills[baseName];
+        var baseAction = SkillRow(baseName);
         var baseGroup = manager->GetRecastGroup((int)ActionType.Action, baseAction);
         var recast = group > 0 ? manager->GetRecastGroupDetail(group) : null;
         var chargeInterval = ActionManager.GetAdjustedRecastTime(ActionType.Action, action) / 1000f;
@@ -931,15 +918,16 @@ internal sealed class MachinistAutoRotation : IRotation
     }
 
     private unsafe bool CanCleanShot(ActionManager* manager, int level, float secondsUntilGcd) =>
-        !UseAreaTools && level >= 26 && manager->Combo.Timer > secondsUntilGcd &&
-        (manager->Combo.Action == skills["Slug Shot"] || manager->Combo.Action == skills["Heated Slug Shot"]) &&
+        !UseAreaTools && level >= 26 && manager->Combo.Timer > secondsUntilGcd && manager->Combo.Action != 0 &&
+        (manager->Combo.Action == SkillRow("Slug Shot") || manager->Combo.Action == SkillRow("Heated Slug Shot")) &&
         IsToolReady(manager, "Clean Shot", "Heated Clean Shot", secondsUntilGcd: secondsUntilGcd);
 
     private unsafe float? ReadWeaponToolRecast(ActionManager* manager, uint row, float? chargeInterval = null)
     {
         // A tool can share the weaponskill clock and still have its own separate recast.
         // Do not pass the remaining shared GCD back as the tool's 40/60s cooldown.
-        var gcdRow = manager->GetAdjustedActionId(skills["Split Shot"]);
+        var gcdRow = ReadWeaponClock(manager);
+        if (gcdRow == 0) return null;
         var gcdGroup = manager->GetRecastGroup((int)ActionType.Action, gcdRow);
         if (gcdGroup < 0) return null;
         var primary = ReadGroup(manager, manager->GetRecastGroup((int)ActionType.Action, row), gcdGroup, chargeInterval);
@@ -975,9 +963,11 @@ internal sealed class MachinistAutoRotation : IRotation
     {
         if (level < 35) return false;
         var shot = level >= 68 ? "Blazing Shot" : "Heat Blast";
-        return (UseAreaOverheat(level) &&
-                Plugin.AllowsSkill(skills["Auto Crossbow"])) ||
-               Plugin.AllowsSkill(skills["Heat Blast"], skills[shot]);
+        var crossbow = SkillRow("Auto Crossbow");
+        var singleRoot = SkillRow("Heat Blast");
+        var single = SkillRow(shot);
+        return (UseAreaOverheat(level) && crossbow != 0 && Plugin.AllowsSkill(crossbow)) ||
+               (singleRoot != 0 && single != 0 && Plugin.AllowsSkill(singleRoot, single));
     }
 
     private unsafe bool IsDamageToolReadyForNextGcd(ActionManager* manager, int level, float secondsUntilGcd) =>
@@ -998,8 +988,9 @@ internal sealed class MachinistAutoRotation : IRotation
 
         // Split Shot establishes the live GCD group. Every other recast group has to be ready.
         // This is only a preview for Reassemble; the subsequent tool checks all recasts again.
-        var gcdGroup = manager->GetRecastGroup((int)ActionType.Action,
-            manager->GetAdjustedActionId(skills["Split Shot"]));
+        var clock = ReadWeaponClock(manager);
+        if (clock == 0) return false;
+        var gcdGroup = manager->GetRecastGroup((int)ActionType.Action, clock);
         return gcdGroup >= 0 &&
             IsToolGroupReady(manager, manager->GetRecastGroup((int)ActionType.Action, action), gcdGroup, secondsUntilGcd) &&
             IsToolGroupReady(manager, manager->GetAdditionalRecastGroup(ActionType.Action, action), gcdGroup, secondsUntilGcd);
@@ -1019,7 +1010,7 @@ internal sealed class MachinistAutoRotation : IRotation
         bool charged = false, uint requiredRow = 0)
     {
         var action = GetReadyAction(manager, baseName, upgradeName, target, charged, requiredRow);
-        return action != 0 && SubmitAction(manager, action, action == skills[baseName] ? baseName : upgradeName, target);
+        return action != 0 && SubmitAction(manager, action, action == SkillRow(baseName) ? baseName : upgradeName, target);
     }
 
     private unsafe bool SubmitAction(ActionManager* manager, uint action, string label, ulong target)
@@ -1042,6 +1033,26 @@ internal sealed class MachinistAutoRotation : IRotation
         if (charged ? manager->GetCurrentCharges(action) == 0 : manager->IsRecastTimerActive(ActionType.Action, action))
             return 0;
         return manager->GetActionStatus(ActionType.Action, action, target, !charged) == 0 ? action : 0;
+    }
+
+    private uint SkillRow(string name) => skills.TryGetValue(name, out var row) ? row : 0;
+
+    // Only use verified combo rows to observe the shared weaponskill cooldown.
+    // Probing another combo holder does not authorize submitting the observed row.
+    private unsafe uint ReadWeaponClock(ActionManager* manager)
+    {
+        var clock = Observe("Split Shot", "Heated Split Shot");
+        if (clock == 0) clock = Observe("Slug Shot", "Heated Slug Shot");
+        if (clock == 0) clock = Observe("Clean Shot", "Heated Clean Shot");
+        return clock;
+
+        uint Observe(string root, string upgrade)
+        {
+            var baseRow = SkillRow(root);
+            if (baseRow == 0) return 0;
+            var observed = manager->GetAdjustedActionId(baseRow);
+            return XaiverMachinistActionRows.IsAdjustedFamily(baseRow, SkillRow(upgrade), observed) ? observed : 0;
+        }
     }
 
     private unsafe uint ResolveAction(ActionManager* manager, string baseName, string upgradeName, uint requiredRow)

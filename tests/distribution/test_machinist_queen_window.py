@@ -45,9 +45,10 @@ class MachinistQueenWindow(unittest.TestCase):
 
     def test_opening_and_forecast_share_enabled_overheat_shot_checks(self):
         text = (Path(__file__).parents[2] / "src/DalamudPlugin/PvE/MachinistAutoRotation.cs").read_text()
-        self.assertIn("RookRow =>", text)
-        self.assertIn("QueenRow =>", text)
-        self.assertIn("action.ClassJobCategory.RowId == MachinistCategory", text)
+        rows = (Path(__file__).parents[2] / "src/RotationEngine/Jobs/PhysicalRanged/MCH/XaiverMachinistActionRows.cs").read_text()
+        self.assertIn('[2864] = "Rook Autoturret"', rows)
+        self.assertIn('[16501] = "Automaton Queen"', rows)
+        self.assertIn("action.ClassJobCategory.RowId != XaiverMachinistActionRows.PlayerCategory", text)
         self.assertIn("hasOverheatShot && !fullMetalReady", text)
         self.assertIn('hasOverheatShot ? ReadEnabledRecast(manager, "Hypercharge")', text)
         self.assertIn("IsDamageToolReadyForNextGcd(manager, level, remaining)", text)

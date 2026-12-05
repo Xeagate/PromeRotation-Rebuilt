@@ -8,6 +8,7 @@ using XaiverRotation.Extensions;
 XaiverMachinistPlannerTests.Run();
 XaiverStatusDurationTests.Run();
 XaiverMachinistLivePolicyTests.Run();
+XaiverMachinistActionRowsTests.Run();
 XaiverMachinistBurstReplayTests.Run();
 XaiverBatteryPlannerTests.Run();
 XaiverRangedRotationTests.Run();
