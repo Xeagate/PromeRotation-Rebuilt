@@ -6,6 +6,28 @@ internal static class XaiverPromeTimelineTests
 {
     public static void Run()
     {
+        if (XaiverTimelineJobNodes.Supported.Count != 1 || XaiverTimelineJobNodes.Supported[0].Job != 23 ||
+            XaiverTimelineJobNodes.Supported[0].Type != "bardsongduration")
+            throw new Exception("Only the registered Bard setting may change a job configuration.");
+
+        var combat = new XaiverCombatTimeline();
+        if (combat.TryClaimOpener(10, 50, 100))
+            throw new Exception("No opener before an observed fight.");
+        combat.ObserveCombat(10, 50, true, 1_000);
+        if (combat.TryClaimOpener(10, 51, 1_100) || combat.TryClaimOpener(10, 50, 999) ||
+            combat.TryClaimOpener(10, 50, 6_001) || !combat.TryClaimOpener(10, 50, 6_000))
+            throw new Exception("Opener must bind to the current fight and the bounded entry window.");
+        combat.ObserveCombat(10, 50, true, 6_000);
+        if (combat.TryClaimOpener(10, 50, 6_000))
+            throw new Exception("Toggling the rotation must not repeat the opener.");
+        combat.ObserveCombat(10, 50, false, 6_001);
+        combat.ObserveCombat(10, 50, true, 10_000);
+        if (!combat.TryClaimOpener(10, 50, 10_000))
+            throw new Exception("A newly observed fight must permit a fresh opener.");
+        combat.ObserveCombat(10, 51, false, 10_001);
+        if (combat.TryClaimOpener(10, 51, 10_001))
+            throw new Exception("Changing territory out of combat must not allow an opener.");
+
         var trigger = XaiverPromeTimeline.Parse("""
           {"Meta":{"Name":"測試","JobId":23,"TerritoryId":55},"Root":{"Type":"parallel","Children":[
               {"Type":"serial","Children":[{"Type":"condition","Condition":{"Type":"CastStart","Regex":"401|402"}},
@@ -70,6 +92,16 @@ internal static class XaiverPromeTimelineTests
         {
             // Explicit diagnostic rather than guessing from the synthetic Root.
         }
+
+        try
+        {
+            XaiverPromeTimeline.Parse("""
+              {"Root":{"Type":"action","Action":{"Type":"bardsongduration","Params":
+               {"wanderer":"NaN","mage":42,"army":33}}}}
+              """);
+            throw new Exception("An invalid registered job setting must not be armed.");
+        }
+        catch (FormatException ex) when (ex.Message.Contains("3–45 秒", StringComparison.Ordinal)) { }
 
         var run = new XaiverTimelinePlayback();
         var bard = new XaiverTimelineContext(10, 23, 55);

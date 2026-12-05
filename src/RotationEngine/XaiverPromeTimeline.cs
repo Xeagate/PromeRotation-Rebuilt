@@ -331,17 +331,8 @@ public sealed class XaiverPromeTimeline
                 var id = UInt(Field(action, "ActionId"));
                 if (id != 0) return Cue(nodeName, id, null);
             }
-            if (type == "bardsongduration")
-            {
-                int Seconds(string name)
-                {
-                    var v = Number(Field(param, name));
-                    if (!double.IsFinite(v) || v < 3 || v > 45) throw new FormatException("詩人歌長節點必須為每首 3–45 秒。");
-                    return (int)Math.Round(v, MidpointRounding.AwayFromZero);
-                }
-                var songs = new XaiverBardSongDurations(Seconds("wanderer"), Seconds("mage"), Seconds("army"));
+            if (XaiverTimelineJobNodes.TryRead(type, param, out var songs))
                 return Cue($"詩人歌長：{songs.WanderersMinuet}／{songs.MagesBallad}／{songs.ArmysPaeon} 秒", 0, songs);
-            }
             Warn($"{nodeName}：未支援的動作 {Label(type, "未知")}，不會執行。");
             return null;
         }

@@ -20,18 +20,20 @@ internal sealed class ActionTimelineWindow : Window
     private readonly GlassworkHost glasswork;
     private readonly XaiverCombatTimeline timeline;
     private readonly XaiverTimelinePlayback playback;
+    private readonly CombatAutoRotation rotation;
     private string importStatus = "";
     private bool useBardSettings;
     private readonly FileDialogManager dialogs = new();
     private readonly Dictionary<uint, string> categoryLabels = new();
 
     internal ActionTimelineWindow(GlassworkHost glasswork, XaiverCombatTimeline timeline,
-        XaiverTimelinePlayback playback)
+        XaiverTimelinePlayback playback, CombatAutoRotation rotation)
         : base("Xaiver 戰鬥時間軸###XaiverCombatTimeline")
     {
         this.glasswork = glasswork;
         this.timeline = timeline;
         this.playback = playback;
+        this.rotation = rotation;
         Flags |= ImGuiWindowFlags.NoBackground;
         Size = new Vector2(560, 420);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -49,6 +51,10 @@ internal sealed class ActionTimelineWindow : Window
             {
                 try { DrawPlan(); } finally { ImGui.EndTabItem(); }
             }
+            if (ImGui.BeginTabItem("起手"))
+            {
+                try { DrawOpener(); } finally { ImGui.EndTabItem(); }
+            }
             if (ImGui.BeginTabItem("戰鬥紀錄"))
             {
                 try { DrawRecord(); } finally { ImGui.EndTabItem(); }
@@ -61,6 +67,11 @@ internal sealed class ActionTimelineWindow : Window
     {
         ImGui.TextWrapped("支援 Prome PTL、傳統觸發軸及 Xaiver 編輯器 JSON。讀條條件只比對你目前選取的敵人。");
         ImGui.TextWrapped("已匯入的技能節點顯示提醒，不替你施放；詩人歌長節點只覆寫當場戰鬥的歌長。");
+        if (ImGui.TreeNode("支援的職業節點"))
+        {
+            foreach (var node in XaiverTimelineJobNodes.Supported) DrawCueText($"{node.Label}（{node.Type}）：{node.Description}");
+            ImGui.TreePop();
+        }
         if (ImGui.Button("匯入 JSON 檔"))
             dialogs.OpenFileDialog("選擇時間軸", ".json,.ptl", (accepted, path) =>
             {
@@ -137,6 +148,17 @@ internal sealed class ActionTimelineWindow : Window
 
     private static string FormatTime(long elapsed) =>
         $"{elapsed / 60_000:00}:{elapsed / 1_000 % 60:00}.{elapsed % 1_000:000}";
+
+    private void DrawOpener()
+    {
+        ImGui.TextUnformatted(XaiverInCombatOpener.MachinistTitle);
+        ImGui.TextWrapped("這是內建進戰序列，不是時間軸匯入或倒數腳本。只在偵測到進戰後的前 5 秒內進入流程；每場一次。不符合等級、量譜或冷卻條件就走正常循環。");
+        var current = rotation.MachinistOpenerStep;
+        foreach (var step in XaiverInCombatOpener.MachinistSequence)
+            ImGui.TextUnformatted($"{(current == step ? "下一步：" : "・")} {XaiverInCombatOpener.Label(step)}");
+        ImGui.TextWrapped("標記是下一個內建步驟，不代表已施放。原生技能不可用時會回到一般循環。");
+        ImGui.TextDisabled("其他職業目前維持既有的循環規則。");
+    }
 
     private void DrawRecord()
     {

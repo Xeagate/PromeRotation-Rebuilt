@@ -67,6 +67,7 @@ internal sealed class MachinistAutoRotation
     private long openerToolBlockedAt;
     private long queenPendingUntil;
     private XaiverMachinistOpener openerStep;
+    internal XaiverMachinistOpener OpenerStep => openerStep;
     private XaiverBatteryPlan batteryPlan;
     private XaiverBatteryHorizon batteryHorizon;
     private long nextBatteryHorizonCheck;
@@ -169,6 +170,7 @@ internal sealed class MachinistAutoRotation
     public void Stop(string reason = "關閉")
     {
         targetId = 0;
+        openerStep = XaiverMachinistOpener.Done;
         BurstStatus = "";
         Status = reason;
     }
@@ -180,7 +182,9 @@ internal sealed class MachinistAutoRotation
         if (target.GameObjectId != targetId)
         {
             targetId = target.GameObjectId;
-            // Never carry a pending per-target debuff across a manual or automatic change.
+            // Never carry the committed opener or a pending per-target debuff to a new target.
+            openerStep = XaiverMachinistOpener.Done;
+            openerToolBlockedAt = openerExcavatorAt = 0;
             wildfirePendingUntil = 0;
             wildfireObservedUntil = 0;
             bioblasterPendingUntil = 0;
@@ -232,6 +236,9 @@ internal sealed class MachinistAutoRotation
             openerStep = XaiverMachinistLivePolicy.BeginOpener(level, UseAreaTools, wildfireRecast, gauge.Heat, gauge.Battery,
                 skills.TryGetValue("Air Anchor", out var openingAir) && Plugin.AllowsSkill(openingAir)
                     ? ReadWeaponToolRecast(manager, openingAir) : null);
+            if (openerStep != XaiverMachinistOpener.Done &&
+                !Plugin.Timeline.TryClaimOpener(player.GameObjectId, Plugin.ClientState.TerritoryType, now))
+                openerStep = XaiverMachinistOpener.Done;
         }
         if (wildfireRemaining > 0)
         {

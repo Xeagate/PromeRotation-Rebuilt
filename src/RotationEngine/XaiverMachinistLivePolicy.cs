@@ -191,13 +191,7 @@ public static class XaiverMachinistLivePolicy
     }
 
     public static XaiverMachinistOpener AdvanceOpener(XaiverMachinistOpener step, bool actionAccepted) =>
-        !actionAccepted ? XaiverMachinistOpener.Done : step switch
-        {
-            XaiverMachinistOpener.AirAnchor => XaiverMachinistOpener.Drill,
-            XaiverMachinistOpener.Drill => XaiverMachinistOpener.ChainSaw,
-            XaiverMachinistOpener.ChainSaw => XaiverMachinistOpener.Excavator,
-            _ => XaiverMachinistOpener.Done
-        };
+        actionAccepted ? XaiverInCombatOpener.NextMachinist(step) : XaiverMachinistOpener.Done;
 
     public static bool WaitForOpenerExcavator(XaiverMachinistOpener step, bool toolEnabled,
         bool pendingChainSawOrObservedProc, long waitedMilliseconds) =>

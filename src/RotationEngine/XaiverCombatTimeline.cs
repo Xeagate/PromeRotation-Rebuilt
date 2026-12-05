@@ -13,6 +13,7 @@ public sealed class XaiverCombatTimeline(int capacity = 512)
     private ulong actor;
     private uint territory;
     private bool active;
+    private bool openerClaimed;
     private long started;
 
     public void ObserveCombat(ulong actorId, uint territoryId, bool inCombat, long now)
@@ -31,8 +32,23 @@ public sealed class XaiverCombatTimeline(int capacity = 512)
             {
                 entries.Clear();
                 started = now;
+                openerClaimed = false;
             }
             active = inCombat;
+        }
+    }
+
+    // One in-combat entry per observed encounter, even if the executor is stopped/restarted or
+    // the target changes. The attempt is local and does not submit an action.
+    public bool TryClaimOpener(ulong actorId, uint territoryId, long now)
+    {
+        lock (sync)
+        {
+            if (!active || openerClaimed || actorId != actor || territoryId != territory ||
+                now < started || now - started > XaiverInCombatOpener.LatestStartMilliseconds)
+                return false;
+            openerClaimed = true;
+            return true;
         }
     }
 

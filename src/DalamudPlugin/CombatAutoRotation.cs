@@ -32,6 +32,7 @@ internal sealed class CombatAutoRotation
 
     public bool IsRunning => session.IsValid || supportSession;
     public bool AreaMode => area;
+    internal XaiverMachinistOpener MachinistOpenerStep => machinist.OpenerStep;
     public uint ActiveJob => IsEnabled ? armed.Job : 0;
     public string Status
     {

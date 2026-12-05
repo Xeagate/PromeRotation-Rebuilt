@@ -124,7 +124,7 @@ public sealed class Plugin : IDalamudPlugin
         settingsWindow = new SettingsWindow(Configuration, glasswork);
         controlWindow = new ControlWindow(Configuration, autoRotation, glasswork, () => statusWindow.IsOpen = true);
         actionHud = new ActionHudWindow(glasswork);
-        actionTimeline = new ActionTimelineWindow(glasswork, Timeline, TimelinePlayback);
+        actionTimeline = new ActionTimelineWindow(glasswork, Timeline, TimelinePlayback, autoRotation);
         settingsWindow.OpenTimeline = () => actionTimeline.IsOpen = true;
         floatingControl = new FloatingControlWindow(Configuration, autoRotation, glasswork, StartRotation,
             () => settingsWindow.IsOpen = true, () => SetFloating(false));
