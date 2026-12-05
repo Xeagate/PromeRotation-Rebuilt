@@ -379,12 +379,15 @@ internal sealed class MachinistAutoRotation : IRotation
             // Keep the cap for the final Heat Blast/Blazing Shot even after the status itself expires.
             var shortCycle = shortAcceptedCycle || XaiverWeaveBudget.IsShortCycle(cycle);
             var actualOverheatShot = shortAcceptedCycle || (gauge.IsOverheated && XaiverWeaveBudget.IsShortCycle(cycle));
-            var legalWeave = XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortCycle, manager->AnimationLock);
+            var animationLock = manager->AnimationLock;
+            var legalWeave = XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortCycle, animationLock, out var weaveCheck);
             var queenFirst = level >= 80 && (openQueen ||
                 XaiverBatteryPlanner.QueenTakesNextLegalWeave(robotWindow, gauge.Battery, batteryPlan));
+            var overheatCheck = XaiverWeaveCheck.InvalidTiming;
             if ((legalWeave && queenFirst &&
                     TryDeployRobot(manager, gauge, level, now, robotWindow, opening, partyBuffSeconds, fullMetalNow)) ||
-                (actualOverheatShot && XaiverMachinistLivePolicy.CanWeaveOverheatDamage(weavesUsed, remaining, manager->AnimationLock) &&
+                (actualOverheatShot && (overheatCheck = XaiverMachinistLivePolicy.CheckOverheatDamageWeave(
+                    weavesUsed, remaining, manager->AnimationLock)) == XaiverWeaveCheck.Allowed &&
                     TryBestDamageCharge(manager, level, wildfire, partyBuffSeconds, true)) ||
                 (legalWeave && TryWeave(manager, gauge, level, remaining, now, wildfireRemaining, freeHypercharge,
                     fullMetalReady, reassembled, wildfire, partyBuffSeconds, shortCycle, freeHeatSeconds,
@@ -392,6 +395,21 @@ internal sealed class MachinistAutoRotation : IRotation
             {
                 weavesUsed++;
                 nextAttempt = now + XaiverWeaveBudget.RetryMilliseconds;
+            }
+            else
+            {
+                var check = legalWeave || (actualOverheatShot && overheatCheck == XaiverWeaveCheck.Allowed)
+                    ? XaiverWeaveCheck.Allowed
+                    : actualOverheatShot && overheatCheck != XaiverWeaveCheck.InvalidTiming ? overheatCheck : weaveCheck;
+                BurstStatus += check switch
+                {
+                    XaiverWeaveCheck.Allowed => "・插技窗口可用，本次未送出技能",
+                    XaiverWeaveCheck.ShortCycleLimit => "・短公冷已插一次",
+                    XaiverWeaveCheck.CycleLimit => "・本次公冷已插兩次",
+                    XaiverWeaveCheck.AnimationLock => "・等待動畫鎖解除",
+                    XaiverWeaveCheck.WouldClipGcd => "・剩餘窗口不足，保留下一個 GCD",
+                    _ => "・插技計時資料未就緒"
+                };
             }
             return;
         }

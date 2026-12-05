@@ -136,8 +136,11 @@ public static class XaiverMachinistLivePolicy
     }
 
     public static bool CanWeaveOverheatDamage(int used, float remaining, float animationLock) =>
-        used == 0 && float.IsFinite(remaining) && remaining is >= .76f and <= 1.75f &&
-        float.IsFinite(animationLock) && animationLock is >= 0 and <= .01f;
+        CheckOverheatDamageWeave(used, remaining, animationLock) == XaiverWeaveCheck.Allowed;
+
+    public static XaiverWeaveCheck CheckOverheatDamageWeave(int used, float remaining, float animationLock) =>
+        XaiverWeaveBudget.CheckWindow(used, remaining, shortGcd: true, animationLock,
+            maximum: 1.75f, minimum: .76f);
 
     public static bool PreferSecondCharge(int firstCharges, int firstMaximum, int secondCharges, int secondMaximum,
         bool? lastWasFirst, bool areaMode)

@@ -1,5 +1,15 @@
 namespace XaiverRotation.Engine;
 
+public enum XaiverWeaveCheck
+{
+    Allowed,
+    InvalidTiming,
+    ShortCycleLimit,
+    CycleLimit,
+    AnimationLock,
+    WouldClipGcd
+}
+
 /// <summary>Limits off-GCD abilities per observed weaponskill/spell cycle without changing the client's animation lock.</summary>
 public static class XaiverWeaveBudget
 {
@@ -10,11 +20,36 @@ public static class XaiverWeaveBudget
 
     public static bool CanWeave(int used, float gcdRemaining, bool shortGcd, float animationLock = 0,
         float actionLock = DefaultAbilityLockSeconds)
-        => used >= 0 && used < (shortGcd ? 1 : 2) &&
-           float.IsFinite(gcdRemaining) && gcdRemaining is > 0 and <= 10 &&
-           float.IsFinite(animationLock) && animationLock is >= 0 and <= 0.01f &&
-           float.IsFinite(actionLock) && actionLock is >= 0.45f and <= 2 &&
-           gcdRemaining >= animationLock + actionLock + QueueMarginSeconds;
+        => Check(used, gcdRemaining, shortGcd, animationLock, actionLock) == XaiverWeaveCheck.Allowed;
+
+    public static bool CanWeave(int used, float gcdRemaining, bool shortGcd, float animationLock,
+        out XaiverWeaveCheck result, float actionLock = DefaultAbilityLockSeconds)
+    {
+        result = Check(used, gcdRemaining, shortGcd, animationLock, actionLock);
+        return result == XaiverWeaveCheck.Allowed;
+    }
+
+    public static XaiverWeaveCheck Check(int used, float gcdRemaining, bool shortGcd, float animationLock = 0,
+        float actionLock = DefaultAbilityLockSeconds)
+    {
+        if (!float.IsFinite(actionLock) || actionLock is < 0.45f or > 2)
+            return XaiverWeaveCheck.InvalidTiming;
+        return CheckWindow(used, gcdRemaining, shortGcd, animationLock, 10,
+            animationLock + actionLock + QueueMarginSeconds);
+    }
+
+    internal static XaiverWeaveCheck CheckWindow(int used, float remaining, bool shortGcd,
+        float animationLock, float maximum, float minimum)
+    {
+        if (used < 0 || !float.IsFinite(remaining) || remaining <= 0 || remaining > maximum ||
+            !float.IsFinite(animationLock) || animationLock < 0)
+            return XaiverWeaveCheck.InvalidTiming;
+        if (used >= (shortGcd ? 1 : 2))
+            return shortGcd ? XaiverWeaveCheck.ShortCycleLimit : XaiverWeaveCheck.CycleLimit;
+        if (animationLock > 0.01f)
+            return XaiverWeaveCheck.AnimationLock;
+        return remaining >= minimum ? XaiverWeaveCheck.Allowed : XaiverWeaveCheck.WouldClipGcd;
+    }
 
     public static bool CanFitTwo(float gcdRemaining, float firstActionLock = DefaultAbilityLockSeconds,
         float secondActionLock = DefaultAbilityLockSeconds)
