@@ -30,6 +30,27 @@ internal static class XaiverHealerLivePolicyTests
             XaiverHealerLivePolicy.CanSpendLordOfCrowns(1, false, true, false) ||
             XaiverHealerLivePolicy.CanSpendLordOfCrowns(20.1f, true, false, true))
             throw new Exception("The Lord should consume only a held offensive crown against an enemy in self-AoE range.");
+        if (!XaiverHealerLivePolicy.PrioritizeCriticalRecipient(true, result.TargetHpPercent) ||
+            XaiverHealerLivePolicy.PrioritizeCriticalRecipient(true, 25.1) ||
+            XaiverHealerLivePolicy.PrioritizeCriticalRecipient(true, double.NaN) ||
+            XaiverHealerLivePolicy.PrioritizeCriticalRecipient(false, 20))
+            throw new Exception("A critical target must receive a single-heal first, even if a separate nearby group also needs healing.");
+        if (XaiverHealerLivePolicy.MultipleTargetsForAreaDamage(true, 2) ||
+            !XaiverHealerLivePolicy.MultipleTargetsForAreaDamage(true, 3) ||
+            XaiverHealerLivePolicy.MultipleTargetsForAreaDamage(false, 4) ||
+            XaiverHealerLivePolicy.AreaDamageEdge(7, 2) != 5 ||
+            XaiverHealerLivePolicy.AreaDamageEdge(1, 2) != 0 ||
+            !float.IsPositiveInfinity(XaiverHealerLivePolicy.AreaDamageEdge(float.NaN, 2)) ||
+            !float.IsPositiveInfinity(XaiverHealerLivePolicy.AreaDamageEdge(1, -2)))
+            throw new Exception("Area priority must use a verified pack and a finite hitbox edge, not the toggle alone.");
+        if (XaiverHealerLivePolicy.HasExtraHealingCharge(24, "Tetragrammaton", 97) ||
+            !XaiverHealerLivePolicy.HasExtraHealingCharge(24, "Tetragrammaton", 98) ||
+            XaiverHealerLivePolicy.HasExtraHealingCharge(33, "Essential Dignity", 77) ||
+            !XaiverHealerLivePolicy.HasExtraHealingCharge(33, "Essential Dignity", 78) ||
+            XaiverHealerLivePolicy.HasExtraHealingCharge(33, "Celestial Intersection", 87) ||
+            !XaiverHealerLivePolicy.HasExtraHealingCharge(33, "Celestial Intersection", 88) ||
+            XaiverHealerLivePolicy.HasExtraHealingCharge(28, "Tetragrammaton", 100))
+            throw new Exception("Charge-aware healing fallbacks must honor the native sync level and job.");
         if (XaiverHealerLivePolicy.Observe([new(1,0,100,0),new(2,71,100,0),new(3,150,100,0)]).Target != 0)
             throw new Exception("Dead, invalid and healthy observations must not trigger healing.");
     }

@@ -15,7 +15,8 @@ public sealed record XaiverTankCombatState(
     XaiverTankJob Job, bool InCombat, bool HasTarget, bool AreaMode,
     bool GcdReady, bool CanWeave, bool BurstWindow, int Gauge, int GaugeCapacity,
     int Mp, int ReservedMp, bool FreeGaugeSpender, bool DarkArts,
-    bool SelfMitigationNeeded, bool InfuriateAtCap);
+    bool SelfMitigationNeeded, bool InfuriateAtCap,
+    bool? GunbreakerCartridgePressure = null);
 
 public sealed record XaiverTankPlan(XaiverTankIntent Gcd, XaiverTankIntent OffGcd);
 
@@ -52,7 +53,7 @@ public static class XaiverTankRotation
                     XaiverTankIntent.DoubleDown,
                 XaiverTankJob.Gunbreaker when state.Gauge >= 1 && state.BurstWindow && ready.Contains(XaiverTankIntent.GnashingFang) =>
                     XaiverTankIntent.GnashingFang,
-                XaiverTankJob.Gunbreaker when state.Gauge >= 1 && (state.BurstWindow || state.Gauge == state.GaugeCapacity) =>
+                XaiverTankJob.Gunbreaker when state.Gauge >= 1 && (state.BurstWindow || (state.GunbreakerCartridgePressure ?? (state.Gauge == state.GaugeCapacity))) =>
                     SelectMode(state, ready, XaiverTankIntent.BurstStrike, XaiverTankIntent.FatedCircle),
                 _ => XaiverTankIntent.None
             };

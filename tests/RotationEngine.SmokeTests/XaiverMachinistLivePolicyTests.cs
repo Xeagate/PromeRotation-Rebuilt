@@ -56,6 +56,7 @@ internal static class XaiverMachinistLivePolicyTests
             XaiverMachinistLivePolicy.CanUseBarrel(100, 20, false, false, true) ||
             !XaiverMachinistLivePolicy.CanUseFullMetal(100, true, false) ||
             XaiverMachinistLivePolicy.CanUseFullMetal(99, true, false) ||
+            XaiverMachinistLivePolicy.CanUseFullMetal(100, true, false, reassembled: true) ||
             XaiverMachinistLivePolicy.CanUseFullMetal(100, false, false) ||
             !XaiverMachinistLivePolicy.CanPrepareTool(100, false, false, false, true) ||
             XaiverMachinistLivePolicy.CanPrepareTool(100, false, true, false, true) ||

@@ -23,6 +23,11 @@ public static class XaiverReaperPolicy
     public static bool CanStartSoulSpender(int syncedLevel, bool reaverFinisherEnabled) =>
         syncedLevel >= 50 && (syncedLevel < 70 || reaverFinisherEnabled);
 
+    // Each follow-up generates 10 Shroud once the gauge is unlocked; Gluttony
+    // reserves two follow-ups. A disabled Enshroud is not a reason to stop spending Soul.
+    public static bool HasShroudHeadroomForSoul(int level, int shroud, bool canEnshroud, bool gluttony)
+        => level < 80 || !canEnshroud || shroud >= 0 && shroud <= (gluttony ? 80 : 90);
+
     public static bool IsReaping(string? action) => action is "Void Reaping" or "Cross Reaping" or "Grim Reaping";
 
     public static bool UseSingleWeave(float observedCycle, string? latestWeaponskill) =>

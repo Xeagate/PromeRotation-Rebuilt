@@ -26,6 +26,8 @@ internal sealed class TankAutoRotation : IRotation
     private const ulong Self = 0xE000_0000;
     private const uint FightOrFlightStatus = 76;
     private const uint GoringBladeReadyStatus = 3847;
+    private const uint DivineMightStatus = 2673;
+    private const uint RequiescatStatus = 1368;
     private const uint ConfiteorReadyStatus = 3019;
     private const uint AtonementReadyStatus = 1902;
     private const uint SupplicationReadyStatus = 3827;
@@ -73,6 +75,9 @@ internal sealed class TankAutoRotation : IRotation
     private long nextAttempt;
     private int weavesUsed;
     private float lastGcdElapsed;
+    private Vector3 previousPosition;
+    private bool observedPosition;
+    private long movingUntil;
     public string Status { get; private set; } = "關閉";
 
     public bool Start(uint jobRow, bool areaMode)
@@ -114,6 +119,8 @@ internal sealed class TankAutoRotation : IRotation
         nextAttempt = 0;
         weavesUsed = 0;
         lastGcdElapsed = 0;
+        observedPosition = false;
+        movingUntil = 0;
         Status = area ? "已啟動坦克群怪模式（預覽）。" : "已啟動坦克單體模式（預覽）。";
         return true;
     }
@@ -123,10 +130,20 @@ internal sealed class TankAutoRotation : IRotation
     public unsafe void Update(IPlayerCharacter actor, IBattleNpc target)
     {
         var now = Environment.TickCount64;
+        if (job == XaiverTankJob.Paladin)
+        {
+            var position = actor.Position;
+            var delta = Vector3.DistanceSquared(position, previousPosition);
+            if (!observedPosition || !float.IsFinite(delta) || delta > .004f)
+                movingUntil = now + 280;
+            observedPosition = true;
+            previousPosition = position;
+        }
         if (now < nextAttempt)
             return;
         var m = ActionManager.Instance();
-        if (m == null || m->ActionQueued || !float.IsFinite(m->AnimationLock) || m->AnimationLock > 0)
+        if (m == null || m->ActionQueued || !float.IsFinite(m->AnimationLock) || m->AnimationLock > 0 ||
+            (actor.StatusFlags & StatusFlags.IsCasting) != 0)
         {
             nextAttempt = now + 16;
             return;
@@ -180,6 +197,7 @@ internal sealed class TankAutoRotation : IRotation
         var choices = new Dictionary<XaiverTankIntent, ResolvedAction>();
         int gauge = 0, capacity = 100;
         bool free = false, darkArts = false, burst = false;
+        bool? cartridgePressure = null;
         bool Known(string name) => rows.ContainsKey(name);
         float Remaining(uint id) => actor.StatusList.Where(s => s.SourceId == source && s.StatusId == id &&
             float.IsFinite(s.RemainingTime) && s.RemainingTime > 0).Select(s => s.RemainingTime).DefaultIfEmpty(0).Max();
@@ -256,7 +274,7 @@ internal sealed class TankAutoRotation : IRotation
                         : default;
                     if (follow.IsValid && Submit(m, follow)) return;
                 }
-                if (Own(2673) || Own(1368))
+                if (Own(DivineMightStatus) || Own(RequiescatStatus))
                 {
                     Add(XaiverTankIntent.HolySpirit, "Holy Spirit", singleTarget);
                     if (near) Add(XaiverTankIntent.HolyCircle, "Holy Circle", Self);
@@ -278,9 +296,16 @@ internal sealed class TankAutoRotation : IRotation
                     RankedReady("Spirits Within", "Expiacion", 86, singleTarget))) return;
                 if (!near)
                 {
-                    if (gcd && (Submit(m, choices.GetValueOrDefault(XaiverTankIntent.HolySpirit)) ||
-                                (toHitbox <= 20 && (target.StatusFlags & StatusFlags.InCombat) != 0 &&
-                                 Submit(m, Ready("Shield Lob", singleTarget))))) return;
+                    if (gcd)
+                    {
+                        var engaged = (target.StatusFlags & StatusFlags.InCombat) != 0;
+                        var holy = Ready("Holy Spirit", singleTarget);
+                        if (holy.IsValid && XaiverTankBurstPreparation.MayCastRangedHolySpirit(actor.Level, engaged, toHitbox,
+                            ActionManager.GetAdjustedCastTime(ActionType.Action, holy.Id), now >= movingUntil) && Submit(m, holy))
+                            return;
+                        if (XaiverTankBurstPreparation.MayUseRangedAnchor(toHitbox, 20, engaged) &&
+                            Submit(m, Ready("Shield Lob", singleTarget))) return;
+                    }
                     if (gcd) Status = "目標在近戰範圍外，目前沒有可用的遠距技能。";
                     return;
                 }
@@ -296,7 +321,8 @@ internal sealed class TankAutoRotation : IRotation
                     (area && actor.Level >= 40 && Resolve(m, "Mythril Tempest", []).IsValid &&
                         Resolve(m, "Overpower", []).IsValid);
                 var canBeginWarriorBurst = XaiverTankBurstPreparation.MayStartWarriorBurst(canEstablishTempest, tempest > 0);
-                burst = !free && canBeginWarriorBurst;
+                var canActivateWarriorBurst = XaiverTankBurstPreparation.MayActivateWarriorBurst(canEstablishTempest, tempest);
+                burst = !free && canActivateWarriorBurst;
                 single = Prior("Maim") ? Ready(tempest <= 12 && Resolve(m, "Storm's Eye", []).IsValid && actor.Level >= 50
                         ? "Storm's Eye" : "Storm's Path", singleTarget) :
                     Prior("Heavy Swing") && Known("Maim") ? Ready("Maim", singleTarget) : Ready(first, singleTarget);
@@ -306,7 +332,7 @@ internal sealed class TankAutoRotation : IRotation
                     Add(XaiverTankIntent.BeastSingleSpender, "Inner Beast", singleTarget, "Fell Cleave", "Inner Chaos");
                     Add(XaiverTankIntent.BeastAreaSpender, "Steel Cyclone", Self, "Decimate", "Chaotic Cyclone");
                 }
-                if (canBeginWarriorBurst)
+                if (canActivateWarriorBurst)
                     Add(XaiverTankIntent.InnerRelease, "Berserk", Self, "Inner Release");
                 if (weave && canBeginWarriorBurst && GetReady(m, Self, "Infuriate", true, []) is { IsValid: true } infuriate)
                 {
@@ -331,9 +357,15 @@ internal sealed class TankAutoRotation : IRotation
                     if (wrath.Name != "Primal Wrath") wrath = Ready("Primal Wrath", Self);
                     if (wrath.Name == "Primal Wrath" && TryOffGcd(m, wrath)) return;
                 }
-                if (weave && canBeginWarriorBurst &&
-                    TryOffGcd(m, Ready("Berserk", Self, "Inner Release"),
-                        area ? Ready("Orogeny", Self) : default, Ready("Upheaval", singleTarget))) return;
+                if (weave && canBeginWarriorBurst)
+                {
+                    var upheaval = Ready("Upheaval", singleTarget);
+                    var orogeny = area && Known("Orogeny") && (!upheaval.IsValid ||
+                        XaiverTankBurstPreparation.PreferOrogeny(area, CountEngagedSplash(actor, target, actor.Position, 5)))
+                        ? Ready("Orogeny", Self) : default;
+                    if (TryOffGcd(m, canActivateWarriorBurst ? Ready("Berserk", Self, "Inner Release") : default,
+                        orogeny, upheaval)) return;
+                }
                 break;
 
             case XaiverTankJob.DarkKnight:
@@ -380,7 +412,10 @@ internal sealed class TankAutoRotation : IRotation
                 }
 
                 var carve = near ? Ready("Carve and Spit", singleTarget) : default;
-                var drain = area || !near || actor.Level < 60 ? Ready("Abyssal Drain", singleTarget) : default;
+                var splashTargets = weave && area && carve.IsValid && Known("Abyssal Drain")
+                    ? CountEngagedSplash(actor, target, target.Position, 5) : 0;
+                var drain = XaiverDarkKnightPolicy.PreferAbyssalDrain(area, splashTargets, carve.IsValid)
+                    ? Ready("Abyssal Drain", singleTarget) : default;
                 var reserve = XaiverDarkKnightPolicy.MitigationReserve(actor.Level);
                 var nextMp = (bloodWeapon || free ? 600 : 0) +
                     (nextFiller is "Syphon Strike" or "Stalwart Soul" ? 600 : 0) + (carve.IsValid || drain.IsValid ? 600 : 0);
@@ -409,7 +444,8 @@ internal sealed class TankAutoRotation : IRotation
             case XaiverTankJob.Gunbreaker:
                 var gun = Plugin.JobGauges.Get<GNBGauge>();
                 gauge = gun.Ammo;
-                var bloodfest = Own(BloodfestStatus);
+                var bloodfestSeconds = Remaining(BloodfestStatus);
+                var bloodfest = bloodfestSeconds > 0;
                 capacity = XaiverTankBurstPreparation.LiveCartridgeCapacity(actor.Level, gauge, bloodfest);
                 burst = Own(1831);
                 single = Prior("Brutal Shell") ? Ready("Solid Barrel", singleTarget) :
@@ -434,6 +470,9 @@ internal sealed class TankAutoRotation : IRotation
                 var reignSeconds = Remaining(ReadyToReignStatus);
                 var sonicSeconds = Remaining(ReadyToBreakStatus);
                 var nextGcd = ActionManager.GetAdjustedRecastTime(ActionType.Action, gcdReference) / 1000f;
+                var nextCombo = area && group.IsValid ? group : single;
+                cartridgePressure = gun.AmmoComboStep == 0 && XaiverTankBurstPreparation.MaySpendGunbreakerOutsideBurst(
+                    gauge, capacity, nextCombo.Name is "Solid Barrel" or "Demon Slaughter", bloodfestSeconds, nextGcd);
                 if (gcd && gun.AmmoComboStep == 0 && XaiverTankBurstPreparation.ProcExpiresBeforeNextGcd(reignSeconds, nextGcd) &&
                     Submit(m, Ready("Reign of Beasts", singleTarget))) return;
                 if (gcd && gun.AmmoComboStep == 0 && XaiverTankBurstPreparation.ProcExpiresBeforeNextGcd(sonicSeconds, nextGcd) &&
@@ -500,7 +539,7 @@ internal sealed class TankAutoRotation : IRotation
         if (single.IsValid) choices[XaiverTankIntent.SingleCombo] = single;
         if (group.IsValid) choices[XaiverTankIntent.AreaCombo] = group;
         var state = new XaiverTankCombatState(job, true, true, area, gcd, weave, burst, gauge, capacity,
-            mp, DefensiveMpReserve, free, darkArts, false, false);
+            mp, DefensiveMpReserve, free, darkArts, false, false, cartridgePressure);
         var plan = XaiverTankRotation.Evaluate(state, choices.Keys.ToHashSet());
         if (gcd)
         {
@@ -513,6 +552,26 @@ internal sealed class TankAutoRotation : IRotation
                 Status = "遊戲未接受技能，請檢查目標距離與目前狀態。";
         }
         if (weave && choices.TryGetValue(plan.OffGcd, out var off) && Submit(m, off, weave: true)) weavesUsed++;
+    }
+
+    private static int CountEngagedSplash(IPlayerCharacter actor, IBattleNpc anchor, Vector3 center, float radius)
+    {
+        var count = 0;
+        foreach (var obj in Plugin.ObjectTable)
+        {
+            if (obj is not IBattleNpc { IsTargetable: true, CurrentHp: > 0 } enemy ||
+                !float.IsFinite(enemy.HitboxRadius))
+                continue;
+            var separation = Vector3.Distance(center, enemy.Position);
+            if (!float.IsFinite(separation) || separation - Math.Max(0, enemy.HitboxRadius) > radius)
+                continue;
+            // Count the positively verified primary target; other mobs must be fighting our party.
+            if (enemy.GameObjectId == anchor.GameObjectId ? !XaiverPveTarget.IsAttackable(enemy) :
+                !XaiverTargetSelector.CanContinueAuto(actor, enemy))
+                continue;
+            if (++count >= 3) break;
+        }
+        return count;
     }
 
     private unsafe bool TryOffGcd(ActionManager* manager, params ResolvedAction[] actions)

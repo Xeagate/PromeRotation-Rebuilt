@@ -164,11 +164,26 @@ internal sealed class RangedLivePreview
                     XaiverRangedAutoPolicy.IsBardMidcycleApexWindow(gauge.Song.ToString(), seconds, level,
                         ready.Contains(XaiverBardAction.BattleVoice) ||
                         CoolingReadyWithin(manager, actions, "Battle Voice", 25)),
-                SharedChargeCappingSoon: chargeCappingSoon, HawksEyeActive: HasOwnStatus(3861)));
+                SharedChargeCappingSoon: chargeCappingSoon, HawksEyeActive: HasOwnStatus(3861),
+                ResonantSeconds: SelfSeconds(3862), EncoreSeconds: SelfSeconds(3863),
+                GcdSeconds: GcdPeriodSeconds()));
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         bool HasOwnStatus(uint status) => Plugin.ObjectTable.LocalPlayer is { } bard &&
             bard.StatusList.Any(s => s.SourceId == source && s.StatusId == status && s.RemainingTime > 0);
+        double? SelfSeconds(uint status) => Plugin.ObjectTable.LocalPlayer is { } bard
+            ? bard.StatusList.Where(s => s.SourceId == source && s.StatusId == status &&
+                    float.IsFinite(s.RemainingTime) && s.RemainingTime is > 0 and <= 45)
+                .Select(s => (double?)s.RemainingTime).Max()
+            : null;
+        double? GcdPeriodSeconds()
+        {
+            if (!actions.TryGetValue("Heavy Shot", out var baseRow)) return null;
+            var row = manager->GetAdjustedActionId(baseRow);
+            if (row == 0) return null;
+            var milliseconds = ActionManager.GetAdjustedRecastTime(ActionType.Action, row);
+            return milliseconds is > 0 and <= 4000 ? milliseconds / 1000d : null;
+        }
         bool rowsHaveBothBites() => (actions.ContainsKey("Venomous Bite") || actions.ContainsKey("Caustic Bite")) &&
                                     (actions.ContainsKey("Windbite") || actions.ContainsKey("Stormbite"));
         double OwnSeconds(uint basic, uint upgraded) => enemy.StatusList
@@ -327,7 +342,10 @@ internal sealed class RangedLivePreview
             new HashSet<XaiverDancerAction>(labels.Keys), allowTechnicalStep: automatic,
             timing: new(devilmentExpected, overwritesFlourish, procSeconds, technicalApproaching,
                 StandardFinishMissingBeforeBurst: automatic && !technicalActive && ActiveProcSeconds(1821) == 0,
-                DevilmentUnavailableAtLevel: Plugin.ObjectTable.LocalPlayer is { Level: < 62 }));
+                DevilmentUnavailableAtLevel: Plugin.ObjectTable.LocalPlayer is { Level: < 62 },
+                ThreefoldFanDanceActive: ActiveProcSeconds(1820) > 0 &&
+                    Plugin.ObjectTable.LocalPlayer is { Level: >= 66 } &&
+                    actions.TryGetValue("Fan Dance III", out var fanThree) && Plugin.AllowsSkill(fanThree)));
         SetActions(labels.GetValueOrDefault(plan.Gcd), labels.GetValueOrDefault(plan.OffGcd));
 
         void Add(XaiverDancerAction kind, ulong onTarget, params string[] names)

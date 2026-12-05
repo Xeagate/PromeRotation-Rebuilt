@@ -22,6 +22,11 @@ public static class XaiverDarkKnightPolicy
         return false;
     }
 
+    // Drain's target-centred splash wins at three targets; when Carve cannot be used,
+    // a ready Drain is still valuable in its own wider range / earlier sync levels.
+    public static bool PreferAbyssalDrain(bool preferArea, int engagedSplashTargets, bool carveIsReady) =>
+        !carveIsReady || preferArea && engagedSplashTargets >= 3;
+
     public static bool MaySpendShadowbringer(int charges, int maxCharges, bool inBurst, float shadowCooldown) =>
         charges > 0 && (maxCharges < 2 || charges >= maxCharges || inBurst ||
             !float.IsFinite(shadowCooldown) || shadowCooldown >= 61);

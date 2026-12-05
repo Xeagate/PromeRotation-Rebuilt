@@ -49,7 +49,7 @@ internal sealed class MeleeAutoRotation : IRotation
             "Steel Maw","Reaving Maw","Hunter's Bite","Swiftskin's Bite","Jagged Maw","Bloodied Maw",
             "Vicewinder","Vicepit","Hunter's Coil","Swiftskin's Coil","Hunter's Den","Swiftskin's Den","Uncoiled Fury",
             "Twinfang","Twinblood","Twinfang Bite","Twinblood Bite","Twinfang Thresh","Twinblood Thresh","Uncoiled Twinfang","Uncoiled Twinblood",
-            "Reawaken","First Generation","Second Generation","Third Generation","Fourth Generation","Ouroboros","Serpent's Ire",
+            "Writhing Snap","Reawaken","First Generation","Second Generation","Third Generation","Fourth Generation","Ouroboros","Serpent's Ire",
             "Death Rattle","Last Lash","First Legacy","Second Legacy","Third Legacy","Fourth Legacy","Serpent's Tail"],
     };
     private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
@@ -442,6 +442,22 @@ internal sealed class MeleeAutoRotation : IRotation
                 ActionChoice Coeurl() => First(Area("Rockbreaker"),
                     monk.CoeurlFury == 0 && Known("Demolish") ? Target("Demolish") : default,
                     Target("Snap Punch","Pouncing Coeurl"));
+                var monkFireSeconds = Remaining(3843);
+                var monkWindSeconds = Remaining(3842);
+                ActionChoice MonkFireReply() => XaiverMeleeUptime.MayUseMonkReply(monkFireSeconds, distance, wind: false)
+                    ? Target("Fire's Reply") : default;
+                ActionChoice MonkWindReply() => XaiverMeleeUptime.MayUseMonkReply(monkWindSeconds, distance, wind: true)
+                    ? Target("Wind's Reply") : default;
+                if (!near)
+                {
+                    if (!XaiverMeleeUptime.MayUseRangedFiller(job, distance, near, gcd, engaged)) return;
+                    var farFire = MonkFireReply();
+                    var farWind = MonkWindReply();
+                    action = XaiverMeleeLivePolicy.ExpiringMonkReply(monkFireSeconds, farFire.IsValid,
+                        monkWindSeconds, farWind.IsValid) == "Wind's Reply"
+                        ? First(farWind, farFire) : First(farFire, farWind);
+                    break;
+                }
                 if (gcd)
                 {
                     var blitz = Resolve(m, "Masterful Blitz",
@@ -453,11 +469,11 @@ internal sealed class MeleeAutoRotation : IRotation
                         if (m->GetActionStatus(ActionType.Action, blitz.Id, on) == 0)
                             action = blitz with { Target = on };
                     }
-                    var fireReply = Target("Fire's Reply");
-                    var windReply = Target("Wind's Reply");
+                    var fireReply = MonkFireReply();
+                    var windReply = MonkWindReply();
                     if (!action.IsValid)
-                        action = XaiverMeleeLivePolicy.ExpiringMonkReply(Remaining(3843), fireReply.IsValid,
-                            Remaining(3842), windReply.IsValid) switch
+                        action = XaiverMeleeLivePolicy.ExpiringMonkReply(monkFireSeconds, fireReply.IsValid,
+                            monkWindSeconds, windReply.IsValid) switch
                         {
                             "Fire's Reply" => fireReply,
                             "Wind's Reply" => windReply,
@@ -510,7 +526,18 @@ internal sealed class MeleeAutoRotation : IRotation
             case 22: // Dragoon: share the observed weaponskill route between GCDs and their setup.
                 if (!near)
                 {
-                    if (!gcd) return;
+                    if (!gcd)
+                    {
+                        ActionChoice Proc(string name, uint status) =>
+                            XaiverDragoonPolicy.MayUseRangedProc(name, Remaining(status), distance, engaged)
+                                ? Target(name) : default;
+                        // Consume only observed non-displacing follow-ups; do not initiate long leaps.
+                        action = First(Proc("Starcross", XaiverDragoonPolicy.StarcrossReady),
+                            Proc("Rise of the Dragon", XaiverDragoonPolicy.DragonsFlight),
+                            Proc("Nastrond", XaiverDragoonPolicy.NastrondReady),
+                            Proc("Mirage Dive", XaiverDragoonPolicy.DiveReady));
+                        break;
+                    }
                     action = First(
                         dragoonOuterLine && Prev("Sonic Thrust") ? Target("Coerthan Torment") : default,
                         dragoonOuterLine && Prev("Doom Spike", "Draconian Fury") ? Target("Sonic Thrust") : default,
@@ -684,8 +711,9 @@ internal sealed class MeleeAutoRotation : IRotation
                         canAlignStrike || trick.IsValid && shadowForTarget,
                         distance, ninjaBurst, trickLeft)
                     ? Around("Ten Chi Jin") : default;
+                var tenriSeconds = Remaining(XaiverNinjaTenChiJin.FinishStatus);
                 var finishTcj = weave && distance <= XaiverNinjaTenChiJin.MaxTargetDistance &&
-                    Remaining(XaiverNinjaTenChiJin.FinishStatus) > 0
+                    tenriSeconds > 0
                     ? Target("Ten Chi Jin","Tenri Jindo") : default;
                 if (finishTcj.Name != "Tenri Jindo") finishTcj = default;
                 if (!near && (!gcd || distance > XaiverNinjaTenChiJin.MaxTargetDistance))
@@ -752,8 +780,8 @@ internal sealed class MeleeAutoRotation : IRotation
                     var ninjaComboNext = !area && Prev("Gust Slash") && !kassatsuActive && !kassatsuPending &&
                         !setupSuiton && !mudraAtCap && ninjaBurst <= 1.5f && Remaining(2690) <= 0 && Remaining(2723) <= 0
                         ? NinjaComboFinisher(preview: true) : default;
-                    action = First(kassatsuBeforeStrike ? kassatsu : default,
-                        canLead ? dokumori : default, trickReady, finishTcj, meisui,
+                    action = First(XaiverNinjaTenChiJin.FinishExpiresBeforeNextWeave(tenriSeconds, baseCycle) ? finishTcj : default,
+                        kassatsuBeforeStrike ? kassatsu : default, canLead ? dokumori : default, trickReady, finishTcj, meisui,
                         TrueNorthFor(ninjaComboNext.Name),
                         XaiverMeleeLivePolicy.CanGainNinkiFromMug(ninja.Ninki) ? dokumori : ninkiSpend,
                         kassatsu, startTcj,
@@ -815,9 +843,18 @@ internal sealed class MeleeAutoRotation : IRotation
                     if (!action.IsValid && ogi.Name == "Ogi Namikiri" &&
                         XaiverMeleeLivePolicy.CanStartSamuraiOgi(Remaining(2959), maintainedFugetsu, maintainedFuka))
                         action = ogi;
-                    if (!action.IsValid && (sen == 3 || (area && sen >= 2)))
-                        action = First(Target("Iaijutsu","Midare Setsugekka","Tendo Setsugekka"),
-                            Around("Iaijutsu","Tenka Goken","Tendo Goken"));
+                    if (!action.IsValid && (sen == 3 || (area && sen == 2)))
+                    {
+                        var iaijutsu = Resolve(m, "Iaijutsu",
+                            ["Midare Setsugekka", "Tendo Setsugekka", "Tenka Goken", "Tendo Goken"]);
+                        var shape = XaiverMeleeFinisherTargets.ForIaijutsu(iaijutsu.Name, sen, area);
+                        if (iaijutsu.IsValid && shape != XaiverMeleeFinisherTarget.None)
+                        {
+                            var on = shape == XaiverMeleeFinisherTarget.Self ? Self : enemy;
+                            if (m->GetActionStatus(ActionType.Action, iaijutsu.Id, on) == 0)
+                                action = iaijutsu with { Target = on };
+                        }
+                    }
                     if (!action.IsValid && Remaining(1233) > 0)
                         action = area ? SamAoeFinisher() : SamuraiSingleMeikyo(preview: false);
                     if (!action.IsValid)
@@ -1010,8 +1047,12 @@ internal sealed class MeleeAutoRotation : IRotation
                     var canStartGluttony = actor.Level < 96 ? canStartSoul :
                         ReaperFamilyEnabled("Gibbet", "Executioner's Gibbet") || ReaperFamilyEnabled("Gallows", "Executioner's Gallows") ||
                         (area && ReaperFamilyEnabled("Guillotine", "Executioner's Guillotine"));
-                    var soulFiller = canStartSoul && XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(reaper.Soul,
-                        CooldownLeft("Gluttony"), Enabled("Gluttony") && canStartGluttony)
+                    var canEnshroud = canReap && Enabled("Enshroud");
+                    var gluttonyFits = XaiverReaperPolicy.HasShroudHeadroomForSoul(actor.Level, reaper.Shroud, canEnshroud, gluttony: true);
+                    var soulFiller = canStartSoul &&
+                        XaiverReaperPolicy.HasShroudHeadroomForSoul(actor.Level, reaper.Shroud, canEnshroud, gluttony: false) &&
+                        XaiverMeleeLivePolicy.CanSpendReaperFillerSoul(reaper.Soul,
+                            CooldownLeft("Gluttony"), Enabled("Gluttony") && canStartGluttony && gluttonyFits)
                         ? First(area ? Target("Grim Swathe") : default,
                             Target("Blood Stalk", "Unveiled Gibbet", "Unveiled Gallows")) : default;
                     var upcomingSoul = !enshrouded && hasSoulFinisher ? ReaperSoulFinisher(preview: true) : default;
@@ -1020,7 +1061,7 @@ internal sealed class MeleeAutoRotation : IRotation
                             idealHost, CooldownLeft("Arcane Circle"), Remaining(XaiverReaperPolicy.ArcaneCircle), designCanRefresh ? design : null,
                             hasSoulFinisher, pendingPerfectio) ? Around("Enshroud") : default,
                         !enshrouded && reaper.Soul >= 50 && !hasSoulFinisher && !pendingPerfectio && !(holdForHarvest && !bloodsown)
-                            ? First(canStartGluttony ? Target("Gluttony") : default, soulFiller) : default);
+                            ? First(canStartGluttony && gluttonyFits ? Target("Gluttony") : default, soulFiller) : default);
                 }
                 break;
 
@@ -1145,9 +1186,16 @@ internal sealed class MeleeAutoRotation : IRotation
                     return useAoeButtons ? First(preferred, alternate) : preferred;
                 }
 
-                var followup = ViperFollowup();
+                var followup = near || viperStage == 9 ? ViperFollowup() : default;
                 if (followup.Id == viperLastFollowupId && now - viperLastFollowupAt is >= 0 and < 1250)
                     followup = default;
+                if (!near && !gcd)
+                {
+                    // The Uncoiled twins share the native ranged target; other follow-ups
+                    // belong to their committed melee sequence, not the ranged fallback.
+                    action = engaged && viperStage == 9 ? followup : default;
+                    break;
+                }
                 if (gcd)
                 {
                     // Recover one natively-ready missed follow-up instead of overwriting it.
@@ -1157,6 +1205,14 @@ internal sealed class MeleeAutoRotation : IRotation
                     {
                         action = followup;
                         viperLateFollowup = true;
+                        break;
+                    }
+                    if (!near)
+                    {
+                        if (engaged && XaiverViperProcPolicy.CanUseRangedFiller(inVice, reawakened,
+                            viper.AnguineTribute, viperStage))
+                            action = First(viper.RattlingCoilStacks > 0 ? Target("Uncoiled Fury") : default,
+                                Target("Writhing Snap"));
                         break;
                     }
                     if (viper.AnguineTribute > 0)

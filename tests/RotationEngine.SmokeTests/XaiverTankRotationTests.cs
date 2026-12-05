@@ -67,6 +67,34 @@ internal static class XaiverTankRotationTests
             XaiverTankBurstPreparation.ShouldCreateCartridgeSpace(2, 3, true, 3, 5))
             throw new Exception("Bloodfest preparation requires real cooldowns, space to create and no active No Mercy.");
 
+        if (!XaiverTankBurstPreparation.MayCastRangedHolySpirit(64, true, 25, 1500, true) ||
+            !XaiverTankBurstPreparation.MayCastRangedHolySpirit(100, true, 20, 0, false) ||
+            XaiverTankBurstPreparation.MayCastRangedHolySpirit(63, true, 20, 1500, true) ||
+            XaiverTankBurstPreparation.MayCastRangedHolySpirit(100, false, 20, 0, true) ||
+            XaiverTankBurstPreparation.MayCastRangedHolySpirit(100, true, 20, 1500, false) ||
+            XaiverTankBurstPreparation.MayCastRangedHolySpirit(100, true, 25.01f, 0, true))
+            throw new Exception("Only a valid in-range, already engaged target may get ranged Holy Spirit; a real cast needs stationary movement.");
+        if (XaiverTankBurstPreparation.PreferOrogeny(true, 2) ||
+            !XaiverTankBurstPreparation.PreferOrogeny(true, 3) ||
+            XaiverTankBurstPreparation.PreferOrogeny(false, 5) ||
+            XaiverTankBurstPreparation.MayActivateWarriorBurst(true, .34f) ||
+            !XaiverTankBurstPreparation.MayActivateWarriorBurst(true, .36f) ||
+            !XaiverTankBurstPreparation.MayActivateWarriorBurst(false, 0))
+            throw new Exception("WAR must respect Upheaval's shared cooldown and retain the Inner Release extension only for an observed Tempest.");
+        if (XaiverDarkKnightPolicy.PreferAbyssalDrain(true, 2, true) ||
+            !XaiverDarkKnightPolicy.PreferAbyssalDrain(true, 3, true) ||
+            XaiverDarkKnightPolicy.PreferAbyssalDrain(false, 3, true) ||
+            !XaiverDarkKnightPolicy.PreferAbyssalDrain(false, 0, false))
+            throw new Exception("DRK must prefer Carve for one/two engaged targets while retaining the legal wider range/sync fallback.");
+        if (XaiverTankBurstPreparation.MaySpendGunbreakerOutsideBurst(3, 3, false, 0, 2.5f) ||
+            !XaiverTankBurstPreparation.MaySpendGunbreakerOutsideBurst(3, 3, true, 0, 2.5f) ||
+            XaiverTankBurstPreparation.MaySpendGunbreakerOutsideBurst(2, 3, true, 0, 2.5f) ||
+            !XaiverTankBurstPreparation.MaySpendGunbreakerOutsideBurst(5, 6, false, 5.1f, 2.5f) ||
+            XaiverTankBurstPreparation.MaySpendGunbreakerOutsideBurst(5, 6, false, 5.5f, 2.5f) ||
+            XaiverTankBurstPreparation.MaySpendGunbreakerOutsideBurst(5, 6, false, 0, 2.5f) ||
+            !XaiverTankBurstPreparation.MaySpendGunbreakerOutsideBurst(3, 4, false, 2.2f, 2.5f))
+            throw new Exception("GNB must distinguish an actual overflow, an expiring temporary cartridge, and merely being capped.");
+
         var state = new XaiverTankCombatState(XaiverTankJob.Paladin, true, true, true, true, true,
             true, 50, 100, 1000, 0, false, false, true, false);
         var ready = new HashSet<XaiverTankIntent>(Enum.GetValues<XaiverTankIntent>());
@@ -113,6 +141,8 @@ internal static class XaiverTankRotationTests
         AssertPlan(gunbreaker with { Gauge = 0, GcdReady = false, CanWeave = false }, XaiverTankIntent.None, XaiverTankIntent.None);
         ready.Remove(XaiverTankIntent.Continuation);
         AssertPlan(gunbreaker with { Gauge = 3, BurstWindow = false }, XaiverTankIntent.FatedCircle, XaiverTankIntent.None);
+        AssertPlan(gunbreaker with { Gauge = 3, BurstWindow = false, GunbreakerCartridgePressure = false }, XaiverTankIntent.AreaCombo, XaiverTankIntent.None);
+        AssertPlan(gunbreaker with { Gauge = 5, GaugeCapacity = 6, BurstWindow = false, GunbreakerCartridgePressure = true }, XaiverTankIntent.FatedCircle, XaiverTankIntent.None);
         AssertPlan(gunbreaker with { InCombat = false }, XaiverTankIntent.None, XaiverTankIntent.None);
 
         void AssertPlan(XaiverTankCombatState snapshot, XaiverTankIntent gcd, XaiverTankIntent offGcd)

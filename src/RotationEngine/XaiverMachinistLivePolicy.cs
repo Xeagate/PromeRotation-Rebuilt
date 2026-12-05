@@ -96,8 +96,8 @@ public static class XaiverMachinistLivePolicy
     public static bool CanUseBarrel(int level, int heat, bool overheated, bool freeHypercharge, bool fullMetalReady) =>
         level >= 66 && heat is >= 0 and <= 100 && !overheated && !freeHypercharge && !fullMetalReady;
 
-    public static bool CanUseFullMetal(int level, bool fullMetalReady, bool overheated) =>
-        level >= 100 && fullMetalReady && !overheated;
+    public static bool CanUseFullMetal(int level, bool fullMetalReady, bool overheated, bool reassembled = false) =>
+        level >= 100 && fullMetalReady && !overheated && !reassembled;
 
     public static bool CanPrepareTool(int level, bool overheated, bool reassembled, bool pending, bool toolReady) =>
         level >= 10 && !overheated && !reassembled && !pending && toolReady;

@@ -19,7 +19,12 @@ internal static class XaiverRotationFollowupTests
             Check(!XaiverMeleeUptime.MayUseRangedFiller(job, 10, false, true, false), "Ranged fallback attempted to pull.");
             Check(!XaiverMeleeUptime.MayUseRangedFiller(job, float.NaN, false, true, true), "Invalid distance allowed.");
         }
-        Check(!XaiverMeleeUptime.MayUseRangedFiller(41, 10, false, true, true), "Unverified job gained a filler.");
+        Check(XaiverMeleeUptime.MayUseRangedFiller(20, 20, false, true, true) &&
+            XaiverMeleeUptime.MayUseRangedFiller(41, 20, false, true, true) &&
+            !XaiverMeleeUptime.MayUseRangedFiller(41, 20.01f, false, true, true) &&
+            !XaiverMeleeUptime.MayUseRangedFiller(41, 15, false, true, false),
+            "Verified ranged replies or Viper upkeep lost their native range or pull guard.");
+        Check(!XaiverMeleeUptime.MayUseRangedFiller(42, 10, false, true, true), "Unverified job gained a melee filler.");
         Check(XaiverMeleeActionRows.NativeException(39, 24388, 180, "Harvest Moon", false) == "Harvest Moon" &&
             XaiverMeleeActionRows.NativeException(39, 24388, 180, "Harvest Moon", true) is null,
             "Harvest Moon exact PvE row binding failed.");

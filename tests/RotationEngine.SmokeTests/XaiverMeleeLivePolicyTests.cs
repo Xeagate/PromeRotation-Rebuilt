@@ -6,6 +6,44 @@ internal static class XaiverMeleeLivePolicyTests
 {
     internal static void Run()
     {
+        if (!XaiverMeleeUptime.MayUseMonkReply(1, 20, wind: false) ||
+            !XaiverMeleeUptime.MayUseMonkReply(1, 10, wind: true) ||
+            XaiverMeleeUptime.MayUseMonkReply(1, 10.1f, wind: true) ||
+            XaiverMeleeUptime.MayUseMonkReply(0, 5, wind: false))
+            throw new Exception("MNK ranged replies need their actual Rumination, and Wind has a shorter range.");
+        if (!XaiverDragoonPolicy.MayUseRangedProc("Starcross", 1, 20, true) ||
+            !XaiverDragoonPolicy.MayUseRangedProc("Nastrond", 1, 15, true) ||
+            XaiverDragoonPolicy.MayUseRangedProc("Nastrond", 1, 15.1f, true) ||
+            XaiverDragoonPolicy.MayUseRangedProc("Rise of the Dragon", 0, 10, true) ||
+            XaiverDragoonPolicy.MayUseRangedProc("Mirage Dive", 1, 10, false) ||
+            XaiverDragoonPolicy.MayUseRangedProc("Stardiver", 1, 10, true) ||
+            XaiverDragoonPolicy.MayUseRangedProc("Dragonfire Dive", 1, 10, true))
+            throw new Exception("DRG may consume observed ranged procs, never auto-gap close or acquire an unengaged enemy.");
+        if (!XaiverNinjaTenChiJin.FinishExpiresBeforeNextWeave(2.9f, 2.5f) ||
+            XaiverNinjaTenChiJin.FinishExpiresBeforeNextWeave(2.91f, 2.5f) ||
+            XaiverNinjaTenChiJin.FinishExpiresBeforeNextWeave(0, 2.5f) ||
+            XaiverNinjaTenChiJin.FinishExpiresBeforeNextWeave(float.NaN, 2.5f))
+            throw new Exception("NIN prioritizes only a real expiring Tenri proc, not an idle transformed button.");
+        if (XaiverMeleeFinisherTargets.ForIaijutsu("Iaijutsu", 3, false) != XaiverMeleeFinisherTarget.None ||
+            XaiverMeleeFinisherTargets.ForIaijutsu("Tendo Setsugekka", 3, true) != XaiverMeleeFinisherTarget.Enemy ||
+            XaiverMeleeFinisherTargets.ForIaijutsu("Tenka Goken", 2, true) != XaiverMeleeFinisherTarget.Self ||
+            XaiverMeleeFinisherTargets.ForIaijutsu("Tendo Goken", 2, false) != XaiverMeleeFinisherTarget.None ||
+            XaiverMeleeFinisherTargets.ForIaijutsu("Tendo Goken", 3, true) != XaiverMeleeFinisherTarget.None)
+            throw new Exception("SAM must match the exact native finisher and the correct target to Sen.");
+        if (!XaiverReaperPolicy.HasShroudHeadroomForSoul(100, 80, true, gluttony: true) ||
+            XaiverReaperPolicy.HasShroudHeadroomForSoul(100, 81, true, gluttony: true) ||
+            !XaiverReaperPolicy.HasShroudHeadroomForSoul(100, 90, true, gluttony: false) ||
+            XaiverReaperPolicy.HasShroudHeadroomForSoul(100, 91, true, gluttony: false) ||
+            !XaiverReaperPolicy.HasShroudHeadroomForSoul(79, 100, true, gluttony: true) ||
+            !XaiverReaperPolicy.HasShroudHeadroomForSoul(100, 100, false, gluttony: true))
+            throw new Exception("RPR reserves one or two real Shroud gains without changing synced or disabled routes.");
+        if (!XaiverViperProcPolicy.CanUseRangedFiller(false, false, 0, 0) ||
+            XaiverViperProcPolicy.CanUseRangedFiller(true, false, 0, 0) ||
+            XaiverViperProcPolicy.CanUseRangedFiller(false, true, 0, 0) ||
+            XaiverViperProcPolicy.CanUseRangedFiller(false, false, 1, 0) ||
+            XaiverViperProcPolicy.CanUseRangedFiller(false, false, 0, 9))
+            throw new Exception("VPR cannot lose a committed melee sequence or an Uncoiled follow-up to ranged filler.");
+
         static void Check(XaiverMudraProgress progress, bool area, string spell, XaiverMudraDecision expected)
         {
             if (XaiverMeleeLivePolicy.NextMudra(progress, area, spell) != expected)

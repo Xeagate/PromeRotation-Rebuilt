@@ -20,12 +20,14 @@ public sealed record XaiverBardMaintenance(
     double? OwnPoisonSeconds = null, double? OwnWindSeconds = null, bool TargetWillLiveForDots = false,
     double? SongRemainingSeconds = null, XaiverBardAction NextSong = XaiverBardAction.None,
     bool BattleVoiceExpected = false, bool BattleVoiceActive = false,
-    bool MidcycleApexWindow = false, bool SharedChargeCappingSoon = false, bool HawksEyeActive = false);
+    bool MidcycleApexWindow = false, bool SharedChargeCappingSoon = false, bool HawksEyeActive = false,
+    double? ResonantSeconds = null, double? EncoreSeconds = null, double? GcdSeconds = null);
 
 public sealed record XaiverDancerTiming(
     bool DevilmentExpected = false, bool FlourishWouldOverwrite = false,
     IReadOnlyDictionary<XaiverDancerAction, double>? ProcSeconds = null, bool TechnicalStepApproaching = false,
-    bool StandardFinishMissingBeforeBurst = false, bool DevilmentUnavailableAtLevel = false);
+    bool StandardFinishMissingBeforeBurst = false, bool DevilmentUnavailableAtLevel = false,
+    bool ThreefoldFanDanceActive = false);
 
 public sealed record XaiverRangedPlan<TAction>(TAction Gcd, TAction OffGcd) where TAction : struct, Enum;
 
@@ -47,6 +49,9 @@ public static class XaiverRangedRotation
             ValidateDuration(maintenance.OwnPoisonSeconds);
             ValidateDuration(maintenance.OwnWindSeconds);
             ValidateDuration(maintenance.SongRemainingSeconds);
+            ValidateDuration(maintenance.ResonantSeconds);
+            ValidateDuration(maintenance.EncoreSeconds);
+            ValidateDuration(maintenance.GcdSeconds);
             if (maintenance.NextSong is not (XaiverBardAction.None or XaiverBardAction.WanderersMinuet
                 or XaiverBardAction.MagesBallad or XaiverBardAction.ArmysPaeon))
                 throw new ArgumentOutOfRangeException(nameof(maintenance));
@@ -63,6 +68,8 @@ public static class XaiverRangedRotation
                      (soulVoice == 100 || (soulVoice >= 80 &&
                          (burstWindow || maintenance?.MidcycleApexWindow == true))))
                 gcd = XaiverBardAction.ApexArrow;
+            else if (!areaMode && NeedsIronJawsBeforeFlexibleProcs(ready, maintenance))
+                gcd = XaiverBardAction.IronJaws;
             else if (ready.Contains(XaiverBardAction.ResonantArrow))
                 gcd = XaiverBardAction.ResonantArrow;
             else if (ready.Contains(XaiverBardAction.RadiantEncore))
@@ -189,7 +196,8 @@ public static class XaiverRangedRotation
                           and not { DevilmentExpected: true } &&
                      ready.Contains(XaiverDancerAction.Flourish))
                 offGcd = XaiverDancerAction.Flourish;
-            else if (feathers == 4 || (feathers > 0 && (burstWindow && timing?.DevilmentExpected != true || timing?.DevilmentUnavailableAtLevel == true)))
+            else if (timing?.ThreefoldFanDanceActive != true &&
+                (feathers == 4 || (feathers > 0 && (burstWindow && timing?.DevilmentExpected != true || timing?.DevilmentUnavailableAtLevel == true))))
                 offGcd = SelectMode(ready, areaMode, XaiverDancerAction.FanDanceII, XaiverDancerAction.FanDance);
         }
         return new(gcd, offGcd);
@@ -221,6 +229,23 @@ public static class XaiverRangedRotation
                 next = action;
             }
         }
+    }
+
+    private static bool NeedsIronJawsBeforeFlexibleProcs(IReadOnlySet<XaiverBardAction> ready, XaiverBardMaintenance? state)
+    {
+        if (state is not { TargetWillLiveForDots: true, OwnPoisonSeconds: > 0,
+                OwnWindSeconds: > 0, GcdSeconds: > 0 and <= 4 } ||
+            !ready.Contains(XaiverBardAction.IronJaws))
+            return false;
+        var gcd = state.GcdSeconds.Value;
+        var next = gcd + .2;
+        var resonantReady = ready.Contains(XaiverBardAction.ResonantArrow);
+        // A ready Resonant is selected before Encore. If both are ready, make sure
+        // Encore can survive through BOTH the refresh and the ensuing Resonant GCD.
+        var encoreDeadline = next + (resonantReady ? gcd : 0);
+        return Math.Min(state.OwnPoisonSeconds.Value, state.OwnWindSeconds.Value) <= next &&
+            (!resonantReady || state.ResonantSeconds > next) &&
+            (!ready.Contains(XaiverBardAction.RadiantEncore) || state.EncoreSeconds > encoreDeadline);
     }
 
     private static XaiverBardAction SelectDot(IReadOnlySet<XaiverBardAction> ready, double poison, double wind)

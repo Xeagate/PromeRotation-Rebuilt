@@ -57,5 +57,30 @@ public static class XaiverTankBurstPreparation
         => capacity is 2 or 3 && gauge >= capacity - 1 && gauge <= capacity &&
            !noMercyActive && Soon(noMercyCooldown) && Soon(bloodfestCooldown);
 
+    public static bool MayCastRangedHolySpirit(int level, bool targetAlreadyFighting, float hitboxDistance,
+        int adjustedCastMilliseconds, bool stationary) =>
+        level >= 64 && MayUseRangedAnchor(hitboxDistance, 25, targetAlreadyFighting) &&
+        (adjustedCastMilliseconds == 0 || (adjustedCastMilliseconds > 0 && stationary));
+
+    // Orogeny shares Upheaval's cooldown; two 150-potency hits still lose to a single 420-potency Upheaval.
+    public static bool PreferOrogeny(bool area, int knownTargets) => area && knownTargets >= 3;
+
+    // Inner Release extends an existing Tempest. Guard only the status transition race,
+    // rather than waiting for a full timer before using the extension.
+    public static bool MayActivateWarriorBurst(bool canEstablishTempest, float tempestSeconds) =>
+        !canEstablishTempest || (float.IsFinite(tempestSeconds) && tempestSeconds > .35f);
+
+    public static bool MaySpendGunbreakerOutsideBurst(int ammo, int capacity, bool confirmedGeneratorNext,
+        float bloodfestSeconds, float gcdSeconds)
+    {
+        if (ammo <= 0 || capacity <= 0 || ammo > capacity) return false;
+        if (ammo == capacity && confirmedGeneratorNext) return true;
+        // Temporary cartridges above the normal cap disappear when Bloodfest ends.
+        var overhang = ammo - capacity / 2;
+        return capacity is 4 or 6 && overhang > 0 && float.IsFinite(bloodfestSeconds) && bloodfestSeconds > 0 &&
+            float.IsFinite(gcdSeconds) && gcdSeconds is >= .5f and <= 5 &&
+            bloodfestSeconds <= overhang * gcdSeconds + .35f;
+    }
+
     private static bool Soon(float seconds) => float.IsFinite(seconds) && seconds is >= 0 and <= 5;
 }

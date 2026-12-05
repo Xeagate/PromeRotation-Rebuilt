@@ -33,6 +33,30 @@ internal static class XaiverCasterLivePolicyTests
             XaiverCasterLivePolicy.CanRecoverCarbuncle(1200, 5999) ||
             !XaiverCasterLivePolicy.CanRecoverCarbuncle(1000, 6000))
             throw new Exception("Summoner repeated Carbuncle or failed to recover a missing pet.");
+        if (!XaiverCasterLivePolicy.CanStartSummonerTrance(true, 0, false) ||
+            XaiverCasterLivePolicy.CanStartSummonerTrance(false, 0, false) ||
+            XaiverCasterLivePolicy.CanStartSummonerTrance(true, 1, false) ||
+            XaiverCasterLivePolicy.CanStartSummonerTrance(true, 0, true))
+            throw new Exception("Start the learned Summoner phase only with the active pet and no prior summon.");
+        if (!XaiverCasterLivePolicy.CanCompleteSummonerSlipstream(3.2f, 3000) ||
+            XaiverCasterLivePolicy.CanCompleteSummonerSlipstream(3.1f, 3000) ||
+            !XaiverCasterLivePolicy.CanCompleteSummonerSlipstream(.2f, 0) ||
+            XaiverCasterLivePolicy.CanCompleteSummonerSlipstream(0, 0) ||
+            XaiverCasterLivePolicy.CanCompleteSummonerSlipstream(float.NaN, 0))
+            throw new Exception("Slipstream must finish before the real Garuda Favor expires, including instant casts.");
+        if (!XaiverCasterLivePolicy.IsExactForm("Paradox", "Paradox") ||
+            XaiverCasterLivePolicy.IsExactForm("Fire", "Paradox") ||
+            XaiverCasterLivePolicy.IsExactForm("Redoublement", "Enchanted Redoublement") ||
+            !XaiverCasterLivePolicy.IsExactForm("Enchanted Zwerchhau", "Enchanted Zwerchhau") ||
+            XaiverCasterLivePolicy.IsExactForm(null, "Starry Muse"))
+            throw new Exception("Verified spell/weapon/buff morphs may not fall back to unchanged native roots.");
+        if (!XaiverCasterLivePolicy.CanDrawPictoMotif(false, false, false, 0) ||
+            XaiverCasterLivePolicy.CanDrawPictoMotif(false, false, false, 3000) ||
+            XaiverCasterLivePolicy.CanDrawPictoMotif(true, true, false, 0) ||
+            XaiverCasterLivePolicy.CanDrawPictoMotif(true, false, true, 0) ||
+            !XaiverCasterLivePolicy.IsPictoCreatureMuseForm("Fanged Muse") ||
+            XaiverCasterLivePolicy.IsPictoCreatureMuseForm("Living Muse"))
+            throw new Exception("Allow a verified instant moving motif only outside burst and require real canvas Muse forms.");
         if (XaiverCasterLivePolicy.CanBeginCast(2500, false) || !XaiverCasterLivePolicy.CanBeginCast(0, false) ||
             !XaiverCasterLivePolicy.CanBeginCast(2500, true) || XaiverCasterLivePolicy.CanBeginCast(-1, true))
             throw new Exception("Caster moving/invalid readiness was not rejected.");

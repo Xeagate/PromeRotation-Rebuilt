@@ -58,6 +58,11 @@ public static class XaiverViperProcPolicy
         (7, "Hunter's Coil" or "Swiftskin's Coil") or
         (8, "Hunter's Den" or "Swiftskin's Den") or (9, "Uncoiled Fury");
 
+    // Keep ranged utility independent from the buffed melee loop. Do not
+    // overwrite an observed Tail/Twin follow-up or a committed Vice/Generation.
+    public static bool CanUseRangedFiller(bool inVice, bool reawakened, int tribute, byte followupStage)
+        => !inVice && !reawakened && tribute == 0 && followupStage == 0;
+
     public static bool IsBasicContinuation(string? name) => FinisherBuff(name) != 0 ||
         name is "Hunter's Sting" or "Swiftskin's Sting" or "Hunter's Bite" or "Swiftskin's Bite";
 

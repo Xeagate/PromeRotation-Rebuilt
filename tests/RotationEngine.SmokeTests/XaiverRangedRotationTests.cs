@@ -294,6 +294,28 @@ internal static class XaiverRangedRotationTests
             FanWeave(false, false, 1, lowLevel) != XaiverDancerAction.None)
             throw new Exception("Synced Dancer uses owned Feathers without waiting for locked Devilment; normal weave safety remains.");
 
+        var bothDotsAndProcs = new HashSet<XaiverBardAction>
+        {
+            XaiverBardAction.IronJaws, XaiverBardAction.ResonantArrow, XaiverBardAction.RadiantEncore,
+        };
+        var droppingDot = new XaiverBardMaintenance(OwnPoisonSeconds: 1.8, OwnWindSeconds: 24,
+            TargetWillLiveForDots: true, ResonantSeconds: 9, EncoreSeconds: 12, GcdSeconds: 2.5);
+        XaiverBardAction ChooseRefresh(XaiverBardMaintenance state, bool area = false) =>
+            XaiverRangedRotation.EvaluateBard(true, true, area, true, false, false,
+                55, 0, false, bothDotsAndProcs, state).Gcd;
+        if (ChooseRefresh(droppingDot) != XaiverBardAction.IronJaws ||
+            ChooseRefresh(droppingDot with { ResonantSeconds = 1.0 }) != XaiverBardAction.ResonantArrow ||
+            ChooseRefresh(droppingDot with { EncoreSeconds = 4.0 }) != XaiverBardAction.ResonantArrow ||
+            ChooseRefresh(droppingDot with { EncoreSeconds = null }) != XaiverBardAction.ResonantArrow ||
+            ChooseRefresh(droppingDot with { OwnPoisonSeconds = 10 }) != XaiverBardAction.ResonantArrow ||
+            ChooseRefresh(droppingDot, area: true) != XaiverBardAction.ResonantArrow)
+            throw new Exception("BRD must prevent a proven DoT drop without sacrificing a pending/unknown GCD proc.");
+
+        if (FanWeave(false, true, 4, lowLevel with { ThreefoldFanDanceActive = true }) != XaiverDancerAction.None ||
+            FanWeave(true, true, 4, lowLevel with { ThreefoldFanDanceActive = true }) != XaiverDancerAction.None ||
+            FanWeave(false, true, 4, lowLevel with { ThreefoldFanDanceActive = false }) != XaiverDancerAction.FanDance)
+            throw new Exception("DNC must not overwrite an observed Threefold Fan Dance while its follow-up is unavailable.");
+
         dancerReady.Remove(XaiverDancerAction.Tillana);
         foreach (var followUp in new[] { XaiverDancerAction.StarfallDance, XaiverDancerAction.LastDance, XaiverDancerAction.FinishingMove })
         {

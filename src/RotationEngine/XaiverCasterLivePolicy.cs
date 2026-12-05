@@ -35,8 +35,21 @@ public static class XaiverCasterLivePolicy
     public static bool ShouldSpendPrefulgence(float seconds, bool inEmbolden) =>
         float.IsFinite(seconds) && seconds > 0 && (inEmbolden || seconds <= 6);
 
-    public static bool CanDrawPictoMotif(bool stationary, bool starryMuse, bool hyperphantasia) =>
-        stationary && !starryMuse && !hyperphantasia;
+    public static bool CanDrawPictoMotif(bool stationary, bool starryMuse, bool hyperphantasia, int adjustedCastMilliseconds = 1) =>
+        !starryMuse && !hyperphantasia && CanBeginCast(adjustedCastMilliseconds, stationary);
+
+    public static bool IsExactForm(string? observed, string expected) =>
+        observed is not null && string.Equals(observed, expected, StringComparison.Ordinal);
+
+    public static bool IsPictoCreatureMuseForm(string? observed) =>
+        observed is "Pom Muse" or "Winged Muse" or "Clawed Muse" or "Fanged Muse";
+
+    public static bool CanStartSummonerTrance(bool hasPet, int summonRemainingMilliseconds, bool verifiedTranceActive) =>
+        hasPet && summonRemainingMilliseconds == 0 && !verifiedTranceActive;
+
+    public static bool CanCompleteSummonerSlipstream(float favorSeconds, int adjustedCastMilliseconds) =>
+        float.IsFinite(favorSeconds) && favorSeconds is > 0 and <= 60 &&
+        adjustedCastMilliseconds is >= 0 and <= 10000 && favorSeconds >= adjustedCastMilliseconds / 1000f + .15f;
 
     public static bool ShouldHoldSummonForSlipstream(float favorSeconds, long heldMilliseconds) =>
         float.IsFinite(favorSeconds) && favorSeconds > 3.5f && heldMilliseconds is >= 0 and < 2500;

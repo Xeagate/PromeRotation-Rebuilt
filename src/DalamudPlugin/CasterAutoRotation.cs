@@ -131,11 +131,16 @@ internal sealed class CasterAutoRotation : IRotation
         seenPosition = true;
 
         if (now < nextAttempt) return;
-        nextAttempt = now + 100;
         var m = ActionManager.Instance();
         if (m == null || m->ActionQueued || !float.IsFinite(m->AnimationLock) || m->AnimationLock > 0 ||
             (actor.StatusFlags & StatusFlags.IsCasting) != 0)
+        {
+            // A failed readiness poll is not an action attempt. Recheck the lock within
+            // short real weave windows without redispatching a native rejection.
+            nextAttempt = now + 25;
             return;
+        }
+        nextAttempt = now + 100;
         var targetDistance = Vector2.Distance(new(position.X, position.Z), new(target.Position.X, target.Position.Z)) -
                              Math.Max(0, target.HitboxRadius);
         if (!float.IsFinite(targetDistance) || targetDistance > 25)
@@ -282,6 +287,13 @@ internal sealed class CasterAutoRotation : IRotation
                         {
                             var canGenerateHearts = actor.Level >= 58 && CanUseQuestAbility("Blizzard IV");
                             if (canGenerateHearts && black.UmbralHearts < 3) choice = To("Blizzard IV");
+                            // Use a verified, free Ice Paradox before changing stance. Do not let
+                            // a raw Fire root silently jump the phase in the absence of that morph.
+                            if (!choice.Valid && actor.Level >= 90 && IsAdjusted("Fire", "Paradox"))
+                            {
+                                var iceParadox = To("Fire", "Paradox");
+                                if (XaiverCasterLivePolicy.IsExactForm(iceParadox.Name, "Paradox")) choice = iceParadox;
+                            }
                             if (!choice.Valid && XaiverCasterLivePolicy.CanEnterBlackSingleFire(
                                 actor.Level, mp, black.UmbralHearts, canGenerateHearts))
                                 choice = actor.Level < 35 ? To("Fire") : First(To("Fire III"), To("Fire"));
@@ -326,15 +338,18 @@ internal sealed class CasterAutoRotation : IRotation
                 if (searingRecast != 0) searingReadySince = 0;
                 else if (searingReadySince == 0) searingReadySince = now;
                 var garudaFavor = OwnTime(2725);
-                var pendingSlipstream = garudaFavor > 0 && summoner.AttunementCount == 0 &&
-                    IsAdjusted("Astral Flow","Slipstream") && rows.TryGetValue("Slipstream", out var slipstreamRow) &&
-                    Plugin.AllowsSkill(slipstreamRow);
+                var pendingSlipstream = summoner.AttunementCount == 0 &&
+                    IsAdjusted("Astral Flow", "Slipstream") && rows.TryGetValue("Astral Flow", out var astralRoot) &&
+                    rows.TryGetValue("Slipstream", out var slipstreamRow) && Plugin.AllowsSkill(astralRoot, slipstreamRow) &&
+                    XaiverCasterLivePolicy.CanCompleteSummonerSlipstream(garudaFavor,
+                        ActionManager.GetAdjustedCastTime(ActionType.Action, slipstreamRow));
                 if (!pendingSlipstream) garudaHoldStartedAt = 0;
                 else if (garudaHoldStartedAt == 0) garudaHoldStartedAt = now;
                 var waitForSlipstream = pendingSlipstream &&
                     XaiverCasterLivePolicy.ShouldHoldSummonForSlipstream(garudaFavor, now - garudaHoldStartedAt);
-                var petAbsent = XaiverCasterLivePolicy.SummonerNeedsCarbuncle(Plugin.BuddyList.PetBuddy is not null,
-                    summoner.SummonTimerRemaining, summoner.AttunementTimerRemaining, summoner.AttunementCount, demiMorph);
+                var hasPet = Plugin.BuddyList.PetBuddy is not null;
+                var petAbsent = XaiverCasterLivePolicy.SummonerNeedsCarbuncle(hasPet, summoner.SummonTimerRemaining,
+                    summoner.AttunementTimerRemaining, summoner.AttunementCount, demiMorph);
                 if (!petAbsent) petAbsentSince = 0;
                 else if (petAbsentSince == 0) petAbsentSince = now;
                 if (gcd)
@@ -346,7 +361,8 @@ internal sealed class CasterAutoRotation : IRotation
                     if (!choice.Valid && XaiverCasterLivePolicy.CanCompleteSummonerCrimsonStrike(targetDistance, Own(4403)))
                         choice = To("Crimson Strike");
                     var trance = XaiverCasterLivePolicy.SummonerTranceRoot(actor.Level);
-                    if (!choice.Valid && !demiCurrentlyActive && trance is not null)
+                    if (!choice.Valid && trance is not null &&
+                        XaiverCasterLivePolicy.CanStartSummonerTrance(hasPet, summoner.SummonTimerRemaining, demiCurrentlyActive))
                     {
                         // The learned root is required above the trait breakpoint. The old
                         // action remains a fallback only if the client actually morphs it.
@@ -364,15 +380,19 @@ internal sealed class CasterAutoRotation : IRotation
                                 choice = Ready(m, actor.GameObjectId, "Aethercharge", stationary, [trance]);
                         }
                     }
-                    var slipstream = To("Astral Flow","Slipstream");
-                    if (!choice.Valid && slipstream.Name == "Slipstream") choice = slipstream;
+                    var slipstream = garudaFavor > 0 ? To("Astral Flow", "Slipstream") : default;
+                    if (!choice.Valid && XaiverCasterLivePolicy.IsExactForm(slipstream.Name, "Slipstream") &&
+                        XaiverCasterLivePolicy.CanCompleteSummonerSlipstream(garudaFavor,
+                            ActionManager.GetAdjustedCastTime(ActionType.Action, slipstream.Row)))
+                        choice = slipstream;
                     if (!choice.Valid && demiCurrentlyActive)
                         choice = Mode(multi is not null ? DemiSpell(multi,"Outburst",demiArea) : default,
                             DemiSpell(single,"Ruin",demiSingle));
                     var refillAvailable = !summoner.HasAetherflowStacks &&
                         (EnabledRecast(area ? "Energy Siphon" : "Energy Drain") == 0 ||
                             area && EnabledRecast("Energy Drain") == 0);
-                    if (!choice.Valid && XaiverCasterLivePolicy.ShouldProtectSummonerFurtherRuin(OwnTime(1212), refillAvailable))
+                    if (!choice.Valid && XaiverCasterLivePolicy.ShouldProtectSummonerFurtherRuin(
+                        Math.Max(OwnTime(2701), OwnTime(1212)), refillAvailable))
                         choice = To("Ruin IV");
                     if (!choice.Valid && summoner.AttunementCount > 0)
                         choice = Mode(To("Precious Brilliance","Ruby Outburst","Ruby Disaster","Ruby Catastrophe","Topaz Outburst",
@@ -463,9 +483,15 @@ internal sealed class CasterAutoRotation : IRotation
                         if (aoeContinuation.Name is "Enchanted Moulinet Deux" or "Enchanted Moulinet Trois")
                             choice = aoeContinuation;
                         else if (targetDistance <= meleeRange && Prev("Enchanted Zwerchhau"))
-                            choice = To("Redoublement","Enchanted Redoublement");
+                        {
+                            var followup = To("Redoublement", "Enchanted Redoublement");
+                            if (XaiverCasterLivePolicy.IsExactForm(followup.Name, "Enchanted Redoublement")) choice = followup;
+                        }
                         else if (targetDistance <= meleeRange && Prev("Enchanted Riposte"))
-                            choice = To("Zwerchhau","Enchanted Zwerchhau");
+                        {
+                            var followup = To("Zwerchhau", "Enchanted Zwerchhau");
+                            if (XaiverCasterLivePolicy.IsExactForm(followup.Name, "Enchanted Zwerchhau")) choice = followup;
+                        }
                         else if (XaiverCasterLivePolicy.CanBeginRedMelee(red.WhiteMana, red.BlackMana, targetDistance,
                             redMeleeArea, swordplay, actor.Level))
                         {
@@ -549,7 +575,8 @@ internal sealed class CasterAutoRotation : IRotation
                     if (muse is null) return default;
                     var secondsToMuse = TimeToNextMuseCharge(m, actor.Level, museRoot, muse);
                     var castMilliseconds = ActionManager.GetAdjustedCastTime(ActionType.Action, draw.Row);
-                    return XaiverCasterLivePolicy.ShouldDrawMotifForMuse(castMilliseconds, secondsToMuse) ? draw : default;
+                    return XaiverCasterLivePolicy.CanDrawPictoMotif(stationary, Own(3685), Own(3688), castMilliseconds) &&
+                        XaiverCasterLivePolicy.ShouldDrawMotifForMuse(castMilliseconds, secondsToMuse) ? draw : default;
                 }
                 if (gcd)
                 {
@@ -565,7 +592,7 @@ internal sealed class CasterAutoRotation : IRotation
                     choice = First(To("Star Prism"), rainbow, lateHyperphantasia ? inks : default,
                         To("Hammer Stamp","Hammer Brush","Polishing Hammer"),
                         painter.Paint >= 5 || !stationary ? First(To("Comet in Black"),To("Holy in White")) : To("Comet in Black"));
-                    if (!choice.Valid && XaiverCasterLivePolicy.CanDrawPictoMotif(stationary, Own(3685), Own(3688)))
+                    if (!choice.Valid)
                         choice = First(Motif(painter.WeaponMotifDrawn, "Steel Muse", "Striking Muse", "Weapon Motif","Hammer Motif"),
                             Motif(painter.LandscapeMotifDrawn, "Scenic Muse", "Starry Muse", "Landscape Motif","Starry Sky Motif"),
                             Motif(painter.CreatureMotifDrawn, "Living Muse", null, "Creature Motif","Pom Motif","Wing Motif","Claw Motif","Maw Motif"));
@@ -573,9 +600,14 @@ internal sealed class CasterAutoRotation : IRotation
                 }
                 else
                 {
-                    var starry = painter.LandscapeMotifDrawn ? Around("Scenic Muse","Starry Muse") : default;
+                    var starry = painter.LandscapeMotifDrawn && !Own(3685) ? Around("Scenic Muse", "Starry Muse") : default;
+                    if (!XaiverCasterLivePolicy.IsExactForm(starry.Name, "Starry Muse")) starry = default;
                     var striking = painter.WeaponMotifDrawn && !Own(3680)
                         ? Ready(m, Self, "Steel Muse", stationary, ["Striking Muse"], charged: true) : default;
+                    if (!XaiverCasterLivePolicy.IsExactForm(striking.Name, "Striking Muse")) striking = default;
+                    var creature = painter.CreatureMotifDrawn ? Ready(m, enemy, "Living Muse", stationary,
+                        ["Pom Muse", "Winged Muse", "Clawed Muse", "Fanged Muse"], charged: true) : default;
+                    if (!XaiverCasterLivePolicy.IsPictoCreatureMuseForm(creature.Name)) creature = default;
                     if (striking.Valid && painter.LandscapeMotifDrawn && !Own(3685) &&
                         rows.TryGetValue("Scenic Muse", out var scenicRoot) && rows.TryGetValue("Starry Muse", out var starryRow) &&
                         Plugin.AllowsSkill(scenicRoot, starryRow))
@@ -589,9 +621,7 @@ internal sealed class CasterAutoRotation : IRotation
                             charges, maximum, nextCharge))
                             striking = default;
                     }
-                    choice = First(starry, striking,
-                    painter.CreatureMotifDrawn ? Ready(m, enemy, "Living Muse", stationary,
-                        ["Pom Muse","Winged Muse","Clawed Muse","Fanged Muse"], charged: true) : default,
+                    choice = First(starry, striking, creature,
                     painter.MooglePortraitReady ? To("Mog of the Ages") : default,
                     painter.MadeenPortraitReady ? To("Retribution of the Madeen") : default,
                     XaiverCasterLivePolicy.CanSpendSubtractivePalette(painter.PalleteGauge, Own(3690), Own(3674), Own(3691))

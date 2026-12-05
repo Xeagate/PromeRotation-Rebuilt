@@ -12,6 +12,13 @@ public static class XaiverMeleeFinisherTargets
         _ => XaiverMeleeFinisherTarget.None,
     };
 
+    public static XaiverMeleeFinisherTarget ForIaijutsu(string? adjusted, int sen, bool area) => (adjusted, sen) switch
+    {
+        ("Midare Setsugekka" or "Tendo Setsugekka", 3) => XaiverMeleeFinisherTarget.Enemy,
+        ("Tenka Goken" or "Tendo Goken", 2) when area => XaiverMeleeFinisherTarget.Self,
+        _ => XaiverMeleeFinisherTarget.None,
+    };
+
     public static XaiverMeleeFinisherTarget ForKaeshi(string? adjusted) => adjusted switch
     {
         "Kaeshi: Goken" or "Tendo Kaeshi Goken" => XaiverMeleeFinisherTarget.Self,

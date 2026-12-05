@@ -14,6 +14,25 @@ public static class XaiverHealerLivePolicy
 
     public static bool UseBenediction(double hpPercent) => double.IsFinite(hpPercent) && hpPercent is > 0 and <= 25;
 
+    public static bool PrioritizeCriticalRecipient(bool groupNeedsHealing, double recipientHpPercent) =>
+        groupNeedsHealing && UseBenediction(recipientHpPercent);
+
+    public static bool MultipleTargetsForAreaDamage(bool areaEnabled, int verifiedTargets) =>
+        areaEnabled && verifiedTargets >= 3;
+
+    public static float AreaDamageEdge(float centerDistance, float hitboxRadius) =>
+        float.IsFinite(centerDistance) && centerDistance >= 0 &&
+        float.IsFinite(hitboxRadius) && hitboxRadius >= 0
+            ? Math.Max(0, centerDistance - hitboxRadius) : float.PositiveInfinity;
+
+    public static bool HasExtraHealingCharge(uint job, string action, int effectiveLevel) => (job, action) switch
+    {
+        (24, "Tetragrammaton") => effectiveLevel >= 98,
+        (33, "Essential Dignity") => effectiveLevel >= 78,
+        (33, "Celestial Intersection") => effectiveLevel >= 88,
+        _ => false
+    };
+
     public static bool InSelfAreaDamageRange(float enemyEdgeDistance, float radius) =>
         float.IsFinite(enemyEdgeDistance) && float.IsFinite(radius) && radius > 0 && enemyEdgeDistance <= radius;
 

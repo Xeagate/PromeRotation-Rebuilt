@@ -6,6 +6,17 @@ public static class XaiverDragoonPolicy
     public static bool CanUseOuterLine(bool area, bool near, float enemyDistance) =>
         area && !near && float.IsFinite(enemyDistance) && enemyDistance is >= 0 and <= 10f;
 
+    // These actions resolve at the current target without moving the player. Never
+    // start the long-leap abilities that create Rise/Starcross just to salvage uptime.
+    public static bool MayUseRangedProc(string action, float seconds, float distance, bool engaged)
+        => engaged && float.IsFinite(seconds) && seconds > 0 && float.IsFinite(distance) && distance > 0 &&
+           (action switch
+           {
+               "Nastrond" => distance <= 15f,
+               "Mirage Dive" or "Rise of the Dragon" or "Starcross" => distance <= 20f,
+               _ => false
+           });
+
     public const uint PowerSurge = 2720;
     public const uint LegacyPowerSurge = 120;
     public const uint ChaosThrust = 118;

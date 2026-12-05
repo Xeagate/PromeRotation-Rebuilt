@@ -23,6 +23,8 @@ internal sealed class HealerAutoRotation : IRotation
     private const uint SacredSightStatus = 3879;
     private const uint ChainStratagemStatus = 1221;
     private const uint ImpactImminentStatus = 3882;
+    private const uint DiviningStatus = 3893;
+    private const uint LightspeedStatus = 841;
     private static readonly uint[] WhiteMageDots = [143, 144, 1871]; // Aero, Aero II, Dia
     private static readonly uint[] ScholarDots = [179, 189, 1895]; // Bio, Bio II, Biolysis
     private static readonly uint[] SageDots = [2614, 2615, 2616, 3897]; // Dosis tiers and Dyskrasia, same-source mutually exclusive
@@ -243,13 +245,38 @@ internal sealed class HealerAutoRotation : IRotation
             : float.PositiveInfinity;
         var hasEnemy = enemy is not null && float.IsFinite(distance);
         var canDamage = hasEnemy && distance <= 25;
+        bool CountAreaAround(IBattleNpc reference, float radius, bool centeredOnTarget)
+        {
+            if (!area || !canDamage || reference.GameObjectId == 0 || !XaiverPveTarget.IsAttackable(reference)) return false;
+            var center = centeredOnTarget ? reference.Position : actor.Position;
+            var xy = new Vector2(center.X, center.Z);
+            var selectedEdge = centeredOnTarget ? 0 : distance;
+            var verified = XaiverHealerLivePolicy.InSelfAreaDamageRange(selectedEdge, radius) ? 1 : 0;
+            foreach (var entry in Plugin.ObjectTable)
+            {
+                if (entry is not IBattleNpc { IsTargetable: true, CurrentHp: > 0, GameObjectId: not 0 } candidate ||
+                    candidate.GameObjectId == reference.GameObjectId)
+                    continue;
+                var d = Vector2.Distance(xy, new(candidate.Position.X, candidate.Position.Z));
+                if (!XaiverHealerLivePolicy.InSelfAreaDamageRange(XaiverHealerLivePolicy.AreaDamageEdge(d, candidate.HitboxRadius), radius) ||
+                    !XaiverTargetSelector.CanContinueAuto(actor, candidate))
+                    continue;
+                if (XaiverHealerLivePolicy.MultipleTargetsForAreaDamage(area, ++verified)) return true;
+            }
+            // Self-centered spells use the selected hostile as the attack anchor; do not cast
+            // just because a different cluster happens to be standing near the player.
+            return false;
+        }
+        var areaDamage = gcd && need.Target == 0 && enemy is { } areaAnchor &&
+            (job == 33 || distance <= (job == 24 ? 8 : 5)) &&
+            CountAreaAround(areaAnchor, job == 24 ? 8 : 5, centeredOnTarget: job == 33);
         Spell Ready(string name, ulong target, params string[] upgrades) => Resolve(manager, target, name, upgrades, stationary);
         Spell First(params Spell[] xs) => xs.FirstOrDefault(x => x.Valid);
         Spell Enemy(string name, params string[] upgrades) => canDamage ? Ready(name,to,upgrades) : default;
         Spell MaintainDot(uint[] statuses, string root, params string[] upgrades)
         {
             // HP is a conservative near-death heuristic, not an estimate of encounter duration.
-            if (area || !canDamage || enemy is null || enemy.MaxHp == 0 || (double)enemy.CurrentHp / enemy.MaxHp < 0.30)
+            if (areaDamage || !canDamage || enemy is null || enemy.MaxHp == 0 || (double)enemy.CurrentHp / enemy.MaxHp < 0.30)
                 return default;
             foreach (var s in enemy.StatusList)
                 if (s.SourceId == actor.EntityId && Array.IndexOf(statuses, s.StatusId) >= 0 &&
@@ -277,13 +304,10 @@ internal sealed class HealerAutoRotation : IRotation
         if (need.Target != 0)
         {
             var t = need.Target;
-            action = job switch
-            {
-                24 => ChooseWhiteMage(t, need.Group, need.TargetHpPercent),
-                28 => ChooseScholar(t, need.Group),
-                33 => ChooseAstrologian(t, need.Group),
-                _ => ChooseSage(t, need.Group, need.TargetHpPercent),
-            };
+            var prioritizeSingle = XaiverHealerLivePolicy.PrioritizeCriticalRecipient(need.Group, need.TargetHpPercent);
+            action = ChooseTriage(t, need.Group && !prioritizeSingle);
+            if (!action.Valid && prioritizeSingle)
+                action = ChooseTriage(t, group: true);
             // Do not spend a damage GCD while an ally needs healing. If no healing
             // weave is possible, let native Lucid readiness recover MP for the next GCD.
             if (XaiverHealerLivePolicy.MayRecoverMpWhenTriageBlocked(weave, hasEnemy, action.Valid, actor.CurrentMp))
@@ -301,16 +325,16 @@ internal sealed class HealerAutoRotation : IRotation
             {
                 24 => First(Plugin.JobGauges.Get<WHMGauge>().BloodLily >= 3 ? Enemy("Afflatus Misery") : default,
                     OwnLiveStatus(SacredSightStatus) ? Enemy("Glare IV") : default, MaintainDot(WhiteMageDots, "Aero","Aero II","Dia"),
-                    area ? TouchEnemy(8, "Holy","Holy III") : default,
+                    areaDamage ? TouchEnemy(8, "Holy","Holy III") : default,
                     Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III")),
                 28 => First(eosAbsentSince != 0 && XaiverHealerLivePolicy.MayRecoverFairy(
                         now - eosAbsentSince, lastEosAt == 0 ? long.MaxValue : now - lastEosAt)
                         ? Ready("Summon Eos", actor.GameObjectId) : default,
                     MaintainDot(ScholarDots, "Bio","Bio II","Biolysis"),
-                    area ? TouchEnemy(5, "Art of War","Art of War II") : default, Enemy("Ruin","Broil","Broil II","Broil III","Broil IV"),
+                    areaDamage ? TouchEnemy(5, "Art of War","Art of War II") : default, Enemy("Ruin","Broil","Broil II","Broil III","Broil IV"),
                     Enemy("Ruin II")),
                 33 => First(MaintainDot(AstrologianDots, "Combust","Combust II","Combust III"),
-                    area ? Enemy("Gravity","Gravity II") : default, Enemy("Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic")),
+                    areaDamage ? Enemy("Gravity","Gravity II") : default, Enemy("Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic")),
                 _ => ChooseSageDamage(),
             };
         }
@@ -352,12 +376,23 @@ internal sealed class HealerAutoRotation : IRotation
         Plugin.Trace.Accepted(action.Row, action.Name, now);
         Status = $"已送出：{UiZhTw.Label(action.Name)}";
 
+        Spell ChooseTriage(ulong target, bool group) => job switch
+        {
+            24 => ChooseWhiteMage(target, group, need.TargetHpPercent),
+            28 => ChooseScholar(target, group),
+            33 => ChooseAstrologian(target, group),
+            _ => ChooseSage(target, group, need.TargetHpPercent),
+        };
+        bool MultiCharge(string name) => XaiverHealerLivePolicy.HasExtraHealingCharge(job, name, actor.Level);
+
         Spell ChooseWhiteMage(ulong t, bool group, double hp)
         {
             var lilies = Plugin.JobGauges.Get<WHMGauge>().Lily;
             if (!gcd)
                 return First(XaiverHealerLivePolicy.UseBenediction(hp) ? Ready("Benediction",t) : default,
-                    group && hasEnemy ? Center("Assize") : default, Ready("Tetragrammaton",t));
+                    group && hasEnemy ? Center("Assize") : default,
+                    MultiCharge("Tetragrammaton") ? Resolve(manager, t, "Tetragrammaton", [], stationary, charged: true)
+                        : Ready("Tetragrammaton",t));
             var single = First(lilies > 0 ? Ready("Afflatus Solace",t) : default, Ready("Cure II",t), Ready("Cure",t));
             return group
                 ? First(lilies > 0 ? Center("Afflatus Rapture") : default,
@@ -425,7 +460,9 @@ internal sealed class HealerAutoRotation : IRotation
                 }
             }
 
-            var oracle = Enemy("Oracle");
+            // Read the actual PvE Divining proc, then verify the exact Oracle row natively.
+            // This does not depend on whether the player has enabled hotbar action changes.
+            var oracle = OwnLiveStatus(DiviningStatus) ? Enemy("Oracle") : default;
             if (oracle.Valid) return oracle;
             var divinationEnabled = rows.TryGetValue("Divination", out var buffRow) && Plugin.AllowsSkill(buffRow);
             var drawReady = now >= cardDrawPendingUntil && Center("Astral Draw", "Umbral Draw").Valid;
@@ -444,8 +481,14 @@ internal sealed class HealerAutoRotation : IRotation
             {
                 var crown = group ? Center("Minor Arcana", "Lady of Crowns") : default;
                 return First(crown.Name == "Lady of Crowns" ? crown : default,
-                    group ? Center("Celestial Opposition") : default, Ready("Essential Dignity",t),
-                    Ready("Celestial Intersection",t), Center("Lightspeed"));
+                    group ? Center("Celestial Opposition") : default,
+                    MultiCharge("Essential Dignity") ? Resolve(manager, t, "Essential Dignity", [], stationary, charged: true)
+                        : Ready("Essential Dignity",t),
+                    MultiCharge("Celestial Intersection") ? Resolve(manager, t, "Celestial Intersection", [], stationary, charged: true)
+                        : Ready("Celestial Intersection",t),
+                    !OwnLiveStatus(LightspeedStatus) &&
+                    (!stationary || XaiverHealerLivePolicy.UseBenediction(need.TargetHpPercent))
+                        ? Resolve(manager, Self, "Lightspeed", [], stationary, charged: true) : default);
             }
             return group ? First(NeedsPartyRegenCoverage(actor, 836, 3894)
                     ? Center("Aspected Helios", "Helios Conjunction") : default,
@@ -465,7 +508,7 @@ internal sealed class HealerAutoRotation : IRotation
                 return First(now < sageEukrasiaPendingUntil ? ChooseSageDot(true) : default, phlegma, toxikon);
             if (now < sageEukrasiaPendingUntil) return default; // submitted does not mean the state is present
             return First(ChooseSageDot(false), phlegma,
-                area ? TouchEnemy(5, "Dyskrasia","Dyskrasia II") : default,
+                areaDamage ? TouchEnemy(5, "Dyskrasia","Dyskrasia II") : default,
                 Enemy("Dosis","Dosis II","Dosis III"), toxikon);
         }
         Spell ChooseSageDot(bool armed)
@@ -474,7 +517,7 @@ internal sealed class HealerAutoRotation : IRotation
             if (enemy.StatusList.Any(s => s.SourceId == actor.EntityId &&
                 Array.IndexOf(SageDots, s.StatusId) >= 0 && (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 2.5f)))
                 return default;
-            var areaDot = area && actor.Level >= 82 && distance <= 5;
+            var areaDot = areaDamage && actor.Level >= 82 && distance <= 5;
             var parent = areaDot ? "Dyskrasia II" : "Dosis";
             if (!rows.TryGetValue(parent, out var baseRow)) return default;
             var names = areaDot ? new[] { "Eukrasian Dyskrasia" } :

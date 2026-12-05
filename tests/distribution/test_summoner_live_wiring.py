@@ -17,7 +17,8 @@ class SummonerLiveWiring(unittest.TestCase):
         self.assertIn("Mode(multi is not null ? To(multi) : default, To(single))", self.smn)
 
     def test_pet_recovery_targets_player_and_keeps_native_phase_gate(self):
-        self.assertIn("SummonerNeedsCarbuncle(Plugin.BuddyList.PetBuddy is not null", self.smn)
+        self.assertIn("var hasPet = Plugin.BuddyList.PetBuddy is not null", self.smn)
+        self.assertIn("SummonerNeedsCarbuncle(hasPet,", self.smn)
         self.assertIn('SmnSelf("Summon Carbuncle")', self.smn)
         self.assertIn("Ready(m, actor.GameObjectId, action", self.smn)
         self.assertIn("m->GetActionStatus(ActionType.Action, adjusted, target", self.caster)
@@ -34,3 +35,9 @@ class SummonerLiveWiring(unittest.TestCase):
         self.assertIn("IsSummonerTranceActive(", self.smn)
         self.assertIn("actor.Level, summoner.SummonTimerRemaining, demiMorph", self.smn)
         self.assertNotIn("var demiMorph = actor.Level >= 70", self.smn)
+
+
+    def test_current_favor_and_trance_guards_are_in_live_paths(self):
+        self.assertIn("CanStartSummonerTrance(hasPet, summoner.SummonTimerRemaining, demiCurrentlyActive)", self.smn)
+        self.assertIn("Math.Max(OwnTime(2701), OwnTime(1212))", self.smn)
+        self.assertEqual(self.smn.count("CanCompleteSummonerSlipstream(garudaFavor,"), 2)

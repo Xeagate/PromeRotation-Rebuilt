@@ -14,6 +14,12 @@ public static class XaiverNinjaTenChiJin
     public const float MaxTargetDistance = 20f;
     public const float DotonDistance = 5f;
 
+    public static bool FinishExpiresBeforeNextWeave(float seconds, float gcdSeconds)
+    {
+        var gcd = float.IsFinite(gcdSeconds) && gcdSeconds is >= 1.5f and <= 3.5f ? gcdSeconds : 2.5f;
+        return float.IsFinite(seconds) && seconds > 0 && seconds <= gcd + .4f;
+    }
+
     public static string? VariantName(uint row) => row switch
     {
         FumaTen or FumaJin => "Fuma Shuriken",

@@ -11,8 +11,11 @@ class PaladinRotationWiringTests(unittest.TestCase):
         self.assertIn("job == XaiverTankJob.Paladin && float.IsFinite(toHitbox) && toHitbox <= 25", SOURCE)
         self.assertIn('if (near) Add(XaiverTankIntent.HolyCircle, "Holy Circle", Self)', PALADIN)
         self.assertIn('near ? Ready("Circle of Scorn", Self)', PALADIN)
-        self.assertIn('Submit(m, choices.GetValueOrDefault(XaiverTankIntent.HolySpirit))', PALADIN)
-        self.assertIn("toHitbox <= 20 && (target.StatusFlags & StatusFlags.InCombat) != 0", PALADIN)
+        self.assertIn('var holy = Ready("Holy Spirit", singleTarget);', PALADIN)
+        self.assertIn("MayCastRangedHolySpirit(actor.Level, engaged, toHitbox", PALADIN)
+        self.assertIn("GetAdjustedCastTime(ActionType.Action, holy.Id), now >= movingUntil) && Submit(m, holy)", PALADIN)
+        self.assertIn("var engaged = (target.StatusFlags & StatusFlags.InCombat) != 0;", PALADIN)
+        self.assertIn("MayUseRangedAnchor(toHitbox, 20, engaged)", PALADIN)
         self.assertIn('Submit(m, Ready("Shield Lob", singleTarget))', PALADIN)
 
     def test_paladin_ranked_actions_respect_sync_and_both_switches(self):

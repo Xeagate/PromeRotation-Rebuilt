@@ -35,3 +35,16 @@ class CasterNativeRecovery(unittest.TestCase):
         guard = self.caster.index("Plugin.TrainingBlocksSubmission(choice.Row, choice.Name)")
         self.assertLess(guard, self.caster.index("m->UseActionLocation"))
         self.assertLess(guard, self.caster.index("m->UseAction("))
+
+
+    def test_exact_ice_paradox_precedes_leave_phase_and_raw_combo_is_rejected(self):
+        ice = self.blm.split("else if (black.InUmbralIce)", 1)[1]
+        self.assertLess(ice.index('IsExactForm(iceParadox.Name, "Paradox")'), ice.index('CanEnterBlackSingleFire('))
+        self.assertIn('IsExactForm(followup.Name, "Enchanted Zwerchhau")', self.rdm)
+        self.assertIn('IsExactForm(followup.Name, "Enchanted Redoublement")', self.rdm)
+
+    def test_motifs_require_live_cast_time_and_muses_require_exact_forms(self):
+        self.assertIn("CanDrawPictoMotif(stationary, Own(3685), Own(3688), castMilliseconds)", self.pct)
+        self.assertIn('IsExactForm(starry.Name, "Starry Muse")', self.pct)
+        self.assertIn('IsExactForm(striking.Name, "Striking Muse")', self.pct)
+        self.assertIn("IsPictoCreatureMuseForm(creature.Name)", self.pct)

@@ -5,7 +5,7 @@ public static class XaiverMeleeUptime
 {
     public static float RangedAnchor(uint job) => job switch
     {
-        22 or 30 or 34 => 20f, // Piercing Talon / Throwing Dagger / Enpi
+        20 or 22 or 30 or 34 or 41 => 20f, // Fire's Reply / Piercing Talon / Throwing Dagger / Enpi / Viper ranged attacks
         39 => 25f,       // Harvest Moon / Harpe
         _ => 0f,
     };
@@ -13,6 +13,10 @@ public static class XaiverMeleeUptime
     public static bool MayUseRangedFiller(uint job, float distance, bool near, bool gcdReady, bool targetEngaged)
         => !near && gcdReady && targetEngaged && RangedAnchor(job) > 0 &&
            float.IsFinite(distance) && distance > 0 && distance <= RangedAnchor(job);
+
+    public static bool MayUseMonkReply(float remaining, float distance, bool wind)
+        => float.IsFinite(remaining) && remaining > 0 && float.IsFinite(distance) &&
+           distance <= (wind ? 10f : 20f);
 
     public static bool MayUseHarvestMoon(bool exactAdjustedAction, bool committedSequence, int soul)
         => exactAdjustedAction && !committedSequence && soul is >= 0 and <= 90;

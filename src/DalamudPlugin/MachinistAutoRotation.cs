@@ -284,16 +284,16 @@ internal sealed class MachinistAutoRotation : IRotation
         var openQueen = XaiverMachinistLivePolicy.IsOpeningQueen(gauge.Battery, opening,
             openerExcavatorAt == 0 ? -1 : now - openerExcavatorAt);
         var fullMetalPending = fullMetalReady && waitForWildfireConfirmation;
-        var fullMetalNow = fullMetalReady && !waitForWildfireConfirmation && XaiverMachinistLivePolicy.MayUseFullMetalInWindow(
+        var fullMetalNow = fullMetalReady && !reassembled && !waitForWildfireConfirmation && XaiverMachinistLivePolicy.MayUseFullMetalInWindow(
             wildfire, fullMetalSeconds, wildfireRemaining, freeHypercharge || gauge.Heat >= 50);
         var gcdActive = manager->IsRecastTimerActive(ActionType.Action, adjustedSplit);
         var gcdSeconds = ActionManager.GetAdjustedRecastTime(ActionType.Action, adjustedSplit) / 1000f;
         var currentCycle = gcdActive ? manager->GetRecastTime(ActionType.Action, adjustedSplit) : 0;
         var currentElapsed = gcdActive ? manager->GetRecastTimeElapsed(ActionType.Action, adjustedSplit) : 0;
-        var fillBeforeQueen = level >= 80 && !opening && !gauge.IsOverheated && !fullMetalNow && !fullMetalPending &&
+        var fillBeforeQueen = level >= 80 && !opening && !gauge.IsOverheated && !reassembled && !fullMetalNow && !fullMetalPending &&
             XaiverBatteryPlanner.ShouldFillBeforeQueen(robotWindow, gauge.Battery);
         var nextGcd = Math.Max(0, currentCycle - currentElapsed);
-        var exactCombo = level >= 80 && !opening && !gauge.IsOverheated && !fullMetalNow && !fullMetalPending &&
+        var exactCombo = level >= 80 && !opening && !gauge.IsOverheated && !reassembled && !fullMetalNow && !fullMetalPending &&
             XaiverBatteryPlanner.PreferExactCombo(robotWindow, gauge.Battery, CanCleanShot(manager, level, nextGcd));
         nextBatteryGain = exactCombo ? 10 : EstimateNextBatteryGain(manager, level, gauge.IsOverheated, fullMetalNow || fullMetalPending,
             nextGcd);
@@ -472,7 +472,7 @@ internal sealed class MachinistAutoRotation : IRotation
         // Preserve alignment if the player manually prepared both procs before Wildfire.
         if (reassembled && fullMetalReady && wildfire.IsPreparing && TryDamageTool(manager, level))
             return;
-        if (XaiverMachinistLivePolicy.CanUseFullMetal(level, fullMetalNow, gauge.IsOverheated) &&
+        if (XaiverMachinistLivePolicy.CanUseFullMetal(level, fullMetalNow, gauge.IsOverheated, reassembled) &&
             TryUse(manager, "Barrel Stabilizer", "Full Metal Field", targetId, requiredRow: FullMetalFieldRow))
             return;
 
