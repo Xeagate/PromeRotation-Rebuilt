@@ -54,14 +54,39 @@ internal static class XaiverTimelinePlanTests
           ],"Entries":[
             {"Name":"Before","StartAnchorGuid":"a","Offset":5,"EntryGroup":{"Type":"action","Action":{"Type":"ShowHint","Message":"Safe"}}},
             {"Name":"Equal is invalid","StartAnchorGuid":"a","Offset":10,"EntryGroup":{"Type":"action","Action":{"Type":"ShowHint"}}},
+            {"Name":"Rounds onto boundary","StartAnchorGuid":"a","Offset":9.9998,"EntryGroup":{"Type":"action","Action":{"Type":"ShowHint"}}},
             {"Name":"Negative","StartAnchorGuid":"a","Offset":-1,"EntryGroup":{"Type":"action","Action":{"Type":"ShowHint"}}},
             {"Name":"After","StartAnchorGuid":"b","Offset":2.5,"EntryGroupDef":{"Type":"action","Action":{"Type":"Action","ActionId":101}}}
           ]}
           """);
-        if (ptl.Evaluate(15000, []).Single().At != 5000 || ptl.Warnings.Count != 2 ||
+        if (ptl.Evaluate(15000, []).Single().At != 5000 || ptl.Warnings.Count != 3 ||
             ptl.Evaluate(15499, [new(601, 13000)]).Count != 1 ||
             ptl.Evaluate(15500, [new(601, 13000)]).Last().ActionId != 101)
             throw new Exception("PTL offsets must exclude the end anchor and rebase to actual selected-enemy casts.");
+        var castTrack = XaiverTimelinePlan.Parse("""
+            {"Anchors":[
+                {"Guid":"a","Time":1,"Sync":{"Type":"CastStart","ActionId":601}},
+                {"Guid":"b","Time":2,"Sync":{"Type":"CastStart","ActionId":601}},
+                {"Guid":"c","Time":3,"Sync":{"Type":"CastStart","ActionId":601}},{"Guid":"end","Time":4}],
+             "Entries":[
+                {"StartAnchorGuid":"a","Offset":0,"EntryGroup":{"Type":"action","Action":{"Type":"ShowHint","Text":"a"}}},
+                {"StartAnchorGuid":"b","Offset":0,"EntryGroup":{"Type":"action","Action":{"Type":"ShowHint","Text":"b"}}},
+                {"StartAnchorGuid":"c","Offset":0,"EntryGroup":{"Type":"action","Action":{"Type":"ShowHint","Text":"c"}}}]}
+            """);
+        var track = new XaiverTimelinePlayback();
+        track.Load(castTrack);
+        var context = new XaiverTimelineContext(10, 31, 55);
+        if (!track.Arm(context, false)) throw new Exception("Could not arm repeated-cast fixture.");
+        track.Observe(context, true, 100);
+        track.Observe(context, true, 900);
+        track.RecordCast(601, 200, 11);
+        track.RecordCast(601, 282, 11); // rediscovered cast, must not trigger b
+        track.RecordCast(601, 300, 12); // same ID from another selected target is independent
+        track.RecordCast(601, 800, 11); // genuine recast by the first target
+        track.Process();
+        if (!track.Recent.Select(x => x.At).SequenceEqual(new long[] { 700, 200, 100 }))
+            throw new Exception("Cast deduplication must keep separate targets and genuinely new casts.");
+
         var own = XaiverTimelinePlan.Parse("""
           {"schemaVersion":1,"title":"自己規劃","durationSeconds":5,
            "events":[{"name":"自己按","id":"a","startSeconds":3,"durationSeconds":1,"category":"manual"}]}
@@ -111,8 +136,14 @@ internal static class XaiverTimelinePlanTests
             throw new Exception("Timeline must be deliberately armed with matching job/duty before combat.");
         run.Observe(bard, true, 10000);
         run.Observe(bard, true, 11000);
-        run.RecordCast(402, 11000);
+        run.RecordCast(402, 11000, 12);
+        // Swapping targets can resample a cast from the same actor every time we return.
+        for (var i = 0; i < 600; i++)
+            run.RecordCast(402, 10_970 - i % 40, 12);
         run.Observe(bard, true, 11500);
+        run.Observe(bard, true, 10400);
+        if (!run.InProgress || run.Elapsed != 1500)
+            throw new Exception("Duplicate cast samples may not exhaust the buffer, and a stale frame must not rewind playback.");
         run.Process();
         run.Process();
         if (run.Recent.Count != 2 || run.SongOverride?.WanderersMinuet != 43)

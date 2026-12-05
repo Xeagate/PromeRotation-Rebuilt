@@ -13,7 +13,7 @@ internal static class XaiverPvpPracticeTests
         {
             var burst = new XaiverPvpPractice(job.JobRow, Scenario.Burst);
             var options = burst.Options();
-            if (options.Count != 5 || options.Select(x => x.Move.Name).Distinct().Count() != 5 ||
+            if (options.Count != (job.JobRow == 31 ? 7 : 5) || options.Select(x => x.Move.Name).Distinct().Count() != options.Count ||
                 !fingerprints.Add(string.Join("|", options.Select(x => x.Move.Name))))
                 throw new Exception($"Incomplete or shared PvP practice set: {job.Code}");
             if (burst.Play(Kind.FollowUp) is not null || burst.Time != 0)
@@ -21,7 +21,7 @@ internal static class XaiverPvpPracticeTests
             if (burst.Suggest()?.Move.Kind != Kind.Setup ||
                 burst.StepDemo()?.Action != options[0].Move.Name)
                 throw new Exception($"Broken PvP demo setup: {job.Code}");
-            var followDelay = job.JobRow is 25 or 33 or 38 or 39 ? 2 : 1;
+            var followDelay = job.JobRow is 33 or 38 ? 2 : 1;
             if (options[0].Move.Timing == XaiverPvpPractice.Slot.Gcd &&
                 options[1].Move.Timing == XaiverPvpPractice.Slot.Gcd)
                 followDelay = Math.Max(followDelay, XaiverPvpPractice.GcdBeats);
@@ -82,6 +82,25 @@ internal static class XaiverPvpPracticeTests
         var pressure = new XaiverPvpPractice(31, Scenario.Pressure);
         if (pressure.StepDemo()?.Action != "Guard" || pressure.Health <= 57)
             throw new Exception("Defensive action should alter only the simulated health.");
+        var heat = new XaiverPvpPractice(31, Scenario.Burst);
+        if (heat.Play(Kind.Wildfire) is not null || heat.Play(Kind.BlazingShot) is not null)
+            throw new Exception("MCH burst skills may not be used before Overheated.");
+        for (var i = 0; i < 3; i++)
+        {
+            if (heat.Play(Kind.Filler) is null)
+                throw new Exception("MCH filler failed to build charges.");
+            while (heat.State.GcdRemaining > 0 && i < 2) heat.Wait();
+        }
+        if (heat.State.OverheatRemaining != 7 || heat.Suggest()?.Move.Kind != Kind.Wildfire ||
+            heat.StepDemo()?.Timing != XaiverPvpPractice.Slot.Ogcd)
+            throw new Exception("MCH Wildfire must start in an eligible weave window.");
+        if (heat.Play(Kind.Filler) is not null ||
+            heat.StepDemo() is not { Kind: Kind.BlazingShot, Timing: XaiverPvpPractice.Slot.IndependentWeaponskill, TargetPoints: 5,
+                Before.GcdRemaining: > 0, After.GcdRemaining: 0 })
+            throw new Exception("MCH Blazing Shot should make use of Wildfire.");
+        while (heat.State.OverheatRemaining > 0) heat.Wait();
+        if (heat.Play(Kind.BlazingShot) is not null || heat.Play(Kind.Wildfire) is not null)
+            throw new Exception("MCH overheat window must expire.");
         var unsupported = false;
         try { _ = new XaiverPvpPractice(36, Scenario.Burst); }
         catch (ArgumentOutOfRangeException) { unsupported = true; }

@@ -77,6 +77,14 @@ internal static class XaiverBatteryPlannerTests
             eight.FirstWindowAt != 120 || eight.LastWindowAt != 960)
             throw new Exception("MCH horizon must cover all eight even bursts through 16 minutes.");
 
+        // 120s and its 115s preparation deadline need not land on the GCD grid.
+        var edge = new XaiverBatteryInputs(10, 2.5f, 5, 5, null, null, false, 0, false, 0, 80, 20);
+        var atCutoff = XaiverBatteryPlanner.ForecastHorizon(edge, 950);
+        var afterCutoff = XaiverBatteryPlanner.ForecastHorizon(edge with { FirstGcdSeconds = 5.01f }, 950);
+        if (atCutoff.Windows != 1 || atCutoff.FullWindows != 1 || afterCutoff.Windows != 1 ||
+            afterCutoff.FullWindows != 0 || XaiverBatteryPlanner.Forecast(edge).HoldBattery != 100)
+            throw new Exception("A battery-producing GCD at the Queen deadline counts; one just after it does not.");
+
         var drift = XaiverBatteryPlanner.ForecastHorizon(sustained with { NextBurstSeconds = 116 }, 12);
         if (!drift.Known || drift.FirstWindowAt != 128 || drift.Windows != 7 ||
             drift.LastWindowAt != 848 || drift.LastWindowAt > XaiverBatteryPlanner.MaxCombatHorizonSeconds)

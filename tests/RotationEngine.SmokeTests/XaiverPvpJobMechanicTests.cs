@@ -9,7 +9,7 @@ internal static class XaiverPvpJobMechanicTests
     // Expected opener pair and synthetic slot classification are independent of the production table.
     private static readonly (string Job, string Setup, string Follow, Slot Start, Slot End)[] Cases =
     [
-        ("PLD", "Imperator", "Blade of Faith", Slot.Gcd, Slot.Gcd),
+        ("PLD", "Imperator", "Confiteor", Slot.Gcd, Slot.Gcd),
         ("WAR", "Primal Rend", "Primal Ruination", Slot.Gcd, Slot.Gcd),
         ("DRK", "Salted Earth", "Salt and Darkness", Slot.Ogcd, Slot.Ogcd),
         ("GNB", "Gnashing Fang", "Savage Claw", Slot.Gcd, Slot.Gcd),
@@ -21,12 +21,12 @@ internal static class XaiverPvpJobMechanicTests
         ("DRG", "Geirskogul", "Nastrond", Slot.Ogcd, Slot.Ogcd),
         ("NIN", "Three Mudra", "Hyosho Ranryu", Slot.Ogcd, Slot.Gcd),
         ("SAM", "Ogi Namikiri", "Kaeshi: Namikiri", Slot.Gcd, Slot.Gcd),
-        ("RPR", "Death Warrant", "Communio", Slot.Ogcd, Slot.Gcd),
+        ("RPR", "Grim Swathe", "Executioner's Guillotine", Slot.Ogcd, Slot.Gcd),
         ("VPR", "Uncoiled Fury", "Uncoiled Twinfang", Slot.Gcd, Slot.Ogcd),
         ("BRD", "Apex Arrow", "Blast Arrow", Slot.Gcd, Slot.Gcd),
         ("MCH", "Analysis", "Drill", Slot.Ogcd, Slot.Gcd),
         ("DNC", "Honing Dance", "Honing Ovation", Slot.Gcd, Slot.Gcd),
-        ("BLM", "Wreath of Fire", "Flare Star", Slot.Ogcd, Slot.Gcd),
+        ("BLM", "Fire", "Fire III", Slot.Gcd, Slot.Gcd),
         ("SMN", "Crimson Cyclone", "Crimson Strike", Slot.Gcd, Slot.Gcd),
         ("RDM", "Enchanted Riposte", "Enchanted Zwerchhau", Slot.Gcd, Slot.Gcd),
         ("PCT", "Subtractive Palette", "Comet in Black", Slot.Ogcd, Slot.Gcd)
@@ -66,7 +66,14 @@ internal static class XaiverPvpJobMechanicTests
                 if (run.Play(Kind.Filler) is null) run.Wait();
                 else Check(run.Resource == Math.Min(100, before + profile.Gain), c.Job + " buildup and clamp");
             }
-            Check(run.Resource == 100, c.Job + " exercise reaches resource cap");
+            if (c.Job != "MCH") Check(run.Resource == 100, c.Job + " exercise reaches resource cap");
+            else
+            {
+                var cap = new XaiverPvpPractice(job.JobRow, XaiverPvpExercise.Burst);
+                cap.Play(Kind.Filler);
+                while (cap.State.GcdRemaining > 0) cap.Wait();
+                Check(cap.Play(Kind.Filler)?.After.Resource == 100, c.Job + " separate resource cap before transformation");
+            }
         }
 
         var drk = new XaiverPvpPractice(32, XaiverPvpExercise.Burst);

@@ -39,7 +39,7 @@ internal static class XaiverTimelineObservation
             var castTime = target.CurrentCastTime;
             if (float.IsFinite(castTime) && castTime >= 0 &&
                 (target.GameObjectId != lastCaster || target.CastActionId != lastAction || castTime + .15f < lastCastTime))
-                playback.RecordCast(target.CastActionId, now - (long)(Math.Min(castTime, 60f) * 1000));
+                playback.RecordCast(target.CastActionId, now - (long)(Math.Min(castTime, 60f) * 1000), target.GameObjectId);
             lastCaster = target.GameObjectId;
             lastAction = target.CastActionId;
             lastCastTime = castTime;

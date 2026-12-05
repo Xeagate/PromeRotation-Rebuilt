@@ -141,20 +141,19 @@ internal sealed class XaiverJobDefaultsPanel
             {
                 var chosen = selected == job.Row;
                 var enabled = config.RotationEnabledFor(job.Row);
-                var hasIcon = Plugin.Textures.TryGetFromGameIcon(new GameIconLookup(62100 + job.Row), out var tex) &&
-                    tex.TryGetWrap(out _, out _);
+                var icon = Plugin.Textures.TryGetFromGameIcon(new GameIconLookup(62100 + job.Row), out var tex) &&
+                    tex.TryGetWrap(out var wrap, out _) ? wrap : null;
                 if (chosen) ImGui.PushStyleColor(ImGuiCol.Button, 0xff654787u);
-                var label = hasIcon ? $"     {job.Code}##Job" : $"{(enabled ? job.Code : job.Code + " ×")}##Job";
+                var label = icon is not null ? $"     {job.Code}##Job" : $"{(enabled ? job.Code : job.Code + " ×")}##Job";
                 if (ImGui.Button(label, new Vector2(tile, height))) selected = job.Row;
                 if (chosen) ImGui.PopStyleColor();
-                if (hasIcon)
+                if (icon is not null)
                 {
                     // Draw on top without adding a second ImGui item. SameLine then keeps one baseline.
                     var from = ImGui.GetItemRectMin() + new Vector2(5, 8);
                     var to = from + new Vector2(22);
-                    if (tex.TryGetWrap(out var icon, out _))
-                        ImGui.GetWindowDrawList().AddImage(icon.Handle, from, to, Vector2.Zero, Vector2.One,
-                            enabled ? 0xffffffffu : 0x80ffffffu);
+                    ImGui.GetWindowDrawList().AddImage(icon.Handle, from, to, Vector2.Zero, Vector2.One,
+                        enabled ? 0xffffffffu : 0x80ffffffu);
                 }
                 if (ImGui.IsItemHovered())
                 {

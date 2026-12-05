@@ -61,18 +61,30 @@ public static class XaiverBatteryPlanner
         var odd = 0;
         var lastAbsolute = firstAbsolute;
 
-        // Has forecast at t=0 even if the first live GCD is still locked; Queen is an oGCD.
-        for (float at = 0; at <= finalSlot + .01f;)
+        // Burst setup is an oGCD event, not a point on the GCD grid. Process its
+        // exact deadline even if no GCD lands there. On a tie, the GCD at the cutoff
+        // counts, matching the inclusive boundary used by Forecast.
+        float nextGcd = a.FirstGcdSeconds;
+        float at = 0;
+        while (nextWindow <= finalSlot + .01f)
         {
-            if (!oddUsed && nextWindow - at is >= 50 and <= 70 && battery == 90 &&
-                CountUntil(tools, Math.Max(at, a.FirstGcdSeconds), nextWindow - QueenLead, nextWindow, a.GcdSeconds, 0) == 100)
+            var cutoff = Math.Max(0, nextWindow - QueenLead);
+            var untilWindow = nextWindow - at;
+            if (!oddUsed && untilWindow is >= 50 and <= 70 && battery == 90 &&
+                CountUntil(tools, nextGcd, cutoff, nextWindow, a.GcdSeconds, 0) == 100)
             {
                 battery = 0;
                 oddUsed = true;
                 odd++;
             }
 
-            if (at >= Math.Max(0, nextWindow - QueenLead))
+            if (nextGcd <= at && nextGcd <= cutoff)
+            {
+                battery = Math.Min(100, battery + tools.Advance(at, untilWindow, battery, a.GcdSeconds, out var interval));
+                nextGcd = at + interval;
+            }
+
+            if (at >= cutoff)
             {
                 windows++;
                 lastAbsolute = combatElapsed + nextWindow;
@@ -83,19 +95,14 @@ public static class XaiverBatteryPlanner
                 }
                 nextWindow += BurstInterval;
                 oddUsed = false;
-                if (nextWindow > limit)
-                    break;
             }
-
-            var nextSlot = a.FirstGcdSeconds;
-            if (at >= nextSlot)
-            {
-                battery = Math.Min(100, battery + tools.Advance(at, nextWindow - at, battery, a.GcdSeconds, out var interval));
-                nextSlot = at + interval;
-            }
-            // Evaluate the final burst gate even if the GCD grid ends between the last two markers.
-            at = Math.Min(nextSlot, finalSlot);
-            if (at == finalSlot && nextWindow > finalSlot + QueenLead) break;
+            var nextCutoff = Math.Max(0, nextWindow - QueenLead);
+            // Also visit the beginning of the odd-minute eligibility band
+            // without requiring a GCD at that instant.
+            var nextOdd = nextWindow - 70;
+            var nextEvent = Math.Min(nextGcd, nextCutoff);
+            if (!oddUsed && nextOdd > at) nextEvent = Math.Min(nextEvent, nextOdd);
+            at = nextEvent;
         }
 
         return new(true, windows, full, odd, firstAbsolute, lastAbsolute);

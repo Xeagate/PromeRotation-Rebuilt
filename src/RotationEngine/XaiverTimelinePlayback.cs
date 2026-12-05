@@ -8,6 +8,7 @@ public readonly record struct XaiverTimelineContext(ulong Actor, uint Job, uint 
 public sealed class XaiverTimelinePlayback
 {
     private readonly List<XaiverTimelineCast> casts = [];
+    private const long CastResampleToleranceMs = 150;
     private readonly HashSet<string> fired = new(StringComparer.Ordinal);
     private readonly Queue<XaiverTimelineCue> recent = new();
     private XaiverTimelineContext armed;
@@ -77,6 +78,7 @@ public sealed class XaiverTimelinePlayback
             Stop("角色、職業、區域或 PvE 狀態變更，規劃已停止。");
             return;
         }
+        if (started >= 0 && tick < now) return;
         now = tick;
         if (!inCombat)
         {
@@ -91,12 +93,17 @@ public sealed class XaiverTimelinePlayback
         if (Elapsed > 3_600_000) Stop("已到一小時播放上限。");
     }
 
-    public void RecordCast(uint actionId, long onsetTick)
+    public void RecordCast(uint actionId, long onsetTick, ulong source = 0)
     {
         if (!InProgress || Plan?.WatchedActions.Contains(actionId) != true || onsetTick < started || onsetTick > now)
             return;
+        // Target switches can make the observer rediscover the same cast with a
+        // slightly different onset estimate. Keep genuine recasts and other targets.
+        var elapsedOnset = onsetTick - started;
+        if (casts.Any(c => c.Source == source && c.ActionId == actionId &&
+            Math.Abs(c.At - elapsedOnset) <= (source == 0 ? 0 : CastResampleToleranceMs))) return;
         if (casts.Count >= 512) { Stop("讀條同步事件超過上限，已停止。"); return; }
-        casts.Add(new(actionId, onsetTick - started));
+        casts.Add(new(actionId, elapsedOnset, source));
     }
 
     public void Process()

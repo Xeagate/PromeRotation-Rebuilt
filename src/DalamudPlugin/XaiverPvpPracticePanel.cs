@@ -64,10 +64,14 @@ internal sealed class XaiverPvpPracticePanel
         ImGui.TextWrapped($"{run.JobMechanic.Resource} {state.Resource}/100 ｜ GCD 剩餘 {state.GcdRemaining} 回合 ｜ 插入 {state.Weaves}/{XaiverPvpPractice.MaxWeaves}");
         if (state.WindowRemaining > 0)
             ImGui.TextWrapped($"{run.JobMechanic.Window}：剩 {state.WindowRemaining} 回合");
+        if (job.JobRow == 31)
+            ImGui.TextWrapped(state.OverheatRemaining > 0
+                ? $"過熱剩 {state.OverheatRemaining} 回合 ｜ 野火剩 {state.WildfireRemaining} 回合"
+                : $"過熱充能 {state.ChargeStacks}/3");
         if (!run.Finished)
         {
             var suggestion = run.Suggest();
-            ImGui.TextWrapped(suggestion is null ? "示範建議：等下一回合" :
+            ImGui.TextWrapped(suggestion is null ? $"示範建議：{run.WaitReason}" :
                 $"示範建議：{DisplayName(suggestion.Move.Name)}｜{suggestion.Why}");
             ImGui.TextDisabled("手動演練：選一個動作，或等待下一回合。");
             foreach (var option in run.Options())
@@ -96,6 +100,7 @@ internal sealed class XaiverPvpPracticePanel
     {
         XaiverPvpPractice.Slot.Gcd => "GCD",
         XaiverPvpPractice.Slot.Ogcd => "oGCD",
+        XaiverPvpPractice.Slot.IndependentWeaponskill => "獨立冷卻戰技",
         _ => "無動作"
     };
 

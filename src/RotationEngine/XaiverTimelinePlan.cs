@@ -9,7 +9,7 @@ public readonly record struct XaiverCountdownNote(long RemainingMs, string Label
 public enum XaiverOpenerActionKind { Gcd, Ability, Item }
 public readonly record struct XaiverOpenerAction(
     long At, long ExpiresAt, uint Row, string Label, XaiverOpenerActionKind Kind, bool Self, bool HighQuality = false, int Slot = 0);
-public readonly record struct XaiverTimelineCast(uint ActionId, long At);
+public readonly record struct XaiverTimelineCast(uint ActionId, long At, ulong Source = 0);
 
 /// <summary>Supported subset of legacy timeline JSON. Inputs describe cues and one allowlisted session-local setting;
 /// imported actions never call the game client, run scripts, or send chat.</summary>
@@ -405,7 +405,7 @@ public sealed class XaiverTimelinePlan
                     Warn($"{name}：Offset 不可為負數或無效值，已略過。"); continue;
                 }
                 var offset = (long)Math.Round(rawOffset * 1000, MidpointRounding.AwayFromZero);
-                if (rawOffset >= (anchors[at + 1].At - anchors[at].At) / 1000d)
+                if (offset >= anchors[at + 1].At - anchors[at].At)
                 {
                     Warn($"{name}：Offset 必須小於錨點間隔，已略過。"); continue;
                 }

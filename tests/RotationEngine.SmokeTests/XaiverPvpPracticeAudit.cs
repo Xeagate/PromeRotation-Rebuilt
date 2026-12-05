@@ -1,7 +1,9 @@
-namespace XaiverRotation.Engine;
+using XaiverRotation.Engine;
+
+namespace XaiverRotation.SmokeTests;
 
 /// <summary>Offline regression audit of synthetic practice scenarios only.</summary>
-public static class XaiverPvpPracticeAudit
+internal static class XaiverPvpPracticeAudit
 {
     public sealed record Result(string Job, XaiverPvpExercise Exercise, int Beats, bool Passed, string? Error);
 
@@ -49,12 +51,15 @@ public static class XaiverPvpPracticeAudit
                 after.Resource is < 0 or > XaiverPvpPractice.ResourceCap ||
                 after.Health is < 0 or > 100 || after.Weaves is < 0 or > XaiverPvpPractice.MaxWeaves ||
                 (beat.Timing == XaiverPvpPractice.Slot.Gcd && before.GcdRemaining > 0) ||
-                (beat.Timing == XaiverPvpPractice.Slot.Ogcd && before.GcdRemaining > 0 &&
+                (beat.Timing is (XaiverPvpPractice.Slot.Ogcd or XaiverPvpPractice.Slot.IndependentWeaponskill) && before.GcdRemaining > 0 &&
                     before.Weaves >= XaiverPvpPractice.MaxWeaves) ||
                 (beat.Kind == XaiverPvpPracticeKind.Setup && (before.WindowRemaining != 0 ||
                     after.Resource != before.Resource - session.JobMechanic.Cost)) ||
                 (beat.Kind == XaiverPvpPracticeKind.FollowUp && (before.WindowRemaining <= 0 || after.WindowRemaining != 0)) ||
-                (before.Guarded && beat.Kind is XaiverPvpPracticeKind.Setup or XaiverPvpPracticeKind.FollowUp))
+                (before.Guarded && beat.Kind is XaiverPvpPracticeKind.Setup or XaiverPvpPracticeKind.FollowUp or
+                    XaiverPvpPracticeKind.Wildfire or XaiverPvpPracticeKind.BlazingShot) ||
+                (beat.Kind is XaiverPvpPracticeKind.Wildfire or XaiverPvpPracticeKind.BlazingShot &&
+                    (before.OverheatRemaining == 0 || before.WindowRemaining > 0)))
                 throw new InvalidOperationException($"Invalid synthetic transition at beat {before.Time}");
             trace.Add(beat);
         }
