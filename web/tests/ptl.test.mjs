@@ -46,3 +46,24 @@ test('the unified Xaiver editor preserves the native opener format and validates
   assert.match(M.nativeErrors(native).join(),/缺有效技能 ID/);
   assert.throws(()=>M.nativeShape(M.sample()));
 });
+
+test('editor validation shares the same acceptance fixtures as the game importer',async()=>{
+  const fixtures=JSON.parse(await readFile(new URL('../../tests/fixtures/timeline-editor-import-parity.json',import.meta.url),'utf8'));
+  assert.ok(fixtures.length>=14);
+  for(const fixture of fixtures){
+    const doc=JSON.parse(await readFile(new URL('../../docs/examples/timeline/'+fixture.base,import.meta.url),'utf8'));
+    for(const [path,value] of Object.entries(fixture.edits)){
+      const parts=path.split('/');
+      const parent=parts.slice(0,-1).reduce((x,key)=>x[key],doc);
+      parent[parts.at(-1)]=value;
+    }
+    const issues=doc.schemaVersion===1?M.nativeErrors(doc):M.errors(doc);
+    assert.equal(issues.length===0,fixture.accepted,fixture.name+': '+issues.join('｜'));
+    if(fixture.feedback)assert.ok(issues.join('｜').includes(fixture.feedback),fixture.name);
+  }
+});
+
+test('Windows project launcher opens the full Xaiver timeline editor',async()=>{
+  const command=await readFile(new URL('../../scripts/start-timeline.cmd',import.meta.url),'utf8');
+  assert.match(command,/Start-Process 'http:\/\/127\.0\.0\.1:4173\/ptl\.html'/);
+});

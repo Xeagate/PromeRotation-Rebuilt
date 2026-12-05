@@ -185,9 +185,35 @@
     const visit=x=>{x.Id=++id; for(const c of x.Children ?? []) visit(c);};
     visit(n);return n;
   }
+  function readField(value,key) {
+    if(!record(value))return undefined;
+    return Object.hasOwn(value,key) ? value[key] : value[key[0].toLowerCase()+key.slice(1)];
+  }
+  function syncIds(sync) {
+    const param=readField(sync,'Params');
+    const raw=[readField(param,'ActionId'),readField(param,'Regex'),readField(sync,'ActionId'),readField(sync,'Regex')]
+      .find(x=>(typeof x==='string'||typeof x==='number')&&String(x).trim()&&String(x)!=='0');
+    const parts=raw===undefined?[]:String(raw).split('|').map(x=>x.trim());
+    return parts.length>0&&parts.length<=30&&parts.every(x=>/^\d+$/.test(x)&&Number(x)>0&&Number(x)<=4_294_967_295);
+  }
+  function validDelay(value) {
+    if(typeof value==='string'){
+      if(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value.trim()))return false;
+      value=Number(value);
+    }
+    return num(value)&&value>=0&&value<=3_600_000;
+  }
+  function checkDelays(node,out) {
+    if(readField(node,'Enabled')===false)return;
+    const type=String(readField(node,'Type')??'').toLowerCase();
+    if(type==='delay'&&!validDelay(readField(node,'DelayMs')))
+      out.push(`「${readField(node,'Name')??'延遲'}」：延遲毫秒必須是 0–3600000 之間的有效數字。`);
+    if(['serial','parallel','action','folder',''].includes(type))
+      for(const child of readField(node,'Children')??[])checkDelays(child,out);
+  }
   function errors(d) {
     const out=[];
-    if (!d || !Array.isArray(d.Anchors) || !Array.isArray(d.Entries)) return ['必須含 Anchors 與 Entries 陣列。'];
+    try{checkShape(d);}catch(e){return [e.message];}
     const fn=functional(d);
     if(fn.length<2) out.push('至少兩個功能錨點。');
     if(fn[0] && (fn[0].Time!==0 || fn[0].Sync?.Type!=='InCombat' || fn[0].Enabled===false))
@@ -207,6 +233,8 @@
       const a=fn[i];
       if(i && ms(a.Time)<=ms(fn[i-1].Time)) out.push(`「${a.Name}」功能錨點須遞增，精度為 1 毫秒。`);
       if(a.IsEndAnchor && (a.IsPhaseAnchor || i!==fn.length-1)) out.push(`「${a.Name}」不能在中段結束或同時標為階段與結束。`);
+      if(i<fn.length-1&&a.Enabled!==false&&String(readField(a.Sync,'Type')??'').toLowerCase()==='caststart'&&!syncIds(a.Sync))
+        out.push(`「${a.Name}」：CastStart 需要有效的正整數技能 ID，可用 | 分隔。`);
     }
     for(const e of d.Entries) {
       const id=String(e.Guid??'').toLowerCase();
@@ -216,6 +244,7 @@
       if(i<0 || i===fn.length-1) {out.push(`「${e.Name}」須綁定非結束的功能錨點。`);continue;}
       const span=ms(fn[i+1].Time)-ms(fn[i].Time);
       if(!num(e.Offset)||e.Offset<0||ms(e.Offset)>=span) out.push(`「${e.Name}」偏移須為 0 ≤ Offset < ${span/1000} 秒。`);
+      if(e.Enabled!==false&&e.IsEnabled!==false)checkDelays(e.EntryGroup??e.EntryGroupDef,out);
     }
     return out;
   }

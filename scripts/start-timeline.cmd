@@ -22,9 +22,9 @@ if %NODE_MAJOR% LSS 20 (
   exit /b 1
 )
 
-echo Starting the local timeline editor at http://127.0.0.1:4173
+echo Starting the local timeline editor at http://127.0.0.1:4173/ptl.html
 echo Press Ctrl+C to stop.
-start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 2; Start-Process 'http://127.0.0.1:4173'"
+start "" powershell -NoProfile -WindowStyle Hidden -Command "Start-Sleep -Seconds 2; Start-Process 'http://127.0.0.1:4173/ptl.html'"
 node web/server.mjs
 if errorlevel 1 (
   echo Timeline editor exited with an error.

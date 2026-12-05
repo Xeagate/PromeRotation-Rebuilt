@@ -20,4 +20,12 @@
 - **Xaiver 播放**：支援 `None`、`InCombat` 與所選敵人以技能 ID 匹配的 `CastStart`，合用串行／並行／等待／延遲、提示和技能 ID 顯示；技能組順序保留，**只顯示，不排入遊戲佇列**。未支援的同步、不等於錨點時間的手動跳時或強制跳轉不會被當成普通讀條。指定的同步窗逾期會略過該段，後面的獨立錨點可繼續。這不是其他插件的執行器，不執行任意 C#、Lua、指令、傳送或 IPC；不把讀條猜成技能判定。
 - **起手另用 Xaiver 原生格式**：[機工士分段起手範例](../examples/timeline/xaiver-mch-level100-sectioned-opener.json) 與 [起手手冊](XAIVER_TIMELINE_OPENER_ZH_TW.md) 示範倒數、GCD 槽與兩個插技。研究時間軸的 PTL 與 Xaiver 原生起手不共用執行欄位，不要在 PTL 的技能組填了技能就以為會自動施放。
 
+
+## 匯入不上時
+
+- 啟用中的 CastStart 錨點必須填有效技能 ID；多個 ID 可用半形直線分隔。不能用技能名稱或任意正規表示式代替。技術與註解標記不觸發同步。
+- 延遲欄不能留空；不需要等待就填 0 毫秒。不想使用節點請停用它。
+- 純提示檔可省略 opener，也可留空陣列。若啟用自動起手，至少要有一格 GCD、職業 ID，並通過遊戲內的技能前置檢查。
+- Windows 專案捷徑會直接開啟完整編輯器。v0.1.99.0 起，以上情形會用同一組 JSON 樣本在網頁校驗與遊戲匯入器各自測試。
+
 參照 [TimelineEditor 的 PTL 格式](https://github.com/ShoOtaku/TimelineEditor/blob/f425e2081762a41b7a88e53550b4b5db59b78fea/timeline-editor/src/shared/prTypes.ts)、[校驗規則](https://github.com/ShoOtaku/TimelineEditor/blob/f425e2081762a41b7a88e53550b4b5db59b78fea/timeline-editor/src/renderer/pr/prModel.ts)與[同步語意](https://github.com/ShoOtaku/TimelineEditor/blob/f425e2081762a41b7a88e53550b4b5db59b78fea/timeline-editor/src/renderer/pr/sim/simEngine.ts)。介面、校驗和匯入器為 Xaiver 自行實作。

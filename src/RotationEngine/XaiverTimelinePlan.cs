@@ -216,7 +216,12 @@ public sealed class XaiverTimelinePlan
             var type = Text(Field(obj, "Type"))?.ToLowerInvariant() ?? "";
             var name = Label(Text(Field(obj, "Name")), "未命名節點");
             if (type == "delay")
-                return new("delay", Milliseconds(Field(obj, "DelayMs"), 1), null, [], []);
+            {
+                var delay = Number(Field(obj, "DelayMs"));
+                if (!double.IsFinite(delay) || delay is < 0 or > MaxTime)
+                    throw new FormatException($"{name}：延遲毫秒必須是 0–3600000 之間的有效數字。");
+                return new("delay", (long)Math.Round(delay, MidpointRounding.AwayFromZero), null, [], []);
+            }
             if (type == "condition")
             {
                 var conditions = Items(obj, "Conditions", "Condition").ToArray();
@@ -259,13 +264,15 @@ public sealed class XaiverTimelinePlan
         {
             if (duration <= 0) throw new FormatException("Xaiver 時間軸長度必須大於零。");
             var execute = True(Field(top, "executeOpener"));
+            var opener = Field(top, "opener");
             if (execute && (UInt(Field(Field(top, "Meta"), "JobId")) == 0 ||
-                Field(top, "opener").ValueKind != JsonValueKind.Array))
-                throw new FormatException("自動起手必須指定 Meta.JobId 與 opener。");
+                opener.ValueKind != JsonValueKind.Array || opener.GetArrayLength() == 0))
+                throw new FormatException("自動起手必須指定 Meta.JobId 並至少安排一格 GCD。");
             ReadCountdown(Field(top, "countdown"), execute);
             var children = new List<Node>();
-            var opener = Field(top, "opener");
-            if (opener.ValueKind != JsonValueKind.Undefined)
+            // A notes-only editor draft can explicitly have no opener slots.
+            if (opener.ValueKind != JsonValueKind.Undefined &&
+                (opener.ValueKind != JsonValueKind.Array || opener.GetArrayLength() > 0))
                 ReadOpener(opener, duration, children, execute);
             var events = Field(top, "events");
             if (events.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Array))
@@ -385,7 +392,7 @@ public sealed class XaiverTimelinePlan
 
         public Segment[] ReadSegments(JsonElement sourceAnchors, JsonElement sourceEntries)
         {
-            var anchors = new List<(string Key, long At, JsonElement Sync, bool Enabled, bool Phase, bool End)>();
+            var anchors = new List<(string Key, string Name, long At, JsonElement Sync, bool Enabled, bool Phase, bool End)>();
             var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var a in Array(sourceAnchors))
             {
@@ -396,7 +403,7 @@ public sealed class XaiverTimelinePlan
                     throw new FormatException("PTL 錨點 Guid 不可空白或重複。");
                 var at = Number(Field(a, "Time")) * 1000;
                 if (!double.IsFinite(at) || at is < -600_000 or > MaxTime) throw new FormatException("PTL 錨點時間超出支援範圍。");
-                anchors.Add((key, (long)Math.Round(at, MidpointRounding.AwayFromZero), Field(a, "Sync"),
+                anchors.Add((key, Label(Text(Field(a, "Name")), key), (long)Math.Round(at, MidpointRounding.AwayFromZero), Field(a, "Sync"),
                     Field(a, "Enabled").ValueKind != JsonValueKind.False,
                     True(Field(a, "IsPhaseAnchor")), True(Field(a, "IsEndAnchor"))));
             }
@@ -407,6 +414,10 @@ public sealed class XaiverTimelinePlan
                 throw new FormatException("PTL 結束錨點必須是最後一個功能錨點，不能同時是階段錨點。");
             if (anchors[0].At != 0 || !string.Equals(Text(Field(anchors[0].Sync, "Type")), "InCombat", StringComparison.OrdinalIgnoreCase))
                 Warn("建議將第一個功能錨點設為 0 秒／InCombat；以相容模式讀入。");
+            foreach (var a in anchors.Take(anchors.Count - 1))
+                if (a.Enabled && string.Equals(Text(Field(a.Sync, "Type")), "CastStart", StringComparison.OrdinalIgnoreCase) &&
+                    ReadCastIds(a.Sync) is null)
+                    throw new FormatException($"{a.Name}：CastStart 需要有效的正整數技能 ID，可用 | 分隔。");
             var entries = new Dictionary<string, List<Entry>>(StringComparer.OrdinalIgnoreCase);
             foreach (var e in Array(sourceEntries))
             {
@@ -480,14 +491,20 @@ public sealed class XaiverTimelinePlan
             if (True(Field(condition, "Negate")) || True(Field(condition, "Immediate"))) return null;
             if (type == "incombat") return new(true, []);
             if (type != "caststart") return null;
-            var param = Field(condition, "Params");
-            var raw = new[] { Text(Field(param, "ActionId")), Text(Field(param, "Regex")),
-                Text(Field(condition, "ActionId")), Text(Field(condition, "Regex")) }
-                .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && x != "0");
-            var ids = raw?.Split('|').Select(x => uint.TryParse(x.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0).ToArray();
-            if (ids is not { Length: > 0 and <= 30 } || ids.Any(x => x == 0)) return null;
+            var ids = ReadCastIds(condition);
+            if (ids is null) return null;
             foreach (var id in ids) Watched.Add(id);
             return new(false, ids);
+        }
+
+        private static uint[]? ReadCastIds(JsonElement rule)
+        {
+            var param = Field(rule, "Params");
+            var raw = new[] { Text(Field(param, "ActionId")), Text(Field(param, "Regex")),
+                Text(Field(rule, "ActionId")), Text(Field(rule, "Regex")) }
+                .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x) && x != "0");
+            var ids = raw?.Split('|').Select(x => uint.TryParse(x.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var id) ? id : 0).ToArray();
+            return ids is { Length: > 0 and <= 30 } && ids.All(x => x != 0) ? ids : null;
         }
 
         private IEnumerable<XaiverTimelineCue> ReadActions(JsonElement action, string nodeName)

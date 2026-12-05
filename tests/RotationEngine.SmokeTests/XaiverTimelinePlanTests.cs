@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using XaiverRotation.Engine;
 
 namespace XaiverRotation.SmokeTests;
@@ -88,6 +89,7 @@ internal static class XaiverTimelinePlanTests
             throw new Exception("Cast deduplication must keep separate targets and genuinely new casts.");
 
         TestEditorPtl();
+        TestEditorImportParity();
         var own = XaiverTimelinePlan.Parse("""
           {"schemaVersion":1,"title":"自己規劃","durationSeconds":5,
            "events":[{"name":"自己按","id":"a","startSeconds":3,"durationSeconds":1,"category":"manual"}]}
@@ -197,6 +199,47 @@ internal static class XaiverTimelinePlanTests
         var jump = XaiverTimelinePlan.Parse(text.Replace("\"WindowAfter\": 3", "\"JumpTargetTime\": 1, \"WindowAfter\": 3", StringComparison.Ordinal));
         if (jump.Evaluate(20_000, [new(900001, 16_000)]).Count != 1 || jump.ExecutesOpener)
             throw new Exception("Unsupported custom jumps must never be treated as normal playback.");
+    }
+
+
+    private static void TestEditorImportParity()
+    {
+        const string fixturePath = "tests/fixtures/timeline-editor-import-parity.json";
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, fixturePath))) root = root.Parent;
+        if (root is null) throw new FileNotFoundException(fixturePath);
+        var fixtures = JsonNode.Parse(File.ReadAllText(Path.Combine(root.FullName, fixturePath)))!.AsArray();
+        foreach (var row in fixtures)
+        {
+            var fixture = row!.AsObject();
+            var name = fixture["name"]!.GetValue<string>();
+            var source = Path.Combine(root.FullName, "docs/examples/timeline", fixture["base"]!.GetValue<string>());
+            var document = JsonNode.Parse(File.ReadAllText(source))!;
+            foreach (var edit in fixture["edits"]!.AsObject())
+            {
+                var keys = edit.Key.Split('/');
+                var target = document;
+                foreach (var key in keys.Take(keys.Length - 1))
+                    target = (target is JsonArray ? target[int.Parse(key)] : target[key])!;
+                if (target is JsonArray a) a[int.Parse(keys[^1])] = edit.Value?.DeepClone();
+                else target[keys[^1]] = edit.Value?.DeepClone();
+            }
+
+            var accepted = fixture["accepted"]!.GetValue<bool>();
+            try
+            {
+                var plan = XaiverTimelinePlan.Parse(document.ToJsonString());
+                if (!accepted) throw new InvalidOperationException($"Importer unexpectedly accepted {name}.");
+                if (fixture["cueCount"] is { } cues && (plan.CueCount != cues.GetValue<int>() || plan.ExecutesOpener))
+                    throw new InvalidOperationException($"Notes-only document did not retain its cues: {name}.");
+            }
+            catch (FormatException error) when (!accepted)
+            {
+                if (fixture["feedback"] is { } message && !error.Message.Contains(message.GetValue<string>(), StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Unexpected validation error for {name}: {error.Message}");
+            }
+        }
+        Console.WriteLine($"PASS: {fixtures.Count} shared Xaiver editor/import parity fixtures.");
     }
 
 }
