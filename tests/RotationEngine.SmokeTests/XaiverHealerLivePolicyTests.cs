@@ -6,6 +6,7 @@ internal static class XaiverHealerLivePolicyTests
 {
     internal static void Run()
     {
+        CheckSagePreparation();
         var result = XaiverHealerLivePolicy.Observe(
         [
             new(1, 49, 100, 10), new(2, 20, 100, 28), new(3, 55, 100, 15),
@@ -53,5 +54,36 @@ internal static class XaiverHealerLivePolicyTests
             throw new Exception("Charge-aware healing fallbacks must honor the native sync level and job.");
         if (XaiverHealerLivePolicy.Observe([new(1,0,100,0),new(2,71,100,0),new(3,150,100,0)]).Target != 0)
             throw new Exception("Dead, invalid and healthy observations must not trigger healing.");
+    }
+
+    private static void CheckSagePreparation()
+    {
+        var state = new XaiverSagePreparation();
+        state.Observe(1_000, true);
+        if (state.OwnsPreparation || state.AwaitingConfirmation)
+            throw new Exception("Never claim a manually prepared cast.");
+        state.Observe(1_100, false);
+        state.Submitted(1_110);
+        state.Observe(1_120, false);
+        if (!state.AwaitingConfirmation || state.OwnsPreparation)
+            throw new Exception("A successful request still needs confirmation from the game.");
+        state.Observe(5_109, true);
+        state.Observe(20_000, true);
+        if (state.AwaitingConfirmation || !state.OwnsPreparation)
+            throw new Exception("A confirmed preparation must survive downtime longer than the acknowledgment deadline.");
+        state.Observe(20_010, false);
+        state.Observe(20_020, true);
+        if (state.OwnsPreparation)
+            throw new Exception("A disappearing preparation must not claim a later manual cast.");
+        state.Submitted(21_000);
+        state.Observe(25_000, true);
+        if (state.AwaitingConfirmation || state.OwnsPreparation)
+            throw new Exception("Do not claim a preparation observed after the acknowledgment deadline.");
+        state.Submitted(26_000);
+        state.Observe(26_010, true);
+        state.Reset();
+        state.Observe(26_011, true);
+        if (state.AwaitingConfirmation || state.OwnsPreparation)
+            throw new Exception("Reset on consumption or session change must ignore stale native state.");
     }
 }

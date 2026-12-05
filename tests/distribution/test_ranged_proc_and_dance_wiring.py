@@ -5,7 +5,7 @@ import unittest
 class RangedProcAndDanceWiring(unittest.TestCase):
     def setUp(self):
         self.source = (
-            Path(__file__).parents[2] / "src/DalamudPlugin/RangedLivePreview.cs"
+            Path(__file__).parents[2] / "src/DalamudPlugin/PvE/RangedLivePreview.cs"
         ).read_text()
 
     def test_bard_range_proc_includes_synced_upgrade_family(self):

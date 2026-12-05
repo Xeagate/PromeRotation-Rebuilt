@@ -4,7 +4,7 @@ import unittest
 
 class MachinistQueenWindow(unittest.TestCase):
     def test_adapter_uses_live_gauges_and_separate_opener_and_repeating_lanes(self):
-        text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
+        text = (Path(__file__).parents[2] / "src/DalamudPlugin/PvE/MachinistAutoRotation.cs").read_text()
         self.assertIn("ShouldDeployQueen(window, gauge.Battery,", text)
         self.assertIn("XaiverMachinistLivePolicy.IsOpeningQueen(gauge.Battery, opening", text)
         self.assertIn('ResolveAction(manager, "Rook Autoturret", "Automaton Queen", expected)', text)
@@ -14,7 +14,7 @@ class MachinistQueenWindow(unittest.TestCase):
         self.assertIn("XaiverBatteryPlanner.ForecastHorizon(horizonInput, elapsedCombat)", text)
 
     def test_queen_precedes_short_charge_only_inside_the_same_legal_budget(self):
-        text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
+        text = (Path(__file__).parents[2] / "src/DalamudPlugin/PvE/MachinistAutoRotation.cs").read_text()
         start = text.index("var legalWeave = XaiverWeaveBudget.CanWeave")
         queen = text.index("legalWeave && queenFirst", start)
         charge = text.index("TryBestDamageCharge(", queen)
@@ -25,7 +25,7 @@ class MachinistQueenWindow(unittest.TestCase):
         self.assertIn("先用不加電的技能", text)
 
     def test_opener_keeps_native_confirmation_in_the_live_path(self):
-        text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
+        text = (Path(__file__).parents[2] / "src/DalamudPlugin/PvE/MachinistAutoRotation.cs").read_text()
         slots = text.index("var legalWeave = XaiverWeaveBudget.CanWeave")
         self.assertLess(text.index("openQueen ||", slots), text.index("TryWeave(", slots))
         gcd = text.index("if (TryOpeningTool(manager, level, now))")
@@ -36,7 +36,7 @@ class MachinistQueenWindow(unittest.TestCase):
         self.assertNotIn("shortCycle = gauge.IsOverheated ||", text)
 
     def test_nine_second_tool_guard_covers_all_automatic_hypercharge_paths(self):
-        text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
+        text = (Path(__file__).parents[2] / "src/DalamudPlugin/PvE/MachinistAutoRotation.cs").read_text()
         self.assertIn("tools.Drill, tools.AirAnchor, tools.ChainSaw", text)
         self.assertIn("var canHypercharge = !delayHyperchargeForTools && !delayHyperchargeForBattery", text)
         self.assertIn("var canOpenWildfire = !delayHyperchargeForTools", text)
@@ -44,7 +44,7 @@ class MachinistQueenWindow(unittest.TestCase):
         self.assertIn("if (canHypercharge && TryStartHypercharge(manager, now))", text)
 
     def test_opening_and_forecast_share_enabled_overheat_shot_checks(self):
-        text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
+        text = (Path(__file__).parents[2] / "src/DalamudPlugin/PvE/MachinistAutoRotation.cs").read_text()
         self.assertIn("RookRow =>", text)
         self.assertIn("QueenRow =>", text)
         self.assertIn("action.ClassJobCategory.RowId == MachinistCategory", text)
@@ -53,7 +53,7 @@ class MachinistQueenWindow(unittest.TestCase):
         self.assertIn("IsDamageToolReadyForNextGcd(manager, level, remaining)", text)
 
     def test_saw_priority_and_double_confirmation_share_the_live_dispatch(self):
-        text = (Path(__file__).parents[2] / "src/DalamudPlugin/MachinistAutoRotation.cs").read_text()
+        text = (Path(__file__).parents[2] / "src/DalamudPlugin/PvE/MachinistAutoRotation.cs").read_text()
         tool = text.split("private unsafe bool TryDamageTool", 1)[1].split("private unsafe XaiverMachinistSawForm", 1)[0]
         self.assertLess(tool.index("XaiverMachinistSawForm.ChainSaw"), tool.index('"Air Anchor"'))
         self.assertLess(tool.index('"Air Anchor"'), tool.index('"Drill"'))

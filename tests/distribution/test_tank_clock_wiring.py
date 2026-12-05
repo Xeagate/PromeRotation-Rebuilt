@@ -7,7 +7,7 @@ PLUGIN = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin"
 
 class TankClockWiring(unittest.TestCase):
     def test_timing_does_not_use_submission_gate(self):
-        source = (PLUGIN / "TankAutoRotation.cs").read_text(encoding="utf-8")
+        source = (PLUGIN / "PvE/TankAutoRotation.cs").read_text(encoding="utf-8")
         timing = source.split("public unsafe void Update", 1)[1].split("var singleTarget", 1)[0]
         self.assertIn("rows.TryGetValue(first, out var gcdReference)", timing)
         for name in ("IsRecastTimerActive", "GetRecastTime", "GetRecastTimeElapsed"):

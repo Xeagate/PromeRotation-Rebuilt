@@ -1,0 +1,133 @@
+namespace XaiverRotation.Engine;
+
+public static partial class XaiverRangedRotation
+{
+    public static XaiverRangedPlan<XaiverBardAction> EvaluateBard(
+        bool inCombat, bool hasTarget, bool areaMode, bool gcdReady, bool canWeave,
+        bool burstWindow, int soulVoice, int repertoire, bool sharedChargesAtCap,
+        IReadOnlySet<XaiverBardAction> ready, XaiverBardMaintenance? maintenance = null)
+    {
+        ArgumentNullException.ThrowIfNull(ready);
+        ArgumentOutOfRangeException.ThrowIfNegative(soulVoice);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(soulVoice, 100);
+        ArgumentOutOfRangeException.ThrowIfNegative(repertoire);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(repertoire, 4);
+        if (maintenance is not null)
+        {
+            ValidateDuration(maintenance.OwnPoisonSeconds);
+            ValidateDuration(maintenance.OwnWindSeconds);
+            ValidateDuration(maintenance.SongRemainingSeconds);
+            ValidateDuration(maintenance.ResonantSeconds);
+            ValidateDuration(maintenance.EncoreSeconds);
+            ValidateDuration(maintenance.GcdSeconds);
+            if (maintenance.NextSong is not (XaiverBardAction.None or XaiverBardAction.WanderersMinuet
+                or XaiverBardAction.MagesBallad or XaiverBardAction.ArmysPaeon))
+                throw new ArgumentOutOfRangeException(nameof(maintenance));
+        }
+        if (!inCombat || !hasTarget)
+            return new(XaiverBardAction.None, XaiverBardAction.None);
+
+        var gcd = XaiverBardAction.None;
+        if (gcdReady)
+        {
+            if (ready.Contains(XaiverBardAction.BlastArrow))
+                gcd = XaiverBardAction.BlastArrow;
+            else if (ready.Contains(XaiverBardAction.ApexArrow) &&
+                     (soulVoice == 100 || (soulVoice >= 80 &&
+                         (burstWindow || maintenance?.MidcycleApexWindow == true))))
+                gcd = XaiverBardAction.ApexArrow;
+            else if (!areaMode && NeedsIronJawsBeforeFlexibleProcs(ready, maintenance))
+                gcd = XaiverBardAction.IronJaws;
+            else if (ready.Contains(XaiverBardAction.ResonantArrow))
+                gcd = XaiverBardAction.ResonantArrow;
+            else if (ready.Contains(XaiverBardAction.RadiantEncore))
+                gcd = XaiverBardAction.RadiantEncore;
+            else if (!areaMode && maintenance is { TargetWillLiveForDots: true, OwnPoisonSeconds: double poison, OwnWindSeconds: double wind })
+                gcd = SelectDot(ready, poison, wind);
+
+            if (gcd == XaiverBardAction.None)
+                gcd = SelectMode(ready, areaMode, XaiverBardAction.AreaProc, XaiverBardAction.SingleProc,
+                    XaiverBardAction.AreaFiller, XaiverBardAction.SingleFiller);
+        }
+
+        var offGcd = XaiverBardAction.None;
+        if (canWeave)
+        {
+            var pitchReady = ready.Contains(XaiverBardAction.PitchPerfect);
+            var waitingForVoice = maintenance is { BattleVoiceExpected: true, BattleVoiceActive: false };
+            // Empyreal's fixed 15s recast must not drift behind flexible weaves,
+            // including a song handoff, a party buff, or an already-capped charge.
+            if (ready.Contains(XaiverBardAction.EmpyrealArrow))
+                offGcd = XaiverBardAction.EmpyrealArrow;
+            else if (pitchReady && repertoire is >= 1 and <= 3 &&
+                (maintenance?.SongRemainingSeconds is > 0 and <= 3 ||
+                    maintenance is { SongRemainingSeconds: > 0, NextSong: XaiverBardAction.MagesBallad }))
+                offGcd = XaiverBardAction.PitchPerfect;
+            else if (maintenance is { SongRemainingSeconds: not null, NextSong: not XaiverBardAction.None } &&
+                     ready.Contains(maintenance.NextSong))
+                offGcd = maintenance.NextSong;
+            else if (ready.Contains(XaiverBardAction.BattleVoice))
+                offGcd = XaiverBardAction.BattleVoice;
+            else if (!waitingForVoice && ready.Contains(XaiverBardAction.RadiantFinale))
+                offGcd = XaiverBardAction.RadiantFinale;
+            else if (ready.Contains(XaiverBardAction.RagingStrikes))
+                offGcd = XaiverBardAction.RagingStrikes;
+            else if (pitchReady && repertoire == 3)
+                offGcd = XaiverBardAction.PitchPerfect;
+            else if (!waitingForVoice && maintenance?.HawksEyeActive != true && ready.Contains(XaiverBardAction.Barrage))
+                offGcd = XaiverBardAction.Barrage;
+            if (offGcd == XaiverBardAction.None)
+            {
+                var charge = SelectMode(ready, areaMode, XaiverBardAction.AreaCharge, XaiverBardAction.SingleCharge);
+                if ((sharedChargesAtCap || maintenance?.SharedChargeCappingSoon == true) &&
+                    charge != XaiverBardAction.None)
+                    offGcd = charge;
+                else if (ready.Contains(XaiverBardAction.Sidewinder))
+                    offGcd = XaiverBardAction.Sidewinder;
+                else if (burstWindow)
+                    offGcd = charge;
+            }
+        }
+        return new(gcd, offGcd);
+    }
+
+    private static bool NeedsIronJawsBeforeFlexibleProcs(IReadOnlySet<XaiverBardAction> ready, XaiverBardMaintenance? state)
+    {
+        if (state is not { TargetWillLiveForDots: true, OwnPoisonSeconds: > 0,
+                OwnWindSeconds: > 0, GcdSeconds: > 0 and <= 4 } ||
+            !ready.Contains(XaiverBardAction.IronJaws))
+            return false;
+        var gcd = state.GcdSeconds.Value;
+        var next = gcd + .2;
+        var resonantReady = ready.Contains(XaiverBardAction.ResonantArrow);
+        // A ready Resonant is selected before Encore. If both are ready, make sure
+        // Encore can survive through BOTH the refresh and the ensuing Resonant GCD.
+        var encoreDeadline = next + (resonantReady ? gcd : 0);
+        return Math.Min(state.OwnPoisonSeconds.Value, state.OwnWindSeconds.Value) <= next &&
+            (!resonantReady || state.ResonantSeconds > next) &&
+            (!ready.Contains(XaiverBardAction.RadiantEncore) || state.EncoreSeconds > encoreDeadline);
+    }
+
+    private static XaiverBardAction SelectDot(IReadOnlySet<XaiverBardAction> ready, double poison, double wind)
+    {
+        const double refreshSeconds = 3;
+        if (wind == 0 && ready.Contains(XaiverBardAction.WindBite))
+            return XaiverBardAction.WindBite;
+        if (poison == 0 && ready.Contains(XaiverBardAction.PoisonBite))
+            return XaiverBardAction.PoisonBite;
+        if (poison > 0 && wind > 0 && Math.Min(poison, wind) <= refreshSeconds &&
+            ready.Contains(XaiverBardAction.IronJaws))
+            return XaiverBardAction.IronJaws;
+        if (wind <= refreshSeconds && ready.Contains(XaiverBardAction.WindBite))
+            return XaiverBardAction.WindBite;
+        if (poison <= refreshSeconds && ready.Contains(XaiverBardAction.PoisonBite))
+            return XaiverBardAction.PoisonBite;
+        return XaiverBardAction.None;
+    }
+
+    private static void ValidateDuration(double? seconds)
+    {
+        if (seconds is double value && (!double.IsFinite(value) || value is < 0 or > 45))
+            throw new ArgumentOutOfRangeException(nameof(seconds));
+    }
+}

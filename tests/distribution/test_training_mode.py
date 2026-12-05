@@ -11,7 +11,7 @@ class TrainingMode(unittest.TestCase):
         expected = {"CasterAutoRotation.cs": 2, "HealerAutoRotation.cs": 1, "TankAutoRotation.cs": 1,
                     "MeleeAutoRotation.cs": 1, "RangedAutoRotation.cs": 1, "MachinistAutoRotation.cs": 1, "XaiverTimelineExecutor.cs": 1}
         observed = {}
-        for path in PLUGIN.glob("*.cs"):
+        for path in [*PLUGIN.glob("*.cs"), *PLUGIN.glob("PvE/*.cs"), *PLUGIN.glob("PvP/*.cs")]:
             source = path.read_text()
             native = list(re.finditer(r"->UseAction(?:Location)?\(", source))
             if not native:

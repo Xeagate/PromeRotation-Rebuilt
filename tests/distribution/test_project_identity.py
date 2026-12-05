@@ -26,7 +26,8 @@ class ProjectIdentityTests(unittest.TestCase):
         self.assertIn('Unexpected bundled assemblies', ci)
 
     def test_owned_engine_namespaces_are_xaiver(self):
-        for path in (ROOT / "src/RotationEngine").glob("*.cs"):
+        engine = ROOT / "src/RotationEngine"
+        for path in [*engine.glob("*.cs"), *engine.glob("PvE/*.cs"), *engine.glob("PvP/*.cs"), *engine.glob("Jobs/*/*.cs")]:
             with self.subTest(path=path.name):
                 source = path.read_text(encoding="utf-8-sig")
                 self.assertRegex(source, re.compile(r"^namespace XaiverRotation\.Engine;", re.M))

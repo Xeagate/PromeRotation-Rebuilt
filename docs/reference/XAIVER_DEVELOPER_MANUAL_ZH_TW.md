@@ -37,7 +37,9 @@ XaiverRotation 內建 21 個標準戰鬥職業的 PvE 循環：4 坦克、4 治�
 
 ### 3.1 `IRotation`：職業決策介面的寫法
 
-[`IRotation`](../../src/DalamudPlugin/IRotation.cs) 是插件內部已接線的介面。[共用 PvE 控制器](../../src/DalamudPlugin/CombatAutoRotation.cs) 以它啟動、更新及停止內建的機工士、坦克、治療、近戰、遠程物理及法系執行器。它不是供外部 DLL 註冊的介面。
+[21 職循環原始碼索引](../../src/RotationEngine/Jobs)：每職同一資料夾內分成 PvE 決策與 PvP 離線規則；遊戲接線仍集中在各職能的 PvE 適配器。
+
+[`IRotation`](../../src/DalamudPlugin/PvE/IRotation.cs) 是插件內部已接線的介面。[共用 PvE 控制器](../../src/DalamudPlugin/PvE/CombatAutoRotation.cs) 以它啟動、更新及停止內建的機工士、坦克、治療、近戰、遠程物理及法系執行器。它不是供外部 DLL 註冊的介面。
 
 ```csharp
 internal interface IRotation
@@ -54,7 +56,7 @@ internal interface IRotation
 - `Start` 收到職業、單體／範圍、目標、是否為復活續接，以及戰鬥開始時間。執行器要清空舊的暫存與待送技能，不自己選敵或加入戰鬥。
 - `Update` 只用目前遊戲狀態判定 GCD 與插技；控制器只在符合 PvE 會話條件時呼叫。治療職能可在缺敵時進行隊伍急救，其餘不執行。
 - `Stop` 取消該執行器的會話；`Halted` 表示執行器發現風險要求停下。調整現有職業優先序時，直接在對應執行器或決策規則加回歸，不新增外掛載入點。
-- [`IXaiverSemanticRotation`](../../src/RotationEngine/XaiverSemanticRotation.cs) 是機工士的離線決策介面。對同一份快照一次 `Evaluate`，讀取 `Gcd`、`FirstOffGcd`、`SecondOffGcd` 及推論原因，不會送遊戲技能。
+- [`IXaiverSemanticRotation`](../../src/RotationEngine/PvE/XaiverSemanticRotation.cs) 是機工士的離線決策介面。對同一份快照一次 `Evaluate`，讀取 `Gcd`、`FirstOffGcd`、`SecondOffGcd` 及推論原因，不會送遊戲技能。
 
 以下是本專案類別的離線包裝範例，不依賴外部宿主：
 
@@ -97,7 +99,7 @@ sealed class MachinistRotationExample : IOfflineRotation
 
 **原技能 ID、當前變招 ID、狀態 ID 不可互換。** 機工士的迴轉飛鋸是 `25788`，變招掘地飛輪是 `36981`；掘地飛輪可用狀態 `3865` 只拿來讀 Buff，不能填 `actionId`。槍管加熱 `7414` 是自身 oGCD；同一按鈕變成全金屬爆發 `36982` 後，後者是傷害 GCD，不能放回 oGCD 格。
 
-- **內建 `IRotation`**：從原按鈕呼叫 `GetAdjustedActionId`，只接收該步預期的形態；同時檢查技能開關、原生就緒和目標。見[機工士執行器的變招與提交路徑](../../src/DalamudPlugin/MachinistAutoRotation.cs)。
+- **內建 `IRotation`**：從原按鈕呼叫 `GetAdjustedActionId`，只接收該步預期的形態；同時檢查技能開關、原生就緒和目標。見[機工士執行器的變招與提交路徑](../../src/DalamudPlugin/PvE/MachinistAutoRotation.cs)。
 - **自動起手 JSON**：每步寫實際想放的技能 ID，例如掘地飛輪直接填 `36981`。解析器不會把 `25788` 猜成掘地飛輪，也不透過中、日、英文名稱查找技能。條件不符時就等候或跳過，不拿另一招替代。見[自動起手寫法](XAIVER_TIMELINE_OPENER_ZH_TW.md#automated-opener)及[時間軸執行器](../../src/DalamudPlugin/XaiverTimelineExecutor.cs)。
 
 在機工士執行器內，判定「現在是不是掘地飛輪」可以這樣寫（`manager` 是已驗證非空的 `ActionManager*`）。這只是候選判定，不代替後面的原生就緒檢查：

@@ -5,7 +5,7 @@ import unittest
 class BardDancerNativeBurstWiring(unittest.TestCase):
     def setUp(self):
         self.source = (
-            Path(__file__).parents[2] / "src/DalamudPlugin/RangedLivePreview.cs"
+            Path(__file__).parents[2] / "src/DalamudPlugin/PvE/RangedLivePreview.cs"
         ).read_text()
 
     def test_bard_uses_canonical_minuet_and_non_class_job_blast_row(self):

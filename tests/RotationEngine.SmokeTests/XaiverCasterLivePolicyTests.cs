@@ -136,9 +136,11 @@ internal static class XaiverCasterLivePolicyTests
             XaiverCasterLivePolicy.ShouldDrawMotifForMuse(3000, null))
             throw new Exception("Drawing a motif requires the Muse to be ready or nearly available.");
         if (!XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(58, 60, -1, 0) ||
-            !XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0, 4, -1, 0) ||
-            !XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0, 0, 4000, 0) ||
-            XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0, 0, 6000, 0) ||
+            !XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0.01f, 4, -1, 0) ||
+            XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0, 4, -1, 0) ||
+            XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0, 0, 4000, 0) ||
+            !XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0.01f, 0, 4000, 0) ||
+            XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0.01f, 0, 6000, 0) ||
             XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(0, 18, -1, 0) ||
             XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(40, 60, -1, 0) ||
             XaiverCasterLivePolicy.ShouldPoolSummonerAetherflow(58, 60, -1, 10) ||

@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 
-SOURCE = (Path(__file__).resolve().parents[2] / "src/DalamudPlugin/TankAutoRotation.cs").read_text(encoding="utf-8")
+SOURCE = (Path(__file__).resolve().parents[2] / "src/DalamudPlugin/PvE/TankAutoRotation.cs").read_text(encoding="utf-8")
 PALADIN = SOURCE[SOURCE.index("case XaiverTankJob.Paladin:"):SOURCE.index("case XaiverTankJob.Warrior:")]
 
 

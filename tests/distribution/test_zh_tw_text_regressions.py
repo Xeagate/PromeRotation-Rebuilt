@@ -44,7 +44,7 @@ class TraditionalChineseStrings(unittest.TestCase):
             self.assertIn("new(StringComparer.OrdinalIgnoreCase)", lane)
         locale = (ROOT / "src/DalamudPlugin/UiZhTw.cs").read_text(encoding="utf-8")
         self.assertLess(locale.index("OfficialPveActionNames.TryGetValue"), locale.index("Labels.TryGetValue"))
-        panel = (ROOT / "src/DalamudPlugin/XaiverPvpPanel.cs").read_text(encoding="utf-8")
+        panel = (ROOT / "src/DalamudPlugin/PvP/XaiverPvpPanel.cs").read_text(encoding="utf-8")
         self.assertIn("UiZhTw.PvpLabel(a.Name.ToString())", panel)
 
     def test_bundled_opener_retains_numeric_ids(self):

@@ -1,6 +1,6 @@
 # 0.1.66 法系 DPS 逐項對照
 
-基準：Xaiver 0.1.64；下表「Xaiver」包含本批候選變更。這是**程式碼與規則比對，不是國際服施放紀錄**。「待驗收」表示仍須在 API 15 國際服觀察原生施放、實際 GCD／延遲及資源變化。所有職業仍需使用者啟用並先進入 PvE 戰鬥；[戰鬥入口](../../src/DalamudPlugin/CombatAutoRotation.cs#L161-L198)明確不代開怪，因此沒有倒數預讀、預先繪圖、代喝爆發藥或固定時間線腳本。AoE 是使用者所選模式，不等同 外部循環參考 的自動目標數與技能特定閾值。目標、動畫鎖、施法鎖、原生合法性與短／長 GCD 插入限制仍在。
+基準：Xaiver 0.1.64；下表「Xaiver」包含本批候選變更。這是**程式碼與規則比對，不是國際服施放紀錄**。「待驗收」表示仍須在 API 15 國際服觀察原生施放、實際 GCD／延遲及資源變化。所有職業仍需使用者啟用並先進入 PvE 戰鬥；[戰鬥入口](../../src/DalamudPlugin/PvE/CombatAutoRotation.cs#L161-L198)明確不代開怪，因此沒有倒數預讀、預先繪圖、代喝爆發藥或固定時間線腳本。AoE 是使用者所選模式，不等同 外部循環參考 的自動目標數與技能特定閾值。目標、動畫鎖、施法鎖、原生合法性與短／長 GCD 插入限制仍在。
 
 版本界線：公開 The Balance 頁面的適用標籤並不一致（例如 SMN 7.55、PCT 開場 7.4），以官方 PvE 技能說明確認資源、等級與狀態，不沿用舊版傷害數值。外部循環參考 固定在 `ab85a41d0d1f9a009bbd45aacca3f55ab282eb90`（對照的 Reborn 參考類別標示 7.58）。外部資料 本身僅公開 SDK／範例及社群索引；實際比的是 [官方 CN/GL 索引][外部-index]列出的 [外部職業參考 原始碼][外部職業參考]（`6aa940d972eb16822c96cc637ee04c8558f03de7`；README 自述 API15 **國服**高難），及 [TC 索引][外部-tc]所列 [外部職業參考][外部職業參考-tc]（README 自述 API13 繁中服）。索引收錄不能證明國際服相容。下表的黑魔缺項是指**此次檢查的 外部職業參考 提交**，不是整個社群沒有黑魔方案。未載入、編譯或複製其程式碼。
 
@@ -27,7 +27,7 @@
 | 繪靈 PCT | AoE | [基本指南][pct-guide]：對群用 II 色彩、合適畫／炮，按場景提前或消耗 Paint。 | [AoE 和單體墨水分支][外部循環參考-pct-aoe]。 | [PCT 解析器][外部-pct]另列基礎 AoE、反轉 AoE。 | 原生合法 II 根優先，未啟用或同步未解鎖 II 根可回單體。保留本人姿勢／原生目標合法限制。待驗收：群怪連續三色和單體回退均能正常變化。 |
 | 繪靈 PCT | 等級同步 | [官方技能][off-pct]：Lv50 Weapon Motif、Lv70 Starry Muse、Lv80 Holy in White、Lv90 Black Paint、Lv92 Rainbow Bright、Lv100 Star Prism。 | [同步與開場延遲][外部循環參考-pct-burst]依已解鎖技能；[GCD][外部循環參考-pct-gcd]有原生 trait 檢查。 | [多同步開場清單][外部-pct]列 Lv70／80／90／100 的特定方案。 | 維持 PvE 核對的 ClassJob=0 變化 ID、本人狀態與原生解鎖（含 Starry 34675，排除不正確同名列）。待驗收 Lv50／70／80／90／92／100；純測例含 7.5 秒邊界、未得 Inspiration、Hammer 只餘 4 秒時不得打亂。 |
 
-源碼與測試：[CasterAutoRotation](../../src/DalamudPlugin/CasterAutoRotation.cs)、[PvE 變化列鎖定](../../src/RotationEngine/XaiverCasterActionBindings.cs)、[決策純函式](../../src/RotationEngine/XaiverCasterLivePolicy.cs)、[法系回歸](../../tests/RotationEngine.SmokeTests/XaiverCasterLivePolicyTests.cs)。不將 The Balance、外部循環參考、外部職業參考 的不同決策／副本腳本混稱為「同一套」；也不將靜態決策或 CI 成功標成國際服驗收。
+源碼與測試：[CasterAutoRotation](../../src/DalamudPlugin/PvE/CasterAutoRotation.cs)、[PvE 變化列鎖定](../../src/RotationEngine/PvE/XaiverCasterActionBindings.cs)、[決策純函式](../../src/RotationEngine/PvE/XaiverCasterLivePolicy.cs)、[法系回歸](../../tests/RotationEngine.SmokeTests/XaiverCasterLivePolicyTests.cs)。不將 The Balance、外部循環參考、外部職業參考 的不同決策／副本腳本混稱為「同一套」；也不將靜態決策或 CI 成功標成國際服驗收。
 
 [blm-opener]: https://www.thebalanceffxiv.com/jobs/casters/black-mage/openers/
 [blm-guide]: https://www.thebalanceffxiv.com/jobs/casters/black-mage/basic-guide/

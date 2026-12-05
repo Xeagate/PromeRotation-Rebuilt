@@ -7,7 +7,7 @@ SRC = Path(__file__).resolve().parents[2] / "src"
 
 class BardChargePriority(unittest.TestCase):
     def test_live_feed_uses_native_charge_group_and_adjusted_spender(self):
-        live = (SRC / "DalamudPlugin/RangedLivePreview.cs").read_text()
+        live = (SRC / "DalamudPlugin/PvE/RangedLivePreview.cs").read_text()
         self.assertIn('Add(XaiverBardAction.SingleCharge, "Heartbreak Shot", "Bloodletter")', live)
         self.assertIn("ActionManager.GetMaxCharges(chargedRow, level)", live)
         self.assertIn("manager->GetCurrentCharges(chargedRow)", live)
@@ -15,13 +15,13 @@ class BardChargePriority(unittest.TestCase):
         self.assertIn("SharedChargeCappingSoon: chargeCappingSoon", live)
 
     def test_empyreal_first_still_uses_the_native_weave_budget(self):
-        rules = (SRC / "RotationEngine/XaiverRangedRotation.cs").read_text()
+        rules = (SRC / "RotationEngine/Jobs/BRD/PvE.cs").read_text()
         priorities = rules.split("var offGcd = XaiverBardAction.None;", 1)[1].split("return new(gcd, offGcd);", 1)[0]
         self.assertIn("if (canWeave)", priorities)
         self.assertLess(priorities.index("ready.Contains(XaiverBardAction.EmpyrealArrow)"),
                         priorities.index("ready.Contains(XaiverBardAction.BattleVoice)"))
-        runner = (SRC / "DalamudPlugin/RangedAutoRotation.cs").read_text()
-        preview = (SRC / "DalamudPlugin/RangedLivePreview.cs").read_text()
+        runner = (SRC / "DalamudPlugin/PvE/RangedAutoRotation.cs").read_text()
+        preview = (SRC / "DalamudPlugin/PvE/RangedLivePreview.cs").read_text()
         self.assertIn("XaiverWeaveBudget.CanWeave", runner)
         self.assertIn("RangedLivePreview.IsCandidateReady(manager, action.Row, action.Target, action.Charged)", runner)
         self.assertIn("manager->GetActionStatus(ActionType.Action, row, target) == 0", preview)

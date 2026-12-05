@@ -80,8 +80,17 @@ internal static class XaiverBatteryPlannerTests
             XaiverMachinistLivePolicy.ShouldProtectExcavator(float.NaN, 1, true) ||
             XaiverBatteryPlanner.Forecast(pendingFlywheel).HoldBattery != 80 ||
             XaiverBatteryPlanner.Forecast(pendingFlywheel with { ExcavatorProcSeconds = 12 }).HoldBattery != 60 ||
-            XaiverBatteryPlanner.Forecast(pendingFlywheel with { Heat = new(true, 50, 0, 0, 10, 5, false) }).HoldBattery != 60)
-            throw new Exception("Save a confirmed expiring Excavator if the next GCD can land, but don't cancel an existing Overheat.");
+            XaiverBatteryPlanner.Forecast(pendingFlywheel with { Heat = new(true, 50, 0, 0, 10, 5, false) }).HoldBattery != 80)
+            throw new Exception("Protect an expiring Excavator before starting Overheat and account for a mid-Overheat save.");
+
+        var expiring = new XaiverBatteryInputs(6, 2.5f, 0, 24, 50, 17, false, 1.75f, false, 0, 80, 20,
+            new(false, 0, 0, 0, 7, 4, false), ObservedExcavatorReady: true);
+        if (XaiverBatteryPlanner.Forecast(expiring).HoldBattery != 100 ||
+            XaiverBatteryPlanner.Forecast(expiring with { ObservedExcavatorReady = false }).HoldBattery != 80 ||
+            XaiverBatteryPlanner.Forecast(expiring with { ExcavatorProcSeconds = 1.76f }).HoldBattery != 80 ||
+            XaiverBatteryPlanner.Forecast(expiring with { ExcavatorProcSeconds = 0 }).HoldBattery != 80 ||
+            XaiverBatteryPlanner.Forecast(expiring with { Battery = 60, NextBurstSeconds = 15 }).HoldBattery != 80)
+            throw new Exception("A confirmed Excavator at the live expiring threshold enters the forecast exactly once.");
 
         var sustained = new XaiverBatteryInputs(120, 2.5f, 0, 0, 0, 0, true, 0, true, 0, 0, 0);
         var eight = XaiverBatteryPlanner.ForecastHorizon(sustained, 0);

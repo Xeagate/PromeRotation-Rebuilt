@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class SummonerLiveWiring(unittest.TestCase):
     def setUp(self):
-        self.caster = (ROOT / "src/DalamudPlugin/CasterAutoRotation.cs").read_text()
+        self.caster = (ROOT / "src/DalamudPlugin/PvE/CasterAutoRotation.cs").read_text()
         self.smn = self.caster.split("case 27:", 1)[1].split("case 35:", 1)[0]
 
     def test_filler_and_recast_use_learned_rank(self):

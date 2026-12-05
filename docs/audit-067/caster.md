@@ -1,6 +1,6 @@
 # 法系 4 職：技能觀念與實際送出路徑
 
-[上次逐階段逐來源清單](../audit-066/caster.md)保留了每職的官方、The Balance、外部循環參考 原始碼與 外部資料 登錄方案連結。下列重新核對本版 [CasterAutoRotation](../../src/DalamudPlugin/CasterAutoRotation.cs) 與 [回歸](../../tests/RotationEngine.SmokeTests/XaiverCasterLivePolicyTests.cs)。**The Balance 是循環優先順序與資源取捨的主參照**；外部循環參考、外部資料 的實際執行優先順序、資源管理和回退另外比較。使用官方說明解決等級、資源和原生狀態的版本衝突。
+[上次逐階段逐來源清單](../audit-066/caster.md)保留了每職的官方、The Balance、外部循環參考 原始碼與 外部資料 登錄方案連結。下列重新核對本版 [CasterAutoRotation](../../src/DalamudPlugin/PvE/CasterAutoRotation.cs) 與 [回歸](../../tests/RotationEngine.SmokeTests/XaiverCasterLivePolicyTests.cs)。**The Balance 是循環優先順序與資源取捨的主參照**；外部循環參考、外部資料 的實際執行優先順序、資源管理和回退另外比較。使用官方說明解決等級、資源和原生狀態的版本衝突。
 
 | 職業 | The Balance 主要觀念與保留理由 | 外部循環參考／外部 實作差異 | 觸發 → 原生動作 → 備援／限制 |
 | --- | --- | --- | --- |

@@ -5,7 +5,7 @@
 ## 四職共同閘門
 
 1. 既有手動啟停與 PvE 交戰、玩家及合法敵方目標通過後，確認現在無已排技能、動畫鎖結束，才讀每職第一個武器技的冷卻；第一招的技能開關不控制 GCD 時鐘。GCD 進行時只有插技預算足夠才會選能力。
-2. [坦克適配器](../../src/DalamudPlugin/TankAutoRotation.cs)由英語遊戲資料載入已知 PvE 列；普通列須確認職業，職業欄為 0 的變形須同時核對固定列號、職業分類及名稱。重名歧義淘汰。每次候選再查 `GetAdjustedActionId`，只能在原列或白名單變形中選；基礎列及實際列都需開啟。
+2. [坦克適配器](../../src/DalamudPlugin/PvE/TankAutoRotation.cs)由英語遊戲資料載入已知 PvE 列；普通列須確認職業，職業欄為 0 的變形須同時核對固定列號、職業分類及名稱。重名歧義淘汰。每次候選再查 `GetAdjustedActionId`，只能在原列或白名單變形中選；基礎列及實際列都需開啟。
 3. 非充能技能須 `GetActionStatus == 0` 且原生冷卻未啟動。本版調整充能技能：先採含冷卻的原生就緒；若不就緒，只有讀到正的原生充能，且僅略過冷卻後仍通過原生檢查才可進入候選。標準就緒最多補足「至少一充能」；槍刃滿兩充能、WAR/DRK 資源決策沒有憑空推導兩充能。參考[客戶端介面原始碼](https://github.com/aers/FFXIVClientStructs/blob/main/FFXIVClientStructs/FFXIV/Client/Game/ActionManager.cs#L99-L105)。
 4. `Submit` 再檢查實際列開關，以敵方 ID 或自身路徑交給正常 `UseAction`。原生拒絕不記為已送出，絕不修改動畫鎖或遊戲選中目標。群怪模式不是敵人數自動最佳化。
 
@@ -28,7 +28,7 @@
 ## DRK 暗黑騎士
 
 - **起手：** The Balance 7.5 以 Darkside、Living Shadow 和相鄰能力進入初始窗口；外部循環參考 的 Living Shadow 區段及外部 絕伊甸主坦不同：後者固定配對早期 Salted Earth 和 Living Shadow。Xaiver 讀活影、Darkside、目前 MP/原生就緒，不照副本固定秒表送出。
-- **重複爆發：** 活影實際在場或看到團輔才視為爆發。在 Living Shadow 倒數 ≤12 秒時儲血，除非免費 Delirium、已在爆發或下一技預估會溢出；MP 施法耗 3000，70 級後保留 3000 給減傷，獲 Dark Arts 可免費花。近下輪時保留 MP，Darkside 即將消失、預計溢出或實際爆發才提前花；Shadowbringer 需 Darkside，防滿充能、放在爆發或離 Living Shadow 遠。參見[策略](../../src/RotationEngine/XaiverDarkKnightPolicy.cs)與外部循環參考爆發判斷。
+- **重複爆發：** 活影實際在場或看到團輔才視為爆發。在 Living Shadow 倒數 ≤12 秒時儲血，除非免費 Delirium、已在爆發或下一技預估會溢出；MP 施法耗 3000，70 級後保留 3000 給減傷，獲 Dark Arts 可免費花。近下輪時保留 MP，Darkside 即將消失、預計溢出或實際爆發才提前花；Shadowbringer 需 Darkside，防滿充能、放在爆發或離 Living Shadow 遠。參見[策略](../../src/RotationEngine/PvE/XaiverDarkKnightPolicy.cs)與外部循環參考爆發判斷。
 - **單體：** Hard Slash → Syphon Strike → Souleater 與 Bloodspiller；Scarlet Delirium → Comeuppance → Torcleaver 以原生變形驗證。Scorn 自身存在才允許 Disesteem，通常保護已開始的強化連段。近距無合格候選時可依法回到 Unmend；已取得的 Salt and Darkness 仍需原生確認，不推算既有地面區域位置。
 - **群怪：** 近距才建 Unleash/Stalwart Soul、Quietus/Impalement，自身 AoE 回退不會搶掉遠距 Unmend；選可用 Flood、Abyssal Drain。讀到玩家近不表示確認每個怪物都位於地面效果。
 - **同步：** 低等 Delirium（1972）、高等（3836/真實變形）才代表相關免費資源；僅 Blood Weapon（742）不等於高階變形。未解鎖活影不永久鎖資源。[The Balance 7.5 起手](https://www.thebalanceffxiv.com/jobs/tanks/dark-knight/openers/) · [官方技能](https://na.finalfantasyxiv.com/jobguide/darkknight/)。

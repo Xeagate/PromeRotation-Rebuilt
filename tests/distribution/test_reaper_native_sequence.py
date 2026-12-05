@@ -5,7 +5,7 @@ from pathlib import Path
 class ReaperNativeSequence(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        source = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin" / "MeleeAutoRotation.cs"
+        source = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin" / "PvE/MeleeAutoRotation.cs"
         cls.source = source.read_text(encoding="utf-8")
         cls.block = cls.source.split("case 39: // Reaper:", 1)[1].split("case 41: // Viper:", 1)[0]
 

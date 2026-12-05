@@ -1,6 +1,6 @@
 namespace XaiverRotation.Engine;
 
-public static class XaiverCasterLivePolicy
+public static partial class XaiverCasterLivePolicy
 {
     public static bool CanBeginCast(int adjustedMilliseconds, bool stationary) =>
         adjustedMilliseconds >= 0 && (adjustedMilliseconds == 0 || stationary);
@@ -131,22 +131,6 @@ public static class XaiverCasterLivePolicy
         float partyBuffSeconds) =>
         searingCooldown == 0 && readyMilliseconds >= 0 &&
         (damageDemi || float.IsFinite(partyBuffSeconds) && partyBuffSeconds > 0 || readyMilliseconds >= 6000);
-
-    // Odd-minute stacks can carry forward if the next refill and Searing window still align.
-    // Never hold on unknown timing or miss another Energy Drain for a distant burst.
-    public static bool ShouldPoolSummonerAetherflow(float? refillCooldown, float? searingCooldown,
-        long searingReadyMilliseconds, float partyBuffSeconds)
-    {
-        if (!float.IsFinite(partyBuffSeconds) || partyBuffSeconds > 0 ||
-            refillCooldown is not float refill || !float.IsFinite(refill) || refill is < 0 or > 62 ||
-            searingCooldown is not float searing || !float.IsFinite(searing) || searing is < 0 or > 61)
-            return false;
-        if (searing == 0)
-            return searingReadyMilliseconds is >= 0 and < 6000;
-        if (searing <= XaiverBurstWindow.PreparationSeconds)
-            return true;
-        return refill > 5 && searing <= refill + XaiverBurstWindow.PreparationSeconds;
-    }
 
     public static bool PreferBlackRedFinisher(int white, int black, bool verfireReady, bool verstoneReady, bool inEmbolden)
     {

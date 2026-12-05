@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class CasterNativeRecovery(unittest.TestCase):
     def setUp(self):
-        self.caster = (ROOT / "src/DalamudPlugin/CasterAutoRotation.cs").read_text()
+        self.caster = (ROOT / "src/DalamudPlugin/PvE/CasterAutoRotation.cs").read_text()
         self.blm = self.caster.split("case 25:", 1)[1].split("case 27:", 1)[0]
         self.rdm = self.caster.split("case 35:", 1)[1].split("case 42:", 1)[0]
         self.pct = self.caster.split("case 42:", 1)[1].split("if (!choice.Valid ||", 1)[0]

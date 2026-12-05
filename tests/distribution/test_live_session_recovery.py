@@ -6,7 +6,7 @@ PLUGIN = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin"
 
 class LiveSessionRecovery(unittest.TestCase):
     def test_only_healers_continue_without_a_hostile_target(self):
-        body = (PLUGIN / "CombatAutoRotation.cs").read_text()
+        body = (PLUGIN / "PvE/CombatAutoRotation.cs").read_text()
         self.assertIn('first == null && !PickRotation(armed.Job).AllowsTargetless', body)
         self.assertIn("if (supportSession) activeRotation?.Update(actor, null);", body)
         self.assertIn("supportSession = executor.AllowsTargetless;", body)
@@ -14,7 +14,7 @@ class LiveSessionRecovery(unittest.TestCase):
         self.assertIn("first?.GameObjectId ?? 0", body)
 
     def test_target_exceptions_do_not_admit_unengaged_non_dummy_targets(self):
-        target = (PLUGIN / "XaiverTargetSelector.cs").read_text()
+        target = (PLUGIN / "PvE/XaiverTargetSelector.cs").read_text()
         self.assertIn("!IsFighting(enemy) || !engagedTargets.Contains(enemy.TargetObjectId)", target)
         self.assertIn("if (best is null && Plugin.TargetManager.Target is IBattleNpc selected", target)
         self.assertIn("if (attacked == 0) return IsSelectedEngagedDummy(enemy)", target)
@@ -24,7 +24,7 @@ class LiveSessionRecovery(unittest.TestCase):
 
 
     def test_action_stall_is_reported_without_restarting_or_changing_modes(self):
-        body = (PLUGIN / "CombatAutoRotation.cs").read_text()
+        body = (PLUGIN / "PvE/CombatAutoRotation.cs").read_text()
         read = body.split("public string Status", 1)[1].split("internal static string? StartBlockedReason", 1)[0]
         self.assertIn("Plugin.IsTraining", read)
         self.assertIn("Math.Max(targetReadyAt, Plugin.Trace.LatestAcceptedAt)", read)
@@ -42,8 +42,8 @@ class LiveSessionRecovery(unittest.TestCase):
         self.assertIn('TimelinePlayback.Stop("團滅', source)
 
     def test_resurrection_uses_real_executor_and_never_restarts_opener(self):
-        body = (PLUGIN / "CombatAutoRotation.cs").read_text()
-        mch = (PLUGIN / "MachinistAutoRotation.cs").read_text()
+        body = (PLUGIN / "PvE/CombatAutoRotation.cs").read_text()
+        mch = (PLUGIN / "PvE/MachinistAutoRotation.cs").read_text()
         self.assertIn("private IRotation? activeRotation;", body)
         self.assertIn("activation.Resuming", mch)
         self.assertIn("openerStep = resumedEncounter ? XaiverMachinistOpener.Done", mch)

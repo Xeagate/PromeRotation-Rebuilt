@@ -9,7 +9,7 @@ class BardSongSettingsWiringTests(unittest.TestCase):
     def test_each_duration_persists_and_reaches_automatic_rotation(self):
         settings = (PLUGIN / "SettingsWindow.cs").read_text(encoding="utf-8")
         configuration = (PLUGIN / "Configuration.cs").read_text(encoding="utf-8")
-        preview = (PLUGIN / "RangedLivePreview.cs").read_text(encoding="utf-8")
+        preview = (PLUGIN / "PvE/RangedLivePreview.cs").read_text(encoding="utf-8")
         self.assertIn('DrawTab("詩人歌軸", DrawBardSongSettings)', settings)
         song_settings = settings.split("private void DrawBardSongSettings()", 1)[1].split("private void DrawGeneral()", 1)[0]
         for key in ("BardMinuetSeconds", "BardBalladSeconds", "BardPaeonSeconds"):

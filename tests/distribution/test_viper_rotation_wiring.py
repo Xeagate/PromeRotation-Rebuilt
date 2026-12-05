@@ -5,7 +5,7 @@ from pathlib import Path
 class ViperRotationWiringTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin" / "MeleeAutoRotation.cs"
+        path = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin" / "PvE/MeleeAutoRotation.cs"
         cls.source = path.read_text(encoding="utf-8")
         cls.block = cls.source.split("case 41: // Viper:", 1)[1].split("if (gcd && !action.IsValid && near)", 1)[0]
 

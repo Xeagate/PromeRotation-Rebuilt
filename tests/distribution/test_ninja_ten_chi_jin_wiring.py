@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = (ROOT / "src/DalamudPlugin/MeleeAutoRotation.cs").read_text()
+SOURCE = (ROOT / "src/DalamudPlugin/PvE/MeleeAutoRotation.cs").read_text()
 
 
 class NinjaTenChiJinWiring(unittest.TestCase):

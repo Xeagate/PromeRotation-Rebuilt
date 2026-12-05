@@ -3,8 +3,8 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = (ROOT / "src/DalamudPlugin/MeleeAutoRotation.cs").read_text(encoding="utf-8")
-FACING = (ROOT / "src/DalamudPlugin/XaiverMeleeFacing.cs").read_text(encoding="utf-8")
+SOURCE = (ROOT / "src/DalamudPlugin/PvE/MeleeAutoRotation.cs").read_text(encoding="utf-8")
+FACING = (ROOT / "src/DalamudPlugin/PvE/XaiverMeleeFacing.cs").read_text(encoding="utf-8")
 
 
 class LiveMeleePositionals(unittest.TestCase):

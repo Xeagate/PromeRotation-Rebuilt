@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 
-SOURCE = (Path(__file__).resolve().parents[2] / "src/DalamudPlugin/TankAutoRotation.cs").read_text(encoding="utf-8")
+SOURCE = (Path(__file__).resolve().parents[2] / "src/DalamudPlugin/PvE/TankAutoRotation.cs").read_text(encoding="utf-8")
 
 
 class TankRangedFallbackWiringTests(unittest.TestCase):

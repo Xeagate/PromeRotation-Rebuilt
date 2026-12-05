@@ -4,7 +4,7 @@ public enum XaiverPvpExercise { Burst, Pressure, GuardedTarget, Tempo }
 public enum XaiverPvpPracticeKind { Setup, FollowUp, Control, Defense, Filler, Wildfire, BlazingShot, Finisher, Finale }
 
 /// <summary>Teaching model, not a game timing or damage calculator. Inputs are synthetic only.</summary>
-public sealed class XaiverPvpPractice
+public sealed partial class XaiverPvpPractice
 {
     public const int Duration = 24;
     public const int GcdBeats = 3;
@@ -33,68 +33,32 @@ public sealed class XaiverPvpPractice
             new(control, XaiverPvpPracticeKind.Control, 7), new(defense, XaiverPvpPracticeKind.Defense, 9),
             new(filler, XaiverPvpPracticeKind.Filler, 2), priority, delay, safety, lesson);
 
-    // These are curated teaching pairs and opportunities, not automatic combat priorities.
-    // Reuse values and setup windows belong only to the scenario.
-    private static readonly IReadOnlyDictionary<uint, Profile> Profiles = new Dictionary<uint, Profile>
-    {
-        [19] = Job("Imperator", "Confiteor", "Shield Smite", "Holy Sheltron", "Fast Blade", Focus.Stabilize, "注意防守與悔罪就緒的接技窗口。", delay: 1, safety: 76),
-        [21] = Job("Primal Rend", "Primal Ruination", "Blota", "Bloodwhetting", "Heavy Swing", Focus.Intercept, "練習用牽制準備崩裂後的爆發，不把兩段一起耗在防禦上。", delay: 1, safety: 70),
-        [32] = Job("Salted Earth", "Salt and Darkness", "Plunge", "The Blackest Night", "Hard Slash", Focus.Stabilize, "先處理承壓，再考慮腐穢大地的後續。", delay: 1, safety: 79),
-        [37] = Job("Gnashing Fang", "Savage Claw", "Rough Divide", "Heart of Corundum", "Keen Edge", Focus.Chain, "烈牙開始後先完成可用連段，不任意改選其他技。", delay: 1, safety: 69),
-        [24] = Job("Seraph Strike", "Glare IV", "Miracle of Nature", "Aquaveil", "Glare III", Focus.Stabilize, "承壓時先留意水流幕；後續攻擊不能取代保命。", delay: 1, safety: 81),
-        [28] = Job("Biolysis", "Deployment Tactics", "Chain Stratagem", "Adloquium", "Broil IV", Focus.Stabilize, "練習權衡鼓舞與蠱毒的展開時機。", delay: 1, safety: 79),
-        [33] = Job("Macrocosmos", "Microcosmos", "Gravity II", "Aspected Benefic", "Fall Malefic", Focus.Stabilize, "先保命，再依情境銜接大宇宙與小宇宙。", delay: 2, safety: 83),
-        [40] = Job("Eukrasia", "Eukrasian Dosis III", "Phlegma III", "Kardia", "Dosis III", Focus.Chain, "先均衡，再用相應的均衡法術，別跳過準備步驟。", delay: 1, safety: 76),
-        [20] = Job("Leaping Opo", "Rising Raptor", "Demolish", "Guard", "Dragon Kick", Focus.Chain, "以連段銜接為主，先完成短窗口的後續。", delay: 1, safety: 66),
-        [22] = Job("Geirskogul", "Nastrond", "Horrid Roar", "Elusive Jump", "Raiden Thrust", Focus.Intercept, "即將受壓時可視情境先拉開，保持後續出手空間。", delay: 1, safety: 73),
-        [30] = Job("Three Mudra", "Hyosho Ranryu", "Forked Raiju", "Huton", "Spinning Edge", Focus.Intercept, "在適合的時機先牽制，再用三印起手；延誤不能重複消耗窗口。", delay: 1, safety: 68),
-        [34] = Job("Ogi Namikiri", "Kaeshi: Namikiri", "Mineuchi", "Hissatsu: Chiten", "Yukikaze", Focus.Intercept, "收招和牽制衝突時，練習看情境決定優先順序。", delay: 1, safety: 72),
-        [39] = Job("Grim Swathe", "Executioner's Guillotine", "Death Warrant", "Arcane Crest", "Slice", Focus.Chain, "夜遊魂切割開啟處刑人斷頭台；死亡令狀不會解鎖大靈魂現。", delay: 1, safety: 71),
-        [41] = Job("Uncoiled Fury", "Uncoiled Twinfang", "Sanguine Feast", "Bloodbath", "Steel Fangs", Focus.Chain, "飛蛇後續就緒優先銜接，不拿它填掉防禦回合。", delay: 1, safety: 67, reuse: 6),
-        [23] = Job("Apex Arrow", "Blast Arrow", "Silent Nocturne", "The Warden's Paean", "Powerful Shot", Focus.Intercept, "先看有沒有干擾機會，再銜接絕峰箭的後續。", delay: 1, safety: 75),
-        [31] = Job("Analysis", "Drill", "Air Anchor", "Guard", "Blast Charge", Focus.Chain, "分析前先確認後續鑽頭來得及接，不在防禦時空耗起手。", delay: 1, safety: 72, reuse: 6),
-        [38] = Job("Honing Dance", "Honing Ovation", "Starfall Dance", "Curing Waltz", "Cascade", Focus.Stabilize, "刃舞先累積演練節奏，再選結束技；承壓時可優先保命。", delay: 2, safety: 78),
-        [25] = Job("Fire", "Fire III", "Lethargy", "Guard", "Blizzard", Focus.Chain, "火炎先開啟星極火，才接爆炎；火星不屬於這段基本連段。", delay: 1, safety: 74),
-        [27] = Job("Crimson Cyclone", "Crimson Strike", "Slipstream", "Radiant Aegis", "Ruin III", Focus.Intercept, "把接技和施壓窗口分開；沒準備好時用基本法術銜接。", delay: 1, safety: 75),
-        [35] = Job("Enchanted Riposte", "Enchanted Zwerchhau", "Vice of Thorns", "Forte", "Jolt III", Focus.Chain, "近戰變招中先接完可用後續，避免重新起手蓋掉窗口。", delay: 1, safety: 73),
-        [42] = Job("Subtractive Palette", "Comet in Black", "Comet", "Tempera Coat", "Fire in Red", Focus.Chain, "練習確認減色後的後續狀態，保留自身護盾處理壓力。", delay: 1, safety: 77),
-    };
+    private sealed record JobRules(Profile Profile, Mechanic Mechanic, Move[]? ComboExtensions = null);
 
-    // Fictional encounter budgets and slot classifications, not a mapping to a patch's action IDs.
-    private static readonly IReadOnlyDictionary<uint, Mechanic> Mechanics = new Dictionary<uint, Mechanic>
+    // Per-job synthetic rules are in Jobs/<job>/PvP.cs, separate from PvE.
+    private static readonly IReadOnlyDictionary<uint, JobRules> Rules = new Dictionary<uint, JobRules>
     {
-        [19] = new("誓約", "悔罪就緒", 60, 45, 18, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
-        [21] = new("鬥志", "原初的崩裂後續", 65, 50, 21, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
-        [32] = new("暗血", "腐穢大地持續中", 55, 40, 16, Slot.Ogcd, Slot.Ogcd, Slot.Ogcd),
-        [37] = new("彈匣", "烈牙連段中", 55, 50, 25, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
-        [24] = new("治癒能量", "強化閃耀就緒", 60, 45, 18, Slot.Ogcd, Slot.Gcd, Slot.Ogcd),
-        [28] = new("戰術靈氣", "蠱毒可展開", 55, 35, 14, Slot.Gcd, Slot.Ogcd, Slot.Ogcd),
-        [33] = new("星力", "大宇宙持續中", 60, 50, 16, Slot.Gcd, Slot.Ogcd, Slot.Gcd),
-        [40] = new("均衡能量", "均衡生效", 55, 40, 17, Slot.Ogcd, Slot.Gcd, Slot.Gcd),
-        [20] = new("鬥氣", "身形連段中", 55, 35, 19, Slot.Gcd, Slot.Gcd, Slot.Gcd),
-        [22] = new("龍血", "紅龍血持續中", 60, 45, 17, Slot.Ogcd, Slot.Ogcd, Slot.Ogcd),
-        [30] = new("印能", "強化忍術就緒", 65, 50, 20, Slot.Ogcd, Slot.Gcd, Slot.Gcd),
-        [34] = new("劍意", "返技就緒", 65, 50, 18, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
-        [39] = new("靈魂", "處刑人斷頭台就緒", 60, 50, 21, Slot.Ogcd, Slot.Gcd, Slot.Ogcd),
-        [41] = new("蛇魂", "飛蛇後續就緒", 60, 50, 22, Slot.Gcd, Slot.Ogcd, Slot.Ogcd),
-        [23] = new("靈魂之聲", "爆破箭就緒", 65, 50, 20, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
-        [31] = new("熱量", "分析生效", 55, 50, 23, Slot.Ogcd, Slot.Gcd, Slot.Gcd),
-        [38] = new("舞步能量", "刃舞終結就緒", 60, 45, 19, Slot.Gcd, Slot.Gcd, Slot.Gcd),
-        [25] = new("火焰魔力", "星極火", 60, 50, 24, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
-        [27] = new("以太", "深紅接技就緒", 60, 45, 18, Slot.Gcd, Slot.Gcd, Slot.Gcd),
-        [35] = new("雙色魔元", "魔法劍連段中", 65, 50, 23, Slot.Gcd, Slot.Gcd, Slot.Ogcd),
-        [42] = new("調色能量", "減色混合中", 60, 50, 22, Slot.Ogcd, Slot.Gcd, Slot.Gcd),
-    };
-
-    // Verified against the PvP part of the official job guide; window lengths
-    // and scoring remain fictional. The table adds actions to, not instead of, the base pair.
-    private static readonly IReadOnlyDictionary<uint, Move[]> ComboExtensions = new Dictionary<uint, Move[]>
-    {
-        [37] = [new("Wicked Talon", XaiverPvpPracticeKind.Finisher, 2)],
-        [25] = [new("Fire IV", XaiverPvpPracticeKind.Finisher, 2)],
-        [35] = [new("Enchanted Redoublement", XaiverPvpPracticeKind.Finisher, 2, IgnoresGuard: true),
-                new("Scorch", XaiverPvpPracticeKind.Finale, 2)],
-        [41] = [new("Uncoiled Twinblood", XaiverPvpPracticeKind.Finisher, 2, Slot.Ogcd, IgnoresGuard: true)],
+        [19] = BuildPLDPvP(),
+        [21] = BuildWARPvP(),
+        [32] = BuildDRKPvP(),
+        [37] = BuildGNBPvP(),
+        [24] = BuildWHMPvP(),
+        [28] = BuildSCHPvP(),
+        [33] = BuildASTPvP(),
+        [40] = BuildSGEPvP(),
+        [20] = BuildMNKPvP(),
+        [22] = BuildDRGPvP(),
+        [30] = BuildNINPvP(),
+        [34] = BuildSAMPvP(),
+        [39] = BuildRPRPvP(),
+        [41] = BuildVPRPvP(),
+        [23] = BuildBRDPvP(),
+        [31] = BuildMCHPvP(),
+        [38] = BuildDNCPvP(),
+        [25] = BuildBLMPvP(),
+        [27] = BuildSMNPvP(),
+        [35] = BuildRDMPvP(),
+        [42] = BuildPCTPvP(),
     };
 
     private const uint Machinist = 31;
@@ -119,13 +83,14 @@ public sealed class XaiverPvpPractice
 
     public XaiverPvpPractice(uint job, XaiverPvpExercise exercise)
     {
-        if (!Profiles.TryGetValue(job, out var p)) throw new ArgumentOutOfRangeException(nameof(job));
+        if (!Rules.TryGetValue(job, out var rules)) throw new ArgumentOutOfRangeException(nameof(job));
         if (!Enum.IsDefined(exercise)) throw new ArgumentOutOfRangeException(nameof(exercise));
+        var p = rules.Profile;
         profile = p;
         isMachinist = job == Machinist;
-        JobMechanic = Mechanics[job];
+        JobMechanic = rules.Mechanic;
         Resource = JobMechanic.Initial;
-        extension = ComboExtensions.GetValueOrDefault(job) ?? [];
+        extension = rules.ComboExtensions ?? [];
         followMove = p.FollowUp with { Timing = JobMechanic.FollowSlot, IgnoresGuard = job is 35 or 41 };
         moves = [p.Setup with { Timing = JobMechanic.SetupSlot, IgnoresGuard = job == 35 }, followMove,
             p.Control with { Timing = JobMechanic.ControlSlot }, p.Defense with { Timing = Slot.Ogcd }, p.Filler, ..extension];

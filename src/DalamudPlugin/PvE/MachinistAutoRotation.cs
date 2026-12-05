@@ -809,8 +809,11 @@ internal sealed class MachinistAutoRotation : IRotation
         var hyper = hasOverheatShot ? ReadEnabledRecast(manager, "Hypercharge") : null;
         var heat = new XaiverBatteryHeat(hyper.HasValue, gauge.Heat, hyper ?? float.PositiveInfinity,
             freeHeatSeconds, overheatUntil, overheatShots, UseAreaTools);
+        var observedExcavator = excavatorRemaining > nextGcd &&
+            IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator, nextGcd);
         return new(window.SecondsToWindow, gcd, nextGcd, tools.AirAnchor, tools.ChainSaw, tools.Drill,
-            canExcavate, excavatorRemaining, canCombo, combo, gauge.Battery, gain, heat, tools.DrillCharges);
+            canExcavate, observedExcavator ? excavatorRemaining : 0, canCombo, combo, gauge.Battery, gain,
+            heat, tools.DrillCharges, observedExcavator);
     }
 
     private unsafe bool TryDeployRobot(ActionManager* manager, MCHGauge gauge, int level, long now,
@@ -918,7 +921,7 @@ internal sealed class MachinistAutoRotation : IRotation
     private unsafe int EstimateNextBatteryGain(ActionManager* manager, int level, bool overheated, bool fullMetalReady,
         float secondsUntilGcd)
     {
-        if (XaiverMachinistLivePolicy.IsExcavatorExpiring(excavatorRemaining, overheated) &&
+        if (XaiverMachinistLivePolicy.IsExcavatorExpiring(excavatorRemaining - secondsUntilGcd, overheated) &&
             IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator, secondsUntilGcd))
             return 20;
         if (overheated || fullMetalReady || openerStep == XaiverMachinistOpener.Drill) return 0;

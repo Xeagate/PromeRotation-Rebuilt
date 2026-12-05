@@ -66,7 +66,9 @@ internal sealed class HealerAutoRotation : IRotation
     private uint job;
     private bool area, seenPosition;
     private Vector3 lastPosition;
-    private long movingUntil, nextAttempt, sageEukrasiaPendingUntil;
+    private long movingUntil, nextAttempt;
+    private readonly XaiverSagePreparation sagePreparation = new();
+    private ulong sageActor;
     private int weavesUsed, localGcdRecastMilliseconds;
     private long eosAbsentSince, lastEosAt;
     private bool localGcdPending;
@@ -108,7 +110,7 @@ internal sealed class HealerAutoRotation : IRotation
             return false;
         }
         job = selectedJob; area = areaMode; seenPosition = false; weavesUsed = 0;
-        movingUntil = nextAttempt = sageEukrasiaPendingUntil = 0; lastGcdElapsed = 0; localGcdRecastMilliseconds = 0; localGcdPending = false;
+        movingUntil = nextAttempt = 0; sagePreparation.Reset(); sageActor = 0; lastGcdElapsed = 0; localGcdRecastMilliseconds = 0; localGcdPending = false;
         CancelCardRequest();
         cardDrawPendingUntil = eosAbsentSince = lastEosAt = 0;
         Status = "已啟動治療優先循環（預覽）。";
@@ -123,6 +125,8 @@ internal sealed class HealerAutoRotation : IRotation
     {
         CancelCardRequest();
         cardDrawPendingUntil = 0;
+        sagePreparation.Reset();
+        sageActor = 0;
         Status = reason;
     }
 
@@ -207,6 +211,16 @@ internal sealed class HealerAutoRotation : IRotation
         if (enemy is not { IsTargetable: true, CurrentHp: > 0, GameObjectId: not 0 }) enemy = null;
 
         var now = Environment.TickCount64;
+        if (job == 40)
+        {
+            if (sageActor != actor.GameObjectId || actor.CurrentHp == 0)
+            {
+                sagePreparation.Reset();
+                sageActor = actor.GameObjectId;
+                if (actor.CurrentHp == 0) return;
+            }
+            sagePreparation.Observe(now, Plugin.JobGauges.Get<SGEGauge>().Eukrasia);
+        }
         var pos = actor.Position;
         var delta = Vector3.DistanceSquared(pos, lastPosition);
         if (!seenPosition || !float.IsFinite(delta) || delta > 0.004f) movingUntil = now + 280;
@@ -356,9 +370,9 @@ internal sealed class HealerAutoRotation : IRotation
         if (job == 40)
         {
             if (action.Name == "Eukrasia")
-                sageEukrasiaPendingUntil = now + 4_000;
+                sagePreparation.Submitted(now);
             else if (action.Name.StartsWith("Eukrasian ", StringComparison.Ordinal))
-                sageEukrasiaPendingUntil = 0;
+                sagePreparation.Reset();
         }
         if (job == 33)
         {
@@ -505,16 +519,19 @@ internal sealed class HealerAutoRotation : IRotation
             // moved, no longer needs a DoT, or the player has prepared Eukrasia manually, Phlegma
             // and Toxikon are unchanged and can execute without spending the prepared spell.
             if (sage.Eukrasia)
-                return First(now < sageEukrasiaPendingUntil ? ChooseSageDot(true) : default, phlegma, toxikon);
-            if (now < sageEukrasiaPendingUntil) return default; // submitted does not mean the state is present
+                return First(sagePreparation.OwnsPreparation ? ChooseSageDot(true) : default, phlegma, toxikon,
+                    sagePreparation.OwnsPreparation ? ChooseSageDot(true, finishPreparedCast: true) : default);
+            if (sagePreparation.AwaitingConfirmation) return default; // submitted does not mean the state is present
             return First(ChooseSageDot(false), phlegma,
                 areaDamage ? TouchEnemy(5, "Dyskrasia","Dyskrasia II") : default,
                 Enemy("Dosis","Dosis II","Dosis III"), toxikon);
         }
-        Spell ChooseSageDot(bool armed)
+        Spell ChooseSageDot(bool armed, bool finishPreparedCast = false)
         {
-            if (!canDamage || enemy is null || enemy.MaxHp == 0 || (double)enemy.CurrentHp / enemy.MaxHp < 0.30) return default;
-            if (enemy.StatusList.Any(s => s.SourceId == actor.EntityId &&
+            if (!canDamage || enemy is null || enemy.MaxHp == 0) return default;
+            // Recover from a changed target rather than lock the GCD until its existing DoT expires.
+            if (!finishPreparedCast && (double)enemy.CurrentHp / enemy.MaxHp < 0.30) return default;
+            if (!finishPreparedCast && enemy.StatusList.Any(s => s.SourceId == actor.EntityId &&
                 Array.IndexOf(SageDots, s.StatusId) >= 0 && (!float.IsFinite(s.RemainingTime) || s.RemainingTime > 2.5f)))
                 return default;
             var areaDot = areaDamage && actor.Level >= 82 && distance <= 5;
@@ -556,12 +573,13 @@ internal sealed class HealerAutoRotation : IRotation
             // A manually armed Eukrasia state is not consumed by this preview.
             if (sage.Eukrasia)
             {
-                if (now >= sageEukrasiaPendingUntil) return default;
+                if (!sagePreparation.OwnsPreparation) return default;
                 var shield = group ? Center("Prognosis","Eukrasian Prognosis","Eukrasian Prognosis II") :
                     Ready("Diagnosis",t,"Eukrasian Diagnosis");
                 return shield.Name is "Eukrasian Prognosis" or "Eukrasian Prognosis II" or "Eukrasian Diagnosis"
                     ? shield : default;
             }
+            if (sagePreparation.AwaitingConfirmation) return default;
             return group ? First(Center("Prognosis"), Ready("Diagnosis",t)) : Ready("Diagnosis",t);
         }
     }

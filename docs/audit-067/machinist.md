@@ -10,4 +10,4 @@
 | 單體／群體 | 維持飛鋸／掘地飛輪等獨立冷卻，整備儘量不滿層。群怪先確認已有交戰的錐形目標，數量足才切換填充與過熱武器技；這是保守抽樣，不把預測當作實際命中，也不自動站樁噴火。 |
 | 同步／插技 | 熱彈／空氣錨兩階都使用自身的工具冷卻，不誤用共用 GCD 倒數。低等以砲塔取代女王，高等鑽頭雙充能；超荷實際短 GCD 只能插一次，不改動畫鎖、作用範圍、目標與 PvE 開關。 |
 
-程式與測試：[原生行動轉接](../../src/DalamudPlugin/MachinistAutoRotation.cs)、[爆發純規則／追蹤](../../src/RotationEngine/XaiverMachinistLivePolicy.cs)、[電熱預測](../../src/RotationEngine/XaiverBatteryPlanner.cs)。國際服木樁首輪和完整兩分鐘均仍待實錄。
+程式與測試：[原生行動轉接](../../src/DalamudPlugin/PvE/MachinistAutoRotation.cs)、[爆發純規則／追蹤](../../src/RotationEngine/Jobs/MCH/XaiverMachinistLivePolicy.cs)、[電熱預測](../../src/RotationEngine/Jobs/MCH/XaiverBatteryPlanner.cs)。國際服木樁首輪和完整兩分鐘均仍待實錄。

@@ -3,7 +3,7 @@ namespace XaiverRotation.Engine;
 public readonly record struct XaiverBatteryInputs(float? NextBurstSeconds, float GcdSeconds, float FirstGcdSeconds,
     float? AirAnchorReady, float? ChainSawReady, float? DrillReady, bool CanFollowWithExcavator,
     float ExcavatorProcSeconds, bool CanBuildCombo, int ComboStep, int Battery, int NextGain,
-    XaiverBatteryHeat Heat = default, int DrillCharges = -1);
+    XaiverBatteryHeat Heat = default, int DrillCharges = -1, bool ObservedExcavatorReady = false);
 
 public readonly record struct XaiverBatteryHeat(bool Enabled, int Gauge, float ReadyAt, float FreeUntil,
     float OverheatUntil, int RemainingShots, bool Area);
@@ -164,7 +164,7 @@ public static class XaiverBatteryPlanner
             drill = chargedDrill && drillCharges == 2 ? float.PositiveInfinity : ReadyAt(a.DrillReady);
             hasExcavator = a.CanFollowWithExcavator;
             hasCombo = a.CanBuildCombo;
-            expiringExcavator = hasExcavator && float.IsFinite(a.ExcavatorProcSeconds) &&
+            expiringExcavator = (hasExcavator || a.ObservedExcavatorReady) && float.IsFinite(a.ExcavatorProcSeconds) &&
                 a.ExcavatorProcSeconds is > 0 and <= 31 ? a.ExcavatorProcSeconds : -1;
             combo = Math.Clamp(a.ComboStep, 0, 2);
             canHypercharge = a.Heat.Enabled;
@@ -201,6 +201,12 @@ public static class XaiverBatteryPlanner
             }
             if (shots > 0)
             {
+                // Mirror the live priority: save the expiring proc without spending an Overheat shot.
+                if (XaiverMachinistLivePolicy.IsExcavatorExpiring(expiringExcavator - at, shortCycle: true))
+                {
+                    expiringExcavator = -1;
+                    return 20;
+                }
                 shots--;
                 interval = ShortGcd;
                 return 0;
@@ -210,7 +216,7 @@ public static class XaiverBatteryPlanner
                 return AdvanceCombo();
 
 
-            if (expiringExcavator >= at)
+            if (expiringExcavator > at)
             {
                 expiringExcavator = -1;
                 return 20;

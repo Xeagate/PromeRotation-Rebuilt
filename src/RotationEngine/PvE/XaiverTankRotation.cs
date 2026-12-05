@@ -21,7 +21,7 @@ public sealed record XaiverTankCombatState(
 public sealed record XaiverTankPlan(XaiverTankIntent Gcd, XaiverTankIntent OffGcd);
 
 /// <summary>Offline resource rules using caller-supplied readiness for adjusted actions.</summary>
-public static class XaiverTankRotation
+public static partial class XaiverTankRotation
 {
     public static XaiverTankPlan Evaluate(XaiverTankCombatState state, IReadOnlySet<XaiverTankIntent> ready)
     {
@@ -43,18 +43,10 @@ public static class XaiverTankRotation
         {
             gcd = state.Job switch
             {
-                XaiverTankJob.Paladin when state.Mp >= 1000 =>
-                    SelectMode(state, ready, XaiverTankIntent.HolySpirit, XaiverTankIntent.HolyCircle),
-                XaiverTankJob.Warrior when state.Gauge >= 50 || state.FreeGaugeSpender =>
-                    SelectMode(state, ready, XaiverTankIntent.BeastSingleSpender, XaiverTankIntent.BeastAreaSpender),
-                XaiverTankJob.DarkKnight when state.Gauge >= 50 || state.FreeGaugeSpender =>
-                    SelectMode(state, ready, XaiverTankIntent.Bloodspiller, XaiverTankIntent.Quietus),
-                XaiverTankJob.Gunbreaker when state.Gauge >= 2 && state.BurstWindow && ready.Contains(XaiverTankIntent.DoubleDown) =>
-                    XaiverTankIntent.DoubleDown,
-                XaiverTankJob.Gunbreaker when state.Gauge >= 1 && state.BurstWindow && ready.Contains(XaiverTankIntent.GnashingFang) =>
-                    XaiverTankIntent.GnashingFang,
-                XaiverTankJob.Gunbreaker when state.Gauge >= 1 && (state.BurstWindow || (state.GunbreakerCartridgePressure ?? (state.Gauge == state.GaugeCapacity))) =>
-                    SelectMode(state, ready, XaiverTankIntent.BurstStrike, XaiverTankIntent.FatedCircle),
+                XaiverTankJob.Paladin => PaladinGcd(state, ready),
+                XaiverTankJob.Warrior => WarriorGcd(state, ready),
+                XaiverTankJob.DarkKnight => DarkKnightGcd(state, ready),
+                XaiverTankJob.Gunbreaker => GunbreakerGcd(state, ready),
                 _ => XaiverTankIntent.None
             };
             if (gcd == XaiverTankIntent.None)
@@ -65,21 +57,10 @@ public static class XaiverTankRotation
         {
             offGcd = state.Job switch
             {
-                XaiverTankJob.Paladin when state.SelfMitigationNeeded && state.Gauge >= 50 && ready.Contains(XaiverTankIntent.Sheltron) =>
-                    XaiverTankIntent.Sheltron,
-                XaiverTankJob.DarkKnight when state.SelfMitigationNeeded && state.Mp >= 3000 && ready.Contains(XaiverTankIntent.TheBlackestNight) =>
-                    XaiverTankIntent.TheBlackestNight,
-                XaiverTankJob.DarkKnight when state.HasTarget && (state.DarkArts || state.Mp - state.ReservedMp >= 3000) =>
-                    SelectMode(state, ready, XaiverTankIntent.Edge, XaiverTankIntent.Flood),
-                XaiverTankJob.Warrior when state.HasTarget && state.BurstWindow && ready.Contains(XaiverTankIntent.InnerRelease) =>
-                    XaiverTankIntent.InnerRelease,
-                XaiverTankJob.Warrior when state.HasTarget && state.InfuriateAtCap && state.GaugeCapacity - state.Gauge >= 50 &&
-                                             !state.FreeGaugeSpender && ready.Contains(XaiverTankIntent.Infuriate) =>
-                    XaiverTankIntent.Infuriate,
-                XaiverTankJob.Gunbreaker when state.HasTarget && ready.Contains(XaiverTankIntent.Continuation) =>
-                    XaiverTankIntent.Continuation,
-                XaiverTankJob.Gunbreaker when state.HasTarget && state.BurstWindow && ready.Contains(XaiverTankIntent.NoMercy) =>
-                    XaiverTankIntent.NoMercy,
+                XaiverTankJob.Paladin => PaladinOffGcd(state, ready),
+                XaiverTankJob.Warrior => WarriorOffGcd(state, ready),
+                XaiverTankJob.DarkKnight => DarkKnightOffGcd(state, ready),
+                XaiverTankJob.Gunbreaker => GunbreakerOffGcd(state, ready),
                 _ => XaiverTankIntent.None
             };
         }

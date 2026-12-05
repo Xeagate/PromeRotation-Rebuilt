@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 SOURCE = (Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin" /
-          "HealerAutoRotation.cs").read_text(encoding="utf-8")
+          "PvE/HealerAutoRotation.cs").read_text(encoding="utf-8")
 
 
 class HealerRotationAvailabilityTests(unittest.TestCase):
@@ -74,13 +74,13 @@ class HealerRotationAvailabilityTests(unittest.TestCase):
         self.assertNotIn('"Glare","Glare III","Glare IV"))', SOURCE)
 
     def test_sage_held_eukrasia_can_use_only_non_morph_damage_fallbacks(self):
-        section = SOURCE.split('Spell ChooseSageDamage()', 1)[1].split('Spell ChooseSageDot(bool armed)', 1)[0]
+        section = SOURCE.split('Spell ChooseSageDamage()', 1)[1].split('Spell ChooseSageDot(bool armed,', 1)[0]
         self.assertIn('Resolve(manager, to, "Phlegma", ["Phlegma II","Phlegma III"], stationary, charged: true)', section)
         self.assertIn('sage.Addersting > 0 ? Enemy("Toxikon","Toxikon II")', section)
         start = section.index('if (sage.Eukrasia)')
-        end = section.index('if (now < sageEukrasiaPendingUntil)', start)
+        end = section.index('if (sagePreparation.AwaitingConfirmation)', start)
         held = section[start:end]
-        self.assertIn('now < sageEukrasiaPendingUntil ? ChooseSageDot(true) : default, phlegma, toxikon', held)
+        self.assertIn('sagePreparation.OwnsPreparation ? ChooseSageDot(true) : default, phlegma, toxikon', held)
         self.assertNotIn('Enemy("Dosis"', held)
         self.assertNotIn('TouchEnemy(', held)
 

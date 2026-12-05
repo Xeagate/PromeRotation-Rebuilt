@@ -24,7 +24,7 @@ public sealed record XaiverMeleeState(
 
 public readonly record struct XaiverMeleePlan(XaiverMeleeIntent Gcd, XaiverMeleeIntent OffGcd);
 
-public static class XaiverMeleeRotation
+public static partial class XaiverMeleeRotation
 {
     public static XaiverMeleePlan Evaluate(XaiverMeleeState state)
     {
@@ -44,16 +44,13 @@ public static class XaiverMeleeRotation
         if (!state.InCombat || !state.HasTarget)
             return default;
 
-        var ready = state.Ready;
         var gcd = state.Job switch
         {
-            XaiverMeleeJob.Monk => FirstReady(ready, XaiverMeleeIntent.MasterfulBlitz),
-            XaiverMeleeJob.Ninja => FirstReady(ready, XaiverMeleeIntent.Ninjutsu),
-            XaiverMeleeJob.Samurai => FirstReady(ready, XaiverMeleeIntent.TsubameGaeshi, XaiverMeleeIntent.Iaijutsu),
-            XaiverMeleeJob.Reaper => FirstReady(ready, XaiverMeleeIntent.ShroudFollowUp),
-            XaiverMeleeJob.Viper when state.PrimaryResource >= 50 || state.FreeReawaken =>
-                FirstReady(ready, XaiverMeleeIntent.ReawakenFollowUp, XaiverMeleeIntent.Reawaken),
-            XaiverMeleeJob.Viper => FirstReady(ready, XaiverMeleeIntent.ReawakenFollowUp),
+            XaiverMeleeJob.Monk => MonkGcd(state),
+            XaiverMeleeJob.Ninja => NinjaGcd(state),
+            XaiverMeleeJob.Samurai => SamuraiGcd(state),
+            XaiverMeleeJob.Reaper => ReaperGcd(state),
+            XaiverMeleeJob.Viper => ViperGcd(state),
             _ => XaiverMeleeIntent.None
         };
         if (gcd == XaiverMeleeIntent.None)
@@ -61,32 +58,15 @@ public static class XaiverMeleeRotation
 
         var offGcd = state.Job switch
         {
-            XaiverMeleeJob.Monk => SelectMonkOffGcd(state),
-            XaiverMeleeJob.Dragoon when state.LifeOfTheDragon => FirstReady(ready, XaiverMeleeIntent.Stardiver, XaiverMeleeIntent.Nastrond),
-            XaiverMeleeJob.Dragoon when state.BurstWindow => FirstReady(ready, XaiverMeleeIntent.BattleLitany, XaiverMeleeIntent.Geirskogul),
-            XaiverMeleeJob.Ninja when state.PrimaryResource >= 50 && state.BurstWindow && ready.Contains(XaiverMeleeIntent.Bunshin) =>
-                XaiverMeleeIntent.Bunshin,
-            XaiverMeleeJob.Ninja when state.PrimaryResource >= (state.BurstWindow ? 50 : 90) =>
-                Mode(state, XaiverMeleeIntent.SingleNinki, XaiverMeleeIntent.AreaNinki),
-            XaiverMeleeJob.Samurai when state.PrimaryResource >= (state.BurstWindow ? 25 : 85) =>
-                Mode(state, XaiverMeleeIntent.Shinten, XaiverMeleeIntent.Kyuten),
-            XaiverMeleeJob.Reaper when (state.SecondaryResource >= 50 || state.FreeEnshroud) &&
-                (state.BurstWindow || state.SecondaryResource == 100) && ready.Contains(XaiverMeleeIntent.Enshroud) =>
-                XaiverMeleeIntent.Enshroud,
-            XaiverMeleeJob.Reaper when state.PrimaryResource >= 50 =>
-                Mode(state, XaiverMeleeIntent.BloodStalk, XaiverMeleeIntent.GrimSwathe),
-            XaiverMeleeJob.Viper when state.BurstWindow && !state.FreeReawaken => FirstReady(ready, XaiverMeleeIntent.SerpentsIre),
+            XaiverMeleeJob.Monk => MonkOffGcd(state),
+            XaiverMeleeJob.Dragoon => DragoonOffGcd(state),
+            XaiverMeleeJob.Ninja => NinjaOffGcd(state),
+            XaiverMeleeJob.Samurai => SamuraiOffGcd(state),
+            XaiverMeleeJob.Reaper => ReaperOffGcd(state),
+            XaiverMeleeJob.Viper => ViperOffGcd(state),
             _ => XaiverMeleeIntent.None
         };
         return new(state.GcdReady ? gcd : default, state.CanWeave ? offGcd : default);
-    }
-
-    private static XaiverMeleeIntent SelectMonkOffGcd(XaiverMeleeState state)
-    {
-        var chakra = state.PrimaryResource >= 5
-            ? Mode(state, XaiverMeleeIntent.SingleChakra, XaiverMeleeIntent.AreaChakra) : XaiverMeleeIntent.None;
-        return chakra == XaiverMeleeIntent.None && state.BurstWindow
-            ? FirstReady(state.Ready, XaiverMeleeIntent.Brotherhood) : chakra;
     }
 
     private static XaiverMeleeIntent Mode(XaiverMeleeState state, XaiverMeleeIntent single, XaiverMeleeIntent area) =>

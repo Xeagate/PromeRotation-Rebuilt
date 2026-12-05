@@ -5,7 +5,7 @@ from pathlib import Path
 class DragoonLiveWiringTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin" / "MeleeAutoRotation.cs"
+        path = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin" / "PvE/MeleeAutoRotation.cs"
         cls.source = path.read_text(encoding="utf-8")
         cls.block = cls.source.split("case 22: // Dragoon:", 1)[1].split("case 30: // Ninja:", 1)[0]
 

@@ -4,7 +4,7 @@ Status: **design only / no live PvP executor connected**.
 
 ## Sources inspected
 - `FFXIV-CombatReborn/RotationSolverReborn` main, `RotationSolver/Rotations/**/**_Default.PVP.cs` and `MCH_Default.PvP.cs`; there are 21 job-specific PvP files.
-- `Xeagate/XaiverRotation` main, `src/RotationEngine/XaiverPvpCatalog.cs`, `XaiverPvpPractice.cs`, `src/DalamudPlugin/XaiverPvpPanel.cs`, `CombatAutoRotation.cs`.
+- `Xeagate/XaiverRotation` main, `src/RotationEngine/PvP/XaiverPvpCatalog.cs`, `XaiverPvpPractice.cs`, `src/DalamudPlugin/PvP/XaiverPvpPanel.cs`, `CombatAutoRotation.cs`.
 - RSR reports LGPL-3.0 in GitHub repository metadata; check license obligations and preserve provenance before copying/adapting code. Xaiver uses MIT.
 
 ## Current contract

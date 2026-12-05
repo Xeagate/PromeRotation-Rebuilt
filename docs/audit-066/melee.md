@@ -4,8 +4,8 @@
 
 ## 證據與驗收分層
 
-- **Xaiver 實際送招端：** [MeleeAutoRotation.cs](/src/DalamudPlugin/MeleeAutoRotation.cs) 中的六個職業分支、PvE 技能載入、目標／動畫鎖／施放檢查、原生替換確認、插技預算與失敗回退；不是只看預覽技能列表。
-- **資料定位：** [Melee action rows](/src/RotationEngine/XaiverMeleeActionRows.cs) 用 PvE、精確名稱、列 ID、職業分類確認原生替換。前版以 [Action sheet 鏡像](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Action.csv) 重播，六職允許清單 197 項皆可唯一解析；這不代表原生按鍵在所有等級、距離、延遲與設定下都已就緒。[Status sheet 鏡像](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Status.csv) 用來核對狀態 ID。
+- **Xaiver 實際送招端：** [MeleeAutoRotation.cs](/src/DalamudPlugin/PvE/MeleeAutoRotation.cs) 中的六個職業分支、PvE 技能載入、目標／動畫鎖／施放檢查、原生替換確認、插技預算與失敗回退；不是只看預覽技能列表。
+- **資料定位：** [Melee action rows](/src/RotationEngine/PvE/XaiverMeleeActionRows.cs) 用 PvE、精確名稱、列 ID、職業分類確認原生替換。前版以 [Action sheet 鏡像](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Action.csv) 重播，六職允許清單 197 項皆可唯一解析；這不代表原生按鍵在所有等級、距離、延遲與設定下都已就緒。[Status sheet 鏡像](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Status.csv) 用來核對狀態 ID。
 - **參考版本：** 外部循環參考 `ab85a41d0d1f9a009bbd45aacca3f55ab282eb90` 與 外部 官方社群驗證清單 所列的 外部職業參考 `6aa940d972eb16822c96cc637ee04c8558f03de7`；後者比對的是可見的職業程式，不假設 外部 平台本身有一套共同優先表。The Balance 各職指南的適用版本不同，重點核對技能依賴與循環結構，不硬套某一戰鬥的秒數或單一裝備速度。
 - **測試：** `XaiverMeleeLivePolicyTests` 檢查技能列歸屬、資源保留、狀態分支、結印順序/錯誤、同步與插技條件。未在國際服測實際輸入延遲、路線打斷、傷害數字、團輔同步、位置判定或所有同步等級。
 

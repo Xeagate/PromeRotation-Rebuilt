@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 
 
-SOURCE = (Path(__file__).resolve().parents[2] / "src/DalamudPlugin/MeleeAutoRotation.cs").read_text()
+SOURCE = (Path(__file__).resolve().parents[2] / "src/DalamudPlugin/PvE/MeleeAutoRotation.cs").read_text()
 
 
 class ViperNativeTiming(unittest.TestCase):

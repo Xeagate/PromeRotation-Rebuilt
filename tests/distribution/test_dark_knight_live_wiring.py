@@ -5,7 +5,7 @@ from pathlib import Path
 class DarkKnightLiveWiringTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        path = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin" / "TankAutoRotation.cs"
+        path = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin" / "PvE/TankAutoRotation.cs"
         cls.source = path.read_text(encoding="utf-8")
         cls.block = cls.source.split("case XaiverTankJob.DarkKnight:", 1)[1].split("case XaiverTankJob.Gunbreaker:", 1)[0]
 
