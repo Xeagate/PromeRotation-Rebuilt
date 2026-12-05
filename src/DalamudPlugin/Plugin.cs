@@ -67,9 +67,7 @@ public sealed class Plugin : IDalamudPlugin
     private static Configuration? skillConfiguration;
 
     internal static XaiverTargetPriority AutoTargetPriority =>
-        skillConfiguration?.AutomaticTargetPriority is (XaiverTargetPriority.HighestHp or XaiverTargetPriority.LowestHp or
-            XaiverTargetPriority.HighestHpPercent or XaiverTargetPriority.LowestHpPercent) && skillConfiguration is { } config
-            ? config.AutomaticTargetPriority : XaiverTargetPriority.HighestHp;
+        skillConfiguration?.TargetPriorityFor(ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0) ?? XaiverTargetPriority.HighestHp;
     internal static bool AllowsSkill(uint row, uint adjusted = 0) => XaiverSkillSwitches.Allows(
         skillConfiguration?.DisabledSkillsByJob, ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0, row, adjusted);
 
@@ -89,7 +87,8 @@ public sealed class Plugin : IDalamudPlugin
     internal static XaiverActionTrace Trace { get; } = new(onAccepted: Timeline.RecordAccepted);
     internal static XaiverTrainingHint TrainingHint { get; } = new();
     internal static bool IsTraining => skillConfiguration?.TrainingMode == true;
-    internal static bool UseTrueNorthForPositionals => skillConfiguration?.UseTrueNorthForPositionals == true;
+    internal static bool UseTrueNorthForPositionals =>
+        skillConfiguration?.TrueNorthFor(ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0) == true;
 
     // In training every native submission boundary exits before the native call.
     // A suggestion never advances an accepted-action counter or updates the sent trace.
@@ -154,6 +153,7 @@ public sealed class Plugin : IDalamudPlugin
         controlWindow.OpenShortcuts = statusWindow.OpenShortcuts;
         settingsWindow.OpenControl = () => controlWindow.IsOpen = true;
         settingsWindow.OpenShortcuts = statusWindow.OpenShortcuts;
+        settingsWindow.OpenJobs = statusWindow.OpenJobs;
         windowSystem.AddWindow(actionHud);
         windowSystem.AddWindow(actionTimeline);
         windowSystem.AddWindow(floatingControl);
@@ -163,7 +163,7 @@ public sealed class Plugin : IDalamudPlugin
 
         var command = new CommandInfo(OnCommand)
         {
-            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停；/xaiver hud：技能顯示；/xaiver timeline：戰鬥時間軸；/xaiver hotkeys：快捷列巨集；/xaiver float：懸浮窗；/xaiver card：占星向手動選擇的焦點隊友發一張攻擊卡。"
+            HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：插件設定；/xaiver jobs：職業選項；/xaiver toggle：快速啟停；/xaiver hud：技能顯示；/xaiver timeline：戰鬥時間軸；/xaiver hotkeys：快捷列巨集；/xaiver float：懸浮窗；/xaiver card：占星向手動選擇的焦點隊友發一張攻擊卡。"
         };
         var registered = CommandManager.AddHandler(CommandName, command);
         commandRegistration.ObserveRegistration(registered, command.Handler);
@@ -383,6 +383,10 @@ public sealed class Plugin : IDalamudPlugin
             case "timeline":
                 actionTimeline.Toggle();
                 break;
+            case "jobs":
+                statusWindow.OpenJobs();
+                break;
+            case "options":
             case "settings":
                 settingsWindow.IsOpen = true;
                 break;

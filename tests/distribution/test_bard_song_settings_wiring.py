@@ -10,8 +10,10 @@ class BardSongSettingsWiringTests(unittest.TestCase):
         settings = (PLUGIN / "SettingsWindow.cs").read_text(encoding="utf-8")
         configuration = (PLUGIN / "Configuration.cs").read_text(encoding="utf-8")
         preview = (PLUGIN / "PvE/RangedLivePreview.cs").read_text(encoding="utf-8")
-        self.assertIn('DrawTab("詩人歌軸", DrawBardSongSettings)', settings)
-        song_settings = settings.split("private void DrawBardSongSettings()", 1)[1].split("private void DrawGeneral()", 1)[0]
+        jobs = (PLUGIN / "XaiverJobDefaultsPanel.cs").read_text(encoding="utf-8")
+        self.assertIn('if (entry.Code == "BRD")', jobs)
+        self.assertIn("SettingsWindow.DrawBardSongSettings(config);", jobs)
+        song_settings = settings.split("internal static void DrawBardSongSettings(Configuration configuration)", 1)[1].split("private void DrawGeneral()", 1)[0]
         for key in ("BardMinuetSeconds", "BardBalladSeconds", "BardPaeonSeconds"):
             self.assertIn(f"public int {key}", configuration)
             self.assertIn(f"configuration.{key} =", song_settings)

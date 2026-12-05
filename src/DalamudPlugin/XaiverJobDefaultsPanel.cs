@@ -14,35 +14,26 @@ internal sealed class XaiverJobDefaultsPanel
 
     internal uint SelectedJob => selected;
 
-    internal void Draw(Configuration config, CombatAutoRotation rotation)
+    internal void EnsureSelection()
     {
-        if (selected == 0)
-        {
-            selected = XaiverRoleLab.Find(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0).Row;
-            if (selected == 0) selected = XaiverRoleLab.Jobs[0].Row;
-        }
-
-        var columns = ImGui.GetContentRegionAvail().X >= 520 ? 2 : 1;
-        if (!ImGui.BeginTable("XaiverJobDefaults", columns, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.BordersInnerV))
-            return;
-        try
-        {
-            if (columns == 2)
-            {
-                ImGui.TableSetupColumn("職業圖示", ImGuiTableColumnFlags.WidthStretch, 1.7f);
-                ImGui.TableSetupColumn("循環預設", ImGuiTableColumnFlags.WidthStretch, 1f);
-            }
-            ImGui.TableNextColumn();
-            ImGui.TextUnformatted("選擇職業");
-            ImGui.Separator();
-            DrawJobIcons(config);
-            ImGui.TableNextColumn();
-            DrawPreset(config, rotation);
-        }
-        finally { ImGui.EndTable(); }
+        if (selected != 0) return;
+        var live = XaiverRoleLab.Find(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0).Row;
+        selected = live == 0 ? XaiverRoleLab.Jobs[0].Row : live;
     }
 
-    private void DrawPreset(Configuration config, CombatAutoRotation rotation)
+    internal void DrawPicker(Configuration config)
+    {
+        ImGui.TextUnformatted("依職能選擇職業");
+        var live = XaiverRoleLab.Find(Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0).Row;
+        if (live != 0 && live != selected)
+        {
+            ImGui.SameLine();
+            if (ImGui.SmallButton("跳至目前職業")) selected = live;
+        }
+        DrawJobIcons(config);
+    }
+
+    internal void DrawPreset(Configuration config, CombatAutoRotation rotation)
     {
         var entry = XaiverRoleLab.Find(selected);
         ImGui.TextDisabled("目前選取");
@@ -93,8 +84,40 @@ internal sealed class XaiverJobDefaultsPanel
         ImGui.TextWrapped("只套用於所選職業；循環仍須手動啟動。");
         ImGui.Spacing();
         ImGui.Separator();
-        ImGui.TextUnformatted("PvP 預設");
-        ImGui.TextDisabled("不支援");
+        ImGui.TextUnformatted("自動選敵優先順序");
+        XaiverTargetPriority? priority = config.TargetPriorityByJob is not null &&
+            config.TargetPriorityByJob.TryGetValue(selected, out var stored) && XaiverJobOptions.ValidPriority(stored)
+            ? stored : null;
+        if (XaiverSettingsChoices.TargetPriority("##JobTargetPriority", ref priority, allowInherit: true))
+        {
+            config.TargetPriorityByJob ??= new();
+            if (priority is { } value) config.TargetPriorityByJob[selected] = value;
+            else config.TargetPriorityByJob.Remove(selected);
+            config.Save();
+        }
+        ImGui.TextWrapped("只影響此職業的自動選敵；手動選敵不受影響。");
+        if (entry.Role == "Melee") DrawTrueNorth(config);
+        if (entry.Code == "BRD")
+        {
+            ImGui.Separator();
+            SettingsWindow.DrawBardSongSettings(config);
+        }
+        ImGui.Spacing();
+        ImGui.TextDisabled("PvP：唯讀參考與離線練習，不會在遊戲內執行。");
+    }
+
+    private void DrawTrueNorth(Configuration config)
+    {
+        int option = config.TrueNorthByJob is not null && config.TrueNorthByJob.TryGetValue(selected, out var value)
+            ? value ? 1 : 2 : 0;
+        string[] labels = ["跟隨插件設定", "啟用", "停用"];
+        ImGui.TextUnformatted("身位不符時使用真北");
+        ImGui.SetNextItemWidth(-1);
+        if (!ImGui.Combo("##JobTrueNorth", ref option, labels, labels.Length)) return;
+        config.TrueNorthByJob ??= new();
+        if (option == 0) config.TrueNorthByJob.Remove(selected);
+        else config.TrueNorthByJob[selected] = option == 1;
+        config.Save();
     }
 
     private static bool DrawModeButton(string label, bool selected)
@@ -169,7 +192,8 @@ internal sealed class XaiverJobDefaultsPanel
     private void SetEnabled(Configuration config, CombatAutoRotation rotation, bool enabled)
     {
         config.SetRotationEnabled(selected, enabled);
-        if (!enabled && rotation.ActiveJob == selected)
+        if (!enabled && (rotation.ActiveJob == selected ||
+            (Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId == selected && Plugin.TimelineExecutor.RetryPending)))
             rotation.Stop("已停用此職業的 PvE 預設，自動循環已停止。");
     }
 }

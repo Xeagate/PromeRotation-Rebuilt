@@ -8,7 +8,6 @@ namespace Xaiver.Dalamud;
 
 internal sealed class SettingsWindow : Window
 {
-    private static readonly string[] TargetPriorities = ["血量最高", "血量最低", "生命％最高", "生命％最低"];
     private static readonly (uint Rgb, string Label)[] AccentChoices =
     [
         (0, "主題原色"),
@@ -35,6 +34,7 @@ internal sealed class SettingsWindow : Window
     internal Action? OpenControl { get; set; }
     internal Action? OpenShortcuts { get; set; }
     internal Action? OpenTimeline { get; set; }
+    internal Action? OpenJobs { get; set; }
     internal Action<bool>? SetFloating { get; set; }
     internal Action<bool>? ChangeTrainingMode { get; set; }
     internal Action<bool>? ChangeManualMacroQueue { get; set; }
@@ -45,18 +45,19 @@ internal sealed class SettingsWindow : Window
     {
         if ((Flags & ImGuiWindowFlags.NoBackground) != 0)
             XaiverWindowSurface.DrawGlass(appearance, 0.75f);
-        if (!ImGui.BeginTabBar("XaiverSettingsTabs")) return;
+        if (!ImGui.BeginTabBar("XaiverSettingsTabs", ImGuiTabBarFlags.FittingPolicyScroll)) return;
         try
         {
             DrawTab("通用", DrawGeneral);
+            DrawTab("自動與目標", DrawCombatOptions);
             DrawTab("顯示", DrawDisplay);
-            DrawTab("小型控制", DrawQuickPanelSettings);
-            DrawTab("詩人歌軸", DrawBardSongSettings);
+            DrawTab("視窗與提示", DrawQuickPanelSettings);
+            DrawTab("快捷指令", DrawShortcuts);
         }
         finally { ImGui.EndTabBar(); }
     }
 
-    private void DrawBardSongSettings()
+    internal static void DrawBardSongSettings(Configuration configuration)
     {
         ImGui.TextUnformatted("吟遊詩人：各首歌曲預計持續時間");
         ImGui.TextWrapped("設定每首歌唱了幾秒才換下一首，不是歌曲剩餘秒數。只有下一首歌已解鎖、開啟且可插技時才會換歌。");
@@ -94,40 +95,46 @@ internal sealed class SettingsWindow : Window
         ImGui.Separator();
         ImGui.TextUnformatted("Xaiver 內建循環");
         ImGui.TextWrapped("預設使用 XaiverRotation 自行實作的內建循環，不含第三方 ACR 原始碼或程式。");
-        ImGui.TextUnformatted("自動模式的選目標條件");
-        var priority = (int)configuration.AutomaticTargetPriority - 1;
-        if (priority is < 0 or > 3) priority = 0;
-        ImGui.SetNextItemWidth(-1);
-        if (ImGui.BeginCombo("##TargetPriority", TargetPriorities[priority]))
-        {
-            try
-            {
-                for (var i = 0; i < TargetPriorities.Length; i++)
-                    if (ImGui.Selectable(TargetPriorities[i], i == priority) && i != priority)
-                    {
-                        configuration.AutomaticTargetPriority = (XaiverTargetPriority)(i + 1);
-                        configuration.Save();
-                    }
-            }
-            finally { ImGui.EndCombo(); }
-        }
-        ImGui.TextWrapped("自動只選已交戰的 PvE 敵人，不主動開怪。手動會依你自行切換的敵方目標執行循環。");
-        ImGui.Separator();
-        var training = configuration.TrainingMode;
-        if (ImGui.Checkbox("練習模式：只提示、不代打", ref training)) ChangeTrainingMode?.Invoke(training);
-        ImGui.TextWrapped("在戰鬥中由技能 HUD 顯示當下可用建議，不會送出技能。切換此設定會先停止循環；請重新選擇自動或手動選敵。");
-        var trueNorth = configuration.UseTrueNorthForPositionals;
-        if (ImGui.Checkbox("近戰：身位不符時使用真北", ref trueNorth))
-        {
-            configuration.UseTrueNorthForPositionals = trueNorth;
-            configuration.Save();
-        }
         ImGui.Separator();
         var macroQueue = configuration.ManualMacroQueue;
         if (ImGui.Checkbox("手動技能巨集排隊（試驗性）", ref macroQueue))
             ChangeManualMacroQueue?.Invoke(macroQueue);
         ImGui.TextWrapped("讓手動按下的 /ac 技能巨集使用遊戲原本的排隊窗口。只支援 PvE 的一般技能，不改冷卻、動畫鎖或優先順序。建議每個巨集只放一行 /ac，並關閉其他插件的巨集排隊。");
         if (ManualMacroQueueUnavailable) ImGui.TextWrapped("目前無法啟用巨集排隊，已保留遊戲原本的操作。");
+        if (ImGui.Button("開啟職業選項")) OpenJobs?.Invoke();
+    }
+
+    private void DrawCombatOptions()
+    {
+        ImGui.TextUnformatted("自動選敵預設優先順序");
+        XaiverTargetPriority? priority = configuration.TargetPriorityFor(0);
+        if (XaiverSettingsChoices.TargetPriority("##DefaultTargetPriority", ref priority, allowInherit: false) && priority is { } value)
+        {
+            configuration.AutomaticTargetPriority = value;
+            configuration.Save();
+        }
+        ImGui.TextWrapped("自動只選已交戰的 PvE 敵人；手動跟隨你選擇的目標。各職業可覆寫自動選敵優先順序。");
+        var training = configuration.TrainingMode;
+        if (ImGui.Checkbox("練習模式：只提示、不代打", ref training)) ChangeTrainingMode?.Invoke(training);
+        ImGui.TextWrapped("在戰鬥中由技能 HUD 顯示當下可用建議，不會送出技能。切換此設定會先停止循環；請重新選擇自動或手動選敵。");
+        var trueNorth = configuration.UseTrueNorthForPositionals;
+        if (ImGui.Checkbox("近戰預設：身位不符時使用真北", ref trueNorth))
+        {
+            configuration.UseTrueNorthForPositionals = trueNorth;
+            configuration.Save();
+        }
+        if (ImGui.Button("開啟職業選項")) OpenJobs?.Invoke();
+    }
+
+    private void DrawShortcuts()
+    {
+        ImGui.BulletText("/xaiver toggle：快速啟停循環");
+        ImGui.BulletText("/xaiver jobs：職業與循環設定");
+        ImGui.BulletText("/xaiver settings：插件設定");
+        ImGui.BulletText("/xaiver control：小型控制");
+        ImGui.BulletText("/xaiver float：切換懸浮窗");
+        ImGui.BulletText("/xaiver hud：切換技能 HUD");
+        ImGui.BulletText("/xaiver timeline：時間軸");
         if (ImGui.Button("查看快捷列巨集")) OpenShortcuts?.Invoke();
         ImGui.SameLine();
         if (ImGui.Button("開啟戰鬥時間軸")) OpenTimeline?.Invoke();
@@ -369,7 +376,7 @@ internal sealed class SettingsWindow : Window
         try
         {
             if (!Plugin.UsesNativeGlass) { draw(); return; }
-            var visible = XaiverWindowSurface.BeginRegion("##SettingsBody", new Vector2(0, 0), true, 0.38f);
+            var visible = XaiverWindowSurface.BeginRegion($"##SettingsBody{title}", new Vector2(0, 0), true, 0.38f);
             try { if (visible) draw(); }
             finally { ImGui.EndChild(); }
         }

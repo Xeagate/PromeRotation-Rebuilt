@@ -63,6 +63,14 @@ public sealed class Configuration : IPluginConfiguration
     }
 
     public XaiverTargetPriority AutomaticTargetPriority { get; set; } = XaiverTargetPriority.HighestHp;
+    public Dictionary<uint, XaiverTargetPriority> TargetPriorityByJob { get; set; } = new();
+    public Dictionary<uint, bool> TrueNorthByJob { get; set; } = new();
+
+    internal XaiverTargetPriority TargetPriorityFor(uint job) =>
+        XaiverJobOptions.TargetPriority(job, AutomaticTargetPriority, TargetPriorityByJob);
+
+    internal bool TrueNorthFor(uint job) =>
+        XaiverJobOptions.TrueNorth(job, UseTrueNorthForPositionals, TrueNorthByJob);
 
     public bool FloatingFollowTheme { get; set; }
     public bool FloatingControlVisible { get; set; }

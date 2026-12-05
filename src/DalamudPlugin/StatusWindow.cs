@@ -22,6 +22,7 @@ internal sealed class StatusWindow : Window
     private readonly XaiverPvpPanel pvpPanel = new();
     private readonly XaiverPvpPracticePanel pveAi = new();
     private const int PveAiPage = 9;
+    private const int PluginOptionsPage = 10;
     private XaiverPracticeRules practiceRules = XaiverPracticeRules.Pve;
     private readonly RangedLivePreview rangedPreview = new();
     private bool rangedPreviewArea;
@@ -48,6 +49,7 @@ internal sealed class StatusWindow : Window
         ("遊戲狀態", "角色 區域 卡片 小隊 目標 血量"),
         ("PvP 職業參考", "pvp 競技 職能 職業 技能 唯讀"),
         ("PVE_AI", "實戰情境 演練 離線 模擬 pvp 循環"),
+        ("插件選項", "設定 通用 自動選敵 真北 佇列 巨集 外觀 視窗 HUD 提示"),
     ];
     private bool copiedShortcut;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
@@ -108,7 +110,7 @@ internal sealed class StatusWindow : Window
                 if (ImGui.Button("小型控制", new Vector2(-1, 0))) OpenControl?.Invoke();
                 if (ImGui.Button("懸浮窗", new Vector2(-1, 0))) ToggleFloating?.Invoke();
                 if (ImGui.Button("技能 HUD", new Vector2(-1, 0))) ToggleHud?.Invoke();
-                if (ImGui.Button("外觀設定", new Vector2(-1, 0))) OpenSettings?.Invoke();
+                if (ImGui.Button("開啟插件設定", new Vector2(-1, 0))) OpenSettings?.Invoke();
             }
             ImGui.EndChild();
             ImGui.SameLine();
@@ -127,6 +129,7 @@ internal sealed class StatusWindow : Window
                     case 7: gameStatus.Draw(); break;
                     case 8: pvpPanel.Draw(); break;
                     case PveAiPage: DrawPracticeWorkspace(); break;
+                    case PluginOptionsPage: DrawPluginOptions(); break;
                     default: DrawOverview(); break;
                 }
             }
@@ -465,31 +468,66 @@ internal sealed class StatusWindow : Window
 
     }
 
+    internal void OpenJobs()
+    {
+        filter = "";
+        page = 1;
+        IsOpen = true;
+    }
+
+    private void DrawPluginOptions()
+    {
+        ImGui.TextWrapped("插件設定是所有職業的預設；可到職業選項覆寫自動選敵與近戰身位設定。");
+        if (ImGui.Button("開啟插件設定")) OpenSettings?.Invoke();
+        if (ImGui.Button("開啟職業選項")) OpenJobs();
+        ImGui.Separator();
+        ImGui.BulletText("通用：手動技能巨集排隊");
+        ImGui.BulletText("自動與目標：預設選敵、練習模式、真北");
+        ImGui.BulletText("顯示：外觀與懸浮窗");
+        ImGui.BulletText("視窗與提示：小型控制的冷卻、技能紀錄與按下動畫");
+        ImGui.BulletText("快捷指令：快速開啟視窗與啟停方式");
+    }
+
     private void DrawJobWorkspace()
     {
+        jobDefaults.EnsureSelection();
+        jobDefaults.DrawPicker(configuration);
+        var job = jobDefaults.SelectedJob;
+        if (labJob != job)
+        {
+            labJob = job;
+            roleResource = -1;
+        }
+        var entry = XaiverRoleLab.Find(job);
+        ImGui.TextUnformatted($"{UiZhTw.Label(entry.Code)}（{entry.Code}）");
+        ImGui.Separator();
         if (!ImGui.BeginTabBar("XaiverJobWorkspace")) return;
         try
         {
-            if (ImGui.BeginTabItem("職業預設"))
-            {
-                try
-                {
-                    jobDefaults.Draw(configuration, autoRotation);
-                    if (jobDefaults.SelectedJob != 0 && labJob != jobDefaults.SelectedJob)
-                    {
-                        labJob = jobDefaults.SelectedJob;
-                        roleResource = -1;
-                    }
-                }
-                finally { ImGui.EndTabItem(); }
-            }
-            if (ImGui.BeginTabItem("離線模擬"))
-            {
-                try { DrawJobLab(); }
-                finally { ImGui.EndTabItem(); }
-            }
+            DrawJobTab("職業配置", () => jobDefaults.DrawPreset(configuration, autoRotation));
+            DrawJobTab("技能開關", () => skillPanel.Draw(configuration, autoRotation, job));
+            DrawJobTab("職業狀態", () => DrawSelectedJobStatus(job));
+            DrawJobTab("離線模擬", () => DrawJobLab(pickJob: false));
         }
         finally { ImGui.EndTabBar(); }
+    }
+
+    private static void DrawJobTab(string label, System.Action draw)
+    {
+        if (!ImGui.BeginTabItem(label)) return;
+        try { draw(); }
+        finally { ImGui.EndTabItem(); }
+    }
+
+    private void DrawSelectedJobStatus(uint job)
+    {
+        if (!Plugin.ClientState.IsLoggedIn || Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId != job)
+        {
+            ImGui.TextWrapped("切換至所選職業後，這裡才會顯示其即時資料。可使用「離線模擬」先檢視。");
+            return;
+        }
+        ControlWidgets.Header(autoRotation);
+        DrawCombat();
     }
 
     private void DrawPracticeWorkspace()
@@ -507,9 +545,9 @@ internal sealed class StatusWindow : Window
         else pveAi.Draw();
     }
 
-    private void DrawJobLab(bool showPracticeLink = true)
+    private void DrawJobLab(bool showPracticeLink = true, bool pickJob = true)
     {
-        if (ImGui.BeginCombo("職業", XaiverRoleLab.Find(labJob).Code))
+        if (pickJob && ImGui.BeginCombo("職業", XaiverRoleLab.Find(labJob).Code))
         {
             foreach (var entry in XaiverRoleLab.Jobs)
             {

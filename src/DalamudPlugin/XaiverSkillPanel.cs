@@ -22,20 +22,23 @@ internal sealed class XaiverSkillPanel
     private readonly Dictionary<uint, Skill[]> catalog = new();
     private uint jobOverride, selection, displayedJob;
     private string search = "";
+    private int groupFilter;
+    private bool confirmReset;
+    private static readonly string[] FilterNames = ["全部技能", .. GroupNames];
     private readonly record struct Skill(uint Id, uint Icon, string Name, string? CanonicalName, string Label, int Group);
 
     internal static bool DanceSequenceEnabled(bool technical) =>
         DanceSteps.All(id => Plugin.AllowsSkill(id)) &&
         (technical ? TechnicalFinish : StandardFinish).All(id => Plugin.AllowsSkill(id));
 
-    internal void Draw(Configuration config, CombatAutoRotation rotation)
+    internal void Draw(Configuration config, CombatAutoRotation rotation, uint forcedJob = 0)
     {
         var live = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
         var active = XaiverRoleLab.Find(live);
-        var job = jobOverride == 0 ? (active.Row == 0 ? 31u : active.Row) : jobOverride;
+        var job = forcedJob != 0 ? forcedJob : jobOverride == 0 ? (active.Row == 0 ? 31u : active.Row) : jobOverride;
         var entry = XaiverRoleLab.Find(job);
         ImGui.TextWrapped("技能開關依職業保存，只限制 Xaiver 自動施放，不影響手動操作。");
-        if (ImGui.BeginCombo("編輯職業", $"{UiZhTw.Label(entry.Code)}（{entry.Code}）"))
+        if (forcedJob == 0 && ImGui.BeginCombo("編輯職業", $"{UiZhTw.Label(entry.Code)}（{entry.Code}）"))
         {
             if (ImGui.Selectable("跟隨目前職業", jobOverride == 0)) jobOverride = 0;
             foreach (var candidate in XaiverRoleLab.Jobs)
@@ -46,14 +49,40 @@ internal sealed class XaiverSkillPanel
         if (displayedJob != job)
         {
             selection = 0;
+            confirmReset = false;
             displayedJob = job;
         }
         ImGui.InputTextWithHint("##SkillSearch", "搜尋技能名或編號", ref search, 80);
+        ImGui.SetNextItemWidth(-1);
+        ImGui.Combo("##SkillGroup", ref groupFilter, FilterNames, FilterNames.Length);
+        var hasOverrides = config.DisabledSkillsByJob is not null &&
+            config.DisabledSkillsByJob.TryGetValue(job, out var disabled) && disabled is { Count: > 0 };
+        if (hasOverrides)
+        {
+            if (!confirmReset && ImGui.SmallButton("還原此職業的技能開關")) confirmReset = true;
+            if (confirmReset)
+            {
+                ImGui.TextWrapped($"只會清除此職業的停用清單：{UiZhTw.Label(entry.Code)}。");
+                if (ImGui.SmallButton("確認還原"))
+                {
+                    if (XaiverJobOptions.ClearDisabledSkills(config.DisabledSkillsByJob, job))
+                    {
+                        StopForSkillChange(job, live, rotation);
+                        config.Save();
+                    }
+                    confirmReset = false;
+                }
+                ImGui.SameLine();
+                if (ImGui.SmallButton("取消")) confirmReset = false;
+            }
+        }
+        else confirmReset = false;
         var all = GetSkills(entry);
-        var filtered = all.Where(s => s.Label.Contains(search, StringComparison.OrdinalIgnoreCase) ||
+        var filtered = all.Where(s => (groupFilter == 0 || s.Group == groupFilter - 1) &&
+            (s.Label.Contains(search, StringComparison.OrdinalIgnoreCase) ||
             s.Name.Contains(search, StringComparison.OrdinalIgnoreCase) ||
             s.CanonicalName?.Contains(search, StringComparison.OrdinalIgnoreCase) == true ||
-            s.Id.ToString().Contains(search, StringComparison.Ordinal)).ToArray();
+            s.Id.ToString().Contains(search, StringComparison.Ordinal))).ToArray();
 
         if (!ImGui.BeginTable("XaiverSkills", 2, ImGuiTableFlags.Resizable | ImGuiTableFlags.SizingStretchProp)) return;
         try
@@ -89,8 +118,7 @@ internal sealed class XaiverSkillPanel
                     config.DisabledSkillsByJob ??= new();
                     if (XaiverSkillSwitches.Set(config.DisabledSkillsByJob, job, selected.Id, enabled))
                     {
-                        if (job == live && (rotation.IsEnabled || Plugin.TimelineExecutor.RetryPending))
-                            rotation.Stop("目前職業的技能開關已變更；請重新啟用循環。");
+                        StopForSkillChange(job, live, rotation);
                         config.Save();
                     }
                 }
@@ -98,6 +126,12 @@ internal sealed class XaiverSkillPanel
             }
         }
         finally { ImGui.EndTable(); }
+    }
+
+    private static void StopForSkillChange(uint job, uint live, CombatAutoRotation rotation)
+    {
+        if (job == live && (rotation.IsEnabled || Plugin.TimelineExecutor.RetryPending))
+            rotation.Stop("目前職業的技能開關已變更；請重新啟用循環。");
     }
 
     private void DrawIcon(Skill skill, bool enabled)
