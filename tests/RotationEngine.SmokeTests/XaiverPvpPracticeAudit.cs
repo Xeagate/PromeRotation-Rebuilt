@@ -56,8 +56,11 @@ internal static class XaiverPvpPracticeAudit
                 (beat.Kind == XaiverPvpPracticeKind.Setup && (before.WindowRemaining != 0 ||
                     after.Resource != before.Resource - session.JobMechanic.Cost)) ||
                 (beat.Kind == XaiverPvpPracticeKind.FollowUp && (before.WindowRemaining <= 0 || after.WindowRemaining != 0)) ||
-                (before.Guarded && beat.Kind is XaiverPvpPracticeKind.Setup or XaiverPvpPracticeKind.FollowUp or
-                    XaiverPvpPracticeKind.Wildfire or XaiverPvpPracticeKind.BlazingShot) ||
+                (before.Guarded && expected?.Move is { IgnoresGuard: false, Kind:
+                    XaiverPvpPracticeKind.Setup or XaiverPvpPracticeKind.FollowUp or
+                    XaiverPvpPracticeKind.Finisher or XaiverPvpPracticeKind.Finale or
+                    XaiverPvpPracticeKind.Wildfire or XaiverPvpPracticeKind.BlazingShot }) ||
+                (beat.Kind is XaiverPvpPracticeKind.Finisher or XaiverPvpPracticeKind.Finale && beat.Kind != before.PendingCombo) ||
                 (beat.Kind is XaiverPvpPracticeKind.Wildfire or XaiverPvpPracticeKind.BlazingShot &&
                     (before.OverheatRemaining == 0 || before.WindowRemaining > 0)))
                 throw new InvalidOperationException($"Invalid synthetic transition at beat {before.Time}");

@@ -51,7 +51,7 @@ internal sealed class XaiverPvpPracticePanel
         if (ImGui.Combo("模擬情境", ref scenario, ScenarioNames, ScenarioNames.Length)) Reset();
         session ??= XaiverPracticeRouting.CreatePvp(jobs[jobIndex].JobRow, XaiverPracticeRules.Pvp, (XaiverPvpExercise)scenario);
         var run = session;
-        ImGui.TextWrapped(run.Lesson);
+        ImGui.TextWrapped($"本情境連段：{run.DemoChainLength} 段。{run.Lesson}");
         if (ImGui.Button("重設")) { Reset(); return; }
         ImGui.SameLine();
         if (ImGui.Button("示範一步") && !run.Finished) Remember(run.StepDemo());
@@ -64,6 +64,8 @@ internal sealed class XaiverPvpPracticePanel
         ImGui.TextWrapped($"{run.JobMechanic.Resource} {state.Resource}/100 ｜ GCD 剩餘 {state.GcdRemaining} 回合 ｜ 插入 {state.Weaves}/{XaiverPvpPractice.MaxWeaves}");
         if (state.WindowRemaining > 0)
             ImGui.TextWrapped($"{run.JobMechanic.Window}：剩 {state.WindowRemaining} 回合");
+        if (run.NextComboMove is { } nextCombo)
+            ImGui.TextWrapped($"下一段：{DisplayName(nextCombo.Name)} ｜ 連段剩 {state.ComboRemaining} 回合");
         if (job.JobRow == 31)
             ImGui.TextWrapped(state.OverheatRemaining > 0
                 ? $"過熱剩 {state.OverheatRemaining} 回合 ｜ 野火剩 {state.WildfireRemaining} 回合"

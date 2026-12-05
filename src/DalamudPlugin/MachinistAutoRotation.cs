@@ -299,7 +299,9 @@ internal sealed class MachinistAutoRotation : IRotation
             nextGcd);
         var delayHyperchargeForBattery = false;
         var tools = ReadBatteryTools(manager, level);
-        var delayHyperchargeForTools = XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(
+        var protectExcavator = XaiverMachinistLivePolicy.ShouldProtectExcavator(excavatorRemaining, nextGcd,
+            excavatorRemaining > 0 && IsSawReadyForNextGcd(manager, level, XaiverMachinistSawForm.Excavator, nextGcd));
+        var delayHyperchargeForTools = protectExcavator || XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(
             tools.Drill, tools.AirAnchor, tools.ChainSaw);
         var horizonDue = level >= 80 && now >= nextBatteryHorizonCheck;
         if (gauge.Battery >= 80 || horizonDue)
@@ -357,6 +359,7 @@ internal sealed class MachinistAutoRotation : IRotation
         if (delayHyperchargeForTools && !gauge.IsOverheated && (freeHypercharge || gauge.Heat >= 50))
         {
             BurstStatus += "・超荷等待";
+            if (protectExcavator) BurstStatus += $" 掘地飛輪即將到期（{excavatorRemaining:F1}秒）";
             if (XaiverMachinistLivePolicy.ToolDue(tools.Drill))
                 BurstStatus += $" 鑽頭 {tools.Drill:F1}秒";
             if (XaiverMachinistLivePolicy.ToolDue(tools.AirAnchor))

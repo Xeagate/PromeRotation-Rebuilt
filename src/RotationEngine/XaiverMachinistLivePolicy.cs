@@ -60,6 +60,18 @@ public static class XaiverMachinistLivePolicy
     public static bool ShouldHoldHyperchargeForTools(float? drill, float? airAnchor, float? chainSaw) =>
         ToolDue(drill) || ToolDue(airAnchor) || ToolDue(chainSaw);
 
+    // Starting five short GCDs pushes the next normal weaponskill out by 7.5 s.
+    // Hold only for a proc that the very next slot can actually save.
+    public static bool ShouldProtectExcavator(float procSeconds, float nextGcdSeconds, bool toolUsable)
+    {
+        const float confirmMargin = .12f;
+        const float fiveShots = 7.5f;
+        return toolUsable && float.IsFinite(procSeconds) && float.IsFinite(nextGcdSeconds) &&
+            nextGcdSeconds is >= 0 and <= 5 && procSeconds is > 0 and <= 31 &&
+            procSeconds > nextGcdSeconds + confirmMargin &&
+            procSeconds <= nextGcdSeconds + fiveShots + confirmMargin;
+    }
+
     public static bool ToolDue(float? remaining) =>
         remaining is float seconds && float.IsFinite(seconds) && seconds is >= 0 and < HyperchargeToolGuardSeconds;
 

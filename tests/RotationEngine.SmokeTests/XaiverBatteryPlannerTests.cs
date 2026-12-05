@@ -71,6 +71,18 @@ internal static class XaiverBatteryPlannerTests
             XaiverBatteryPlanner.Forecast(toolDue with { Heat = new(true, 50, 0, 0, 10, 5, false) }).HoldBattery != 40)
             throw new Exception("The projected Hypercharge must wait for a near tool, without cancelling an already active Overheat.");
 
+        var pendingFlywheel = new XaiverBatteryInputs(11, 2.5f, 0, null, null, null, true, 4, false, 0, 60, 20,
+            new(true, 50, 0, 0, 0, 0, false));
+        if (!XaiverMachinistLivePolicy.ShouldProtectExcavator(4, 1, true) ||
+            XaiverMachinistLivePolicy.ShouldProtectExcavator(4, 1, false) ||
+            XaiverMachinistLivePolicy.ShouldProtectExcavator(.9f, 1, true) ||
+            XaiverMachinistLivePolicy.ShouldProtectExcavator(12, 1, true) ||
+            XaiverMachinistLivePolicy.ShouldProtectExcavator(float.NaN, 1, true) ||
+            XaiverBatteryPlanner.Forecast(pendingFlywheel).HoldBattery != 80 ||
+            XaiverBatteryPlanner.Forecast(pendingFlywheel with { ExcavatorProcSeconds = 12 }).HoldBattery != 60 ||
+            XaiverBatteryPlanner.Forecast(pendingFlywheel with { Heat = new(true, 50, 0, 0, 10, 5, false) }).HoldBattery != 60)
+            throw new Exception("Save a confirmed expiring Excavator if the next GCD can land, but don't cancel an existing Overheat.");
+
         var sustained = new XaiverBatteryInputs(120, 2.5f, 0, 0, 0, 0, true, 0, true, 0, 0, 0);
         var eight = XaiverBatteryPlanner.ForecastHorizon(sustained, 0);
         if (!eight.Known || eight.Windows != 8 || eight.FullWindows != 8 ||

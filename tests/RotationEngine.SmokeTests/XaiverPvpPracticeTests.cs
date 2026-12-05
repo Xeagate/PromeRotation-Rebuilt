@@ -13,7 +13,7 @@ internal static class XaiverPvpPracticeTests
         {
             var burst = new XaiverPvpPractice(job.JobRow, Scenario.Burst);
             var options = burst.Options();
-            if (options.Count != (job.JobRow == 31 ? 7 : 5) || options.Select(x => x.Move.Name).Distinct().Count() != options.Count ||
+            if (options.Count != (job.JobRow is 31 or 35 ? 7 : job.JobRow is 25 or 37 or 41 ? 6 : 5) || options.Select(x => x.Move.Name).Distinct().Count() != options.Count ||
                 !fingerprints.Add(string.Join("|", options.Select(x => x.Move.Name))))
                 throw new Exception($"Incomplete or shared PvP practice set: {job.Code}");
             if (burst.Play(Kind.FollowUp) is not null || burst.Time != 0)
@@ -46,7 +46,7 @@ internal static class XaiverPvpPracticeTests
                     throw new Exception($"Defense should be first under pressure: {job.Code}");
                 while (!left.Finished)
                 {
-                    if (left.TargetGuarded && left.Suggest()?.Move.Kind is Kind.Setup or Kind.FollowUp)
+                    if (left.TargetGuarded && left.Suggest()?.Move is { IgnoresGuard: false, Kind: Kind.Setup or Kind.FollowUp or Kind.Finisher or Kind.Finale })
                         throw new Exception($"Demo spends burst into guard: {job.Code}");
                     var a = left.StepDemo();
                     var b = right.StepDemo();
@@ -101,6 +101,43 @@ internal static class XaiverPvpPracticeTests
         while (heat.State.OverheatRemaining > 0) heat.Wait();
         if (heat.Play(Kind.BlazingShot) is not null || heat.Play(Kind.Wildfire) is not null)
             throw new Exception("MCH overheat window must expire.");
+        foreach (var sequence in new (uint Job, string[] Names)[]
+        {
+            (37, ["Gnashing Fang", "Savage Claw", "Wicked Talon"]),
+            (25, ["Fire", "Fire III", "Fire IV"]),
+            (35, ["Enchanted Riposte", "Enchanted Zwerchhau", "Enchanted Redoublement", "Scorch"]),
+            (41, ["Uncoiled Fury", "Uncoiled Twinfang", "Uncoiled Twinblood"])
+        })
+        {
+            var combo = new XaiverPvpPractice(sequence.Job, Scenario.Burst);
+            if (combo.DemoChainLength != sequence.Names.Length || combo.Play(Kind.Finisher) is not null ||
+                combo.Play(Kind.Finale) is not null)
+                throw new Exception($"Unexpected starting combo stage: {sequence.Job}");
+            var observed = new List<string>();
+            for (var i = 0; i < 14 && observed.Count < sequence.Names.Length; i++)
+            {
+                var beat = combo.StepDemo();
+                if (beat is { Kind: Kind.Setup or Kind.FollowUp or Kind.Finisher or Kind.Finale, Action: { } action })
+                    observed.Add(action);
+            }
+            if (!observed.SequenceEqual(sequence.Names) || combo.NextComboMove is not null)
+                throw new Exception($"Multi-step demonstration must finish in order: {sequence.Job}");
+        }
+        var comboTimeout = new XaiverPvpPractice(37, Scenario.Burst);
+        while (comboTimeout.StepDemo()?.Kind != Kind.FollowUp && !comboTimeout.Finished) { }
+        if (comboTimeout.NextComboMove?.Kind != Kind.Finisher) throw new Exception("Finisher not armed.");
+        while (comboTimeout.State.ComboRemaining > 0) comboTimeout.Wait();
+        if (comboTimeout.Play(Kind.Finisher) is not null) throw new Exception("An expired finisher may not be used.");
+        var guardPierce = new XaiverPvpPractice(41, Scenario.GuardedTarget);
+        guardPierce.StepDemo();
+        if (guardPierce.StepDemo() is not { Kind: Kind.FollowUp, TargetGuarded: true, TargetPoints: 6 } ||
+            guardPierce.StepDemo() is not { Kind: Kind.Finisher, TargetGuarded: true, TargetPoints: 7 })
+            throw new Exception("Only verified Guard-bypassing steps may be suggested through Guard.");
+        var lateRedMage = new XaiverPvpPractice(35, Scenario.Burst);
+        while (lateRedMage.Time < XaiverPvpPractice.Duration - 8) lateRedMage.Wait();
+        if (lateRedMage.Suggest()?.Move.Kind == Kind.Setup)
+            throw new Exception("The demo may not start a four-step chain when its last GCD is outside the exercise.");
+
         var unsupported = false;
         try { _ = new XaiverPvpPractice(36, Scenario.Burst); }
         catch (ArgumentOutOfRangeException) { unsupported = true; }

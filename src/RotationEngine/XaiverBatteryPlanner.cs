@@ -186,7 +186,8 @@ public static class XaiverBatteryPlanner
                 drillCharges++;
                 drill = drillCharges == 2 ? float.PositiveInfinity : drill + 20;
             }
-            var holdForTool = XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(
+            var holdForTool = XaiverMachinistLivePolicy.ShouldProtectExcavator(expiringExcavator - at, 0, hasExcavator) ||
+                XaiverMachinistLivePolicy.ShouldHoldHyperchargeForTools(
                 chargedDrill && drillCharges == 2 ? 0 : Math.Max(0, drill - at),
                 Math.Max(0, air - at), Math.Max(0, saw - at));
             var free = freeUntil > at;
