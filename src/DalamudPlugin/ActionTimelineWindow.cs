@@ -72,7 +72,7 @@ internal sealed class ActionTimelineWindow : Window
             foreach (var node in XaiverTimelineJobNodes.Supported) DrawCueText($"{node.Label}（{node.Type}）：{node.Description}");
             ImGui.TreePop();
         }
-        if (ImGui.Button("開啟 PR 時間軸編輯器"))
+        if (ImGui.Button("開啟 Xaiver 時間軸編輯器"))
         {
             try { XaiverPtlEditor.Open(); importStatus = "已請預設瀏覽器開啟離線編輯器；匯出後回此頁匯入。"; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception

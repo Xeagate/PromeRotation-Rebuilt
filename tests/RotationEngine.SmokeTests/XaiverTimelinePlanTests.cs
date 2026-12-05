@@ -174,6 +174,10 @@ internal static class XaiverTimelinePlanTests
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, path))) root = root.Parent;
         if (root is null) throw new FileNotFoundException(path);
+        var authored = XaiverTimelinePlan.Parse(File.ReadAllText(Path.Combine(root.FullName,
+            "docs/examples/timeline/xaiver-native-editor-sample.json")));
+        if (authored.ExecutesOpener || authored.Countdown.Count != 1 || authored.Evaluate(8000, []).Count != 5)
+            throw new Exception("Native editor sample should import a non-executing three-GCD opener with a weave and a handoff.");
         var text = File.ReadAllText(Path.Combine(root.FullName, path));
         var plan = XaiverTimelinePlan.Parse(text);
         if (!plan.WatchedActions.SetEquals(new uint[] { 900001 }) || plan.ExecutesOpener ||

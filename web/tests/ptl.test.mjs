@@ -31,3 +31,18 @@ test('copied subtrees retain data and always remap node IDs',()=>{
   assert.throws(()=>M.set({},'__proto__.x',true));
   assert.throws(()=>M.checkShape({...d,Anchors:[null]}));
 });
+
+test('the unified Xaiver editor preserves the native opener format and validates short GCDs',async()=>{
+  const native=JSON.parse(await readFile(new URL('../../docs/examples/timeline/xaiver-native-editor-sample.json',import.meta.url),'utf8'));
+  assert.deepEqual(M.nativeShape(native),M.nativeSample());
+  assert.deepEqual(M.nativeErrors(native),[]);
+  assert.notEqual(native.executeOpener,true);
+  native.opener[0].gcdSeconds=1.5;
+  native.opener[0].weaves.push({name:'第二插技',offsetSeconds:1.5});
+  assert.match(M.nativeErrors(native).join(),/最多 1 筆/);
+  assert.match(M.nativeErrors(native).join(),/落在當格/);
+  native.executeOpener=true;
+  native.opener[0].actionId='1e2';
+  assert.match(M.nativeErrors(native).join(),/缺有效技能 ID/);
+  assert.throws(()=>M.nativeShape(M.sample()));
+});

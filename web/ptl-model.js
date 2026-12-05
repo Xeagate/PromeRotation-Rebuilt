@@ -83,6 +83,85 @@
     ];
     return d;
   }
+  function nativeBlank() {
+    return {schemaVersion:1,title:'Xaiver 原生時間軸',Meta:{JobId:0,TerritoryId:0},durationSeconds:45,events:[]};
+  }
+  function nativeSample() {
+    const d=nativeBlank();
+    d.title='Xaiver 機工士｜倒數與前三個 GCD';d.Meta.JobId=31;d.durationSeconds=12;
+    d.countdown=[{name:'手動整備',secondsRemaining:4}];
+    d.opener=[
+      {gcd:'空氣錨',gcdSeconds:2.5,actionId:16498,weaves:[{name:'野火提示',offsetSeconds:.7,actionId:2878}]},
+      {gcd:'鑽頭',gcdSeconds:2.5,actionId:16497},
+      {gcd:'迴轉飛鋸',gcdSeconds:2.5,actionId:25788}
+    ];
+    d.events=[{id:'handoff',name:'回到一般循環',category:'manual',startSeconds:7.5,durationSeconds:.5}];
+    return d;
+  }
+  function nativeShape(d) {
+    if(!record(d)||d.schemaVersion!==1)throw new Error('Xaiver 原生 JSON 的 schemaVersion 必須是 1。');
+    if(d.Meta!=null&&!record(d.Meta))throw new Error('Meta 必須是物件。');
+    let total=0;
+    for(const key of ['events','opener','countdown']) {
+      if(d[key]===undefined)continue;
+      if(!Array.isArray(d[key])||d[key].some(x=>!record(x)))throw new Error(key+' 必須是物件陣列。');
+      total+=d[key].length;
+    }
+    for(const slot of d.opener??[]) {
+      if(slot.weaves===undefined)continue;
+      if(!Array.isArray(slot.weaves)||slot.weaves.some(x=>!record(x)))throw new Error('插技須為物件陣列。');
+      total+=slot.weaves.length;
+    }
+    if(total>300)throw new Error('原生編輯最多處理 300 個項目。');
+    return d;
+  }
+  function nativeErrors(d) {
+    const errors=[];
+    try{nativeShape(d);}catch(e){return [e.message];}
+    const validName=x=>typeof x==='string'&&x.trim().length>0;
+    const validId=x=>(typeof x==='number'||typeof x==='string'&&/^\d+$/.test(x))&&Number.isInteger(Number(x))&&Number(x)>0&&Number(x)<1_000_000;
+    const validScope=x=>x==null||(Number.isInteger(Number(x))&&Number(x)>=0&&Number(x)<4_294_967_296);
+    if(!validName(d.title)&&!validName(d.Meta?.Name))errors.push('請填寫標題。');
+    if(!num(d.durationSeconds)||d.durationSeconds<=0||d.durationSeconds>3600)errors.push('長度須大於 0，不超過 3600 秒。');
+    if(!validScope(d.Meta?.JobId)||!validScope(d.Meta?.TerritoryId))errors.push('職業 ID 與區域 ID 須為非負整數。');
+    if(!d.opener?.length&&!d.events?.length)errors.push('至少需要一個提示或 GCD。');
+    const run=d.executeOpener===true;
+    if(run&&(!validId(d.Meta?.JobId)||!d.opener?.length))errors.push('起手設定需要指定職業與 GCD。');
+    let start=0, potions=0;
+    if((d.countdown?.length??0)>20)errors.push('倒數最多 20 筆。');
+    for(const [i,n] of (d.countdown??[]).entries()){
+      if(!validName(n.name)||!num(n.secondsRemaining)||ms(n.secondsRemaining)<=0||n.secondsRemaining>120)
+        errors.push('倒數 #'+(i+1)+'：需要名稱及 0 到 120 秒內的正數。');
+      if(run){
+        if(validId(n.itemId))potions++;
+        else if(!validId(n.actionId))errors.push('倒數 #'+(i+1)+'：需要有效的技能或物品 ID。');
+      }
+    }
+    if(potions>1)errors.push('起手倒數最多一個爆發藥。');
+    for(const [i,slot] of (d.opener??[]).entries()){
+      const label='GCD '+(i+1), length=ms(slot.gcdSeconds);
+      start+=length;
+      if(!validName(slot.gcd)||!num(slot.gcdSeconds)||length<500||length>10000||start>ms(d.durationSeconds))
+        errors.push(label+'：需有名稱，公冷為 0.5–10 秒且不得超過整體長度。');
+      if(run&&!validId(slot.actionId))errors.push(label+'：缺有效技能 ID。');
+      const max=length<2050?1:2;
+      if((slot.weaves?.length??0)>max)errors.push(label+'：這格最多 '+max+' 筆插技。');
+      let prev=0;
+      for(const w of slot.weaves??[]){
+        const offset=ms(w.offsetSeconds);
+        if(!validName(w.name)||!num(w.offsetSeconds)||offset<=prev||offset>=length)
+          errors.push(label+'：插技需要名稱，偏移須遞增且落在當格公冷內。');
+        if(run&&!validId(w.actionId))errors.push(label+'：插技缺有效技能 ID。');
+        prev=offset;
+      }
+    }
+    for(const [i,e] of (d.events??[]).entries()){
+      if(!validName(e.name)||!num(e.startSeconds)||e.startSeconds<0||!num(e.durationSeconds)||ms(e.durationSeconds)<=0||
+         ms(e.startSeconds)+ms(e.durationSeconds)>ms(d.durationSeconds))
+        errors.push('提示 #'+(i+1)+'：名稱、開始秒數與持續時間必須有效。');
+    }
+    return errors;
+  }
   function maxNodeId(d) {
     let max=0;
     function walk(n) { if (!n) return; if (Number.isSafeInteger(n.Id)) max=Math.max(max,n.Id);
@@ -173,5 +252,5 @@
     o[parts.at(-1)]=value;
   }
   const get=(o,path)=>path.split('.').reduce((a,k)=>a?.[k],o);
-  globalThis.XaiverPtl={syncs,nodes,conditions,actions,skillTypes,anchor,sync,newDocument,sample,makeNode,maxNodeId,copyBranch,catalog,errors,checkShape,functional,guid,sort,set,get};
+  globalThis.XaiverPtl={syncs,nodes,conditions,actions,skillTypes,anchor,sync,newDocument,sample,nativeBlank,nativeSample,nativeShape,nativeErrors,makeNode,maxNodeId,copyBranch,catalog,errors,checkShape,functional,guid,sort,set,get};
 })();

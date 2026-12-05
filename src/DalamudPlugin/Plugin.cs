@@ -16,6 +16,7 @@ namespace Xaiver.Dalamud;
 public sealed class Plugin : IDalamudPlugin
 {
     private const string CommandName = "/xaiver";
+    private readonly XaiverCommandRegistration commandRegistration = new();
     internal const string BrandArtworkResource = "Xaiver.Dalamud.Assets.BrandArtwork.png";
 
     [PluginService]
@@ -154,10 +155,14 @@ public sealed class Plugin : IDalamudPlugin
         windowSystem.AddWindow(statusWindow);
         windowSystem.AddWindow(settingsWindow);
 
-        CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
+        var command = new CommandInfo(OnCommand)
         {
             HelpMessage = "開啟 XaiverRotation。/xaiver control：小型控制；/xaiver settings：外觀設定；/xaiver toggle：快速啟停；/xaiver hud：技能顯示；/xaiver timeline：戰鬥時間軸；/xaiver hotkeys：快捷列巨集；/xaiver float：懸浮窗；/xaiver card：占星向手動選擇的焦點隊友發一張攻擊卡。"
-        });
+        };
+        var registered = CommandManager.AddHandler(CommandName, command);
+        commandRegistration.ObserveRegistration(registered, command.Handler);
+        if (!registered)
+            Log.Warning("無法註冊 /xaiver：請檢查是否載入了另一份 XaiverRotation。仍可從插件清單開啟介面。");
 
         PluginInterface.UiBuilder.Draw += DrawWindows;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
@@ -180,7 +185,9 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.Draw -= DrawWindows;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleSettingsUi;
-        CommandManager.RemoveHandler(CommandName);
+        if (commandRegistration.ReleaseIfOwned(CommandManager.Commands.TryGetValue(CommandName, out var current)
+            ? current.Handler : null))
+            CommandManager.RemoveHandler(CommandName);
         windowSystem.RemoveAllWindows();
         uiFont.Dispose();
 

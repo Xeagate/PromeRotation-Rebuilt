@@ -16,6 +16,7 @@ XaiverTankActionRowsTests.Run();
 XaiverHealerRotationTests.Run();
 XaiverCasterRotationTests.Run();
 XaiverMeleeRotationTests.Run();
+XaiverCommandRegistrationTests.Run();
 XaiverRoleLabTests.Run();
 XaiverAllJobAuditTests.Run();
 XaiverAutoRunTests.Run();

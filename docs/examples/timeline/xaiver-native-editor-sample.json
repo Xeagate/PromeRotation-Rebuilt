@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "title": "Xaiver 機工士｜倒數與前三個 GCD",
+  "Meta": {
+    "JobId": 31,
+    "TerritoryId": 0
+  },
+  "durationSeconds": 12,
+  "events": [
+    {
+      "id": "handoff",
+      "name": "回到一般循環",
+      "category": "manual",
+      "startSeconds": 7.5,
+      "durationSeconds": 0.5
+    }
+  ],
+  "countdown": [
+    {
+      "name": "手動整備",
+      "secondsRemaining": 4
+    }
+  ],
+  "opener": [
+    {
+      "gcd": "空氣錨",
+      "gcdSeconds": 2.5,
+      "actionId": 16498,
+      "weaves": [
+        {
+          "name": "野火提示",
+          "offsetSeconds": 0.7,
+          "actionId": 2878
+        }
+      ]
+    },
+    {
+      "gcd": "鑽頭",
+      "gcdSeconds": 2.5,
+      "actionId": 16497
+    },
+    {
+      "gcd": "迴轉飛鋸",
+      "gcdSeconds": 2.5,
+      "actionId": 25788
+    }
+  ]
+}
