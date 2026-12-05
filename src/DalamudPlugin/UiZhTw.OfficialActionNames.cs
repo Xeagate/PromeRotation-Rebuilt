@@ -7,7 +7,7 @@ internal static partial class UiZhTw
 {
     // Display names only. Do not use localized text as a runtime action key.
     // Sources: official Traditional Chinese and English job guides; see the project localization notes.
-    private static readonly Dictionary<string, string> OfficialPveActionNames = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> OfficialPveActionNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Abdomen Tear"] = "裂膛",
         ["Abyssal Drain"] = "吸血深淵",
@@ -889,7 +889,7 @@ internal static partial class UiZhTw
         ["Zwerchhau"] = "交擊斬",
     };
 
-    private static readonly Dictionary<string, string> OfficialPvpActionNames = new(StringComparer.Ordinal)
+    private static readonly Dictionary<string, string> OfficialPvpActionNames = new(StringComparer.OrdinalIgnoreCase)
     {
         ["Abdomen Tear"] = "裂膛",
         ["Accession"] = "降臨之章",

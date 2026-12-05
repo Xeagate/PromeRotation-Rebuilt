@@ -87,6 +87,11 @@ Console.WriteLine("PASS: Traditional Chinese theme, all job labels, action label
 if (UiZhTw.Label("Double Check") != "雙將" || UiZhTw.Label("Automaton Queen") != "后型自走人偶" ||
     UiZhTw.Label("Excavator") != "掘地飛輪" || UiZhTw.Label("Writhing Snap") != "飛蛇之牙" ||
     UiZhTw.Label("Fan Dance") != "扇舞・序" || UiZhTw.PvpLabel("Fan Dance") != "扇舞" ||
+    UiZhTw.Label("the Wanderer's Minuet") != "放浪神的小步舞曲" ||
+    UiZhTw.Label("Double Standard Finish") != "標準舞步結束" ||
+    UiZhTw.Label("quadruple technical finish") != "技巧舞步結束" ||
+    UiZhTw.Label("fan dance") != "扇舞・序" || UiZhTw.PvpLabel("fan dance") != "扇舞" ||
+    UiZhTw.Label("Rabbit Medium") != "通靈之術" ||
     UiZhTw.Label("UNMAPPED_NAME") != "UNMAPPED_NAME")
     throw new InvalidOperationException("Official names must render in the correct PvE/PvP display lane without an unverified fallback translation.");
 Console.WriteLine("PASS: official action labels, separate PvE/PvP terminology, and unknown-name fallback.");

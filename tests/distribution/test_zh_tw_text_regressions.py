@@ -38,6 +38,10 @@ class TraditionalChineseStrings(unittest.TestCase):
         self.assertIn(r'["Shade Shift"] = "\u6B8B影"', pve)
         self.assertEqual(len(re.findall(r'^        \[', pve, flags=re.M)), 878)
         self.assertEqual(len(re.findall(r'^        \[', pvp, flags=re.M)), 316)
+        for lane in (pve, pvp):
+            keys = re.findall(r'^        \["([^"]+)"\]', lane, flags=re.M)
+            self.assertEqual(len(keys), len({key.upper() for key in keys}))
+            self.assertIn("new(StringComparer.OrdinalIgnoreCase)", lane)
         locale = (ROOT / "src/DalamudPlugin/UiZhTw.cs").read_text(encoding="utf-8")
         self.assertLess(locale.index("OfficialPveActionNames.TryGetValue"), locale.index("Labels.TryGetValue"))
         panel = (ROOT / "src/DalamudPlugin/XaiverPvpPanel.cs").read_text(encoding="utf-8")

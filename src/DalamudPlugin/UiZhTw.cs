@@ -47,8 +47,7 @@ internal static partial class UiZhTw
         ["Keen Edge"] = "利刃斬", ["Brutal Shell"] = "殘暴彈", ["Solid Barrel"] = "迅連斬",
         ["Burst Strike"] = "爆發擊", ["Fated Circle"] = "命運之環", ["Double Down"] = "倍攻", ["No Mercy"] = "無情",
         ["Technical Step"] = "技巧舞步", ["Standard Finish"] = "標準舞步結束",
-        ["Double Standard Finish"] = "雙重標準舞步終結", ["Technical Finish"] = "技巧舞步結束",
-        ["Quadruple Technical Finish"] = "四重技巧舞步終結",
+        ["Technical Finish"] = "技巧舞步結束",
         ["Emboite"] = "薔薇曲腳步", ["Entrechat"] = "小鳥交疊跳", ["Jete"] = "綠葉小踢腿", ["Pirouette"] = "金冠趾尖轉",
         ["The Wanderer's Minuet"] = "放浪神的小步舞曲", ["Mage's Ballad"] = "賢者的敘事謠", ["Army's Paeon"] = "軍神的讚美歌",
         ["Venomous Bite"] = "毒咬箭", ["Caustic Bite"] = "烈毒咬箭", ["Windbite"] = "風蝕箭", ["Stormbite"] = "狂風蝕箭", ["Iron Jaws"] = "伶牙俐齒",
@@ -355,6 +354,9 @@ internal static partial class UiZhTw
         const string prepared = "Spend Reassemble on ";
         if (value.StartsWith(prepared, StringComparison.Ordinal))
             return $"在{Label(value[prepared.Length..].TrimEnd('.'))}上消耗整備。";
+        // The job guide uses one title per finisher; success counts are effects, not separate guide names.
+        if (value.Equals("Double Standard Finish", StringComparison.OrdinalIgnoreCase)) value = "Standard Finish";
+        else if (value.Equals("Quadruple Technical Finish", StringComparison.OrdinalIgnoreCase)) value = "Technical Finish";
         if (OfficialPveActionNames.TryGetValue(value, out var official)) return official;
         if (Labels.TryGetValue(value, out var localized)) return localized;
         var split = value.LastIndexOf(' ');
