@@ -162,6 +162,11 @@ Require(queue.Next(9200, true, 2600, null) is null, "取消、團滅及重設不
 
 RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"executeOpener":true,"opener":[{"gcd":"空氣錨","actionId":16500,"gcdSeconds":2.5}]}""");
 RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"Meta":{"JobId":31},"executeOpener":true,"opener":[{"gcd":"空氣錨","gcdSeconds":2.5}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"Meta":{"JobId":31},"executeOpener":true,"countdown":[{"name":"整備","secondsRemaining":3,"actionId":2876,"itemId":44161}],"opener":[{"gcd":"空氣錨","actionId":16500,"gcdSeconds":2.5}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"Meta":{"TerritoryId":true},"events":[{"name":"提示","startSeconds":1,"durationSeconds":1}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"executeOpener":"true","events":[{"name":"提示","startSeconds":1,"durationSeconds":1}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"Meta":{"JobId":31},"executeOpener":true,"countdown":[{"name":"整備","secondsRemaining":0.049,"actionId":2876}],"opener":[{"gcd":"空氣錨","actionId":16500,"gcdSeconds":2.5}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"Meta":{"JobId":31},"executeOpener":true,"countdown":[{"name":"整備","secondsRemaining":0.050,"actionId":2876}],"opener":[{"gcd":"空氣錨","actionId":16500,"gcdSeconds":2.5}]}""");
 Console.WriteLine("PASS：自動起手以 ID 調度，驗證倒數、用藥、逾時、取消與退戰。");
 
 var wipeOwner = new XaiverTimelineContext(197, 31, 1000);

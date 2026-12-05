@@ -50,7 +50,7 @@
     if(!(to==='ptl'?dirty:nativeDirty)||confirm('此模式有尚未匯出的修改，要繼續嗎？'))action();
   }
   function moveChildren(array,from,to) {if(to<0||to>=array.length||from===to)return;array.splice(to,0,array.splice(from,1)[0]);touch();draw();}
-  const activeAnchor=()=>doc.Anchors.find(a=>a.Guid===aid),activeEntry=()=>doc.Entries.find(e=>e.Guid===eid);
+  const activeAnchor=()=>doc.Anchors.find(a=>M.guidEquals(a.Guid,aid)),activeEntry=()=>doc.Entries.find(e=>e.Guid===eid);
   const group=e=>e.EntryGroup??e.EntryGroupDef;
   function selectAnchor(id){aid=id;eid=null;current=null;draw();}
   function dnd(el,kind,list,indexOrObject,onDrop) {
@@ -71,7 +71,7 @@
     F($('meta'),'區域 ID（0 不限）',doc.Meta,'TerritoryId','#');
     for (const x of [...doc.Anchors].sort(M.sort)) {
       const r=E('div'),b=B(`${x.Time??'?'} 秒 · ${x.Name??'未命名'}${x.IsEndAnchor?'〔結束〕':''}`,()=>selectAnchor(x.Guid));r.className='row';
-      if(x.Guid===aid)b.className='active'; r.append(b);
+      if(M.guidEquals(x.Guid,aid))b.className='active'; r.append(b);
       r.ondragover=ev=>{if(drag?.kind==='entry')ev.preventDefault();};
       r.ondrop=ev=>{if(drag?.kind==='entry'){ev.preventDefault();drag.item.StartAnchorGuid=x.Guid;aid=x.Guid;eid=drag.item.Guid;drag=null;touch();draw();}};
       $('anchors').append(r);
@@ -92,12 +92,12 @@
         l.className='muted';o.append(l);
       }
       o.append(B('重新整理順序',draw),B('刪除錨點',()=>{
-        if(doc.Entries.some(x=>x.StartAnchorGuid===a.Guid)){tell('先移走或刪除這個錨點的行為組。');return;}
+        if(doc.Entries.some(x=>M.guidEquals(x.StartAnchorGuid,a.Guid))){tell('先移走或刪除這個錨點的行為組。');return;}
         doc.Anchors=doc.Anchors.filter(x=>x!==a);aid=doc.Anchors[0]?.Guid;touch();draw();
       }));
     }
-    const entries=doc.Entries.filter(x=>x.StartAnchorGuid===aid).sort((a,b)=>a.Offset-b.Offset);
-    const orphan=doc.Entries.filter(x=>!doc.Anchors.some(v=>v.Guid===x.StartAnchorGuid));
+    const entries=doc.Entries.filter(x=>M.guidEquals(x.StartAnchorGuid,aid)).sort((a,b)=>a.Offset-b.Offset);
+    const orphan=doc.Entries.filter(x=>!doc.Anchors.some(v=>M.guidEquals(v.Guid,x.StartAnchorGuid)));
     for(const x of [...entries,...orphan]) {
       const r=E('div'),b=B(`+${x.Offset??'?'} 秒 · ${x.Name??'行為組'}${orphan.includes(x)?'（未掛載）':''}`,()=>{eid=x.Guid;current=null;draw();});
       r.className='row';if(eid===x.Guid)b.className='active';r.append(b);
@@ -107,7 +107,7 @@
     if(e) {
       const o=$('entry'),box=E('div');box.className='fields';o.append(E('h3','所選行為組'),box);
       F(box,'名稱',e,'Name');F(box,'偏移（秒）',e,'Offset','#');F(box,'啟用',e,'Enabled','?');
-      field(box,'掛載錨點',e.StartAnchorGuid,v=>{e.StartAnchorGuid=v;aid=v;draw();},
+      field(box,'掛載錨點',doc.Anchors.find(a=>M.guidEquals(a.Guid,e.StartAnchorGuid))?.Guid??e.StartAnchorGuid,v=>{e.StartAnchorGuid=v;aid=v;draw();},
         {list:Object.fromEntries(M.functional(doc).slice(0,-1).map(x=>[x.Guid,x.Name??x.Guid]))});
       o.append(B('刪除行為組',()=>{doc.Entries=doc.Entries.filter(x=>x!==e);eid=null;current=null;touch();draw();}));
       o.append(renderNode(group(e),null,0));
@@ -146,7 +146,7 @@
       const nested=E('div');nested.className='item';b.append(nested);
       renderNativeList(nested,'插技',n,'weaves',i=>({name:'新插技',offsetSeconds:i===0?.7:1.4}),(w,x)=>{
         F(w,'技能名稱',x,'name');F(w,'插入秒數',x,'offsetSeconds','#');F(w,'技能 ID',x,'actionId','#');F(w,'以自己為目標',x,'self','?');
-      },n.gcdSeconds<2.05?1:2);
+      },M.weaveLimit(n.gcdSeconds));
     },100);
     renderNativeList($('native-events'),'提示',native,'events',()=>({id:M.guid(),name:'新提示',category:'manual',startSeconds:0,durationSeconds:.5}),(b,n)=>{
       F(b,'提示名稱',n,'name');F(b,'進戰後秒數',n,'startSeconds','#');F(b,'提示長度（秒）',n,'durationSeconds','#');
@@ -256,7 +256,7 @@
   };
   $('names').onchange=async ev=>{
     const file=ev.target.files[0];ev.target.value='';if(!file)return;
-    try {if(file.size>12_000_000)throw new Error('技能名稱表上限 12 MB。');names={...names,...M.catalog(JSON.parse(await file.text()))};draw();tell('已讀取技能名稱表。');}
+    try {if(file.size>12_000_000)throw new Error('技能名稱表上限 12 MB。');names=M.catalog(JSON.parse((await file.text()).replace(/^\uFEFF/,'')),names);draw();tell('已讀取技能名稱表。');}
     catch(ex){tell(ex.message);}
   };
   $('save').onclick=()=>{

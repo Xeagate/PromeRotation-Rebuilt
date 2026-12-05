@@ -25,7 +25,7 @@
     {
       "gcd": "空氣錨",
       "gcdSeconds": 2.5,
-      "actionId": 16498,
+      "actionId": 16500,
       "weaves": [
         {
           "name": "野火提示",
@@ -37,7 +37,7 @@
     {
       "gcd": "鑽頭",
       "gcdSeconds": 2.5,
-      "actionId": 16497
+      "actionId": 16498
     },
     {
       "gcd": "迴轉飛鋸",

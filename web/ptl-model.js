@@ -42,16 +42,18 @@
   };
   const skillTypes={Gcd:"GCD",OffGcd:"oGCD",Always:"不限",Item:"物品",LimitBreak:"極限技"};
   const initialNames = {
-    9:'先鋒劍', 141:'火炎', 2874:'熱彈', 16497:'鑽頭', 16498:'空氣錨',
+    9:'先鋒劍', 141:'火炎', 2872:'熱彈', 2874:'虹吸彈', 16497:'自動連弩', 16498:'鑽頭', 16500:'空氣錨',
     25788:'迴轉飛鋸', 36981:'掘地飛輪', 36982:'全金屬爆發', 2878:'野火', 17209:'超荷'
   };
   const guid = () => globalThis.crypto.randomUUID?.() ?? [...globalThis.crypto.getRandomValues(new Uint8Array(16))]
     .map((x,i)=> (i===6?(x&15)|64:i===8?(x&63)|128:x).toString(16).padStart(2,'0'))
     .join('').replace(/^(........)(....)(....)(....)(............)$/,'$1-$2-$3-$4-$5');
   const ms = x => Math.round(x * 1000);
+  const weaveLimit = seconds => ms(seconds)<2050?1:2;
   const num = x => typeof x === 'number' && Number.isFinite(x);
   const record = x => x && typeof x === 'object' && !Array.isArray(x);
   const sort = (a,b) => a.Time - b.Time || String(a.Guid).localeCompare(String(b.Guid));
+  const guidEquals = (a,b) => typeof a==='string' && typeof b==='string' && a.toLowerCase()===b.toLowerCase();
   const functional = d => d.Anchors.filter(x => !x.IsCommentAnchor && !x.IsTechnicalAnchor).sort(sort);
   const sync = Type => ({Type, Params:{}, MatchTime:null, JumpTargetTime:null, IsForceJump:false, WindowBefore:0, WindowAfter:0});
   const anchor = (time=0, name='新錨點', type='None') => ({
@@ -91,8 +93,8 @@
     d.title='Xaiver 機工士｜倒數與前三個 GCD';d.Meta.JobId=31;d.durationSeconds=12;
     d.countdown=[{name:'手動整備',secondsRemaining:4}];
     d.opener=[
-      {gcd:'空氣錨',gcdSeconds:2.5,actionId:16498,weaves:[{name:'野火提示',offsetSeconds:.7,actionId:2878}]},
-      {gcd:'鑽頭',gcdSeconds:2.5,actionId:16497},
+      {gcd:'空氣錨',gcdSeconds:2.5,actionId:16500,weaves:[{name:'野火提示',offsetSeconds:.7,actionId:2878}]},
+      {gcd:'鑽頭',gcdSeconds:2.5,actionId:16498},
       {gcd:'迴轉飛鋸',gcdSeconds:2.5,actionId:25788}
     ];
     d.events=[{id:'handoff',name:'回到一般循環',category:'manual',startSeconds:7.5,durationSeconds:.5}];
@@ -101,6 +103,7 @@
   function nativeShape(d) {
     if(!record(d)||d.schemaVersion!==1)throw new Error('Xaiver 原生 JSON 的 schemaVersion 必須是 1。');
     if(d.Meta!=null&&!record(d.Meta))throw new Error('Meta 必須是物件。');
+    if(d.executeOpener!==undefined&&typeof d.executeOpener!=='boolean')throw new Error('executeOpener 必須是布林值。');
     let total=0;
     for(const key of ['events','opener','countdown']) {
       if(d[key]===undefined)continue;
@@ -120,7 +123,8 @@
     try{nativeShape(d);}catch(e){return [e.message];}
     const validName=x=>typeof x==='string'&&x.trim().length>0;
     const validId=x=>(typeof x==='number'||typeof x==='string'&&/^\d+$/.test(x))&&Number.isInteger(Number(x))&&Number(x)>0&&Number(x)<1_000_000;
-    const validScope=x=>x==null||(Number.isInteger(Number(x))&&Number(x)>=0&&Number(x)<4_294_967_296);
+    const validScope=x=>x==null||((typeof x==='number'||typeof x==='string'&&/^\d+$/.test(x))&&
+      Number.isInteger(Number(x))&&Number(x)>=0&&Number(x)<4_294_967_296);
     if(!validName(d.title)&&!validName(d.Meta?.Name))errors.push('請填寫標題。');
     if(!num(d.durationSeconds)||d.durationSeconds<=0||d.durationSeconds>3600)errors.push('長度須大於 0，不超過 3600 秒。');
     if(!validScope(d.Meta?.JobId)||!validScope(d.Meta?.TerritoryId))errors.push('職業 ID 與區域 ID 須為非負整數。');
@@ -133,6 +137,11 @@
       if(!validName(n.name)||!num(n.secondsRemaining)||ms(n.secondsRemaining)<=0||n.secondsRemaining>120)
         errors.push('倒數 #'+(i+1)+'：需要名稱及 0 到 120 秒內的正數。');
       if(run){
+        if(num(n.secondsRemaining)&&ms(n.secondsRemaining)<=50)errors.push('倒數 #'+(i+1)+'：自動起手距進戰須大於 0.05 秒。');
+        if(n.itemId!=null && n.actionId!=null)
+          errors.push('倒數 #'+(i+1)+'：只能指定技能或物品其中一項。');
+        if(n.itemId!=null && !validId(n.itemId))
+          errors.push('倒數 #'+(i+1)+'：物品 ID 不正確。');
         if(validId(n.itemId))potions++;
         else if(!validId(n.actionId))errors.push('倒數 #'+(i+1)+'：需要有效的技能或物品 ID。');
       }
@@ -144,7 +153,7 @@
       if(!validName(slot.gcd)||!num(slot.gcdSeconds)||length<500||length>10000||start>ms(d.durationSeconds))
         errors.push(label+'：需有名稱，公冷為 0.5–10 秒且不得超過整體長度。');
       if(run&&!validId(slot.actionId))errors.push(label+'：缺有效技能 ID。');
-      const max=length<2050?1:2;
+      const max=weaveLimit(slot.gcdSeconds);
       if((slot.weaves?.length??0)>max)errors.push(label+'：這格最多 '+max+' 筆插技。');
       let prev=0;
       for(const w of slot.weaves??[]){
@@ -240,7 +249,7 @@
       const id=String(e.Guid??'').toLowerCase();
       if(!id || entryIds.has(id)) out.push('行為組識別碼不可空白或重複。');
       entryIds.add(id);
-      const i=fn.findIndex(a=>a.Guid===e.StartAnchorGuid);
+      const i=fn.findIndex(a=>guidEquals(a.Guid,e.StartAnchorGuid));
       if(i<0 || i===fn.length-1) {out.push(`「${e.Name}」須綁定非結束的功能錨點。`);continue;}
       const span=ms(fn[i+1].Time)-ms(fn[i].Time);
       if(!num(e.Offset)||e.Offset<0||ms(e.Offset)>=span) out.push(`「${e.Name}」偏移須為 0 ≤ Offset < ${span/1000} 秒。`);
@@ -254,18 +263,24 @@
     let total=d.Anchors.length+d.Entries.length;
     const walk=(n,depth)=>{
       if(!record(n)||depth>32||++total>1000) throw new Error('節點格式不正確，或超出 32 層／1000 個節點。');
-      for(const k of ['Children','Actions','Conditions'])
-        if(n[k]!=null && (!Array.isArray(n[k]) || n[k].some(x=>!record(x))))
-          throw new Error(`${k} 必須是物件陣列。`);
-      for(const c of n.Children??[]) walk(c,depth+1);
+      for(const k of ['Children','Actions','Conditions']) {
+        const items=readField(n,k);
+        if(items==null)continue;
+        if(!Array.isArray(items)||items.some(x=>!record(x)))throw new Error(`${k} 必須是物件陣列。`);
+        if(k!=='Children') {
+          total+=items.length;
+          if(total>1000)throw new Error('節點格式不正確，或超出 32 層／1000 個項目。');
+        }
+      }
+      for(const c of readField(n,'Children')??[]) walk(c,depth+1);
     };
     if(d.Anchors.some(a=>!record(a)||(a.Sync!=null&&!record(a.Sync)))||total>1000) throw new Error('錨點格式無效或超出上限。');
     for(const e of d.Entries) { if(!record(e)) throw new Error('行為組格式無效。'); walk(e.EntryGroup??e.EntryGroupDef,0); }
     return d;
   }
-  function catalog(raw) {
+  function catalog(raw, existing=initialNames) {
     if(!record(raw)) throw new Error('技能名稱表須為 ID → 名稱或 ID → { n: 名稱 } 的 JSON。');
-    const map={...initialNames};
+    const map={...existing};
     for(const [id,x] of Object.entries(raw)) {
       if(!/^[1-9]\d{0,9}$/.test(id)) continue;
       const name=typeof x==='string'?x:x?.n??x?.Name;
@@ -281,5 +296,5 @@
     o[parts.at(-1)]=value;
   }
   const get=(o,path)=>path.split('.').reduce((a,k)=>a?.[k],o);
-  globalThis.XaiverPtl={syncs,nodes,conditions,actions,skillTypes,anchor,sync,newDocument,sample,nativeBlank,nativeSample,nativeShape,nativeErrors,makeNode,maxNodeId,copyBranch,catalog,errors,checkShape,functional,guid,sort,set,get};
+  globalThis.XaiverPtl={syncs,nodes,conditions,actions,skillTypes,anchor,sync,newDocument,sample,nativeBlank,nativeSample,nativeShape,nativeErrors,weaveLimit,makeNode,maxNodeId,copyBranch,catalog,errors,checkShape,functional,guid,guidEquals,sort,set,get};
 })();

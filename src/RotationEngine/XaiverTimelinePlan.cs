@@ -93,6 +93,13 @@ public sealed class XaiverTimelinePlan
                 (Field(top, "events").ValueKind == JsonValueKind.Array || Field(top, "opener").ValueKind != JsonValueKind.Undefined))
             {
                 format = "Xaiver 編輯器";
+                foreach (var key in new[] { "JobId", "TerritoryId" })
+                {
+                    var scope = Field(meta, key);
+                    if (scope.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null) &&
+                        !uint.TryParse(Text(scope), NumberStyles.None, CultureInfo.InvariantCulture, out _))
+                        throw new FormatException("職業 ID 與區域 ID 須為非負整數。");
+                }
                 tree = p.ReadOwnEvents(top, Milliseconds(Field(top, "durationSeconds"), 1000));
             }
             else throw new FormatException("不支援的 JSON：找不到 Root 觸發樹、PTL 的 Anchors／Entries 或 Xaiver 事件。");
@@ -263,7 +270,10 @@ public sealed class XaiverTimelinePlan
         public Node ReadOwnEvents(JsonElement top, long duration)
         {
             if (duration <= 0) throw new FormatException("Xaiver 時間軸長度必須大於零。");
-            var execute = True(Field(top, "executeOpener"));
+            var executeField = Field(top, "executeOpener");
+            if (executeField.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.True or JsonValueKind.False))
+                throw new FormatException("executeOpener 必須是布林值。");
+            var execute = True(executeField);
             var opener = Field(top, "opener");
             if (execute && (UInt(Field(Field(top, "Meta"), "JobId")) == 0 ||
                 opener.ValueKind != JsonValueKind.Array || opener.GetArrayLength() == 0))
@@ -303,7 +313,14 @@ public sealed class XaiverTimelinePlan
                 var label = RequiredName(Field(item, "name"), "倒數項目");
                 if (execute)
                 {
-                    var row = UInt(Field(item, "itemId"));
+                    if (remaining <= 50) throw new FormatException("自動起手距進戰須大於 0.05 秒。");
+                    var itemField = Field(item, "itemId");
+                    var actionField = Field(item, "actionId");
+                    var hasItem = itemField.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null);
+                    var hasAction = actionField.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null);
+                    if (hasItem && hasAction) throw new FormatException("倒數項目只能指定技能或物品其中一項。");
+                    var row = UInt(itemField);
+                    if (hasItem && row == 0) throw new FormatException("倒數物品 ID 不正確。");
                     if (row != 0)
                     {
                         if (row >= 1_000_000 || OpenerActions.Exists(a => a.Kind == XaiverOpenerActionKind.Item))
