@@ -23,7 +23,7 @@ class PreviewDistribution(unittest.TestCase):
         self.index.write_text(json.dumps([{"InternalName": "XaiverRotation", "AssemblyVersion": "0.1.6.0"}]))
         self.archive = self.root / "latest.zip"
 
-    def package(self, version="0.1.7.0", api=15, dependency=True, extra=None, icon_bytes=None, icon_url=None, embed_icon=True):
+    def package(self, version="0.1.7.0", api=15, dependency=True, extra=None, icon_bytes=None, icon_url=None, embed_icon=True, license_text=True, foreign_manifest_entry=False, foreign_runtime=False):
         manifest = {"InternalName": "XaiverRotation", "AssemblyVersion": version,
                     "DalamudApiLevel": api, "Description": "Fixture"}
         if icon_url is not None:
@@ -32,7 +32,15 @@ class PreviewDistribution(unittest.TestCase):
             z.writestr("XaiverRotation.json", json.dumps(manifest))
             if icon_bytes is not None:
                 z.writestr("XaiverRotation-Icon.png", icon_bytes)
-            for member in ["XaiverRotation.dll", "XaiverRotation.deps.json"] + (["RotationEngine.dll"] if dependency else []):
+            libraries = {name + "/1.0.0": {"type": "project"} for name in ("XaiverRotation", "RotationEngine")}
+            target = {key: {"runtime": {key.partition("/")[0] + ".dll": {}}} for key in libraries}
+            target["XaiverRotation/1.0.0"]["dependencies"] = {"Tool" if foreign_runtime else "RotationEngine": "1.0.0"}
+            if foreign_manifest_entry:
+                libraries["Tool/1.0.0"] = {"type": "package"}
+            z.writestr("XaiverRotation.deps.json", json.dumps({"libraries": libraries, "targets": {"net10.0": target}}))
+            if license_text:
+                z.writestr("XaiverRotation-LICENSE.txt", b"Fixture license")
+            for member in ["XaiverRotation.dll"] + (["RotationEngine.dll"] if dependency else []):
                 payload = b"fixture"
                 if member == "XaiverRotation.dll" and embed_icon and icon_bytes:
                     payload += icon_bytes
@@ -106,7 +114,11 @@ class PreviewDistribution(unittest.TestCase):
 
     def test_reject_invalid_inputs_without_changing_destination(self):
         original = self.index.read_bytes()
-        for args in [{"api": 16}, {"dependency": False}, {"version": "bad"}, {"extra": "../oops"}]:
+        for args in [
+            {"api": 16}, {"dependency": False}, {"version": "bad"}, {"extra": "../oops"},
+            {"extra": "Tool.dll"}, {"extra": "rotationengine.dll"}, {"license_text": False},
+            {"foreign_manifest_entry": True}, {"foreign_runtime": True},
+        ]:
             with self.subTest(args=args):
                 self.package(**args)
                 with self.assertRaises(ValueError):

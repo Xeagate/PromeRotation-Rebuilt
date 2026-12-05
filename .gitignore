@@ -8,3 +8,7 @@ node_modules/
 .idea/
 
 gha-creds-*.json
+
+# Python test and tooling caches
+__pycache__/
+*.py[cod]

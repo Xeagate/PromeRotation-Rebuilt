@@ -14,8 +14,7 @@
 
 ## 來源與限制
 
-- [RSR 機工士 PvP 決策](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Default.PvP.cs)：參考狀態及技能可用性先決條件；沒有匯入程式碼或組件。
-- [PromeRotation 公開開發文件](https://github.com/PromeRotation/PromeRotation-Docs/tree/63349994ef854326e3863facfa3bc047877e8a82)：參考起手、優先順序及事件與持續決策分開的做法。現有的 Xaiver 時間軸格式和執行授權不變。
+- PvP 只讀取 Xaiver 離線狀態及技能就緒；時間軸起手與持續循環分開，既有格式與執行授權不變。
 - 國際服官方指南：[騎士](https://na.finalfantasyxiv.com/jobguide/paladin/#pvp)、[狩魂者](https://na.finalfantasyxiv.com/jobguide/reaper/#pvp)、[黑魔法師](https://na.finalfantasyxiv.com/jobguide/blackmage/#pvp)、[機工士](https://na.finalfantasyxiv.com/jobguide/machinist/#pvp)。只參考技能關係；演練分數、回合及狀態長度不是遊戲數值。
 - 不修改 PvP 實戰入口，不提交技能，不會把離線模擬算作木人實測。國際服載入、畫面與實際戰鬥仍需驗收。
 

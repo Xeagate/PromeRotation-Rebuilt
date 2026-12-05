@@ -28,4 +28,4 @@
 - 純提示檔可省略 opener，也可留空陣列。若啟用自動起手，至少要有一格 GCD、職業 ID，並通過遊戲內的技能前置檢查。
 - Windows 專案捷徑會直接開啟完整編輯器。v0.1.99.0 起，以上情形會用同一組 JSON 樣本在網頁校驗與遊戲匯入器各自測試。
 
-參照 [TimelineEditor 的 PTL 格式](https://github.com/ShoOtaku/TimelineEditor/blob/f425e2081762a41b7a88e53550b4b5db59b78fea/timeline-editor/src/shared/prTypes.ts)、[校驗規則](https://github.com/ShoOtaku/TimelineEditor/blob/f425e2081762a41b7a88e53550b4b5db59b78fea/timeline-editor/src/renderer/pr/prModel.ts)與[同步語意](https://github.com/ShoOtaku/TimelineEditor/blob/f425e2081762a41b7a88e53550b4b5db59b78fea/timeline-editor/src/renderer/pr/sim/simEngine.ts)。介面、校驗和匯入器為 Xaiver 自行實作。
+介面、校驗和匯入器由 Xaiver 維護。相容 PTL 是資料匯入功能，不需要安裝或執行其他插件。可用[錨點同步範例](../examples/timeline/xaiver-pr-cast-sync.json)檢查支援的資料格式。

@@ -1,10 +1,10 @@
 # XaiverRotation v0.1.96.0 回歸說明
 
 ## PvE 機工士
-[MirukuACR 的機工士熱量規則](https://github.com/MilkVio/MirukuACR/blob/6aa940d972eb16822c96cc637ee04c8558f03de7/MilkVio/DPS/Machinist/Planning/MachinistHeatPlanner.cs)會先檢查熱循環能否保住快到期的變招。[電量規劃器](https://github.com/MilkVio/MirukuACR/blob/6aa940d972eb16822c96cc637ee04c8558f03de7/MilkVio/DPS/Machinist/Planning/MachinistBatteryPlanner.cs)也讓熱量與電量使用同一條可安排技能的時間線。Xaiver 不匯入其原始碼、組件或國服數值，只參照這兩個設計概念。
+Xaiver 用同一條時間線檢查機工士的熱量、電量與變招窗口，並保留既有溢出及技能就緒條件。
 
 - 掘地飛輪已確認可在下一個 GCD 使用，但一輪新超荷會讓它到期時，先延後超荷。沒有觀測到變招、來不及在下一個 GCD 使用、有效時間足夠，或已經過熱時，不會因這條規則額外等待或取消正在進行的過熱。
-- 電量預測共用同一條保護規則。原有工具冷卻門檻、90＋20 溢出優先及滿電機器人目標不變。沒有移植 MirukuACR 的召喚最佳化或把國服高難循環套到 PvP。
+- 電量預測共用同一條保護規則。原有工具冷卻門檻、90＋20 溢出優先及滿電機器人目標不變。沒有把 PvE 循環套到 PvP。
 
 ## PvP 離線演練
 | 職業 | 修正後的演練連段 |

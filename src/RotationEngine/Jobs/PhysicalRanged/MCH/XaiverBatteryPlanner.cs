@@ -68,7 +68,8 @@ public static class XaiverBatteryPlanner
         float at = 0;
         while (nextWindow <= finalSlot + .01f)
         {
-            var cutoff = Math.Max(0, nextWindow - QueenLead);
+            var deadline = nextWindow - QueenLead;
+            var cutoff = Math.Max(0, deadline);
             var untilWindow = nextWindow - at;
             if (!oddUsed && untilWindow is >= 50 and <= 70 && battery == 90 &&
                 CountUntil(tools, nextGcd, cutoff, nextWindow, a.GcdSeconds, 0) == 100)
@@ -78,7 +79,9 @@ public static class XaiverBatteryPlanner
                 odd++;
             }
 
-            if (nextGcd <= at && nextGcd <= cutoff)
+            // A past deadline is processed at t=0, but a pending GCD at t=0
+            // cannot retroactively supply Battery for that window.
+            if (nextGcd <= at && nextGcd <= deadline)
             {
                 battery = Math.Min(100, battery + tools.Advance(at, untilWindow, battery, a.GcdSeconds, out var interval));
                 nextGcd = at + interval;

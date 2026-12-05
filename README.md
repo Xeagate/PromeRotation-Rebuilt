@@ -59,4 +59,8 @@ The [XaiverRotation developer manual](docs/reference/XAIVER_DEVELOPER_MANUAL_ZH_
 - **Machinist test bench:** Run [start-mch-testbench.cmd](scripts/start-mch-testbench.cmd) or `dotnet run --project tools/MchTestBench` to replay Machinist burst and resource scenarios. This is a dedicated test tool, not the scope of the plugin.
 - **Build and regression:** Use the .NET 10 SDK and [Dalamud API 15 setup](docs/DALAMUD_PLUGIN.md). On Windows, run `.\scripts\verify.ps1`. See [GitHub Actions](https://github.com/Xeagate/XaiverRotation/actions) for checks.
 
-XaiverRotation is an independent project and is not affiliated with Square Enix. Its interface uses Xaiver's own ImGui drawing code. The installation package does not bundle other plugins' components, rendering libraries, shaders, or assets. Dalamud remains the required host. XaiverRotation is [MIT-licensed](LICENSE).
+### Standalone project, host requirements
+
+XaiverRotation ships its own plugin and rotation engine; it does not require another combat plugin. The release includes `XaiverRotation.dll`, `RotationEngine.dll`, and Xaiver's manifest, icon, and license. **Dalamud API 15 is still required** to load the plugin in game. The .NET SDK and Node.js are development tools, not extra plugin dependencies. The standalone offline editor and .NET rotation tests do not load the Dalamud game host.
+
+See the [dependency and provenance notes](docs/XAIVER_PROJECT_INDEPENDENCE_ZH_TW.md). XaiverRotation is [MIT-licensed](LICENSE) and is not affiliated with Square Enix.

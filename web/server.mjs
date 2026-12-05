@@ -1,8 +1,9 @@
 import {createServer} from 'node:http'
 import {readFile} from 'node:fs/promises'
 import path from 'node:path'
+import {fileURLToPath} from 'node:url'
 
-const root = path.resolve('web')
+const root = path.dirname(fileURLToPath(import.meta.url))
 const port = Number(process.env.PORT ?? 4173)
 if (!Number.isInteger(port) || port < 0 || port > 65535) {
   throw new Error('PORT must be an integer between 0 and 65535.')
@@ -42,5 +43,5 @@ const server = createServer(async (req, res) => {
 
 server.listen(port, '127.0.0.1', () => {
   const address = server.address()
-  console.log(`Timeline prototype: http://127.0.0.1:${address.port}`)
+  console.log(`XaiverRotation timeline editor: http://127.0.0.1:${address.port}`)
 })

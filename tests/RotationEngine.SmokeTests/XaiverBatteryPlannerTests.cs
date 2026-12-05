@@ -106,6 +106,15 @@ internal static class XaiverBatteryPlannerTests
             afterCutoff.FullWindows != 0 || XaiverBatteryPlanner.Forecast(edge).HoldBattery != 100)
             throw new Exception("A battery-producing GCD at the Queen deadline counts; one just after it does not.");
 
+        var dueNow = edge with { FirstGcdSeconds = 0, AirAnchorReady = 0, NextBurstSeconds = 5 };
+        var tooLate = dueNow with { NextBurstSeconds = 4.99f };
+        if (XaiverBatteryPlanner.Forecast(dueNow).HoldBattery != 100 ||
+            XaiverBatteryPlanner.ForecastHorizon(dueNow, 950).FullWindows != 1 ||
+            XaiverBatteryPlanner.Forecast(tooLate).HoldBattery != 80 ||
+            XaiverBatteryPlanner.ForecastHorizon(tooLate, 950).FullWindows != 0 ||
+            XaiverBatteryPlanner.ForecastHorizon(tooLate with { Battery = 100 }, 950).FullWindows != 1)
+            throw new Exception("A GCD at time zero cannot fill a Queen for a deadline that already passed.");
+
         var drift = XaiverBatteryPlanner.ForecastHorizon(sustained with { NextBurstSeconds = 116 }, 12);
         if (!drift.Known || drift.FirstWindowAt != 128 || drift.Windows != 7 ||
             drift.LastWindowAt != 848 || drift.LastWindowAt > XaiverBatteryPlanner.MaxCombatHorizonSeconds)

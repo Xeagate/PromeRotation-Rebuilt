@@ -90,7 +90,7 @@
 
 [下載機工士 15 格起手 JSON](../examples/timeline/xaiver-mch-level100-opener-15-gcd.json)。在 `/xaiver timeline` →「時間軸規劃」載入檔案或從剪貼簿貼上，脫戰時選「預備下一場戰鬥」。此例限定機工士（`Meta.JobId: 31`）；技能順序以等級 100、單體、普通公冷 2.50 秒、無停手為前提。
 
-這是把 [The Balance 的替代版開場](https://www.thebalanceffxiv.com/jobs/ranged/machinist/openers/) 改寫成 Xaiver 提示的範例：第 2 發鑽頭放在超荷後；第 12～15 格示範接一般連段。以下插技秒數是本範例的提示點，不是攻略提供的精確施放時刻。
+這是 Xaiver 的機工士提示範例：第 2 發鑽頭放在超荷後；第 12～15 格示範接一般連段。插技秒數只示範如何填寫提示點，不是經實機驗收的精確施放時刻。
 
 ### 倒數表（手動，不匯入）
 

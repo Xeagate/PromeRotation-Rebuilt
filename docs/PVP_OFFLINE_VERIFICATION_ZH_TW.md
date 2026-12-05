@@ -22,4 +22,4 @@
 
 ## 參照與來源
 
-參照 [RSR 固定版本](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/tree/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90) 的職業分類與玩法概念。該版本含 [GPL v3 條款](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/COPYING) 與 [LGPL v3 補充條款](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/COPYING.LESSER)；若日後引入其受授權程式，須先確認檔案授權、保留必要聲明，並履行適用的發布義務。此實作擴充 Xaiver 自身的離線模型，不匯入、連結或散布 RSR 程式碼或二進位。
+演練使用 Xaiver 自有的情境模型，不匯入、連結或散布其他插件。若日後引入受授權的第三方素材或程式，須先查核授權條件並保留必要聲明。

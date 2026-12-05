@@ -16,6 +16,35 @@ def version_tuple(value):
     return tuple(map(int, value.split(".")))
 
 
+OWNED_ASSEMBLIES = frozenset({"XaiverRotation", "RotationEngine"})
+PACKAGE_REQUIRED = frozenset({
+    "XaiverRotation.dll", "XaiverRotation.json", "XaiverRotation.deps.json", "RotationEngine.dll",
+    "XaiverRotation-LICENSE.txt",
+})
+PACKAGE_ALLOWED = PACKAGE_REQUIRED | {"XaiverRotation-Icon.png", "XaiverRotation.pdb", "RotationEngine.pdb"}
+
+
+def verify_dependency_manifest(package):
+    deps = json.loads(package.read("XaiverRotation.deps.json"))
+    libraries = deps.get("libraries") if isinstance(deps, dict) else None
+    if not isinstance(libraries, dict) or len(libraries) != len(OWNED_ASSEMBLIES) or {
+        identity.partition("/")[0] for identity in libraries
+    } != OWNED_ASSEMBLIES or any(not isinstance(info, dict) or info.get("type") != "project" for info in libraries.values()):
+        raise ValueError("Expected only the two Xaiver project assemblies in the dependency manifest")
+    targets = deps.get("targets")
+    if not isinstance(targets, dict) or not targets:
+        raise ValueError("The plugin dependency manifest has no runtime target")
+    for target in targets.values():
+        if not isinstance(target, dict) or target.keys() != libraries.keys():
+            raise ValueError("Unexpected runtime target in the dependency manifest")
+        for identity, info in target.items():
+            name = identity.partition("/")[0]
+            runtime = info.get("runtime") if isinstance(info, dict) else None
+            dependencies = info.get("dependencies", {}) if isinstance(info, dict) else None
+            if not isinstance(runtime, dict) or set(runtime) != {f"{name}.dll"} or not isinstance(dependencies, dict) or not dependencies.keys() <= OWNED_ASSEMBLIES:
+                raise ValueError("Unexpected runtime dependency in the plugin package")
+
+
 def stage_package(archive, dist, source_commit, run_id, repository="Xeagate/XaiverRotation", *, icon=None):
     if repository != "Xeagate/XaiverRotation":
         raise ValueError("Publishing is restricted to the XaiverRotation repository")
@@ -30,11 +59,13 @@ def stage_package(archive, dist, source_commit, run_id, repository="Xeagate/Xaiv
             or ".." in PurePosixPath(name).parts for name in members
         ):
             raise ValueError("Unexpected archive paths")
-        required = {"XaiverRotation.dll", "XaiverRotation.json", "XaiverRotation.deps.json", "RotationEngine.dll"}
-        if not required <= set(members) or package.testzip() is not None:
+        if not set(members) <= PACKAGE_ALLOWED:
+            raise ValueError("The archive contains files outside the Xaiver package allowlist")
+        if not PACKAGE_REQUIRED <= set(members) or package.testzip() is not None:
             raise ValueError("The standalone plugin package is incomplete or corrupted")
-        if any(package.getinfo(filename).file_size == 0 for filename in required):
+        if any(package.getinfo(filename).file_size == 0 for filename in PACKAGE_REQUIRED):
             raise ValueError("Required archive members are empty")
+        verify_dependency_manifest(package)
         manifest = json.loads(package.read("XaiverRotation.json"))
         bundled_icon = package.read("XaiverRotation-Icon.png") if icon is not None and "XaiverRotation-Icon.png" in members else None
         embedded_icon_present = bool(bundled_icon) and bundled_icon in package.read("XaiverRotation.dll")

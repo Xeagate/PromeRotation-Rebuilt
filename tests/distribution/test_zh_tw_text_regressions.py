@@ -6,7 +6,17 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-KNOWN_LEAKS = str.maketrans({"\u60ac": "懸", "\u8ba4": "認", "\u5bfc": "導", "\u6b8b": "殘"})
+# Keep shared Traditional forms (e.g. 群、秘、后 in official action names) out of
+# this list. The escapes describe forbidden literal characters without adding
+# the characters to the tracked files that this test checks.
+KNOWN_LEAKS = str.maketrans({
+    "\u60ac": "懸", "\u8ba4": "認", "\u5bfc": "導", "\u6b8b": "殘",
+    "\u5173": "關", "\u542f": "啟", "\u9875": "頁", "\u663e": "顯",
+    "\u9009": "選", "\u9879": "項", "\u8bbe": "設", "\u4f20": "傳", "\u7b80": "簡",
+    "\u8bd1": "譯", "\u9519": "錯", "\u9a8c": "驗", "\u6218": "戰",
+    "\u6d4b": "測", "\u72ec": "獨", "\u6570": "數", "\u636e": "據",
+    "\u6837": "樣", "\u6863": "檔", "\u7ebf": "線", "\u673a": "機",
+})
 
 
 class TraditionalChineseStrings(unittest.TestCase):
@@ -21,9 +31,14 @@ class TraditionalChineseStrings(unittest.TestCase):
                 continue
             for number, line in enumerate(source.splitlines(), 1):
                 if line.translate(KNOWN_LEAKS) != line:
-                    findings.append(f"{name}:{number}")
+                    findings.append(f"{name}:{number}: {line.strip()[:100]}")
         self.assertEqual(findings, [], "Use Traditional Chinese; encode a legacy input token separately.")
 
+    def test_common_terms_flag_simplified_text_but_keep_valid_traditional_forms(self):
+        self.assertEqual("\u542f用\u9009\u9879，\u6570\u636e\u6821\u9a8c"
+                         .translate(KNOWN_LEAKS), "啟用選項，數據校驗")
+        official = "群山隆起、后型自走人偶、神秘環"
+        self.assertEqual(official.translate(KNOWN_LEAKS), official)
 
     def test_official_names_keep_pve_and_pvp_separate(self):
         source = (ROOT / "src/DalamudPlugin/UiZhTw.OfficialActionNames.cs").read_text(encoding="utf-8")

@@ -1,10 +1,13 @@
 import {spawn} from 'node:child_process'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {tmpdir} from 'node:os'
+import {fileURLToPath} from 'node:url'
 
 test('local timeline server is loopback-only and serves hardened read-only responses', async t => {
-  const child = spawn(process.execPath, ['web/server.mjs'], {
-    cwd: process.cwd(),
+  const entry = fileURLToPath(new URL('../server.mjs', import.meta.url))
+  const child = spawn(process.execPath, [entry], {
+    cwd: tmpdir(),
     env: {...process.env, PORT: '0'},
     stdio: ['ignore', 'pipe', 'pipe']
   })
@@ -47,6 +50,10 @@ test('local timeline server is loopback-only and serves hardened read-only respo
   assert.equal(page.headers.get('x-content-type-options'), 'nosniff')
   assert.equal(page.headers.get('referrer-policy'), 'no-referrer')
   assert.match(page.headers.get('content-security-policy'), /default-src 'self'/)
+
+  const ptl = await fetch(`${baseUrl}/ptl.html`)
+  assert.equal(ptl.status, 200)
+  assert.match(await ptl.text(), /Xaiver 時間軸編輯器/)
 
   const head = await fetch(baseUrl, {method: 'HEAD'})
   assert.equal(head.status, 200)
