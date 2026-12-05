@@ -98,7 +98,12 @@ public sealed class Plugin : IDalamudPlugin
     internal static XaiverTimelineExecutor TimelineExecutor { get; } = new();
     internal static bool TryClaimMachinistOpener(ulong actor, long now) =>
         Timeline.TryClaimOpener(actor, ClientState.TerritoryType, now);
-    internal static XaiverActionTrace Trace { get; } = new(onAccepted: Timeline.RecordAccepted);
+    internal static XaiverNextActionHint NextAction { get; } = new();
+    internal static XaiverActionTrace Trace { get; } = new(onAccepted: entry =>
+    {
+        Timeline.RecordAccepted(entry);
+        NextAction.Accepted();
+    });
     internal static XaiverTrainingHint TrainingHint { get; } = new();
     internal static bool IsTraining => skillConfiguration?.TrainingMode == true;
     internal static bool UseTrueNorthForPositionals =>
@@ -106,12 +111,20 @@ public sealed class Plugin : IDalamudPlugin
 
     // In training every native submission boundary exits before the native call.
     // A suggestion never advances an accepted-action counter or updates the sent trace.
-    internal static bool TrainingBlocksSubmission(uint row, string label)
+    internal static bool TrainingBlocksSubmission(uint row, string label, ulong target)
     {
+        var now = System.Environment.TickCount64;
+        NextAction.Observe(row, label, target, now, XaiverNextActionStage.Ready);
         if (!IsTraining) return false;
-        TrainingHint.Observe(row, label, System.Environment.TickCount64);
+        TrainingHint.Observe(row, label, now);
         return true;
     }
+    internal static void ClearActionHints()
+    {
+        TrainingHint.Clear();
+        NextAction.Clear();
+    }
+
     internal static bool ShowsSkillPressFeedback => skillConfiguration?.ShowSkillPressFeedback ?? true;
 
     public Configuration Configuration { get; }
@@ -147,7 +160,7 @@ public sealed class Plugin : IDalamudPlugin
         statusWindow = new StatusWindow(Configuration, autoRotation, appearance);
         settingsWindow = new SettingsWindow(Configuration, appearance);
         controlWindow = new ControlWindow(Configuration, autoRotation, appearance, () => statusWindow.IsOpen = true);
-        actionHud = new ActionHudWindow(appearance, Configuration);
+        actionHud = new ActionHudWindow(appearance, Configuration, autoRotation);
         actionTimeline = new ActionTimelineWindow(appearance, Timeline, TimelinePlayback, autoRotation, Configuration);
         settingsWindow.OpenTimeline = () => actionTimeline.IsOpen = true;
         floatingControl = new FloatingControlWindow(Configuration, autoRotation, appearance, StartRotation,
@@ -441,7 +454,10 @@ public sealed class Plugin : IDalamudPlugin
             TimelineExecutor.Reset();
             return;
         }
+        if (autoRotation.ObservePostCombatStop(now, Configuration.StopAfterCombat,
+                Configuration.PostCombatStopDelaySeconds)) return;
         TrainingHint.BeginFrame();
+        NextAction.BeginFrame();
         bool suppress;
         try
         {
@@ -454,6 +470,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             TimelineExecutor.Forget();
             TimelinePlayback.Stop("自動起手發生錯誤，已停止；原循環將於下一幀繼續。");
+            ClearActionHints();
             Log.Error(ex, "Xaiver timeline execution stopped; regular PvE rotation remains enabled.");
             // An exception may have occurred after a timeline submission. Never run
             // the other sender in that same frame.
@@ -558,7 +575,7 @@ public sealed class Plugin : IDalamudPlugin
         if (Configuration.TrainingMode == enabled) return;
         autoRotation.Stop("練習模式已切換；請重新選擇控制模式。");
         Trace.Clear();
-        TrainingHint.Clear();
+        ClearActionHints();
         Configuration.TrainingMode = enabled;
         Configuration.Save();
         if (enabled) actionHud.IsOpen = true;

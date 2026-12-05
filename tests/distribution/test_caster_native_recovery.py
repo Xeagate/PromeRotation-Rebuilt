@@ -32,7 +32,7 @@ class CasterNativeRecovery(unittest.TestCase):
     def test_pictomancer_retains_native_ink_recovery_and_training_gate(self):
         self.assertIn("if (!choice.Valid) choice = inks;", self.pct)
         self.assertIn('First(To("Blizzard in Cyan"', self.pct)
-        guard = self.caster.index("Plugin.TrainingBlocksSubmission(choice.Row, choice.Name)")
+        guard = self.caster.index("Plugin.TrainingBlocksSubmission(choice.Row, choice.Name, choice.Target)")
         self.assertLess(guard, self.caster.index("m->UseActionLocation"))
         self.assertLess(guard, self.caster.index("m->UseAction("))
 

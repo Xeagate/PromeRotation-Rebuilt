@@ -101,13 +101,85 @@ internal static class ControlWidgets
         return float.IsFinite(total) && float.IsFinite(elapsed) && total > 0 && elapsed >= 0;
     }
 
-    public static void DrawTrace(bool compact)
+    internal static unsafe void DrawNextAction(CombatAutoRotation rotation)
+    {
+        ImGui.TextUnformatted("下一招與預計目標");
+        if (!Plugin.ClientState.IsLoggedIn || Plugin.ClientState.IsPvP ||
+            Plugin.ObjectTable.LocalPlayer is not { CurrentHp: > 0 } actor)
+        {
+            ImGui.TextDisabled("目前沒有可讀取的 PvE 戰鬥資料。");
+            return;
+        }
+        if (!rotation.IsEnabled || rotation.ActiveJob != actor.ClassJob.RowId)
+        {
+            ImGui.TextDisabled("循環未啟用，不推估下一招。");
+            return;
+        }
+
+        var inCombat = Plugin.Condition[ConditionFlag.InCombat];
+        if ((inCombat || Plugin.TimelineExecutor.Active) &&
+            Plugin.NextAction.Read(Environment.TickCount64) is { } candidate &&
+            (candidate.Stage != XaiverNextActionStage.Scheduled || Plugin.TimelineExecutor.Active))
+        {
+            var source = candidate.Stage == XaiverNextActionStage.Scheduled ? "時間軸下一步" :
+                Plugin.IsTraining ? "練習建議" : "即時候選（尚未送出）";
+            ImGui.TextWrapped($"{source}：{UiZhTw.Label(candidate.Label)}");
+            ImGui.TextWrapped($"預計目標：{ActionTargetLabel(actor.GameObjectId, candidate.Target)}");
+            if (candidate.Stage == XaiverNextActionStage.Scheduled) ImGui.TextDisabled("等待起手時機或動作就緒。");
+            else if (!Plugin.IsTraining) ImGui.TextDisabled("遊戲尚未接受此候選。");
+            return;
+        }
+        if (inCombat && rotation.ActiveJob == 31 && rotation.SelectedEncounterTarget != 0 &&
+            rotation.MachinistOpenerStep != XaiverMachinistOpener.Done)
+        {
+            ImGui.TextWrapped($"機工士起手下一步：{XaiverInCombatOpener.Label(rotation.MachinistOpenerStep)}");
+            ImGui.TextWrapped($"預計目標：{ActionTargetLabel(actor.GameObjectId, rotation.SelectedEncounterTarget)}");
+            ImGui.TextDisabled("依即時技能條件決定是否送出。");
+            return;
+        }
+        if (!inCombat)
+        {
+            ImGui.TextDisabled(rotation.PostCombatStopSeconds is { } seconds
+                ? $"已離戰，將於 {seconds} 秒後關閉循環。"
+                : "等待進入戰鬥或已預備的時間軸倒數。");
+            return;
+        }
+
+        var manager = ActionManager.Instance();
+        if (rotation.WaitingForTarget)
+            ImGui.TextWrapped("等待可用的 PvE 目標，尚未選定下一招。");
+        else if (manager == null)
+            ImGui.TextDisabled("無法取得技能狀態。");
+        else if (manager->ActionQueued)
+            ImGui.TextDisabled("等待遊戲處理已排入的技能。");
+        else if (actor.IsCasting)
+            ImGui.TextDisabled("詠唱中，尚未確定下一招。");
+        else if (float.IsFinite(manager->AnimationLock) && manager->AnimationLock > 0)
+            ImGui.TextDisabled($"動畫鎖：{manager->AnimationLock:F2} 秒。");
+        else if (TryReadRecast(out var elapsed, out var total) && total - elapsed > .05f)
+            ImGui.TextDisabled($"GCD 尚有 {total - elapsed:F2} 秒，沒有可確認的插技候選。");
+        else ImGui.TextDisabled("等待符合條件的技能或目標；尚未決定下一招。");
+    }
+
+    private static string ActionTargetLabel(ulong player, ulong target)
+    {
+        // The sentinel is not a selected opponent. Never replace it with the UI's current target.
+        if (target == 0) return "尚未確認";
+        if (target == player) return "自身";
+        if (target == 0xE000_0000) return "自身／不需指定";
+        var selected = Plugin.ObjectTable.SearchById(target);
+        return selected is null || selected.GameObjectId != target
+            ? "已無法確認目標" : selected.Name.ToString();
+    }
+
+    public static void DrawTrace(bool compact, bool includeTraining = true)
     {
         var playback = Plugin.TimelinePlayback;
         if (playback.InProgress && playback.LatestCue is { } cue && playback.Elapsed - cue.At is >= 0 and <= 4500)
             ActionTimelineWindow.DrawCueText($"時間軸：{ActionTimelineWindow.CueLabel(cue)}");
         if (Plugin.IsTraining)
         {
+            if (!includeTraining) return;
             ImGui.TextDisabled("練習模式・不會送出技能");
             if (Plugin.TrainingHint.Read(Environment.TickCount64) is { } hint)
             {

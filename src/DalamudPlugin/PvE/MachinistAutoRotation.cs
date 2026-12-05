@@ -1013,7 +1013,7 @@ internal sealed class MachinistAutoRotation : IRotation
 
     private unsafe bool SubmitAction(ActionManager* manager, uint action, string label, ulong target)
     {
-        if (!Plugin.AllowsSkill(action) || Plugin.TrainingBlocksSubmission(action, label) ||
+        if (!Plugin.AllowsSkill(action) || Plugin.TrainingBlocksSubmission(action, label, target) ||
             !manager->UseAction(ActionType.Action, action, target))
             return false;
         Plugin.Trace.Accepted(action, label, Environment.TickCount64);

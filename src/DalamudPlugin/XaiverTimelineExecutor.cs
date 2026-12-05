@@ -143,6 +143,12 @@ internal sealed class XaiverTimelineExecutor
             }
             Status = $"自動起手等待：{action.Label}（動作、冷卻或目標未就緒）。";
         }
+        if (sequence.PendingStep is { } pending && (fighting || countdown.HasValue))
+        {
+            var intended = pending.Self || pending.Kind == XaiverOpenerActionKind.Item
+                ? player.GameObjectId : target?.GameObjectId ?? 0;
+            Plugin.NextAction.Observe(pending.Row, pending.Label, intended, now, XaiverNextActionStage.Scheduled);
+        }
         if (!sequence.IsActive)
             Status = "自動起手已結束或取消；不會補放過期動作。";
         return sequence.IsActive && fighting;
@@ -214,8 +220,8 @@ internal sealed class XaiverTimelineExecutor
     private unsafe bool SubmitNative(ActionManager* manager, ActionType type, uint id,
         XaiverOpenerAction step, ulong target, uint extra = 0)
     {
-        if (Plugin.TrainingBlocksSubmission(step.Row, step.Label) ||
-            manager->GetActionStatus(type, id, target) != 0)
+        if (manager->GetActionStatus(type, id, target) != 0 ||
+            Plugin.TrainingBlocksSubmission(step.Row, step.Label, target))
             return false;
         if (!manager->UseAction(type, id, target, extra))
         {

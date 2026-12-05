@@ -98,5 +98,5 @@ class HealerRotationAvailabilityTests(unittest.TestCase):
         self.assertIn('var t = need.Target;', flow[triage:stop])
         self.assertIn('group && hasEnemy ? Center("Assize")', flow)
         submit = flow.index('manager->UseAction(ActionType.Action, action.Row, action.Target)')
-        self.assertLess(flow.index('Plugin.TrainingBlocksSubmission(action.Row, action.Name)'), submit)
+        self.assertLess(flow.index('Plugin.TrainingBlocksSubmission(action.Row, action.Name, action.Target)'), submit)
         self.assertIn('m->GetActionStatus(ActionType.Action, adjusted, target) != 0', flow)

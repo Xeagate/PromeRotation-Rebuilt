@@ -1317,7 +1317,7 @@ internal sealed class MeleeAutoRotation : IRotation
 
     private unsafe bool Submit(ActionManager* m, ActionChoice action, long delay)
     {
-        if (!action.IsValid || !Plugin.AllowsSkill(action.Id) || Plugin.TrainingBlocksSubmission(action.Id, action.Name) ||
+        if (!action.IsValid || !Plugin.AllowsSkill(action.Id) || Plugin.TrainingBlocksSubmission(action.Id, action.Name, action.Target) ||
             !m->UseAction(ActionType.Action, action.Id, action.Target)) return false;
         nextAttempt = Environment.TickCount64 + delay;
         Plugin.Trace.Accepted(action.Id, action.Name, Environment.TickCount64);

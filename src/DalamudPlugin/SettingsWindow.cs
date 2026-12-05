@@ -23,10 +23,10 @@ internal sealed class SettingsWindow : Window
     private static readonly (string Tab, string Keywords)[] OptionSearch =
     [
         ("通用", "手動 技能 巨集 排隊 佇列 macro /ac"),
-        ("系統", "副本 完成 復活 死亡 倒下 團滅 起手 重試 伺服器 資訊列 DTR 模式 通知 過場 區域"),
+        ("系統", "副本 完成 復活 死亡 倒下 團滅 起手 重試 退戰 延時 關閉 伺服器 資訊列 DTR 模式 通知 過場 區域"),
         ("自動與目標", "自動 選敵 目標 更新 頻率 毫秒 練習 真北 PvE"),
         ("顯示", "主題 液態玻璃 外觀 色系 配色 透明 懸浮窗 診斷 文字 字型 縮放 間距 緊湊 排版 內距"),
-        ("視窗與提示", "小型控制 技能 HUD 滑鼠 穿透 鎖定 冷卻 GCD 高度 戰鬥 視窗 時間軸 紀錄 oGCD 能力"),
+        ("視窗與提示", "小型控制 技能 HUD 滑鼠 穿透 鎖定 冷卻 GCD 高度 戰鬥 視窗 下一招 預計目標 時間軸 紀錄 oGCD 能力"),
         ("快捷指令", "快捷鍵 巨集 時間軸 toggle /xaiver jobs"),
     ];
 
@@ -102,6 +102,17 @@ internal sealed class SettingsWindow : Window
         Toggle("倒下後停止，復活時需手動啟動", configuration.StopRotationOnDeath, v => configuration.StopRotationOnDeath = v);
         Toggle("團滅後重新預備已啟用的起手", configuration.RetryOpenerAfterWipe, v => configuration.RetryOpenerAfterWipe = v);
         ImGui.TextWrapped("不勾選倒下停止時，只有確認仍是同一場戰鬥才會續接。團滅重試不會載入新時間軸，也不會重啟沒有授權起手的一般循環。切換區域、職業或進入過場仍會停止。");
+        Toggle("退戰後延時關閉循環", configuration.StopAfterCombat, v => configuration.StopAfterCombat = v);
+        if (configuration.StopAfterCombat)
+        {
+            var delay = XaiverPostCombatStop.DelaySeconds(configuration.PostCombatStopDelaySeconds);
+            ImGui.SetNextItemWidth(-1);
+            if (ImGui.SliderInt("##PostCombatStopSeconds", ref delay,
+                XaiverPostCombatStop.MinDelaySeconds, XaiverPostCombatStop.MaxDelaySeconds, "退戰後等待 %d 秒"))
+                configuration.PostCombatStopDelaySeconds = delay;
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+        }
+        ImGui.TextWrapped("只有進戰後離戰才會開始計時；重新進戰會取消這一次的倒數。不勾選時保留待命。");
         ImGui.Separator();
         Toggle("在伺服器資訊列顯示 Xaiver 狀態", configuration.ShowStatusOnServerBar, v => configuration.ShowStatusOnServerBar = v);
         ImGui.TextWrapped("只顯示關閉、自動、手動或練習狀態，不會從資訊列啟動循環。");
@@ -462,6 +473,7 @@ internal sealed class SettingsWindow : Window
         if (ImGui.Checkbox("顯示小型控制", ref showControl)) ChangeControlVisible?.Invoke(showControl);
         var showHud = HudVisible?.Invoke() == true;
         if (ImGui.Checkbox("顯示技能 HUD", ref showHud)) ChangeHudVisible?.Invoke(showHud);
+        Toggle("技能 HUD 顯示下一招與預計目標", configuration.HudShowNextAction, v => configuration.HudShowNextAction = v);
         Toggle("技能 HUD 僅在戰鬥中顯示", configuration.HudCombatOnly, v => configuration.HudCombatOnly = v);
         Toggle("鎖定技能 HUD 位置與尺寸", configuration.HudLocked, v => configuration.HudLocked = v);
         Toggle("技能 HUD 滑鼠穿透", configuration.HudClickThrough, v => configuration.HudClickThrough = v);

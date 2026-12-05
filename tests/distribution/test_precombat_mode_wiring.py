@@ -7,7 +7,8 @@ class PrecombatModeWiring(unittest.TestCase):
         d = Path(__file__).parents[2] / "src/DalamudPlugin"
         src = (d / "PvE/CombatAutoRotation.cs").read_text()
         start = src.split("public void Start(bool areaMode, bool automatic = false)", 1)[1].split("private bool ActivateSession", 1)[0]
-        self.assertIn("mode.Select(automatic ? XaiverFloatingMode.Auto : XaiverFloatingMode.Manual)", start)
+        self.assertIn("var nextMode = automatic ? XaiverFloatingMode.Auto : XaiverFloatingMode.Manual", start)
+        self.assertIn("mode.Select(nextMode)", start)
         self.assertNotIn("ActivateSession(", start)
         self.assertNotIn("ConditionFlag.InCombat", start)
         update = src.split("public void Update(bool timelineOwnsActions = false)", 1)[1]

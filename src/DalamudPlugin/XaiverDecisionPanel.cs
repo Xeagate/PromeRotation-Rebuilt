@@ -47,6 +47,8 @@ internal static class XaiverDecisionPanel
         }
         finally { ImGui.EndTable(); }
         ImGui.Spacing();
+        if (ImGui.CollapsingHeader("下一招與預計目標", ImGuiTreeNodeFlags.DefaultOpen))
+            ControlWidgets.DrawNextAction(rotation);
         if (ImGui.CollapsingHeader("最近送出的技能", ImGuiTreeNodeFlags.DefaultOpen))
             ControlWidgets.DrawTrace(compact: false);
     }

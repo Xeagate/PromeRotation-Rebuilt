@@ -10,7 +10,8 @@ class ActionTimelineWiringTests(unittest.TestCase):
         plugin = (PLUGIN / "Plugin.cs").read_text(encoding="utf-8")
         settings = (PLUGIN / "SettingsWindow.cs").read_text(encoding="utf-8")
         window = (PLUGIN / "ActionTimelineWindow.cs").read_text(encoding="utf-8")
-        self.assertIn("new(onAccepted: Timeline.RecordAccepted)", plugin)
+        hook = plugin.split("Trace { get; } = new(onAccepted:", 1)[1].split("public Configuration", 1)[0]
+        self.assertIn("Timeline.RecordAccepted(entry);", hook)
         self.assertIn("windowSystem.AddWindow(actionTimeline)", plugin)
         self.assertIn('case "timeline":', plugin)
         self.assertIn('ImGui.Button("開啟戰鬥時間軸")', settings)

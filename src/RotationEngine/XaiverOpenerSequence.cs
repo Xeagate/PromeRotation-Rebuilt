@@ -17,6 +17,7 @@ public sealed class XaiverOpenerSequence
 
     public bool IsActive => index < actions.Count;
     public int ConfirmedWeaves => confirmedWeaves;
+    public XaiverOpenerAction? PendingStep => IsActive ? actions[index] : null;
 
     public void Arm(IReadOnlyList<XaiverOpenerAction> plan)
     {

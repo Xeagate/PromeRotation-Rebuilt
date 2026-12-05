@@ -361,7 +361,7 @@ internal sealed class HealerAutoRotation : IRotation
                 _ => default,
             });
 
-        if (!action.Valid || !Plugin.AllowsSkill(action.Row) || Plugin.TrainingBlocksSubmission(action.Row, action.Name) ||
+        if (!action.Valid || !Plugin.AllowsSkill(action.Row) || Plugin.TrainingBlocksSubmission(action.Row, action.Name, action.Target) ||
             !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
         nextAttempt = now + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
         if (action.Name == "Summon Eos") lastEosAt = now;

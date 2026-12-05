@@ -19,6 +19,7 @@ internal sealed class CombatAutoRotation
     private XaiverAutoRun session;
     private IRotation? activeRotation;
     private readonly XaiverEncounterRecovery recovery = new();
+    private readonly XaiverPostCombatStop postCombatStop = new();
     private bool resumePending;
     private long encounterStartedAt = -1;
     private ulong suspendedEnemy;
@@ -35,16 +36,21 @@ internal sealed class CombatAutoRotation
     public XaiverFloatingMode SelectedMode => mode.Selected;
     public bool AutomaticTargeting => SelectedMode == XaiverFloatingMode.Auto;
     public bool IsEnabled => mode.IsEnabled;
+    internal bool WaitingForTarget => waitingForTarget;
+    internal int? PostCombatStopSeconds => postCombatStop.RemainingSeconds;
     private string status = "關閉";
 
     public bool IsRunning => session.IsValid || supportSession;
     public bool AreaMode => area;
     internal XaiverMachinistOpener MachinistOpenerStep => machinist.OpenerStep;
+    internal ulong SelectedEncounterTarget => session.Target;
     public uint ActiveJob => IsEnabled ? armed.Job : 0;
     public string Status
     {
         get
         {
+            if (PostCombatStopSeconds is { } seconds)
+                return $"已離戰，將於 {seconds} 秒後關閉循環。";
             if (waitingForTarget)
                 return supportSession ? $"沒有可攻擊目標，僅處理隊伍治療。{healer.Status}"
                     : AutomaticTargeting ? "等待已交戰且在範圍內的敵人；也可用手動模式選敵。"
@@ -104,7 +110,13 @@ internal sealed class CombatAutoRotation
             encounterStartedAt = -1;
         }
         armed = context;
-        mode.Select(automatic ? XaiverFloatingMode.Auto : XaiverFloatingMode.Manual);
+        var nextMode = automatic ? XaiverFloatingMode.Auto : XaiverFloatingMode.Manual;
+        if (mode.Selected != nextMode)
+        {
+            postCombatStop.Reset();
+            Plugin.ClearActionHints();
+        }
+        mode.Select(nextMode);
         if (!IsRunning) area = areaMode;
         nextAutoSelection = 0;
         nextInitialTargetCheck = 0;
@@ -128,7 +140,7 @@ internal sealed class CombatAutoRotation
             return false;
         }
         Plugin.Trace.Clear();
-        Plugin.TrainingHint.Clear();
+        Plugin.ClearActionHints();
         var startingJob = XaiverRotationEngine.FindPve(candidate.Job)?.Code ?? candidate.Job.ToString();
         try
         {
@@ -209,6 +221,7 @@ internal sealed class CombatAutoRotation
         if (preserveConfirmedWipeCandidate) Plugin.TimelineExecutor.SuspendWipeAuthorization(AutomaticTargeting, AreaMode);
         else Plugin.TimelineExecutor.Forget();
         mode.Select(XaiverFloatingMode.Off);
+        postCombatStop.Reset();
         armed = default;
         recovery.Reset();
         resumePending = false;
@@ -221,7 +234,7 @@ internal sealed class CombatAutoRotation
     {
         session = default;
         supportSession = false;
-        Plugin.TrainingHint.Clear();
+        Plugin.ClearActionHints();
         activeEnemy = null;
         targetReadyAt = 0;
         nextAutoSelection = 0;
@@ -230,6 +243,22 @@ internal sealed class CombatAutoRotation
         activeRotation?.Stop(reason);
         activeRotation = null;
         status = reason;
+    }
+
+    internal bool ObservePostCombatStop(long now, bool enabled, int delaySeconds)
+    {
+        if (!enabled || !IsEnabled || recovery.IsSuspended ||
+            ReadArmContext(out var player) is not null || player is null ||
+            (player.ClassJob.RowId, player.GameObjectId, Plugin.ClientState.TerritoryType) != armed)
+        {
+            postCombatStop.Reset();
+            return false;
+        }
+
+        var inCombat = Plugin.Condition[ConditionFlag.InCombat];
+        if (!postCombatStop.Observe(true, inCombat, now, delaySeconds)) return false;
+        Stop("退戰等待時間已到，自動循環已關閉。");
+        return true;
     }
 
     public void Update(bool timelineOwnsActions = false)
@@ -333,14 +362,14 @@ internal sealed class CombatAutoRotation
         if (activeEnemy is not { IsTargetable: true, CurrentHp: > 0 } target ||
             (AutomaticTargeting && !XaiverTargetSelector.CanContinueAuto(actor, target)))
         {
-            if (!waitingForTarget) Plugin.TrainingHint.Clear();
+            if (!waitingForTarget) Plugin.ClearActionHints();
             waitingForTarget = true;
             if (supportSession) activeRotation?.Update(actor, null);
             return;
         }
         if (waitingForTarget || session.Target != target.GameObjectId)
         {
-            Plugin.TrainingHint.Clear();
+            Plugin.ClearActionHints();
             targetReadyAt = now;
         }
         waitingForTarget = false;

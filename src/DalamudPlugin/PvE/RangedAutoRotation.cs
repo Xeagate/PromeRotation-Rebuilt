@@ -73,7 +73,7 @@ internal sealed class RangedAutoRotation : IRotation
     {
         if (!Plugin.AllowsSkill(action.Row) ||
             !RangedLivePreview.IsCandidateReady(manager, action.Row, action.Target, action.Charged) ||
-            Plugin.TrainingBlocksSubmission(action.Row, action.Name) ||
+            Plugin.TrainingBlocksSubmission(action.Row, action.Name, action.Target) ||
             !manager->UseAction(ActionType.Action, action.Row, action.Target))
             return false;
         nextAttempt = Environment.TickCount64 + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
