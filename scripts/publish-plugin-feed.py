@@ -71,6 +71,8 @@ def stage_package(archive, dist, source_commit, run_id, repository="Xeagate/Xaiv
         embedded_icon_present = bool(bundled_icon) and bundled_icon in package.read("XaiverRotation.dll")
     if manifest.get("InternalName") != "XaiverRotation" or manifest.get("DalamudApiLevel") != 15:
         raise ValueError("Only XaiverRotation API 15 packages belong on this feed")
+    if manifest.get("Name") != "XaiverRotation":
+        raise ValueError("The XaiverRotation plugin display name must match its internal name")
 
     version = manifest["AssemblyVersion"]
     current = json.loads((dist / "repo.json").read_text(encoding="utf-8"))

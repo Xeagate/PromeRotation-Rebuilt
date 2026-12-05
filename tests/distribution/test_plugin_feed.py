@@ -23,8 +23,8 @@ class PreviewDistribution(unittest.TestCase):
         self.index.write_text(json.dumps([{"InternalName": "XaiverRotation", "AssemblyVersion": "0.1.6.0"}]))
         self.archive = self.root / "latest.zip"
 
-    def package(self, version="0.1.7.0", api=15, dependency=True, extra=None, icon_bytes=None, icon_url=None, embed_icon=True, license_text=True, foreign_manifest_entry=False, foreign_runtime=False):
-        manifest = {"InternalName": "XaiverRotation", "AssemblyVersion": version,
+    def package(self, version="0.1.7.0", api=15, dependency=True, extra=None, icon_bytes=None, icon_url=None, embed_icon=True, license_text=True, foreign_manifest_entry=False, foreign_runtime=False, display_name="XaiverRotation"):
+        manifest = {"Name": display_name, "InternalName": "XaiverRotation", "AssemblyVersion": version,
                     "DalamudApiLevel": api, "Description": "Fixture"}
         if icon_url is not None:
             manifest["IconUrl"] = icon_url
@@ -50,6 +50,14 @@ class PreviewDistribution(unittest.TestCase):
 
     def stage(self):
         return feed.stage_package(self.archive, self.dist, "a" * 40, "123")
+
+    def test_reject_display_name_mismatch_without_publishing(self):
+        previous = self.index.read_bytes()
+        self.package(display_name="Xaiver")
+        with self.assertRaisesRegex(ValueError, "display name"):
+            self.stage()
+        self.assertEqual(self.index.read_bytes(), previous)
+        self.assertFalse((self.dist / "packages").exists())
 
     def test_publish_newer_and_pin_versioned_url(self):
         self.package()
