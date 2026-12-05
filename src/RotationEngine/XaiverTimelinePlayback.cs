@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public readonly record struct XaiverTimelineContext(ulong Actor, uint Job, uint Territory)
 {
@@ -15,7 +15,7 @@ public sealed class XaiverTimelinePlayback
     private long now;
     private bool allowBardSettings;
 
-    public XaiverPromeTimeline? Plan { get; private set; }
+    public XaiverTimelinePlan? Plan { get; private set; }
     public bool IsArmed => armed.IsValid;
     public bool InProgress => IsArmed && started >= 0;
     public long Elapsed => started >= 0 ? Math.Max(0, now - started) : 0;
@@ -24,7 +24,7 @@ public sealed class XaiverTimelinePlayback
     public IReadOnlyList<XaiverTimelineCue> Recent => recent.Reverse().ToArray();
     public XaiverTimelineCue? LatestCue => recent.TryPeek(out _) ? recent.Last() : null;
 
-    public void Load(XaiverPromeTimeline plan)
+    public void Load(XaiverTimelinePlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
         Stop("已載入，尚未啟動。");

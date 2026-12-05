@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public sealed record ResolverTraceEntry(
     string Resolver,

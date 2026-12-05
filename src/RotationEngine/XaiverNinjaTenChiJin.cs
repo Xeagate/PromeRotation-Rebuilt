@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Exact Ninja PvE transformations; names overlap the ordinary Ninjutsu button.</summary>
 public static class XaiverNinjaTenChiJin

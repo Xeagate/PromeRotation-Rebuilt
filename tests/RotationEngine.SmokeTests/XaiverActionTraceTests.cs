@@ -1,5 +1,5 @@
-using PromeRotation.Rebuilt.Engine;
-namespace PromeRotation.Rebuilt.SmokeTests;
+using XaiverRotation.Engine;
+namespace XaiverRotation.SmokeTests;
 
 internal static class XaiverActionTraceTests
 {

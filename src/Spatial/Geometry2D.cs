@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Spatial;
+namespace XaiverRotation.Spatial;
 
 public readonly record struct Vec2(double X, double Y)
 {

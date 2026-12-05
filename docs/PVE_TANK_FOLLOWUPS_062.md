@@ -6,4 +6,4 @@
 - 共用插技：讀到新的公共冷卻後重設插技預算，即使玩家排隊輸入、等動畫鎖結束後才讀到。仍以原生動畫鎖及可用時間為準。
 - 另核對戰士與絕槍戰士的變化技能列。國際服的技能施放順序、距離和等級同步行為待實機驗收。
 
-參照：[官方騎士指南](https://na.finalfantasyxiv.com/jobguide/paladin/)、[官方暗黑騎士指南](https://na.finalfantasyxiv.com/jobguide/darkknight/)、[PvE Action 資料表](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Action.csv)、[The Balance](https://www.thebalanceffxiv.com/jobs/tanks/)、[RSR](https://github.com/FFXIV-CombatReborn/RotationSolverReborn)。
+參照：[官方騎士指南](https://na.finalfantasyxiv.com/jobguide/paladin/)、[官方暗黑騎士指南](https://na.finalfantasyxiv.com/jobguide/darkknight/)、[PvE Action 資料表](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Action.csv)、[The Balance](https://www.thebalanceffxiv.com/jobs/tanks/)、外部循環參考。

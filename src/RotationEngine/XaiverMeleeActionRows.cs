@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Explicit PvE sheet exceptions for actions that cannot be found by ClassJob and exact display name.</summary>
 public static class XaiverMeleeActionRows

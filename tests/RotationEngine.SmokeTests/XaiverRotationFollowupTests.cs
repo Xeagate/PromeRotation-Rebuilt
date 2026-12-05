@@ -1,8 +1,8 @@
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 
-namespace PromeRotation.Rebuilt.SmokeTests;
+namespace XaiverRotation.SmokeTests;
 
-internal static class XaiverRsrFollowupTests
+internal static class XaiverRotationFollowupTests
 {
     public static void Run()
     {

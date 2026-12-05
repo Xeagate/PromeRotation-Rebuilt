@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>
 /// Transformed PvE tank actions whose Action.ClassJob is zero rather than their owning job.

@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Independently authored profile plus mandatory synthetic regression cases.</summary>
 public sealed record XaiverRotationProfile(

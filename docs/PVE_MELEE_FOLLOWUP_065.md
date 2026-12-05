@@ -16,7 +16,7 @@
 - 以現有目標身上本人的持續傷害和槍氣判斷更新分支，切換目標時不沿用舊目標弱化。雙重連段替換確認後才送出龍牙龍爪／龍尾大迴旋的對應終結。
 - 龍劍看真正下一招的原生就緒，不用上一招猜。納斯特隆、幻象衝、龍之升騰與星極交錯以觸發、動作和到期時間判斷；仍不自動施放會位移的龍炎衝／墜星衝。
 
-參照：[官方忍者指南](https://na.finalfantasyxiv.com/jobguide/ninja/)、[官方蝰蛇劍士指南](https://na.finalfantasyxiv.com/jobguide/viper/)、[The Balance](https://www.thebalanceffxiv.com/)、[RSR](https://github.com/FFXIV-CombatReborn/RotationSolverReborn)、[PromeRotation](https://github.com/PromeRotation)。離線回歸可驗證狀態與動作關聯；國際服的移動、爆發窗口與實際延遲仍待測試。
+參照：[官方忍者指南](https://na.finalfantasyxiv.com/jobguide/ninja/)、[官方蝰蛇劍士指南](https://na.finalfantasyxiv.com/jobguide/viper/)、[The Balance](https://www.thebalanceffxiv.com/)、外部循環參考、外部資料。離線回歸可驗證狀態與動作關聯；國際服的移動、爆發窗口與實際延遲仍待測試。
 
 ## 0.1.67 忍者爆發順序
 

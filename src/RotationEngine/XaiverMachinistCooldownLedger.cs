@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Level-adjusted Machinist Overheat action family.</summary>
 public enum XaiverMachinistOverheatAction

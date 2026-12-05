@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Dalamud.Configuration;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
 

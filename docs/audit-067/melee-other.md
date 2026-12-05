@@ -1,6 +1,6 @@
 # 0.1.67 近戰核對：武僧、忍者、武士、蝰蛇劍士
 
-**採用順序：** 先用 **The Balance** 說明開場／重複爆發和單體／群體的選擇理由；以目前的官方職業指南及 PvE 技能／狀態資料解決版本差異；最後用 RSR 與 Prome 社群驗證的 MirukuACR 交叉檢查原生技能條件和實現。不將任一外掛的可選設定、固定時軸、私服測試或自動位移當作 Xaiver 驗收標準。
+**採用順序：** 先用 **The Balance** 說明開場／重複爆發和單體／群體的選擇理由；以目前的官方職業指南及 PvE 技能／狀態資料解決版本差異；最後用 外部循環參考 與 外部 社群驗證的 外部職業參考 交叉檢查原生技能條件和實現。不將任一外掛的可選設定、固定時軸、私服測試或自動位移當作 Xaiver 驗收標準。
 
 **核對方式：** 以 `fb26d84` 為工作區基線，讀實際 `MeleeAutoRotation.Update` 分支及 `Resolve`／`Submit`，含同批次的 Kassatsu／Viper timing 改動。每列的箭頭指向程式條件，不代表遊戲已接受該序列。共同送出前置為本人角色、已進戰、合法目標、無待執行技能、動畫鎖歸零、非讀條、原生全域冷卻／插技預算、技能設定允許；原生回報就緒才嘗試送出。 [Action 資料](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Action.csv) 與 [Status 資料](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Status.csv) 為此次離線核對原生列的工具，不是實機量測。
 
@@ -17,11 +17,11 @@
 
 ## 可逐一查證的參考來源
 
-| 職業 | The Balance（優先參考）／官方當期機制 | RSR、PromeRotation／MirukuACR（只交叉核對實作） |
+| 職業 | The Balance（優先參考）／官方當期機制 | 外部循環參考、外部資料／外部職業參考（只交叉核對實作） |
 |---|---|---|
-| 武僧 | [The Balance 開場／爆發](https://www.thebalanceffxiv.com/jobs/melee/monk/openers/#burst-windows)、[基本指南：Chakra](https://www.thebalanceffxiv.com/jobs/melee/monk/basic-guide/#chakra)、[官方武僧](https://na.finalfantasyxiv.com/jobguide/monk/) | [RSR MNK_Reborn.cs：Perfect Balance](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41/RotationSolver/Rotations/Melee/Monk/MNK_Reborn.cs#L83-L139)、[Miruku MNK_100_U](https://github.com/MilkVio/MirukuACR/blob/6aa940d/MilkVio/DPS/Monk/Opener/MNK_100_U.cs)、[MonkHelper](https://github.com/MilkVio/MirukuACR/blob/6aa940d/MilkVio/DPS/Monk/MonkHelper.cs)。 |
-| 忍者 | [The Balance 開場](https://www.thebalanceffxiv.com/jobs/melee/ninja/openers/)、[基本指南：Kunai 及爆發](https://www.thebalanceffxiv.com/jobs/melee/ninja/basic-guide/)、[官方忍者](https://na.finalfantasyxiv.com/jobguide/ninja/) | [RSR NIN_Reborn.cs：Burst/Kassatsu/Ten Chi Jin](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41/RotationSolver/Rotations/Melee/Ninja/NIN_Reborn.cs#L187-L239)、[原生忍術選擇](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41/RotationSolver/Rotations/Melee/Ninja/NIN_Reborn.cs#L331-L392)、[Miruku NIN_100_G](https://github.com/MilkVio/MirukuACR/blob/6aa940d/MilkVio/DPS/Ninja/Opener/NIN_100_G.cs)。 |
-| 武士 | [The Balance 開場](https://www.thebalanceffxiv.com/jobs/melee/samurai/openers/)、[基本指南](https://www.thebalanceffxiv.com/jobs/melee/samurai/basic-guide/)、[官方武士](https://na.finalfantasyxiv.com/jobguide/samurai/) | [RSR SAM_Reborn.cs：Higanbana/Tendo](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41/RotationSolver/Rotations/Melee/Samurai/SAM_Reborn.cs#L181-L222)、[Miruku Samurai Lv100](https://github.com/MilkVio/MirukuACR/tree/6aa940d/MilkVio/DPS/Samurai/Level100)、[不同同步級別的開場](https://github.com/MilkVio/MirukuACR/tree/6aa940d/MilkVio/DPS/Samurai/Opener)。 |
-| 蝰蛇劍士 | [The Balance 基本指南](https://www.thebalanceffxiv.com/jobs/melee/viper/basic-guide/)、[兩次 Reawaken 的安排](https://www.thebalanceffxiv.com/jobs/melee/viper/intermediate-guide/)、[官方蝰蛇劍士](https://na.finalfantasyxiv.com/jobguide/viper/) | [RSR VPR_Reborn.cs：Reawaken、群體接續](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41/RotationSolver/Rotations/Melee/Viper/VPR_Reborn.cs#L299-L468)、[Miruku VPR_100_G](https://github.com/MilkVio/MirukuACR/blob/6aa940d/MilkVio/DPS/Viper/Opener/VPR_100_G.cs)、[ViperHelper](https://github.com/MilkVio/MirukuACR/blob/6aa940d/MilkVio/DPS/Viper/ViperHelper.cs)。 |
+| 武僧 | [The Balance 開場／爆發](https://www.thebalanceffxiv.com/jobs/melee/monk/openers/#burst-windows)、[基本指南：Chakra](https://www.thebalanceffxiv.com/jobs/melee/monk/basic-guide/#chakra)、[官方武僧](https://na.finalfantasyxiv.com/jobguide/monk/) | 外部循環參考 MNK_Reborn.cs：Perfect Balance、外部職業參考 MNK_100_U、MonkHelper。 |
+| 忍者 | [The Balance 開場](https://www.thebalanceffxiv.com/jobs/melee/ninja/openers/)、[基本指南：Kunai 及爆發](https://www.thebalanceffxiv.com/jobs/melee/ninja/basic-guide/)、[官方忍者](https://na.finalfantasyxiv.com/jobguide/ninja/) | 外部循環參考 NIN_Reborn.cs：Burst/Kassatsu/Ten Chi Jin、原生忍術選擇、外部職業參考 NIN_100_G。 |
+| 武士 | [The Balance 開場](https://www.thebalanceffxiv.com/jobs/melee/samurai/openers/)、[基本指南](https://www.thebalanceffxiv.com/jobs/melee/samurai/basic-guide/)、[官方武士](https://na.finalfantasyxiv.com/jobguide/samurai/) | 外部循環參考 SAM_Reborn.cs：Higanbana/Tendo、外部職業參考 Samurai Lv100、不同同步級別的開場。 |
+| 蝰蛇劍士 | [The Balance 基本指南](https://www.thebalanceffxiv.com/jobs/melee/viper/basic-guide/)、[兩次 Reawaken 的安排](https://www.thebalanceffxiv.com/jobs/melee/viper/intermediate-guide/)、[官方蝰蛇劍士](https://na.finalfantasyxiv.com/jobguide/viper/) | 外部循環參考 VPR_Reborn.cs：Reawaken、群體接續、外部職業參考 VPR_100_G、ViperHelper。 |
 
-[Prome 社群驗證清單](https://github.com/PromeRotation/PromeRotation-CommunityRegistry/blob/bc2ebc155c1cd0b91f13fc6ca48e7599ba92aad0/Verified/VerifiedOpenSourceACR.json) 確實列出 MirukuACR。四職開放源碼查得到；並非聲稱 Prome 平台核心有公開的獨立循環，或直接照搬這些開場。離線回歸、編譯與國際服驗收須分列。
+外部 社群驗證清單 確實列出 外部職業參考。四職開放源碼查得到；並非聲稱 外部 平台核心有公開的獨立循環，或直接照搬這些開場。離線回歸、編譯與國際服驗收須分列。

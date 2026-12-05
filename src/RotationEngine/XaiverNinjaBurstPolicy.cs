@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Ninja burst admission and scheduling. Every chosen row still requires native readiness.</summary>
 public static class XaiverNinjaBurstPolicy

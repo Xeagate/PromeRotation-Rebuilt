@@ -1,7 +1,7 @@
 using System;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
 

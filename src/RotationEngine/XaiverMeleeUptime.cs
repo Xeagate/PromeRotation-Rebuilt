@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Verified ranged fallbacks for selected PvE melee kits, never a movement request.</summary>
 public static class XaiverMeleeUptime

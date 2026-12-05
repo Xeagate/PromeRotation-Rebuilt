@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Offline resource observations, not action selection or game integration.</summary>
 public static class XaiverRangedDiagnostics

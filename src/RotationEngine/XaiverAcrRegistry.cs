@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Canonical FFXIV job metadata owned by the independent Xaiver project.</summary>
 public enum XaiverJobRole { Tank, Healer, Melee, PhysicalRanged, MagicalRanged }

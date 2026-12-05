@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "PromeRotation Rebuilt Extension Manifest",
+  "title": "XaiverRotation Extension Manifest",
   "type": "object",
   "required": ["schemaVersion", "id", "name", "version", "entryAssembly", "license", "sha256", "permissions"],
   "additionalProperties": false,

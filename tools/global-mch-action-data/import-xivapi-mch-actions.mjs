@@ -20,7 +20,7 @@ const DEFAULT_OUT = "artifacts/global-mch-action-candidates.json";
 const FIELDS = ["Name", "ClassJobLevel", "ClassJobCategory.MCH"];
 const JOB_QUERY = "+ClassJobCategory.MCH=true";
 const LANGUAGE = "en";
-const USER_AGENT = "Xaiver-Global-MCH-Data-Intake/1.1 (+https://github.com/Xeagate/PromeRotation-Rebuilt)";
+const USER_AGENT = "Xaiver-Global-MCH-Data-Intake/1.1 (+https://github.com/Xeagate/XaiverRotation)";
 
 function argsOf(argv) {
   const args = { schema: null, out: DEFAULT_OUT };

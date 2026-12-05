@@ -1,9 +1,9 @@
-using T = PromeRotation.Rebuilt.Engine.XaiverTankIntent;
-using H = PromeRotation.Rebuilt.Engine.XaiverHealerIntent;
-using C = PromeRotation.Rebuilt.Engine.XaiverCasterIntent;
-using M = PromeRotation.Rebuilt.Engine.XaiverMeleeIntent;
+using T = XaiverRotation.Engine.XaiverTankIntent;
+using H = XaiverRotation.Engine.XaiverHealerIntent;
+using C = XaiverRotation.Engine.XaiverCasterIntent;
+using M = XaiverRotation.Engine.XaiverMeleeIntent;
 
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public enum XaiverJobCapability { Unsupported, Offline, ReadOnly, ManualStart }
 

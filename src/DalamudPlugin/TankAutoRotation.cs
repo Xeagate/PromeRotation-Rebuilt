@@ -8,7 +8,7 @@ using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Enums;
 using FFXIVClientStructs.FFXIV.Client.Game;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;

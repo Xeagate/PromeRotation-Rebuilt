@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public enum XaiverEnemyArc { Unknown, Any, Front, Flank, Rear }
 public enum XaiverPositionalNeed { None, Flank, Rear }

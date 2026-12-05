@@ -6,7 +6,7 @@ using Dalamud.Game.ClientState.JobGauge.Types;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;

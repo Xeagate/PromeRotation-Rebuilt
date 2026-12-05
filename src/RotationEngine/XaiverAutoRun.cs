@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Identity pinned at explicit activation. Nothing re-arms a stopped rotation.</summary>
 public readonly record struct XaiverAutoRun(uint Job, ulong Actor, ulong Target, uint Territory)

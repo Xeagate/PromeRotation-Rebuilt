@@ -1,12 +1,12 @@
 # 0.1.67 嚴格重核｜吟遊詩人、舞者
 
-**權重與證據：**The Balance 為循環與時機主參考；RSR 與 Prome 公開提供者用於交叉核對原生技能、量譜與就緒；官方現行職業指南及 Action 資料覆核版本。下列為程式可追溯的觸發、選擇與送出條件，不代表國際服已驗收、完全等效或最佳傷害。
+**權重與證據：**The Balance 為循環與時機主參考；外部循環參考 與 外部 公開提供者用於交叉核對原生技能、量譜與就緒；官方現行職業指南及 Action 資料覆核版本。下列為程式可追溯的觸發、選擇與送出條件，不代表國際服已驗收、完全等效或最佳傷害。
 
 ## 來源
 
-- **吟遊詩人：**The Balance [開場](https://www.thebalanceffxiv.com/jobs/ranged/bard/openers/)、[基礎循環與軍神的讚美歌](https://www.thebalanceffxiv.com/jobs/ranged/bard/basic-guide/)、[進階爆發](https://www.thebalanceffxiv.com/jobs/ranged/bard/advanced-guide/)、[練級](https://www.thebalanceffxiv.com/jobs/ranged/bard/leveling-guide/)；[官方指南](https://na.finalfantasyxiv.com/jobguide/bard/)；RSR [BRD_Reborn，ab85a41](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Bard/BRD_Reborn.cs)；Prome 登錄 PRACR [Bard 開場](https://github.com/kanyeishere/PRACR/tree/d8ff0f825bfae59d008bb9a0afef7aaaa4e56c19/Bard/Opener)、[判定器](https://github.com/kanyeishere/PRACR/tree/d8ff0f825bfae59d008bb9a0afef7aaaa4e56c19/Bard/Action)。查閱的 MirukuACR 版本無 Bard 對照，不能以其舞者 profile 代替。
-- **舞者：**The Balance [開場](https://www.thebalanceffxiv.com/jobs/ranged/dancer/openers/)、[短 GCD 與重複爆發](https://www.thebalanceffxiv.com/jobs/ranged/dancer/advanced-guide/)、[練級](https://www.thebalanceffxiv.com/jobs/ranged/dancer/leveling-guide/)；[官方指南](https://na.finalfantasyxiv.com/jobguide/dancer/)；RSR [DNC_Reborn，ab85a41](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Dancer/DNC_Reborn.cs)；Prome 登錄的 [PRACR 舞步開場](https://github.com/kanyeishere/PRACR/blob/d8ff0f825bfae59d008bb9a0afef7aaaa4e56c19/Dancer/Prome/DancerOpeners.cs)及 [MirukuACR 舞者，6aa940d](https://github.com/MilkVio/MirukuACR/tree/6aa940d972eb16822c96cc637ee04c8558f03de7/MilkVio/DPS/Dancer)。
-- [Prome 社群登錄表，bc2ebc1](https://github.com/PromeRotation/PromeRotation-CommunityRegistry/blob/bc2ebc155c1cd0b91f13fc6ca48e7599ba92aad0/Verified/VerifiedOpenSourceACR.json)只定位公開提供者。沒有載入外部 ACR 或移植其倒數腳本。
+- **吟遊詩人：**The Balance [開場](https://www.thebalanceffxiv.com/jobs/ranged/bard/openers/)、[基礎循環與軍神的讚美歌](https://www.thebalanceffxiv.com/jobs/ranged/bard/basic-guide/)、[進階爆發](https://www.thebalanceffxiv.com/jobs/ranged/bard/advanced-guide/)、[練級](https://www.thebalanceffxiv.com/jobs/ranged/bard/leveling-guide/)；[官方指南](https://na.finalfantasyxiv.com/jobguide/bard/)；外部循環參考 BRD_Reborn，ab85a41；外部 登錄 外部職業參考 Bard 開場、判定器。查閱的 外部職業參考 版本無 Bard 對照，不能以其舞者 profile 代替。
+- **舞者：**The Balance [開場](https://www.thebalanceffxiv.com/jobs/ranged/dancer/openers/)、[短 GCD 與重複爆發](https://www.thebalanceffxiv.com/jobs/ranged/dancer/advanced-guide/)、[練級](https://www.thebalanceffxiv.com/jobs/ranged/dancer/leveling-guide/)；[官方指南](https://na.finalfantasyxiv.com/jobguide/dancer/)；外部循環參考 DNC_Reborn，ab85a41；外部 登錄的 外部職業參考 舞步開場及 外部職業參考 舞者，6aa940d。
+- 外部 社群登錄表，bc2ebc1只定位公開提供者。沒有載入外部 ACR 或移植其倒數腳本。
 
 ## 吟遊詩人
 

@@ -1,6 +1,6 @@
 # 120 秒爆發：即時狀態與驗收範圍
 
-本批在 [RSR 逐職業覆核](RSR_PVE_RECHECK.md) 的基礎上修正可驗證的項目。120 秒是能力組的週期，不是戰鬥開場倒數後每 120 秒強放。手動開始、原先選定的 PvE 目標、技能開關、原生就緒與動畫鎖、治療優先、停用與保守的單插上限保持不變。
+本批在 [外部循環參考 逐職業覆核](PVE_ROTATION_RECHECK.md) 的基礎上修正可驗證的項目。120 秒是能力組的週期，不是戰鬥開場倒數後每 120 秒強放。手動開始、原先選定的 PvE 目標、技能開關、原生就緒與動畫鎖、治療優先、停用與保守的單插上限保持不變。
 
 - **機工士**：從野火實際冷卻與自己的目標減益辨識準備／生效／脫離爆發。全金屬爆發可在短期準備好時先用槍管加熱，等遊戲確認效果，才進一組野火、全金屬爆發、超荷。根據下一個 GCD 推估剩餘有效時間，並預判工具技的電量與充能是否會到上限；時間不夠、使用者停用或資料未確認時不照時鐘強放。主控制窗的循環狀態可顯示目前野火倒數。
 - **已補的職業斷點**：騎士確認戰逃，暗騎接 Scorn 的後續，學者在不犧牲治療下接團隊增益與後續；鐮刀與蝰蛇用實際冷卻與資源作有界保留；赤魔接 Manafication、召喚保護元素後續並在安全條件下補 Carbuncle、繪靈避開增益期間重畫，黑魔加入特定可銜接 Flare Star 的備援。吟遊允許在下一首可用時提早切歌；舞者保護將到期的技能並避免 Tillana 搶在即將使用的 Devilment 前。白魔、學者、占星在不需要先治療時才補自己的單體持續傷害。
@@ -35,7 +35,7 @@
 - **機工士雙將／將死**：獨立驗證 PvE 升級技能列和兩個充能組，在標準原生檢查已就緒時不再只因通用充能讀值為零而排除。部分充能冷卻仍須有正向原生充能／已驗證同組計時，並通過目標與其他原生條件。超荷射擊先找可安全使用的傷害充能技，及早重查客戶端動畫鎖；同等充能時輪替，接近上限則先清出空間。仍遵守超荷單插和普通 GCD 上限，不聲稱國際服已重現或修復個人延遲。
 - **近戰**：武僧、龍騎、忍者、武士調整前置增益、資源及安全雙插；鐮刀優先保護 Communio；蝰蛇依實際 DreadCombo 技能狀態接範圍／單體後續。
 - **其餘本批調整**：騎士接 Blade of Honor，絕槍接 Reign 連段和 Sonic Break；吟遊避免優先插技被充能壓掉，舞者保護即將開始的技巧舞步；召喚重新判斷 Aetherflow 與團隊爆發，赤魔在既有候選不可用時先檢查另一色的合法技能。
-- 參照：[The Balance 機工](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)、[RSR 機工施放順序](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs)、[PromeRotation 國際服 ACR 索引](https://github.com/PromeRotation/PromeRotation-CommunityRegistry/blob/bc2ebc155c1cd0b91f13fc6ca48e7599ba92aad0/ACR/Featured-TC.json)。Prome 公開索引是社群套件清單，不是職業核心原始碼，未載入或移植任何第三方套件。
+- 參照：[The Balance 機工](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)、外部循環參考 機工施放順序、外部資料 國際服 ACR 索引。外部 公開索引是社群套件清單，不是職業核心原始碼，未載入或移植任何第三方套件。
 - 以上是本批變更，不是 21 職業已完整等效或國際服實機通過。尤其需用滿等機工在單體木樁和爆發期間確認兩個技能的實際施放和充能回補。
 
 ## 0.1.47 補充
@@ -47,8 +47,8 @@
 ## 0.1.48 補充
 
 - 機工士將迴轉飛鋸與掘進機拆成兩個可驗證的施放階段。掘進機需等自身狀態與技能實際替換都確認，並獨立檢查遊戲就緒，不以迴轉飛鋸冷卻推定。在等確認時不重送迴轉飛鋸；原本的技能停用、選目標與 PvE 限制維持。
-- 掘進機快到期時優先處理；單體不再讓一層鑽頭長期擋住迴轉飛鋸，已有兩層的鑽頭仍可先用以免溢出。群怪時迴轉飛鋸與掘進機不會被反覆補 DoT 擋住。參照 [FFXIV 機工士指南](https://na.finalfantasyxiv.com/jobguide/machinist/)及[RSR 的機工士技能優先順序](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs)。
-- 小懸浮窗解鎖後可拖曳標題或左上圖示；游標移出原位置也不會中斷拖曳。保留黑金紫晶裝飾，窗體、按鈕及模式列使用實際 Glasswork 折射，無法擷取時使用深色備援。
+- 掘進機快到期時優先處理；單體不再讓一層鑽頭長期擋住迴轉飛鋸，已有兩層的鑽頭仍可先用以免溢出。群怪時迴轉飛鋸與掘進機不會被反覆補 DoT 擋住。參照 [FFXIV 機工士指南](https://na.finalfantasyxiv.com/jobguide/machinist/)及外部循環參考 的機工士技能優先順序。
+- 小懸浮窗解鎖後可拖曳標題或左上圖示；游標移出原位置也不會中斷拖曳。保留黑金紫晶裝飾，窗體、按鈕及模式列使用實際 液態玻璃 折射，無法擷取時使用深色備援。
 - 加入技能替換與狀態先後不同步、同步等級、超時、拖曳／鎖定的回歸。這一版仍未在國際服實機測試。
 
 ## 0.1.49 補充
@@ -60,7 +60,7 @@
 
 - **兩分鐘女王**：使用野火的實際冷卻和自己施加的減益辨認窗口。窗口內的女王等遊戲顯示實際 100 電量才派出，80／90 不再提前叫掉。平時提早派出滿電女王，需用空氣錨／迴轉飛鋸等已驗證的冷卻估算有足夠時間回滿；不把未來連擊當成保證。開場另行處理：開場掘進機後、實際電量至少 60 且爆發已就緒或生效時可派女王，不用假設開怪即有 100 電量。
 - **熱量及開場**：在已知即將到來的野火窗口保留付費超荷，避免 90 熱量先花 50；若已滿且下一招會累積熱量，才考慮提前消耗。槍管加熱的免費超荷依實際狀態計算，並非往量譜直接加 50。全金屬爆發不再只因自己有狀態就在野火開場前先打：若兩招能配對且野火即將就緒，先等目標實際出現自己的野火，再送全金屬爆發；狀態將過期或兩招無法配對時正常使用。
-- 參照 [The Balance 機工士基本指南](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)及[開場](https://www.thebalanceffxiv.com/jobs/ranged/machinist/openers/)、[RSR 女王流程](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs#L572-L622)。戰鬥中斷、技能停用或資源不足時不強制施放，不能保證每場都能準時滿電。開怪前技能仍由玩家手動操作。
+- 參照 [The Balance 機工士基本指南](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)及[開場](https://www.thebalanceffxiv.com/jobs/ranged/machinist/openers/)、外部循環參考 女王流程。戰鬥中斷、技能停用或資源不足時不強制施放，不能保證每場都能準時滿電。開怪前技能仍由玩家手動操作。
 
 ## 0.1.51 補充
 
@@ -73,7 +73,7 @@
 - 滿等單體、野火就緒與資源為新起手時，以空氣錨、鑽頭、迴轉飛鋸、掘進機安排開場前段；若玩家已先以空氣錨開怪，使用實際 20 電量及空氣錨的短期冷卻辨識。四個前置工具完成前不先開野火／超荷；掘進機仍須確認替換與狀態，技能失敗、停用或錯過開場則回到即時優先順序。野火需生效才接全金屬爆發，不接管開怪前整備或藥品。
 - 平時預判下一個實際可用的工具會造成溢電時，若以已啟用的工具冷卻可估計還能在下一輪補回 100，允許提前派出女王；靠近兩分鐘窗口則仍等實際 100 電才派。若能在一個普通 GCD 安全雙插，先派滿電女王、後插野火。
 - 縮小列仍是圖示與三個模式，右側另有獨立的展開及鎖定按鈕。
-- 再核對 [The Balance 開場圖及文字](https://www.thebalanceffxiv.com/jobs/ranged/machinist/openers/)、[RSR 女王／溢電判定](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs#L572-L622)與 [PromeRotation 公開國際服 ACR 清單](https://github.com/PromeRotation/PromeRotation-CommunityRegistry/tree/main/ACR)。PromeRotation 清單不是公開機工職業原始碼，故沒有聲稱其流程與本插件等效。國際服實機仍待驗收。
+- 再核對 [The Balance 開場圖及文字](https://www.thebalanceffxiv.com/jobs/ranged/machinist/openers/)、外部循環參考 女王／溢電判定與 外部資料 公開國際服 ACR 清單。外部資料 清單不是公開機工職業原始碼，故沒有聲稱其流程與本插件等效。國際服實機仍待驗收。
 
 ## 0.1.53 補充
 
@@ -89,7 +89,7 @@
 
 - 機工不再只看固定秒數。按當下的 GCD 長度、空氣錨／迴轉飛鋸／鑽頭冷卻、掘進機和已知可打的連段推算到下一輪野火前：目前派出後大約能回多少電，以及下一招是否會溢電。預測不當作已施放或已充電；狀態列會顯示當下的預測及女王未施放的已知原因。
 - 分開處理開場 60 電（掘進機後）、約一分鐘的 90 電（預估能在兩分鐘前重新蓄滿才派）、兩分鐘的 100 電（以實際量譜為準）。100 電且預估可回滿時，下個可用插技可先派女王；遊戲不允許時讓一個可用的不加電 GCD 創造機會，不反覆卡住。超荷的單插也先考慮合適的女王，再用雙將／將死。
-- 參照 [The Balance 機工兩分鐘 burst](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)、[RSR 女王施放](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs#L572-L622)與 [Prome 收錄 Miruku 的女王邏輯](https://github.com/MilkVio/MirukuACR-TC/blob/3a4f9299474e658e6a80b67cfb11036b9bca789e/MilkVio/DPS/Machinist/Action/OffGcd/%E6%9C%BA%E5%99%A8%E4%BA%BAOffGcd.cs)；實際停手、技能停用或延遲會偏離預測。
+- 參照 [The Balance 機工兩分鐘 burst](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)、外部循環參考 女王施放與 外部 收錄 外部職業參考 的女王邏輯；實際停手、技能停用或延遲會偏離預測。
 - 其他職業的本批調整：吟遊先安排團隊增益，武僧及時花斗氣、鐮刀為即將就緒的 Gluttony 留靈魂、蝰蛇避免覆蓋免費 Reawaken，白魔依附近受傷隊員實際狀態判定團補、召喚確認半神替換、赤魔按量譜及觸發選擇終結。為獨立實作，沒有移植第三方原始碼。
 
 ## 0.1.56 補充
@@ -102,7 +102,7 @@
 
 - 90 電遇到下一招預計 +20 時，會在一般時段把女王提到下一個合法插技位，不再要求預測能在爆發前回滿。90 電遇到 +10 則不是溢出。偶數爆發前 12 秒以及野火就緒／生效時，先讓加電招蓄到 100，再派滿電女王；已經 100 又遇到確定加電則直接優先派。
 - 估算下一個 GCD 時會錨定實際武器技剩餘時間，檢查空氣錨、迴轉飛鋸及掘進機的獨立冷卻能否及時結束。技能停用、女王已在場及遊戲原生限制仍會阻止施放。
-- 對照 [The Balance](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/#generalized-battery-usage) 的開場／偶數窗口、[RSR](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs#L572-L622) 的下一個 GCD 防溢出，以及 [PromeRotation 生態的 MirukuACR-TC](https://github.com/MilkVio/MirukuACR-TC/blob/3a4f9299474e658e6a80b67cfb11036b9bca789e/MilkVio/DPS/Machinist/Action/OffGcd/%E6%9C%BA%E5%99%A8%E4%BA%BAOffGcd.cs) 的 90 電判斷。三者不是完全相同的固定時間表。
+- 對照 [The Balance](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/#generalized-battery-usage) 的開場／偶數窗口、外部循環參考 的下一個 GCD 防溢出，以及 外部資料 生態的 外部職業參考 的 90 電判斷。三者不是完全相同的固定時間表。
 
 ## 0.1.59 補充
 

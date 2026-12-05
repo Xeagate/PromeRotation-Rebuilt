@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>How a rule is allowed to interact with combat state.</summary>
 public enum XaiverCombatRequirement { Any, InCombat, OutOfCombat }

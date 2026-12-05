@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace PromeRotation.Rebuilt.Simulation;
+namespace XaiverRotation.Simulation;
 
 public sealed record TimelineScenarioEvent(
     [property: JsonPropertyName("id")] string Id,

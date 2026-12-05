@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public enum XaiverPvpRole { Tank, Healer, Melee, PhysicalRanged, MagicalRanged }
 public enum XaiverPvpReadiness { OutsidePvp, UnsupportedJob, ReferenceOnly }

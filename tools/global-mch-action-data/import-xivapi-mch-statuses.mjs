@@ -29,7 +29,7 @@ const STATUS_NAMES = [
   "Drill Ready",
   "Air Anchor Ready",
 ];
-const USER_AGENT = "Xaiver-Global-MCH-Status-Data-Intake/1.0 (+https://github.com/Xeagate/PromeRotation-Rebuilt)";
+const USER_AGENT = "Xaiver-Global-MCH-Status-Data-Intake/1.0 (+https://github.com/Xeagate/XaiverRotation)";
 
 function parseArgs(argv) {
   const args = { schema: null, out: DEFAULT_OUT };

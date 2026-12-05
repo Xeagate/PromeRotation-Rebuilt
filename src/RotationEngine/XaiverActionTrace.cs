@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public readonly record struct XaiverActionTraceEntry(uint Row, string Name, long Tick);
 

@@ -6,11 +6,11 @@
 
 XaiverRotation 內建 21 個標準戰鬥職業的 PvE 循環：4 坦克、4 治療、6 近戰、3 遠程物理、4 遠程魔法。自動與手動為**選敵模式**，不是兩套職業循環：手動跟隨玩家選取的敵人，自動只在符合條件的已交戰敵人中挑選，不替玩家變更遊戲選取目標。自動循環不主動開怪、不控制移動。練習模式只顯示建議，不送出技能。PvP 職業參考是獨立的唯讀路徑，不接上 PvE 循環或練習模式。
 
-[21 職業清單與循環回歸](../RSR_PVE_AUDIT_076.md) · [PvP 職業參考](../PVP_ARCHITECTURE.md)
+[21 職業清單與循環回歸](../PVE_ROTATION_AUDIT_076.md) · [PvP 職業參考](../PVP_ARCHITECTURE.md)
 
 ## 2. 開發環境與目錄
 
-使用 .NET 10 SDK 及 Dalamud API 15 開發參考檔。插件專案為 [PromeRotation.Rebuilt.Dalamud.csproj](../../src/DalamudPlugin/PromeRotation.Rebuilt.Dalamud.csproj)；這是既有檔名，產出的插件是 `XaiverRotation.dll`。
+使用 .NET 10 SDK 及 Dalamud API 15 開發參考檔。插件專案為 [XaiverRotation.Dalamud.csproj](../../src/DalamudPlugin/XaiverRotation.Dalamud.csproj)，產出的插件是 `XaiverRotation.dll`。
 
 | 位置 | 責任 |
 | --- | --- |
@@ -84,7 +84,7 @@ XaiverRotation 內建 21 個標準戰鬥職業的 PvE 循環：4 坦克、4 治�
 dotnet run --project tests/RotationEngine.SmokeTests
 python -m unittest discover -s tests/distribution
 node --test web/tests/*.test.mjs
-dotnet build src/DalamudPlugin/PromeRotation.Rebuilt.Dalamud.csproj -c Release
+dotnet build src/DalamudPlugin/XaiverRotation.Dalamud.csproj -c Release
 ```
 
 Windows 可執行 [scripts/verify.ps1](../../scripts/verify.ps1)。循環變更要有單體、範圍、不同同步等級、沒有目標、資源上限、變招及爆發測試；時間軸則要測有效時刻、超界、未支援節點、停止和清除狀態。CI 通過且版本遞增才更新安裝來源；發布時核對提交、API 15、ZIP、雜湊和 `repo.json`。只改文件不發新安裝包。**國際服實際出招、延遲、團輔對齊及副本轉場另行驗收，不用 CI 結果代替。**

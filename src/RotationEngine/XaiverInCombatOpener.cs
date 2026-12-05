@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>A named, ordered in-combat opener. Uses no countdown, timer-based submissions or imported actions.</summary>
 public static class XaiverInCombatOpener

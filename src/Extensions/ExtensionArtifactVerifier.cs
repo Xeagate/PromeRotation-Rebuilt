@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace PromeRotation.Rebuilt.Extensions;
+namespace XaiverRotation.Extensions;
 
 public sealed record ExtensionArtifactVerificationResult(
     bool IsValid,

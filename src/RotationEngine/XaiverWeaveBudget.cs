@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Limits off-GCD abilities per observed weaponskill/spell cycle without changing the client's animation lock.</summary>
 public static class XaiverWeaveBudget

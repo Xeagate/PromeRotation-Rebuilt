@@ -4,7 +4,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2] / "src/DalamudPlugin"
 
 
-class RsrFollowupWiring(unittest.TestCase):
+class RotationFollowupWiring(unittest.TestCase):
     def test_fallbacks_are_not_movement_or_prepull(self):
         melee = (ROOT / "MeleeAutoRotation.cs").read_text()
         self.assertIn("(target.StatusFlags & StatusFlags.InCombat) != 0", melee)

@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Simulation;
+namespace XaiverRotation.Simulation;
 
 /// <summary>Deterministic offline state simulator. It has no game-client or network integration.</summary>
 public sealed class SimulationEngine

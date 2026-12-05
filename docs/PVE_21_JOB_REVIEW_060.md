@@ -26,4 +26,4 @@
 | 占星術士 AST | 既定待救目標需要治療而先天稟賦不可用時，才以天星交錯備援，不增加自動選人規則。 |
 | 賢者 SGE | 無治療需求而增補不可用時，不再誤擋心神風息。 |
 
-參照：[官方 PvE 職業指南](https://na.finalfantasyxiv.com/jobguide/battle/)、[The Balance](https://www.thebalanceffxiv.com/)、[RotationSolverReborn](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/tree/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90)、[PromeRotation](https://github.com/PromeRotation) 與其職業實作；參照技能條件與優先順序，不把外部腳本直接移植，也不視為遊戲內驗證。
+參照：[官方 PvE 職業指南](https://na.finalfantasyxiv.com/jobguide/battle/)、[The Balance](https://www.thebalanceffxiv.com/)、外部循環參考、外部資料 與其職業實作；參照技能條件與優先順序，不把外部腳本直接移植，也不視為遊戲內驗證。

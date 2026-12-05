@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public enum XaiverMudraProgress { Inactive, AwaitingFirst, AwaitingSecond, AwaitingSingle, AwaitingThird }
 public enum XaiverMudraDecision { Wait, EnterTen, EnterChi, Cast, Reject, EnterJin }

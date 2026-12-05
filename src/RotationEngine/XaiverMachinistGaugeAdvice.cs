@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Resource-based hints. Skill readiness is outside the gauge observation.</summary>
 public static class XaiverMachinistGaugeAdvice

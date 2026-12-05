@@ -9,7 +9,7 @@ using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
@@ -281,7 +281,7 @@ internal sealed class CasterAutoRotation
                         }
                     }
                     else choice = First(area ? RankedEnemy(iceArea, "Blizzard II") : To("Blizzard III"), To("Blizzard"), To("Fire"));
-                    // RSR's movement filler is last, never ahead of a legal proc/phase spell.
+                    // The movement filler is last, never ahead of a legal proc/phase spell.
                     if (XaiverCasterLivePolicy.MayUseBlackMovementFiller(choice.Valid, stationary,
                         movingSince == 0 ? 0 : now - movingSince))
                         choice = To("Scathe");

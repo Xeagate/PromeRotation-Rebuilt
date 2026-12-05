@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Validates host-neutral snapshots before any rotation logic consumes them.</summary>
 public static class XaiverSnapshotValidator

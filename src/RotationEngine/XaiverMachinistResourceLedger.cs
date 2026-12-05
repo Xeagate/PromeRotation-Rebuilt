@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>
 /// Immutable, host-neutral MCH resource observation. Sequence is a caller-owned

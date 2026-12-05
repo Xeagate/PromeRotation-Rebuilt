@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>
 /// Read-only boundary between a host adapter and the independent Xaiver engine.

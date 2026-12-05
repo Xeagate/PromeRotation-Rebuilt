@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace PromeRotation.Rebuilt.Simulation;
+namespace XaiverRotation.Simulation;
 
 public sealed record TimelineCategorySummary(string Category, int EventCount, int OccurrenceCount);
 

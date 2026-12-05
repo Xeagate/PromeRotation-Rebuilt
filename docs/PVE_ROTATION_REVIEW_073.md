@@ -1,6 +1,6 @@
-# v0.1.73｜RSR 循環複查
+# v0.1.73｜外部循環參考 循環複查
 
-對照 [RSR Reborn PvE 原始碼](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/tree/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations)
+對照 外部循環參考 Reborn PvE 原始碼
 及 [FFXIV 官方職業指南](https://na.finalfantasyxiv.com/jobguide/)，以 v0.1.72.0 為基準。
 「複查」指確認分支與現有回歸，不表示重寫此職業或已在國際服實戰。
 職業的滿等開場、同步等級、團輔對齊、副本轉場均仍待國際服驗收。
@@ -29,5 +29,5 @@
 | RDM 赤魔法師 | 連續詠唱、黑白魔量與本機變招、團輔與收尾 | Manafication、魔法連段派生及距離 |
 | PCT 繪靈法師 | 畫具、幻景、充能、即時變招與星空爆發 | 停手、移動、星空內的原生派生 |
 
-未移植倒數開怪、自動位移、替玩家選舞伴、任意腳本，以及 RSR 的副本專屬策略。
+未移植倒數開怪、自動位移、替玩家選舞伴、任意腳本，以及 外部循環參考 的副本專屬策略。
 新增遠程技能只作用於已交戰 PvE 目標，仍須原生技能就緒與個別開關；不變更玩家目前選取的目標。

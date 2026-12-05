@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Dark Knight resource decisions use observed status/morph and current cooldowns, not the stale combo-step gauge.</summary>
 public static class XaiverDarkKnightPolicy

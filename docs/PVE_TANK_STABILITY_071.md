@@ -6,4 +6,4 @@
 - 絕槍戰士：原生彈藥連段步驟 1／2 與 3／4 分別接續烈牙及獅心路線；讀取各自追擊狀態，區分單體和自心範圍。零彈且下一招是已確認的裝填連段時才暫緩無情，不猜測後續時間；離開近戰可在已交戰的 20 碼內用閃雷彈。
 - 無自動走位、戰前開怪、嘲諷或新增防禦技自動施放；純規則與發行檢查不代替國際服實機驗收。
 
-參考：[官方職業指南](https://na.finalfantasyxiv.com/jobguide/)、[RSR 絕槍原生彈藥狀態](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Tank/Gunbreaker/GunbreakerRotation.cs)。
+參考：[官方職業指南](https://na.finalfantasyxiv.com/jobguide/)、外部循環參考 絕槍原生彈藥狀態。

@@ -1,6 +1,6 @@
 # XaiverRotation 0.1.63：21 職業循環與技能資料對照
 
-對照 [The Balance](https://www.thebalanceffxiv.com/)、[RotationSolverReborn](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/tree/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90)、[PromeRotation](https://github.com/PromeRotation) 登錄的職業實作，以及 [官方 PvE 技能指南](https://na.finalfantasyxiv.com/jobguide/battle/)。技能列、等級與職業分類另外核對 [遊戲資料表擷取](https://github.com/xivapi/ffxiv-datamining/blob/5d45773d35a859bf2ea25c20616554cb508bc5ae/csv/en/Action.csv)。論壇或不同實作的開場不視為唯一固定序列；跑位、目標暫離及隊伍增益會影響實際按法。
+對照 [The Balance](https://www.thebalanceffxiv.com/)、外部循環參考、外部資料 登錄的職業實作，以及 [官方 PvE 技能指南](https://na.finalfantasyxiv.com/jobguide/battle/)。技能列、等級與職業分類另外核對 [遊戲資料表擷取](https://github.com/xivapi/ffxiv-datamining/blob/5d45773d35a859bf2ea25c20616554cb508bc5ae/csv/en/Action.csv)。論壇或不同實作的開場不視為唯一固定序列；跑位、目標暫離及隊伍增益會影響實際按法。
 
 最重要的共通問題：有些變化技能的 `ClassJob` 欄為 0，但職業分類與技能列號明確。若只比對 `ClassJob`，循環即使知道下一招，也找不到技能。最新版只接受核對過的 PvE 列，不把同名的 NPC、PvP 或不同連段版本誤認為玩家技能；每次提交仍受技能開關、遊戲原生替換／就緒條件和插技時間限制。
 

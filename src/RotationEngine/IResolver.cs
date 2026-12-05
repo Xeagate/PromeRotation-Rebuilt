@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Small deterministic decision unit; resolvers are ordered by priority, highest first.</summary>
 public interface IResolver

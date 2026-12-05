@@ -8,7 +8,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
 using Glasswork.Dalamud;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
 
@@ -40,7 +40,7 @@ internal sealed class StatusWindow : Window
         ("職業與循環", "技能循環 職業實驗室 預設 配置 近戰 遠敏 法系 坦克 治療 機工士 熱量 電量 野火 過熱 模擬"),
         ("技能", "最近技能 記錄 公共冷卻 gcd HUD"),
         ("自動與目標", "目標 啟停 單體 群怪 判定 佇列 aoe 小型控制 巨集 toggle"),
-        ("外觀", "介面 Glasswork 字型 配色 顯示"),
+        ("外觀", "介面 字型 配色 顯示"),
         ("診斷", "進階資料 連線 回歸 ACR"),
         ("快捷列巨集", "熱鍵 快捷鍵 指令 複製 toggle"),
         ("遊戲狀態", "角色 區域 卡片 小隊 目標 血量"),
@@ -306,7 +306,7 @@ internal sealed class StatusWindow : Window
 
     private void DrawAppearance()
     {
-        ImGui.TextUnformatted("Glasswork 外觀");
+        ImGui.TextUnformatted("Xaiver 液態玻璃外觀");
         ImGui.TextWrapped("主視窗、小型控制和技能 HUD 共用相同配色。");
         if (ImGui.Button("開啟外觀選單")) OpenSettings?.Invoke();
         if (ImGui.Button("切換技能 HUD")) ToggleHud?.Invoke();

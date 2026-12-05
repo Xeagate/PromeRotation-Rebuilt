@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public enum XaiverFloatingMode { Auto, Manual, Off }
 public enum XaiverRotationPhase { Off, WaitingForCombat, WaitingForTarget, Active }

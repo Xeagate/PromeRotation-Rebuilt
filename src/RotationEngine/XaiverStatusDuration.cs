@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public static class XaiverStatusDuration
 {

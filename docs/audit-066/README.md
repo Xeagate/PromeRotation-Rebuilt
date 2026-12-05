@@ -1,6 +1,6 @@
 # XaiverRotation：21 職業循環逐項驗收表
 
-每職分開查開場、重複爆發、單體、群體、等級同步；補列需靠實戰確認的條件。以遊戲現行 PvE 技能資料與原生狀態為準，對照 [The Balance](https://www.thebalanceffxiv.com/)、[RSR](https://github.com/FFXIV-CombatReborn/RotationSolverReborn)、[PromeRotation](https://github.com/PromeRotation) 的公開實作。在登錄站找不到可獨立讀核的同職程式時，各表另標示，不把登錄頁當成循環證據。
+每職分開查開場、重複爆發、單體、群體、等級同步；補列需靠實戰確認的條件。以遊戲現行 PvE 技能資料與原生狀態為準，對照 [The Balance](https://www.thebalanceffxiv.com/)、外部循環參考、外部資料 的公開實作。在登錄站找不到可獨立讀核的同職程式時，各表另標示，不把登錄頁當成循環證據。
 
 | 分組 | 職業 | 逐條核對 |
 | --- | --- | --- |

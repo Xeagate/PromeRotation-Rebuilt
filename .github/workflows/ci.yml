@@ -53,7 +53,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path $devPath | Out-Null
           Expand-Archive -Force latest.zip $devPath
       - name: Build API 15 plugin shell
-        run: dotnet build src/DalamudPlugin/PromeRotation.Rebuilt.Dalamud.csproj --configuration Release
+        run: dotnet build src/DalamudPlugin/XaiverRotation.Dalamud.csproj --configuration Release
       - name: Verify plugin assembly
         shell: pwsh
         run: |

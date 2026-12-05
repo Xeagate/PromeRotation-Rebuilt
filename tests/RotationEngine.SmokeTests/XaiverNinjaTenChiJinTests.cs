@@ -1,7 +1,7 @@
-using PromeRotation.Rebuilt.Engine;
-using Tcj = PromeRotation.Rebuilt.Engine.XaiverNinjaTenChiJin;
+using XaiverRotation.Engine;
+using Tcj = XaiverRotation.Engine.XaiverNinjaTenChiJin;
 
-namespace PromeRotation.Rebuilt.SmokeTests;
+namespace XaiverRotation.SmokeTests;
 
 internal static class XaiverNinjaTenChiJinTests
 {

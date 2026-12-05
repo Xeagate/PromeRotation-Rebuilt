@@ -11,7 +11,7 @@ using Dalamud.Plugin.Services;
 using Dalamud.Interface.Windowing;
 using Glasswork.Backend;
 using Glasswork.Dalamud;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
 

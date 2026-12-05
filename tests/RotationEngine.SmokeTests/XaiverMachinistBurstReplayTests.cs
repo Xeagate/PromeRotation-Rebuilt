@@ -1,6 +1,6 @@
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 
-namespace PromeRotation.Rebuilt.SmokeTests;
+namespace XaiverRotation.SmokeTests;
 
 /// <summary>Replay of explicit observations, not an emulator or evidence of game casts.</summary>
 internal static class XaiverMachinistBurstReplayTests

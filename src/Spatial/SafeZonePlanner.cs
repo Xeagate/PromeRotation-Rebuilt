@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Spatial;
+namespace XaiverRotation.Spatial;
 
 public sealed record SafePoint(Vec2 Position, double Clearance);
 

@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Spatial;
+namespace XaiverRotation.Spatial;
 
 /// <summary>
 /// Offline space-time A* preview. Each node represents a grid position at a

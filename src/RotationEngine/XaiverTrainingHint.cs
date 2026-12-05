@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Shows the first admissible proposal on a frame, never records an action submission.</summary>
 public sealed class XaiverTrainingHint

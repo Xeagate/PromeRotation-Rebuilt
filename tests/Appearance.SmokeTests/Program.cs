@@ -1,5 +1,5 @@
 using System.Text.Json;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 using Xaiver.Dalamud;
 
 var appearances = AppearanceCatalog.Looks;

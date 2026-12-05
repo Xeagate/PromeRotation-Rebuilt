@@ -1,6 +1,6 @@
 # Authentication policy
 
-PromeRotation-Rebuilt will not introduce a separate end-user activation or authentication-code requirement.
+XaiverRotation will not introduce a separate end-user activation or authentication-code requirement.
 
 - No product activation code, license key, one-time password, or account sign-in is required.
 - No online activation, periodic entitlement check, or remote lockout is part of the design.

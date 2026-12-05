@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public readonly record struct XaiverTimelineJobNode(string Type, uint Job, string Label, string Description);
 

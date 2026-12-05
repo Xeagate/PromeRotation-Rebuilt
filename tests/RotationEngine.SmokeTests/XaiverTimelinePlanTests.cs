@@ -1,8 +1,8 @@
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 
-namespace PromeRotation.Rebuilt.SmokeTests;
+namespace XaiverRotation.SmokeTests;
 
-internal static class XaiverPromeTimelineTests
+internal static class XaiverTimelinePlanTests
 {
     public static void Run()
     {
@@ -28,7 +28,7 @@ internal static class XaiverPromeTimelineTests
         if (combat.TryClaimOpener(10, 51, 10_001))
             throw new Exception("Changing territory out of combat must not allow an opener.");
 
-        var trigger = XaiverPromeTimeline.Parse("""
+        var trigger = XaiverTimelinePlan.Parse("""
           {"Meta":{"Name":"測試","JobId":23,"TerritoryId":55},"Root":{"Type":"parallel","Children":[
               {"Type":"serial","Children":[{"Type":"condition","Condition":{"Type":"CastStart","Regex":"401|402"}},
                   {"Type":"delay","DelayMs":500},{"Type":"action","Actions":[{"Type":"EnqueueSkill","ActionId":90}]}]},
@@ -45,7 +45,7 @@ internal static class XaiverPromeTimelineTests
             trigger.Evaluate(1600, [new(402, 1000)]).Last().ActionId != 90)
             throw new Exception("PR branches must align with observed conditions, support durations, and never guess unknown triggers.");
 
-        var ptl = XaiverPromeTimeline.Parse("""
+        var ptl = XaiverTimelinePlan.Parse("""
           {"Version":1,"Meta":{"Name":"PTL"},"Anchors":[
             {"Guid":"a","Time":0,"Sync":{"Type":"InCombat"}},
             {"Guid":"label","Time":4,"IsTechnicalAnchor":true},
@@ -62,7 +62,7 @@ internal static class XaiverPromeTimelineTests
             ptl.Evaluate(15499, [new(601, 13000)]).Count != 1 ||
             ptl.Evaluate(15500, [new(601, 13000)]).Last().ActionId != 101)
             throw new Exception("PTL offsets must exclude the end anchor and rebase to actual selected-enemy casts.");
-        var own = XaiverPromeTimeline.Parse("""
+        var own = XaiverTimelinePlan.Parse("""
           {"schemaVersion":1,"title":"自己規劃","durationSeconds":5,
            "events":[{"name":"自己按","id":"a","startSeconds":3,"durationSeconds":1,"category":"manual"}]}
           """);
@@ -77,14 +77,14 @@ internal static class XaiverPromeTimelineTests
           """;
         foreach (var name in new[] { "WebTimeline 导出", "WebTimeline 導出", "WebTimeline 匯出" })
         {
-            var web = XaiverPromeTimeline.Parse(webJson.Replace("WebTimeline 导出", name, StringComparison.Ordinal));
+            var web = XaiverTimelinePlan.Parse(webJson.Replace("WebTimeline 导出", name, StringComparison.Ordinal));
             if (web.Evaluate(0, []).Count != 0 || web.Evaluate(5499, []).Count != 0 ||
                 web.Evaluate(5500, []).Single().ActionId != 111)
                 throw new Exception("Localized synthetic WebTimeline Root must not move flat export markers to zero.");
         }
         try
         {
-            XaiverPromeTimeline.Parse(webJson.Replace("WebTimeline 导出", "WebTimeline 匯出", StringComparison.Ordinal)
+            XaiverTimelinePlan.Parse(webJson.Replace("WebTimeline 导出", "WebTimeline 匯出", StringComparison.Ordinal)
                 .Replace("\"manual\"", "\"missing\"", StringComparison.Ordinal));
             throw new Exception("A localized WebTimeline export without timing data must fail closed.");
         }
@@ -95,7 +95,7 @@ internal static class XaiverPromeTimelineTests
 
         try
         {
-            XaiverPromeTimeline.Parse("""
+            XaiverTimelinePlan.Parse("""
               {"Root":{"Type":"action","Action":{"Type":"bardsongduration","Params":
                {"wanderer":"NaN","mage":42,"army":33}}}}
               """);

@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Extensions;
+namespace XaiverRotation.Extensions;
 
 public sealed record ExtensionManifest(
     int SchemaVersion,

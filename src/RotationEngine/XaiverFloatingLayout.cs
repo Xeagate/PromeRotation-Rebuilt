@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Geometry for the expanded two-row and compact one-row floating panel; visual pills may be shorter than their input hit areas.</summary>
 public readonly record struct XaiverFloatingLayout(

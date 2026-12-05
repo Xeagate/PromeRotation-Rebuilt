@@ -1,8 +1,7 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>
-/// Host-neutral rotation surface influenced by the documented PromeRotation ACR
-/// responsibilities. This is NOT PromeRotation.IRotation or a host registration API.
+/// Host-neutral Xaiver rotation surface, independent of client registration.
 /// Decisions are semantic only and cannot be submitted as game actions.
 /// </summary>
 public interface IXaiverSemanticRotation

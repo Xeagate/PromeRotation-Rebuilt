@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>A legal remaining charge may be usable while another charge is on cooldown.</summary>
 public static class XaiverChargeReadiness

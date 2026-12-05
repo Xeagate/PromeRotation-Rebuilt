@@ -1,6 +1,6 @@
 # 機工士 MCH 逐項核對
 
-參照：[The Balance 開場](https://www.thebalanceffxiv.com/jobs/ranged/machinist/openers/)、[兩分鐘與群體指南](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)、[RSR 的女王與技能優先實作](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/blob/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations/Ranged/Machinist/MCH_Reborn.cs)、[PromeRotation 登錄的 MirukuACR 機工士實作](https://github.com/MilkVio/MirukuACR-TC/tree/3a4f9299474e658e6a80b67cfb11036b9bca789e/MilkVio/DPS/Machinist)、[官方 PvE 頁](https://na.finalfantasyxiv.com/jobguide/machinist/)。
+參照：[The Balance 開場](https://www.thebalanceffxiv.com/jobs/ranged/machinist/openers/)、[兩分鐘與群體指南](https://www.thebalanceffxiv.com/jobs/ranged/machinist/basic-guide/)、外部循環參考 的女王與技能優先實作、外部資料 登錄的 外部職業參考 機工士實作、[官方 PvE 頁](https://na.finalfantasyxiv.com/jobguide/machinist/)。
 
 | 項目 | 逐項核對的技能與現行判定 | 驗證與限制 |
 | --- | --- | --- |

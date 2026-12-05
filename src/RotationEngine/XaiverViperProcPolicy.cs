@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Known Viper PvE potency procs from the native status sheet.</summary>
 public static class XaiverViperProcPolicy

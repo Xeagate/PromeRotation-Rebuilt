@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "src" / "DalamudPlugin"
 
 
-class PromeRuntimeWiring(unittest.TestCase):
+class TimelineRuntimeWiring(unittest.TestCase):
     def test_plan_native_observation_does_not_schedule_skill_submissions(self):
         observer = (PLUGIN / "XaiverTimelineObservation.cs").read_text()
         plan = (PLUGIN / "ActionTimelineWindow.cs").read_text()

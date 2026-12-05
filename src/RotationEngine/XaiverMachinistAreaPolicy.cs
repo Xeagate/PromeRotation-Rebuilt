@@ -1,6 +1,6 @@
 using System.Numerics;
 
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public static class XaiverMachinistAreaPolicy
 {

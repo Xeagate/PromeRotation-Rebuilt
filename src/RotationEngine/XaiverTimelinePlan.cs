@@ -1,15 +1,15 @@
 using System.Globalization;
 using System.Text.Json;
 
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public readonly record struct XaiverTimelineCue(string Key, string Label, long At, uint ActionId,
     XaiverBardSongDurations? SongDurations);
 public readonly record struct XaiverTimelineCast(uint ActionId, long At);
 
-/// <summary>Supported subset of PR JSON. Inputs describe cues and one allowlisted session-local setting;
+/// <summary>Supported subset of legacy timeline JSON. Inputs describe cues and one allowlisted session-local setting;
 /// imported actions never call the game client, run scripts, or send chat.</summary>
-public sealed class XaiverPromeTimeline
+public sealed class XaiverTimelinePlan
 {
     public const int MaxJsonChars = 1_000_000;
     private const long MaxTime = 3_600_000;
@@ -17,7 +17,7 @@ public sealed class XaiverPromeTimeline
     private readonly Node? root;
     private readonly Segment[] segments;
 
-    private XaiverPromeTimeline(string title, string format, uint job, uint territory, Node? root,
+    private XaiverTimelinePlan(string title, string format, uint job, uint territory, Node? root,
         Segment[] segments, List<string> warnings, HashSet<uint> watched, List<XaiverTimelineCue> preview)
     {
         Title = title; Format = format; Job = job; Territory = territory;
@@ -36,7 +36,7 @@ public sealed class XaiverPromeTimeline
     public IReadOnlySet<uint> WatchedActions { get; }
     public bool Matches(uint job, uint territory) => (Job == 0 || Job == job) && (Territory == 0 || Territory == territory);
 
-    public static XaiverPromeTimeline Parse(string text)
+    public static XaiverTimelinePlan Parse(string text)
     {
         if (string.IsNullOrWhiteSpace(text) || text.Length > MaxJsonChars)
             throw new FormatException("請貼上有效的時間軸 JSON（上限 100 萬個字元）。");
@@ -59,23 +59,23 @@ public sealed class XaiverPromeTimeline
             string format;
             if (anchors.ValueKind == JsonValueKind.Array && entries.ValueKind == JsonValueKind.Array)
             {
-                format = "Prome PTL";
+                format = "相容 PTL";
                 segments = p.ReadSegments(anchors, entries);
             }
             else if (Text(Field(Field(top, "meta"), "source")) == "WebTimeline" &&
                 Text(Field(root, "Name")) is ("WebTimeline 导出" or "WebTimeline 導出" or "WebTimeline 匯出"))
             {
-                // WebTimeline can export a synthetic Root with no delays at all. For that
+                // Legacy exports can contain a synthetic Root with no delays at all. For that
                 // specific form the authoritative seconds live in the manual track export.
                 var manual = Field(top, "manual");
                 if (manual.ValueKind != JsonValueKind.Array)
-                    throw new FormatException("WebTimeline 匯出缺少 manual 時間資料，請重新匯出 JSON。");
-                format = "Prome WebTimeline";
+                    throw new FormatException("相容網頁匯出缺少 manual 時間資料，請重新匯出 JSON。");
+                format = "相容網頁匯出";
                 tree = p.ReadWebExport(manual);
             }
             else if (root.ValueKind == JsonValueKind.Object)
             {
-                format = "Prome 觸發軸";
+                format = "相容觸發軸";
                 tree = p.ReadNode(root);
             }
             else if (UInt(Field(top, "schemaVersion")) == 1 && Field(top, "events").ValueKind == JsonValueKind.Array)
@@ -217,7 +217,7 @@ public sealed class XaiverPromeTimeline
             {
                 Count();
                 var kind = Text(Field(item, "kind")) ?? Text(Field(item, "type"));
-                if (kind is "qt-control" or "burst-package") { Warn("WebTimeline 的 QT 或爆發套件不會執行。"); continue; }
+                if (kind is "qt-control" or "burst-package") { Warn("舊版網頁匯出的快捷開關 或爆發套件不會執行。"); continue; }
                 var at = Milliseconds(Field(item, "timeMs"), 1);
                 var cue = Cue(Label(Text(Field(item, "name")), "時間軸提示"), UInt(Field(item, "actionId")), null);
                 children.Add(new("serial", 0, null,

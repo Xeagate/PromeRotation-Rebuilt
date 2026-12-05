@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>
 /// Semantic MCH decision intents. These are not game action IDs and cannot be

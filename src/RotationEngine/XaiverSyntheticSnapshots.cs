@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>
 /// Deterministic synthetic fixtures for unit/smoke tests. All IDs are invented

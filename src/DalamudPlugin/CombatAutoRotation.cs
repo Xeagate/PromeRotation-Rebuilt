@@ -2,7 +2,7 @@ using System;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.ClientState.Objects.SubKinds;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 
 namespace Xaiver.Dalamud;
 

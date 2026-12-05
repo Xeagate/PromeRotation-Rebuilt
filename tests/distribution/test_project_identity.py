@@ -1,0 +1,30 @@
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class ProjectIdentityTests(unittest.TestCase):
+    def test_plugin_project_and_workflows_use_xaiver_identity(self):
+        plugin = ROOT / "src/DalamudPlugin"
+        self.assertEqual([p.name for p in plugin.glob("*.csproj")], ["XaiverRotation.Dalamud.csproj"])
+        project = (plugin / "XaiverRotation.Dalamud.csproj").read_text()
+        self.assertIn("<AssemblyName>XaiverRotation</AssemblyName>", project)
+        self.assertIn("<Name>XaiverRotation</Name>", project)
+        for name in ("ci.yml", "build-dalamud-test.yml"):
+            step = (ROOT / ".github/workflows" / name).read_text()
+            self.assertIn("src/DalamudPlugin/XaiverRotation.Dalamud.csproj", step)
+        self.assertIn("CopyToOutputDirectory", project)
+        self.assertIn("THIRD-PARTY-NOTICES.md", project)
+
+    def test_owned_engine_namespaces_are_xaiver(self):
+        for path in (ROOT / "src/RotationEngine").glob("*.cs"):
+            with self.subTest(path=path.name):
+                source = path.read_text(encoding="utf-8-sig")
+                self.assertRegex(source, re.compile(r"^namespace XaiverRotation\.Engine;", re.M))
+
+    def test_time_plan_labels_are_independent_of_legacy_file_markers(self):
+        source = (ROOT / "src/RotationEngine/XaiverTimelinePlan.cs").read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r'format = "([^"]+)"', source),
+                         ["相容 PTL", "相容網頁匯出", "相容觸發軸", "Xaiver 編輯器"])

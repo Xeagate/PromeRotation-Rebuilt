@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Lower scheduling overhead without relaxing any native action gate.</summary>
 public static class XaiverViperTiming

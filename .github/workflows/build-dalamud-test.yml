@@ -27,7 +27,7 @@ jobs:
           Expand-Archive -Force latest.zip $devPath
 
       - name: Build Xaiver Dalamud API 15 shell
-        run: dotnet build src/DalamudPlugin/PromeRotation.Rebuilt.Dalamud.csproj --configuration Release
+        run: dotnet build src/DalamudPlugin/XaiverRotation.Dalamud.csproj --configuration Release
 
       - name: Verify plugin outputs
         shell: pwsh
@@ -57,7 +57,7 @@ jobs:
 
           Compatibility note:
           This artifact is built against Dalamud API 15. A successful build
-          does not establish Global-client or PromeRotation ACR compatibility.
+          does not establish Global-client in-game compatibility.
           "@ | Set-Content (Join-Path $output "README-FIRST.txt") -Encoding UTF8
 
       - name: Upload installable test output

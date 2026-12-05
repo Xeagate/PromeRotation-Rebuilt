@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Summarizes synthetic party and healer resource state without selecting actions.</summary>
 public sealed record XaiverHealerObservation(int LivingMembers, int FallenMembers,

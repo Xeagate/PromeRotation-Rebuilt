@@ -7,7 +7,7 @@ Preset version: `0.1.0-design`
 
 ## Scope and provenance
 
-This is an independently authored behavior specification for Xaiver's first default job preset. It uses the broad feature categories visible in the public MirukuACR Machinist implementation as a requirements reference: separate GCD/oGCD decision lanes, opener selection, heat/battery planning, Overheat and Wildfire windows, tool cooldowns, Queen deployment, AoE mode and user toggles.
+This is an independently authored behavior specification for Xaiver's first default job preset. It uses the broad feature categories visible in the public 外部職業參考 Machinist implementation as a requirements reference: separate GCD/oGCD decision lanes, opener selection, heat/battery planning, Overheat and Wildfire windows, tool cooldowns, Queen deployment, AoE mode and user toggles.
 
 No upstream source code, binaries, action tables, comments, or opener scripts are copied. The upstream repository currently has no declared license, so this document does not grant permission to reuse its implementation.
 

@@ -6,7 +6,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Game;
 using Dalamud.Interface.Textures;
 using Lumina.Excel.Sheets;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;

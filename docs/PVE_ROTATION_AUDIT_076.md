@@ -1,6 +1,6 @@
-# v0.1.76｜RSR 各職能複查
+# v0.1.76｜Xaiver 各職能循環複查
 
-基準為 [RotationSolverReborn 的 21 個 Reborn PvE 職業入口](https://github.com/FFXIV-CombatReborn/RotationSolverReborn/tree/ab85a41d0d1f9a009bbd45aacca3f55ab282eb90/RotationSolver/Rotations)。核對的是 Xaiver 自己的 PvE 路徑；沒有移植 RSR 的倒數、位移、PvP 執行器或副本專屬設定。
+本輪核對 Xaiver 21 個 PvE 職業入口的技能優先序、資源、同步等級與變招。維持不預拉、不代移動及不執行 PvP 循環。
 
 ## 可重現差異
 
@@ -21,7 +21,7 @@
 | GNB 絕槍戰士 | 保留兩組子彈連擊、續劍、無情及兩顆子彈的倍攻；測試空彈開窗及等級同步。 |
 | WHM 白魔法師 | 保留百合、傷害法術、神速詠唱和急救優先；未增加復活自動化。 |
 | SCH 學者 | 新增仙女缺席回退；保留乙太超流與急救優先。 |
-| AST 占星術士 | 保留占卜、牌的原生階段及焦點手動發牌；未將 RSR 自動配牌當作同等功能。 |
+| AST 占星術士 | 保留占卜、牌的原生階段及焦點手動發牌；未將 外部循環參考 自動配牌當作同等功能。 |
 | SGE 賢者 | 改善猛毒菌充能就緒判定；保留已由玩家準備的均衡狀態。 |
 | MNK 武僧 | 保留震腳、野獸脈輪與短 GCD 窗；待測高技速。 |
 | DRG 龍騎士 | 保留刺擊連段、Drakesbane 與直線／投槍遠距回退，不加入自動跳躍位移。 |

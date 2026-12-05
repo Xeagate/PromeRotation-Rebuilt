@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine.Resolvers;
+namespace XaiverRotation.Engine.Resolvers;
 
 /// <summary>Example resolver used by smoke tests; production job logic is authored separately.</summary>
 public sealed class UsableActionResolver(

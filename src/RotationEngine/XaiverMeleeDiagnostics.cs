@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public sealed record XaiverMeleeObservation(bool ResourceCapped, bool ComboExpired,
     bool BuffExpired, bool TargetOutsideConfiguredRange);

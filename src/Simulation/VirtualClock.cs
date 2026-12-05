@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Simulation;
+namespace XaiverRotation.Simulation;
 
 /// <summary>Monotonic virtual clock for repeatable offline simulation.</summary>
 public sealed class VirtualClock(DateTimeOffset? start = null)

@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Simulation;
+namespace XaiverRotation.Simulation;
 
 public sealed record TimelineOccurrence(
     DateTimeOffset At,

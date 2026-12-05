@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Require a live, selected PvE battle NPC and positive enemy evidence.</summary>
 public static class XaiverPveTargetPolicy

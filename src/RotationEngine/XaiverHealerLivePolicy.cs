@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 public readonly record struct XaiverHealerAlly(ulong Id, uint Hp, uint MaxHp, float Distance);
 public readonly record struct XaiverHealingNeed(ulong Target, bool Group, double TargetHpPercent = 100);

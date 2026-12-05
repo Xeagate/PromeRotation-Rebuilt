@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
-namespace PromeRotation.Rebuilt.Simulation;
+namespace XaiverRotation.Simulation;
 
 /// <summary>Exports full before/after state traces from an offline timeline simulation.</summary>
 public static class TimelineSimulationReportExporter

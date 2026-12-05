@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Spatial;
+namespace XaiverRotation.Spatial;
 
 /// <summary>Offline A* path preview over a bounded grid; never issues movement commands.</summary>
 public sealed class GridPathPlanner

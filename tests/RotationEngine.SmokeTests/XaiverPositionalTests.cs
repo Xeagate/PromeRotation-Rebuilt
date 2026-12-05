@@ -1,7 +1,7 @@
 using System.Numerics;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 
-namespace PromeRotation.Rebuilt.SmokeTests;
+namespace XaiverRotation.SmokeTests;
 
 internal static class XaiverPositionalTests
 {

@@ -7,7 +7,7 @@ using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using Glasswork.Dalamud;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 using StatusRow = Lumina.Excel.Sheets.Status;
 
 namespace Xaiver.Dalamud;

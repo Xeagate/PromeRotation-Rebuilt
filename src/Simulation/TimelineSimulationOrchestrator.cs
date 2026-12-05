@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Simulation;
+namespace XaiverRotation.Simulation;
 
 public enum TimelineEffectKind
 {

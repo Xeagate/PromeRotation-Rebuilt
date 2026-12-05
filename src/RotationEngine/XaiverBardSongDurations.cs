@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Engine;
+namespace XaiverRotation.Engine;
 
 /// <summary>Planned elapsed seconds per song, not the remaining game gauge time.</summary>
 public readonly record struct XaiverBardSongDurations(int WanderersMinuet, int MagesBallad, int ArmysPaeon)

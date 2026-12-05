@@ -1,9 +1,9 @@
-using PromeRotation.Rebuilt.Engine;
-using PromeRotation.Rebuilt.SmokeTests;
-using PromeRotation.Rebuilt.Engine.Resolvers;
-using PromeRotation.Rebuilt.Simulation;
-using PromeRotation.Rebuilt.Spatial;
-using PromeRotation.Rebuilt.Extensions;
+using XaiverRotation.Engine;
+using XaiverRotation.SmokeTests;
+using XaiverRotation.Engine.Resolvers;
+using XaiverRotation.Simulation;
+using XaiverRotation.Spatial;
+using XaiverRotation.Extensions;
 
 XaiverMachinistPlannerTests.Run();
 XaiverStatusDurationTests.Run();
@@ -22,7 +22,7 @@ XaiverFloatingControlStateTests.Run();
 XaiverFloatingLayoutTests.Run();
 XaiverTargetRankingTests.Run();
 XaiverWeaveBudgetTests.Run();
-XaiverRsrFollowupTests.Run();
+XaiverRotationFollowupTests.Run();
 XaiverPvpCatalogTests.Run();
 XaiverPveTargetPolicyTests.Run();
 XaiverRangedAutoPolicyTests.Run();
@@ -31,7 +31,7 @@ XaiverPositionalTests.Run();
 XaiverNinjaTenChiJinTests.Run();
 XaiverCasterLivePolicyTests.Run();
 XaiverActionTraceTests.Run();
-XaiverPromeTimelineTests.Run();
+XaiverTimelinePlanTests.Run();
 XaiverTrainingHintTests.Run();
 XaiverHealerLivePolicyTests.Run();
 XaiverSkillSwitchTests.Run();
@@ -258,7 +258,7 @@ var unsafeManifest = manifest with { EntryAssembly = "../outside.dll", Permissio
 var unsafeResult = ExtensionManifestValidator.Validate(unsafeManifest);
 if (unsafeResult.IsValid || unsafeResult.Errors.Count < 2)
     throw new Exception("Unsafe extension path or permission was accepted.");
-var extensionRoot = Path.Combine(Path.GetTempPath(), "prome-extension-test-" + Guid.NewGuid().ToString("N"));
+var extensionRoot = Path.Combine(Path.GetTempPath(), "xaiver-extension-test-" + Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(Path.Combine(extensionRoot, "plugins"));
 try
 {

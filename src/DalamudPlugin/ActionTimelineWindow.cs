@@ -10,7 +10,7 @@ using Dalamud.Game;
 using Dalamud.Interface.Windowing;
 using Dalamud.Interface.ImGuiFileDialog;
 using Glasswork.Dalamud;
-using PromeRotation.Rebuilt.Engine;
+using XaiverRotation.Engine;
 using GameAction = Lumina.Excel.Sheets.Action;
 
 namespace Xaiver.Dalamud;
@@ -65,7 +65,7 @@ internal sealed class ActionTimelineWindow : Window
 
     private void DrawPlan()
     {
-        ImGui.TextWrapped("支援 Prome PTL、傳統觸發軸及 Xaiver 編輯器 JSON。讀條條件只比對你目前選取的敵人。");
+        ImGui.TextWrapped("支援 相容 PTL、傳統觸發軸及 Xaiver 編輯器 JSON。讀條條件只比對你目前選取的敵人。");
         ImGui.TextWrapped("已匯入的技能節點顯示提醒，不替你施放；詩人歌長節點只覆寫當場戰鬥的歌長。");
         if (ImGui.TreeNode("支援的職業節點"))
         {
@@ -79,7 +79,7 @@ internal sealed class ActionTimelineWindow : Window
                 try
                 {
                     using var input = File.OpenRead(path);
-                    if (input.Length is <= 0 or > XaiverPromeTimeline.MaxJsonChars)
+                    if (input.Length is <= 0 or > XaiverTimelinePlan.MaxJsonChars)
                         throw new FormatException("檔案必須為不超過 1 MB 的 UTF-8 時間軸。");
                     var bytes = new byte[(int)input.Length];
                     input.ReadExactly(bytes);
@@ -125,7 +125,7 @@ internal sealed class ActionTimelineWindow : Window
     {
         try
         {
-            var parsed = XaiverPromeTimeline.Parse(json);
+            var parsed = XaiverTimelinePlan.Parse(json);
             playback.Load(parsed);
             useBardSettings = false;
             importStatus = "載入成功。請先確認規劃再預備。";

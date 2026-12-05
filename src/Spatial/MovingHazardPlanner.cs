@@ -1,4 +1,4 @@
-namespace PromeRotation.Rebuilt.Spatial;
+namespace XaiverRotation.Spatial;
 
 /// <summary>
 /// A synthetic moving circular hazard with constant velocity. This is a planning
