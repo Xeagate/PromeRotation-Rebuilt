@@ -139,7 +139,7 @@
           },{kind:'#'});
         }
         F(box,'同步 Params（JSON）',s,'Params','*');
-        const l=E('p',['InCombat','CastStart'].includes(s.Type)?'Xaiver 可讀取進戰或敵人讀條；未填 NPC 名稱 ID 時只匹配已選取的目標。':'此規則可以編輯與保存，Xaiver 目前不播放。');
+        const l=E('p',['InCombat','CastStart'].includes(s.Type)?'Xaiver 可讀取進入戰鬥或敵人讀條；未填 NPC 名稱 ID 時只匹配已選取的目標。':'此規則可以編輯與保存，Xaiver 目前不播放。');
         l.className='muted';o.append(l);
       }
       o.append(B('重新整理順序',draw),B('刪除錨點',()=>{
@@ -204,7 +204,7 @@
       },M.weaveLimit(n.gcdSeconds));
     },100);
     renderNativeList($('native-events'),'提示',native,'events',()=>({id:M.guid(),name:'新提示',category:'manual',startSeconds:0,durationSeconds:.5}),(b,n)=>{
-      F(b,'提示名稱',n,'name');F(b,'進戰後秒數',n,'startSeconds','#');F(b,'提示長度（秒）',n,'durationSeconds','#');
+      F(b,'提示名稱',n,'name');F(b,'進入戰鬥後秒數',n,'startSeconds','#');F(b,'提示長度（秒）',n,'durationSeconds','#');
       F(b,'分類',n,'category',null,{manual:'手動',player:'玩家',boss:'首領',mitigation:'減傷',simulated:'模擬'});
     });
   }

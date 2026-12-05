@@ -254,7 +254,7 @@ internal sealed class ActionTimelineWindow : Window
     private void DrawOpener()
     {
         ImGui.TextUnformatted(XaiverInCombatOpener.MachinistTitle);
-        ImGui.TextWrapped("這是內建進戰序列，不是時間軸匯入或倒數腳本。只在偵測到進戰後的前 5 秒內進入流程；每場一次。不符合等級、量譜或冷卻條件就走正常循環。");
+        ImGui.TextWrapped("這是進入戰鬥後使用的內建起手序列，不是時間軸匯入或倒數腳本。只在偵測到進入戰鬥後的前 5 秒內進入流程；每場一次。不符合等級、量譜或冷卻條件就走正常循環。");
         var current = rotation.MachinistOpenerStep;
         foreach (var step in XaiverInCombatOpener.MachinistSequence)
             ImGui.TextUnformatted($"{(current == step ? "下一步：" : "・")} {XaiverInCombatOpener.Label(step)}");

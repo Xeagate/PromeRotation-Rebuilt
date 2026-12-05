@@ -112,7 +112,7 @@ internal sealed class SettingsWindow : Window
                 configuration.PostCombatStopDelaySeconds = delay;
             if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
         }
-        ImGui.TextWrapped("只有進戰後離戰才會開始計時；重新進戰會取消這一次的倒數。不勾選時保留待命。");
+        ImGui.TextWrapped("只有進入戰鬥後離戰才會開始計時；重新進入戰鬥會取消這一次的倒數。不勾選時保留待命。");
         ImGui.Separator();
         Toggle("在伺服器資訊列顯示 Xaiver 狀態", configuration.ShowStatusOnServerBar, v => configuration.ShowStatusOnServerBar = v);
         ImGui.TextWrapped("只顯示關閉、自動、手動或練習狀態，不會從資訊列啟動循環。");

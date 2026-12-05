@@ -2,7 +2,7 @@
 
 **採用順序：** 先用 **The Balance** 說明開場／重複爆發和單體／群體的選擇理由；以目前的官方職業指南及 PvE 技能／狀態資料解決版本差異；最後用 外部循環參考 與 外部 社群驗證的 外部職業參考 交叉檢查原生技能條件和實現。不將任一外掛的可選設定、固定時軸、私服測試或自動位移當作 Xaiver 驗收標準。
 
-**核對方式：** 以 `fb26d84` 為工作區基線，讀實際 `MeleeAutoRotation.Update` 分支及 `Resolve`／`Submit`，含同批次的 Kassatsu／Viper timing 改動。每列的箭頭指向程式條件，不代表遊戲已接受該序列。共同送出前置為本人角色、已進戰、合法目標、無待執行技能、動畫鎖歸零、非讀條、原生全域冷卻／插技預算、技能設定允許；原生回報就緒才嘗試送出。 [Action 資料](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Action.csv) 與 [Status 資料](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Status.csv) 為此次離線核對原生列的工具，不是實機量測。
+**核對方式：** 以 `fb26d84` 為工作區基線，讀實際 `MeleeAutoRotation.Update` 分支及 `Resolve`／`Submit`，含同批次的 Kassatsu／Viper timing 改動。每列的箭頭指向程式條件，不代表遊戲已接受該序列。共同送出前置為本人角色、已進入戰鬥、合法目標、無待執行技能、動畫鎖歸零、非讀條、原生全域冷卻／插技預算、技能設定允許；原生回報就緒才嘗試送出。 [Action 資料](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Action.csv) 與 [Status 資料](https://github.com/xivapi/ffxiv-datamining/blob/master/csv/en/Status.csv) 為此次離線核對原生列的工具，不是實機量測。
 
 | 職業／階段 | 實際觸發 → 原生列 → 送出檢查 | 尚未支持或需國際服驗收 |
 |---|---|---|

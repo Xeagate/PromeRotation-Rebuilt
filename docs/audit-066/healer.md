@@ -6,7 +6,7 @@
 
 | 檢查項 | 參考與目前實作 | 驗證／限制 |
 | --- | --- | --- |
-| 開場 | The Balance 以填充及 Dia 進入 Presence of Mind；Xaiver 只在進戰後補自己的 Dia（16532，狀態 1871），並在合法插技位考慮 Presence of Mind（136）與 Assize。 | 不自動預讀；未驗證與攻略完全同秒。 |
+| 開場 | The Balance 以填充及 Dia 進入 Presence of Mind；Xaiver 只在進入戰鬥後補自己的 Dia（16532，狀態 1871），並在合法插技位考慮 Presence of Mind（136）與 Assize。 | 不自動預讀；未驗證與攻略完全同秒。 |
 | 120 秒循環 | 觀察到自身 Sacred Sight（3879）且遊戲確認就緒才送 Glare IV（37009）；不把它當 Stone／Glare 升級。Afflatus Misery 仍須 Blood Lily 滿三格。 | 新增 Sacred Sight 接線回歸；三發 Glare IV 是否均落入團輔待實測。 |
 | 單體／群體／同步 | ST 同來源 Aero→Dia、Stone→Glare；AoE Holy／Holy III 8y，Assize 的傷害半徑 20y。未解鎖、停用或範圍不夠走原生可用替代。 | 已核對同步階級及兩個範圍分開判斷，不假設低階有 Lily。 |
 | 治療覆寫 | 治療優先；25% 以下既有救援目標可用 Benediction；群補先看 Lily 及受傷友方的 Medica II／III 覆蓋，不只看施法者。 | 已有嚴重度及覆蓋回歸；Asylum、Bell 不按固定團本軸自動預鋪。 |
@@ -17,7 +17,7 @@
 
 | 檢查項 | 參考與目前實作 | 驗證／限制 |
 | --- | --- | --- |
-| 開場 | Biolysis（16540，1895）與 Broil 先進攻擊；Chain Stratagem（7436）走進戰、原生可用、目標尚未有 1221 的傷害插技。 | 不自動預召妖精、預讀或照搬攻略團輔延遲。 |
+| 開場 | Biolysis（16540，1895）與 Broil 先進攻擊；Chain Stratagem（7436）是傷害插技：須已進入戰鬥、原生技能可用，且目標尚未有 1221 狀態。 | 不自動預召妖精、預讀或照搬攻略團輔延遲。 |
 | 120 秒循環 | Baneful Impaction（37012）要已觀察到自身 Impact Imminent（3882）。Energy Drain（167）不吃最後一格超流，Aetherflow 在 0／1 格可經原生冷卻補充。 | 覆蓋狀態與資源判斷；Energy Drain 進團輔數量待實測。 |
 | 單體／群體／同步 | ST 同源 Bio → Ruin／Broil，移動時可用 Ruin II；AoE Art of War 家族 5y。Ruin 17869、Ruin II 17870、Physick 190、Energy Drain 167 只認 SCH 類別 29，不和 ACN 同名技能互刪。 | 已有分類與範圍回歸；近戰距離及施法延遲待實測。 |
 | 治療覆寫 | 群補考慮 Indomitability／Whispering Dawn（玩家指令 16537）；有 Seraphism 時接受已確認的 Adloquium→Manifestation（37015）、Succor／Concitation→Accession（37016）。 | 本版新增兩個原生變身的接線回歸；不代玩家開 Seraphism 或配置 Sacred Soil 團減。 |
@@ -39,7 +39,7 @@
 
 | 檢查項 | 參考與目前實作 | 驗證／限制 |
 | --- | --- | --- |
-| 開場 | 進戰才用 Eukrasia，確認量譜後匹配自己的 Eukrasian Dosis；近距離用 Phlegma，其他用 Dosis。外部 有 Dosis、群盾、Toxikon 等不同起手，Xaiver 不照搬戰前盾。 | Eukrasia 必須已觀察到，且只消耗程式自己預備的狀態；首發 Phlegma 與團輔對齊待驗收。 |
+| 開場 | 進入戰鬥才用 Eukrasia，確認量譜後匹配自己的 Eukrasian Dosis；近距離用 Phlegma，其他用 Dosis。外部 有 Dosis、群盾、Toxikon 等不同起手，Xaiver 不照搬戰前盾。 | Eukrasia 必須已觀察到，且只消耗程式自己預備的狀態；首發 Phlegma 與團輔對齊待驗收。 |
 | 60／120 秒窗口 | Lv92 Psyche（37033）只進傷害插技；零 Addersgall 且 Rhizomata 不可用仍可落到 Psyche。Phlegma 依原生充能與距離，不宣稱每輪團輔均保留兩發。 | Psyche、Rhizomata 備援回歸。 |
 | 單體／群體／同步 | Eukrasian Dosis 依 30／72／82 級；82 級 Eukrasian Dyskrasia（37032，3897）及 Dyskrasia 家族 5y；同來源 DoT 互斥。 | 分類 181、原生變身與 5y 接線；不主動轉目標上毒。 |
 | 治療覆寫 | 群體 Ixochole／Physis；危急單體可用有資源、原生就緒的 Taurochole（24303），既有 Kerachole／Taurochole（2618／2619）不覆蓋，退回 Druochole。 | 本版新增資源、不疊狀態及既有目標回歸；不自動指定 Kardia 或預鋪盾。 |

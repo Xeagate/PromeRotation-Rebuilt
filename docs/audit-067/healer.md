@@ -7,7 +7,7 @@
 
 | 階段 | 觸發 → 確認／備援 |
 | --- | --- |
-| 開場與週期 | 已進戰、沒治療需求 → Aero／Aero II／Dia 自身 DoT 不在時才補；插技位、Presence of Mind（136）與 Assize 原生就緒才放。自身 Sacred Sight（3879）才允許 Glare IV（37009），它不是普通填充升級。Blood Lily 三格才候選 Afflatus Misery。 |
+| 開場與週期 | 已進入戰鬥、沒治療需求 → Aero／Aero II／Dia 自身 DoT 不在時才補；插技位、Presence of Mind（136）與 Assize 原生就緒才放。自身 Sacred Sight（3879）才允許 Glare IV（37009），它不是普通填充升級。Blood Lily 三格才候選 Afflatus Misery。 |
 | 單體／群體／同步 | 單體 Stone→Glare 家族；群怪 8y Holy／Holy III，離開範圍退回單體；Assize 傷害半徑獨立 20y。未解鎖的技能不強行送出。 |
 | 治療中斷 | 既定活人低於 70% 優先治療，極低血救援（≤25%）考慮 Benediction；兩人近處受傷走群療，Medica II／III 的持續治療選擇按受傷隊員覆蓋而非施法者。 |
 
@@ -27,7 +27,7 @@
 
 | 階段 | 觸發 → 確認／備援 |
 | --- | --- |
-| 開場與週期 | 已進戰、無治療需求 → Combust／Malefic；Divination（16552）原生就緒插入，Oracle（37029）經原生資格；Lord（7444）只在自己 20y 範圍及當前／下一次 Draw 所屬條件合適時。 |
+| 開場與週期 | 已進入戰鬥、無治療需求 → Combust／Malefic；Divination（16552）原生就緒插入，Oracle（37029）經原生資格；Lord（7444）只在自己 20y 範圍及當前／下一次 Draw 所屬條件合適時。 |
 | 單體／群體／同步 | Combust 同來源狀態（838／843／1881），Malefic 到 Fall Malefic，AoE Gravity 以敵人為中心。低於 Lv70 不會出現王冠變身；Lord／Lady 都從 Minor Arcana 認確切列。普通卡只送使用者指定焦點，還是同一位存活隊友且不重覆自身或他人的同牌。 |
 | 治療中斷 | 群傷可消耗原生已持有的 Lady（7445），不能在群療路徑誤用 Lord 或自動抽牌；Essential Dignity／Celestial Intersection 對同一救援目標，Aspected Helios→Helios Conjunction 檢查本人的 HoT（836／3894）是否已覆蓋受傷隊友。 |
 
@@ -37,7 +37,7 @@
 
 | 階段 | 觸發 → 確認／備援 |
 | --- | --- |
-| 開場與 60／120 秒 | 進戰後可為 DoT 開 Eukrasia；只接受已觀察量譜和明列變身。近距離 Phlegma、否則 Dosis；傷害插技位 Psyche（37033）按原生就緒，Rhizomata 沒法用時不擋 Psyche。 |
+| 開場與 60／120 秒 | 進入戰鬥後可為 DoT 開 Eukrasia；只接受已觀察量譜和明列變身。近距離 Phlegma、否則 Dosis；傷害插技位 Psyche（37033）按原生就緒，Rhizomata 沒法用時不擋 Psyche。 |
 | 單體／群體／同步 | Eukrasian Dosis 隨 30／72／82 等級切換，82 級 Eukrasian Dyskrasia（37032，3897）及 Dyskrasia 需在 5y；若已準備 Eukrasia 而目標遠離、不再需要 DoT，或屬手動準備，本版只讓 Phlegma（≤6y）或有 Addersting 的 Toxikon 作備援，不動 Dosis／Dyskrasia 或手動盾。若兩個備援都不可用，保留給玩家。 |
 | 治療中斷 | Ixochole／Physis 群補；單救有 Addersgall、血量 ≤45% 且無 2618／2619 時用 Taurochole，否則 Druochole；既有己方自動 Eukrasia 可轉為確切 Eukrasian shield，但不消耗手動準備。 |
 

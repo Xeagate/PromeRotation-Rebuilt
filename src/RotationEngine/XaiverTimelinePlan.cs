@@ -352,7 +352,7 @@ public sealed class XaiverTimelinePlan
                 var label = RequiredName(Field(item, "name"), "倒數項目");
                 if (execute)
                 {
-                    if (remaining <= 50) throw new FormatException("自動起手距進戰須大於 0.05 秒。");
+                    if (remaining <= 50) throw new FormatException("自動起手的倒數時間須大於 0.05 秒（以進入戰鬥為零點）。");
                     var itemField = Field(item, "itemId");
                     var actionField = Field(item, "actionId");
                     var hasItem = itemField.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null);
@@ -510,7 +510,7 @@ public sealed class XaiverTimelinePlan
             {
                 if (a.At < 0)
                 {
-                    Warn("不播放進戰前的 PTL 段落；不執行倒數或預拉。"); continue;
+                    Warn("不播放進入戰鬥前的 PTL 段落；不執行倒數或預拉。"); continue;
                 }
                 var syncType = a.Enabled ? Text(Field(a.Sync, "Type")) : null;
                 var sync = a.Enabled ? ReadTrigger(a.Sync) : null;

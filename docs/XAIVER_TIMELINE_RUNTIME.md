@@ -3,7 +3,7 @@
 [起手教學與可匯入職業範例](reference/XAIVER_TIMELINE_OPENER_ZH_TW.md) · [同一個時間軸內編排獨立起手](reference/XAIVER_TIMELINE_OPENER_ZH_TW.md#independent-opener)
 
 1. 在遊戲輸入 `/xaiver timeline` →「時間軸規劃」。
-2. 選本機 UTF-8 JSON／PTL，或複製明文 JSON 後按「從剪貼簿載入 JSON」。[相容觸發軸範例](examples/xaiver-trigger-timeline-demo.json)會在進戰第 5 秒顯示一條提示；[開發手冊](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md#xaiver-timeline)也有本專案 v1 格式範例。
+2. 選本機 UTF-8 JSON／PTL，或複製明文 JSON 後按「從剪貼簿載入 JSON」。[相容觸發軸範例](examples/xaiver-trigger-timeline-demo.json)會在進入戰鬥後第 5 秒顯示一條提示；[開發手冊](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md#xaiver-timeline)也有本專案 v1 格式範例。
 3. 核對副本、職業、提示與警告後，在**脫戰**時按「預備下一場戰鬥」。進入 PvE 戰鬥才播放。未指定來源的讀條條件維持只觀察目前選取的敵人。
 4. 普通提示出現在規劃頁和技能 HUD，不施放技能；明確加入 `executeOpener` 的自動起手檔另見[技能與物品 ID 寫法](reference/XAIVER_TIMELINE_OPENER_ZH_TW.md#automated-opener)。退戰、死亡、換職或換區會停止並清除本場覆寫。普通提示下一場須重新預備；v0.1.84.0 起，已啟用的自動起手可在同角色、職業與區域的原生團滅後自動預備下一把，單人死亡不觸發。
 5. 「起手」顯示內建機工士工具路徑，與匯入軸獨立；「戰鬥紀錄」只記下客戶端接受的 Xaiver 動作，不等於命中。
@@ -12,7 +12,7 @@
 
 | 匯入內容 | Xaiver 行為 |
 | --- | --- |
-| Xaiver v1 JSON | 平面 `events` 從進戰起算；v0.1.82.0 起也可用 `opener` 逐格排 GCD 與插技。`countdown` 只顯示手動清單。見[分段寫法](reference/XAIVER_TIMELINE_OPENER_ZH_TW.md#sectioned-opener)。 |
+| Xaiver v1 JSON | 平面 `events` 從進入戰鬥起算；v0.1.82.0 起也可用 `opener` 逐格排 GCD 與插技。`countdown` 只顯示手動清單。見[分段寫法](reference/XAIVER_TIMELINE_OPENER_ZH_TW.md#sectioned-opener)。 |
 | 相容觸發軸 `Meta/Root` | 支援序列、並行、延遲、啟用開關，及 `InCombat` 或指定技能 ID 的 `CastStart`。 |
 | 相容 PTL `Anchors/Entries` | 錨點 + Offset；Offset 可為零，但必須嚴格小於下一有效錨點的間距。 |
 | 相容網頁匯出 | 只使用有效的 `manual.timeMs`；缺少時間資料時拒絕，不把提示全部擠到第 0 秒。 |

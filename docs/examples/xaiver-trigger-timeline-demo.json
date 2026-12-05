@@ -1,8 +1,8 @@
 {
   "Version": 1,
-  "Meta": { "Name": "Xaiver PTL 示範：進戰提醒" },
+  "Meta": { "Name": "Xaiver PTL 示範：進入戰鬥提醒" },
   "Anchors": [
-    { "Guid": "10f66f33-4884-4f29-8d57-45d75102861a", "Name": "進戰", "Time": 0, "Sync": { "Type": "InCombat" } },
+    { "Guid": "10f66f33-4884-4f29-8d57-45d75102861a", "Name": "進入戰鬥", "Time": 0, "Sync": { "Type": "InCombat" } },
     { "Guid": "99b67a1d-68b7-4fac-b4df-e8bdb18aa678", "Name": "結束", "Time": 30, "IsEndAnchor": true }
   ],
   "Entries": [
@@ -10,7 +10,7 @@
       "Name": "準備第一輪",
       "StartAnchorGuid": "10f66f33-4884-4f29-8d57-45d75102861a",
       "Offset": 5,
-      "EntryGroup": { "Type": "action", "Actions": [{ "Type": "ShowHint", "Message": "進戰 5 秒：準備第一輪。" }] }
+      "EntryGroup": { "Type": "action", "Actions": [{ "Type": "ShowHint", "Message": "進入戰鬥 5 秒：準備第一輪。" }] }
     }
   ]
 }

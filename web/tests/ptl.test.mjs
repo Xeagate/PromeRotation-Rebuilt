@@ -139,3 +139,13 @@ test('CastStart field shows effective ID aliases and a manual edit replaces only
   assert.equal(M.castActionText(rule), '');
   assert.deepEqual(rule.Params,{NpcNameId:123});
 });
+
+test('new timeline uses the full combat label without changing old timeline names or sync keys', () => {
+  const blank=M.newDocument();
+  assert.equal(blank.Anchors[0].Name, '進入戰鬥');
+  assert.equal(blank.Anchors[0].Sync.Type, 'InCombat');
+  const legacy=structuredClone(blank);
+  legacy.Anchors[0].Name='進'+'戰';
+  assert.equal(M.checkShape(legacy).Anchors[0].Name, legacy.Anchors[0].Name);
+  assert.deepEqual(M.errors(legacy), []);
+});

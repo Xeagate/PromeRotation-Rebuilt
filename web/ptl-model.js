@@ -61,7 +61,7 @@
     IsTechnicalAnchor:false, Enabled:true, Sync:sync(type)
   });
   const newDocument = () => ({Version:1, Meta:{Name:'未命名時間軸',JobId:0,TerritoryId:0}, Variables:[],
-    Anchors:[anchor(0,'進戰','InCombat'),{...anchor(60,'結束'),IsEndAnchor:true}],Entries:[]});
+    Anchors:[anchor(0,'進入戰鬥','InCombat'),{...anchor(60,'結束'),IsEndAnchor:true}],Entries:[]});
   function sample() {
     const d=newDocument();
     d.Meta.Name='Xaiver PR｜讀條同步與技能提示';
@@ -73,7 +73,7 @@
     Object.assign(mid.Sync,{Params:{ActionId:'900001'},WindowBefore:2,WindowAfter:3});
     d.Anchors.splice(1,0,mid);
     d.Entries=[
-      {Guid:'00000000-0000-4000-8000-000000000010',Name:'進戰提示',StartAnchorGuid:pull.Guid,Offset:1,Enabled:true,
+      {Guid:'00000000-0000-4000-8000-000000000010',Name:'進入戰鬥提示',StartAnchorGuid:pull.Guid,Offset:1,Enabled:true,
         EntryGroup:{...makeNode('action',1),Actions:[{Type:'showhint',Message:'開場：確認增益與技能。'}]}},
       {Guid:'00000000-0000-4000-8000-000000000011',Name:'機工士工具提示',StartAnchorGuid:mid.Guid,Offset:1.5,Enabled:true,
         EntryGroup:{...makeNode('serial',2),Children:[
@@ -137,7 +137,7 @@
       if(!validName(n.name)||!num(n.secondsRemaining)||ms(n.secondsRemaining)<=0||n.secondsRemaining>120)
         errors.push('倒數 #'+(i+1)+'：需要名稱及 0 到 120 秒內的正數。');
       if(run){
-        if(num(n.secondsRemaining)&&ms(n.secondsRemaining)<=50)errors.push('倒數 #'+(i+1)+'：自動起手距進戰須大於 0.05 秒。');
+        if(num(n.secondsRemaining)&&ms(n.secondsRemaining)<=50)errors.push('倒數 #'+(i+1)+'：自動起手的倒數時間須大於 0.05 秒（以進入戰鬥為零點）。');
         if(n.itemId!=null && n.actionId!=null)
           errors.push('倒數 #'+(i+1)+'：只能指定技能或物品其中一項。');
         if(n.itemId!=null && !validId(n.itemId))

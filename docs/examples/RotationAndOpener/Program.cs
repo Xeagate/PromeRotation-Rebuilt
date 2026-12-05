@@ -25,13 +25,13 @@ Require(noTarget.Gcd == XaiverMachinistIntent.None && noTarget.FirstOffGcd == Xa
 const ulong demoActor = 10;
 const uint demoTerritory = 50;
 var battle = new XaiverCombatTimeline();
-Require(!battle.TryClaimOpener(demoActor, demoTerritory, 9900), "未觀測到進戰，不可起手");
+Require(!battle.TryClaimOpener(demoActor, demoTerritory, 9900), "未觀測到進入戰鬥，不可起手");
 battle.ObserveCombat(demoActor, demoTerritory, inCombat: true, now: 10000);
 Require(!battle.TryClaimOpener(demoActor, demoTerritory, 15001), "超過五秒，回一般循環");
 
 var step = XaiverMachinistLivePolicy.BeginOpener(level: 100, area: false, wildfireRecast: 0, heat: 0, battery: 0);
 Require(step == XaiverMachinistOpener.AirAnchor, "符合條件的單體起手由空氣錨開始");
-Require(battle.TryClaimOpener(demoActor, demoTerritory, 10100), "首次進戰後可領取起手");
+Require(battle.TryClaimOpener(demoActor, demoTerritory, 10100), "首次進入戰鬥後可領取起手");
 Require(!battle.TryClaimOpener(demoActor, demoTerritory, 10200), "同一場不能重複起手");
 
 var toolOrder = new List<XaiverMachinistOpener>();
@@ -80,7 +80,7 @@ Require(handoff.Count == 6 && handoff[^1].At == 10000 &&
         handoff[^1].Label.StartsWith("【循環】", StringComparison.Ordinal) &&
         handoff.All(c => c.ActionId == 0 && !c.SongDurations.HasValue) &&
         independent.Evaluate(12000, []).SequenceEqual(handoff),
-    "同一進戰錨點接循環，沒有施法、設定覆寫或循環重播");
+    "同一進入戰鬥錨點接循環，沒有施法、設定覆寫或循環重播");
 Console.WriteLine("PASS：獨立起手、職業限制和同一時間軸銜接。");
 
 var fifteenGcd = XaiverTimelinePlan.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
@@ -147,9 +147,9 @@ Require(queue.Next(1050, false, 0, 3950) is null &&
         queue.Next(3000, false, 0, 1999)?.Row == 49235, "同一步不重複，接著用指定爆發藥");
 queue.Accepted();
 Require(queue.Next(3100, false, 0, null) is null && !queue.IsActive,
-    "倒數取消後不能等待下一次倒數或進戰補打");
+    "倒數取消後不能等待下一次倒數或進入戰鬥補打");
 queue.Arm(autoPlan.OpenerActions);
-Require(queue.Next(5000, true, 0, null)?.Row == 16500, "已進戰只候選主技能，不補倒數動作");
+Require(queue.Next(5000, true, 0, null)?.Row == 16500, "已進入戰鬥只候選主技能，不補倒數動作");
 queue.Accepted();
 Require(queue.Next(5700, true, 700, null)?.Row == 7414, "已接受 GCD 才能執行同格插技");
 queue.Accepted();
@@ -210,7 +210,7 @@ Require(ReferenceEquals(retained.Plan, autoPlan) && !retained.IsArmed, "載入�
 Require(retained.Arm(wipeOwner, false), "已載入規劃可預備");
 retained.Observe(wipeOwner, true, 1000);
 retained.Process();
-Require(retained.InProgress && retained.Recent.Count > 0, "進戰後有暫存提示");
+Require(retained.InProgress && retained.Recent.Count > 0, "進入戰鬥後有暫存提示");
 retained.Observe(wipeOwner, false, 2000);
 Require(!retained.IsArmed && ReferenceEquals(retained.Plan, autoPlan), "正常退戰不卸載");
 Require(retained.Arm(wipeOwner, false), "免重匯即可再次預備");

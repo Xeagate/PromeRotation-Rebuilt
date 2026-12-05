@@ -76,7 +76,7 @@ internal sealed class XaiverTimelineExecutor
                 if (rotation.IsEnabled)
                 {
                     Arm(next.Plan);
-                    Status = "團滅後已自動預備，等待下一次倒數或進戰。";
+                    Status = "團滅後已自動預備，等待下一次倒數或進入戰鬥。";
                     return;
                 }
             }
@@ -110,7 +110,7 @@ internal sealed class XaiverTimelineExecutor
         lastArmedAt = Environment.TickCount64;
         suspendedWipeMode = null;
         sequence.Arm(candidate.OpenerActions);
-        Status = "自動起手已預備，等待遊戲倒數或進戰。";
+        Status = "自動起手已預備，等待遊戲倒數或進入戰鬥。";
     }
 
     internal void Reset()
