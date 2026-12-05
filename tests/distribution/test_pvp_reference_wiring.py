@@ -47,7 +47,12 @@ class PvpReferenceWiring(unittest.TestCase):
         official = set(re.findall(r'\["([^"]+)"\]', maps.split("OfficialPvpActionNames", 1)[1]))
         rows = re.findall(r"\[(\d+)\] = Job\(([^\n]+)\)", model)
         self.assertEqual(len({row for row, _ in rows}), 21)
+        lessons = set()
         for _, row in rows:
-            names = re.findall(r'"([^"]+)"', row)
+            labels = re.findall(r'"([^"]+)"', row)
+            self.assertEqual(len(labels), 6)
+            names, lesson = labels[:5], labels[-1]
             self.assertEqual(len(set(names)), 5)
             self.assertEqual(set(names) - official, set())
+            lessons.add(lesson)
+        self.assertEqual(len(lessons), 21)

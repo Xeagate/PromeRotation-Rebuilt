@@ -7,7 +7,7 @@ namespace Xaiver.Dalamud;
 /// <summary>Standalone simulation UI. No client-state reads or game action submission.</summary>
 internal sealed class XaiverPvpPracticePanel
 {
-    private static readonly string[] ScenarioNames = ["爆發銜接", "承壓保命", "防禦窗口"];
+    private static readonly string[] ScenarioNames = ["爆發銜接", "承壓保命", "防禦窗口", "節奏干擾"];
     private readonly List<XaiverPvpPractice.Beat> history = new();
     private int jobIndex, scenario;
     private XaiverPvpPractice? session;
@@ -51,6 +51,7 @@ internal sealed class XaiverPvpPracticePanel
         if (ImGui.Combo("模擬情境", ref scenario, ScenarioNames, ScenarioNames.Length)) Reset();
         session ??= XaiverPracticeRouting.CreatePvp(jobs[jobIndex].JobRow, XaiverPracticeRules.Pvp, (XaiverPvpExercise)scenario);
         var run = session;
+        ImGui.TextWrapped(run.Lesson);
         if (ImGui.Button("重設")) { Reset(); return; }
         ImGui.SameLine();
         if (ImGui.Button("示範一步") && !run.Finished) Remember(run.StepDemo());
@@ -58,7 +59,7 @@ internal sealed class XaiverPvpPracticePanel
         if (ImGui.Button("示範到結束"))
             while (!run.Finished) Remember(run.StepDemo());
 
-        ImGui.TextWrapped($"回合 {run.Time}/{XaiverPvpPractice.Duration} ｜ 生命 {run.Health}% ｜ 情境演練分數 {run.TargetScore}{(run.TargetGuarded ? " ｜ 防禦窗口中" : "")}{(run.Incoming ? " ｜ 即將受壓" : "")}");
+        ImGui.TextWrapped($"回合 {run.Time}/{XaiverPvpPractice.Duration} ｜ 生命 {run.Health}% ｜ 情境演練分數 {run.TargetScore}{(run.TargetGuarded ? " ｜ 防禦窗口中" : "")}{(run.Incoming ? " ｜ 即將受壓" : "")}{(run.TempoWindow ? " ｜ 干擾時機" : "")}");
         if (!run.Finished)
         {
             var suggestion = run.Suggest();

@@ -19,8 +19,17 @@ internal static class XaiverPvpPracticeTests
             if (burst.Play(Kind.FollowUp) is not null || burst.Time != 0)
                 throw new Exception($"Ungated follow-up: {job.Code}");
             if (burst.Suggest()?.Move.Kind != Kind.Setup ||
-                burst.StepDemo()?.Action != options[0].Move.Name ||
-                burst.Suggest()?.Move.Kind != Kind.FollowUp ||
+                burst.StepDemo()?.Action != options[0].Move.Name)
+                throw new Exception($"Broken PvP demo setup: {job.Code}");
+            var followDelay = job.JobRow is 25 or 33 or 38 or 39 ? 2 : 1;
+            while (burst.Time < followDelay)
+            {
+                if (burst.Options().Single(o => o.Move.Kind == Kind.FollowUp).Available ||
+                    burst.Play(Kind.FollowUp) is not null)
+                    throw new Exception($"PvP transformation is available too soon: {job.Code}");
+                burst.StepDemo();
+            }
+            if (burst.Suggest()?.Move.Kind != Kind.FollowUp ||
                 burst.StepDemo()?.Action != options[1].Move.Name)
                 throw new Exception($"Broken PvP demo follow-up: {job.Code}");
             if (burst.SetupActive || burst.Play(Kind.Setup) is not null)
@@ -46,6 +55,17 @@ internal static class XaiverPvpPracticeTests
                     throw new Exception($"Simulation must be bounded and yield a reproducible score: {job.Code}");
             }
         }
+
+        var ninja = new XaiverPvpPractice(30, Scenario.Tempo);
+        var machinist = new XaiverPvpPractice(31, Scenario.Tempo);
+        if (ninja.StepDemo() is not { Action: "Forked Raiju", Why: var explanation } ||
+            !explanation.Contains("先把握干擾", StringComparison.Ordinal) ||
+            machinist.StepDemo()?.Action != "Analysis")
+            throw new Exception("Job priority differences and trace reasons must survive the demo.");
+        var late = new XaiverPvpPractice(38, Scenario.Burst);
+        for (var i = 0; i < XaiverPvpPractice.Duration - 2; i++) late.Wait();
+        if (late.Suggest()?.Move.Kind == Kind.Setup)
+            throw new Exception("Demo must not start a chain that cannot finish before the exercise ends.");
 
         var guarded = new XaiverPvpPractice(31, Scenario.GuardedTarget);
         guarded.Play(Kind.Setup);
