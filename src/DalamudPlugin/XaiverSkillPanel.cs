@@ -88,7 +88,8 @@ internal sealed class XaiverSkillPanel
                     config.DisabledSkillsByJob ??= new();
                     if (XaiverSkillSwitches.Set(config.DisabledSkillsByJob, job, selected.Id, enabled))
                     {
-                        if (job == live && rotation.IsRunning) rotation.Stop();
+                        if (job == live && (rotation.IsEnabled || Plugin.TimelineExecutor.RetryPending))
+                            rotation.Stop("目前職業的技能開關已變更；請重新啟用循環。");
                         config.Save();
                     }
                 }

@@ -19,3 +19,8 @@ class Audit106(unittest.TestCase):
         self.assertIn("rotation.IsEnabled ? rotation.AreaMode : Plugin.DefaultAreaFor(", window)
         self.assertIn("suspendedWipeMode?.Area ?? area", executor)
         self.assertIn("rotation.Start(areaMode: next.AreaMode", executor)
+
+    def test_current_job_skill_edits_cancel_waiting_runs_and_wipe_retry(self):
+        panel = (PLUGIN / "XaiverSkillPanel.cs").read_text()
+        self.assertIn("job == live && (rotation.IsEnabled || Plugin.TimelineExecutor.RetryPending)", panel)
+        self.assertNotIn("job == live && rotation.IsRunning", panel)
