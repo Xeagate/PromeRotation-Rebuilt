@@ -37,6 +37,8 @@ internal sealed class SettingsWindow : Window
     internal Action? OpenTimeline { get; set; }
     internal Action<bool>? SetFloating { get; set; }
     internal Action<bool>? ChangeTrainingMode { get; set; }
+    internal Action<bool>? ChangeManualMacroQueue { get; set; }
+    internal bool ManualMacroQueueUnavailable { get; set; }
     internal XaiverLook SelectedLook { get; private set; }
 
     public override void Draw()
@@ -120,6 +122,12 @@ internal sealed class SettingsWindow : Window
             configuration.UseTrueNorthForPositionals = trueNorth;
             configuration.Save();
         }
+        ImGui.Separator();
+        var macroQueue = configuration.ManualMacroQueue;
+        if (ImGui.Checkbox("手動技能巨集排隊（試驗性）", ref macroQueue))
+            ChangeManualMacroQueue?.Invoke(macroQueue);
+        ImGui.TextWrapped("讓手動按下的 /ac 技能巨集使用遊戲原本的排隊窗口。只支援 PvE 的一般技能，不改冷卻、動畫鎖或優先順序。建議每個巨集只放一行 /ac，並關閉其他插件的巨集排隊。");
+        if (ManualMacroQueueUnavailable) ImGui.TextWrapped("目前無法啟用巨集排隊，已保留遊戲原本的操作。");
         if (ImGui.Button("查看快捷列巨集")) OpenShortcuts?.Invoke();
         ImGui.SameLine();
         if (ImGui.Button("開啟戰鬥時間軸")) OpenTimeline?.Invoke();

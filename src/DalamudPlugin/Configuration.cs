@@ -43,6 +43,7 @@ public sealed class Configuration : IPluginConfiguration
     public bool HealerAreaMode { get; set; }
     public bool TankAreaMode { get; set; }
     public bool TrainingMode { get; set; }
+    public bool ManualMacroQueue { get; set; }
     public bool UseTrueNorthForPositionals { get; set; } = true;
     public int BardMinuetSeconds { get; set; } = XaiverBardSongDurations.DefaultMinuet;
     public int BardBalladSeconds { get; set; } = XaiverBardSongDurations.DefaultBallad;

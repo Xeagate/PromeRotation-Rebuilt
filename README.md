@@ -39,11 +39,13 @@ See the [21-job review and in-game test checklist](docs/PVE_ROTATION_AUDIT_076.m
 | `/xaiver hud` | Toggle the action HUD. It does not start the rotation. |
 | `/xaiver timeline` | Open timeline planning, opener preview, and the combat log. Xaiver and compatible legacy imports display encounter cues; skill nodes do not cast actions. |
 | **PvP Job Reference / PVE_AI** | Browse client-tagged actions in the reference. Open the separate [PVE_AI offline PvE/PvP lab](docs/reference/XAIVER_PVP_PRACTICE_ZH_TW.md) from the sidebar or from the selected job’s offline workspace. Neither submits game actions. |
-| **Settings → General** | Enable practice mode (suggestions only) or configure automatic True North for melee positionals. |
+| **Settings → General** | Enable practice mode (suggestions only), configure automatic True North, or opt in to experimental manual PvE macro queueing. The last option lets an eligible manually pressed /ac use the normal game queue without another plugin. Leave other macro queue modules off. It does not chain actions, shorten locks, or change /xaiver toggle. |
 | **Settings → Display** | Choose a color scheme and a self-drawn opaque or translucent appearance. Translucency is a visual style, not live scene refraction. |
 | **Settings → Bard Song Timings** | Configure how long to stay in each of the three songs before switching. |
 
 ## Development and offline tools
+
+[Manual skill macro queue: Global client test checklist (Traditional Chinese)](docs/XAIVER_MANUAL_MACRO_QUEUE_ZH_TW.md).
 
 ### Rotation source by job
 

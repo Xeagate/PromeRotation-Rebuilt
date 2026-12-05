@@ -61,6 +61,9 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService]
     internal static ITextureProvider Textures { get; private set; } = null!;
 
+    [PluginService]
+    internal static IGameInteropProvider Interop { get; private set; } = null!;
+
     private static Configuration? skillConfiguration;
 
     internal static XaiverTargetPriority AutoTargetPriority =>
@@ -109,6 +112,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ActionTimelineWindow actionTimeline;
     private readonly FloatingControlWindow floatingControl;
     private readonly CombatAutoRotation autoRotation = new();
+    private readonly XaiverManualMacroQueue manualMacroQueue = new();
     private readonly IDutyState.DutyWipedDelegate dutyWipeHandler;
     private int dutyWipePending;
 
@@ -142,6 +146,7 @@ public sealed class Plugin : IDalamudPlugin
         statusWindow.ToggleFloating = () => SetFloating(!floatingControl.IsOpen);
         settingsWindow.SetFloating = SetFloating;
         settingsWindow.ChangeTrainingMode = SetTrainingMode;
+        settingsWindow.ChangeManualMacroQueue = SetManualMacroQueue;
         statusWindow.OpenControl = () => controlWindow.IsOpen = true;
         statusWindow.OpenSettings = () => settingsWindow.IsOpen = true;
         statusWindow.ToggleHud = () => actionHud.Toggle();
@@ -173,11 +178,26 @@ public sealed class Plugin : IDalamudPlugin
         DutyState.DutyWiped += dutyWipeHandler;
         Framework.Update += OnFrameworkUpdate;
 
+        if (Configuration.ManualMacroQueue && !manualMacroQueue.SetEnabled(true))
+        {
+            Configuration.ManualMacroQueue = false;
+            Configuration.Save();
+            settingsWindow.ManualMacroQueueUnavailable = true;
+        }
         Log.Information("XaiverRotation API 15 loaded.");
+    }
+
+    private void SetManualMacroQueue(bool enabled)
+    {
+        var changed = manualMacroQueue.SetEnabled(enabled);
+        settingsWindow.ManualMacroQueueUnavailable = !changed;
+        Configuration.ManualMacroQueue = enabled && changed;
+        Configuration.Save();
     }
 
     public void Dispose()
     {
+        manualMacroQueue.Dispose();
         Framework.Update -= OnFrameworkUpdate;
         DutyState.DutyWiped -= dutyWipeHandler;
         TimelineExecutor.Forget();
