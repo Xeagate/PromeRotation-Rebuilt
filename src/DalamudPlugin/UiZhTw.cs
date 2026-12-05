@@ -17,6 +17,7 @@ internal static class UiZhTw
         ["BRD"] = "吟遊詩人", ["MCH"] = "機工士", ["DNC"] = "舞者",
         ["BLM"] = "黑魔法師", ["SMN"] = "召喚士", ["RDM"] = "赤魔法師", ["PCT"] = "繪靈法師",
         ["Piercing Talon"] = "貫穿尖", ["Throwing Dagger"] = "投刃",
+        ["Scathe"] = "崩潰", ["Summon Eos"] = "召喚朝日小仙女", ["Enpi"] = "燕飛",
         ["Soulsow"] = "播魂種", ["Harvest Moon"] = "豐收月", ["Harpe"] = "勾刃",
         ["Gcd"] = "公共冷卻", ["OffGcd"] = "插技", ["Reassemble"] = "整備",
         ["ContinueOverheatSingleTarget"] = "繼續單體過熱", ["ContinueOverheatArea"] = "繼續群體過熱",

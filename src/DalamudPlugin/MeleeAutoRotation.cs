@@ -32,7 +32,7 @@ internal sealed class MeleeAutoRotation
         [34] = ["Hakaze","Gyofu","Jinpu","Shifu","Gekko","Kasha","Yukikaze","Fuga","Fuko","Mangetsu","Oka",
             "Iaijutsu","Higanbana","Tenka Goken","Midare Setsugekka","Tendo Goken","Tendo Setsugekka",
             "Tsubame-gaeshi","Kaeshi: Goken","Kaeshi: Setsugekka","Tendo Kaeshi Goken","Tendo Kaeshi Setsugekka",
-            "Hissatsu: Shinten","Hissatsu: Kyuten","Hissatsu: Senei","Hissatsu: Guren","Meikyo Shisui","Ikishoten","Shoha","Ogi Namikiri","Kaeshi: Namikiri","Zanshin"],
+            "Hissatsu: Shinten","Hissatsu: Kyuten","Hissatsu: Senei","Hissatsu: Guren","Meikyo Shisui","Ikishoten","Shoha","Ogi Namikiri","Kaeshi: Namikiri","Zanshin","Enpi"],
         [39] = ["Slice","Waxing Slice","Infernal Slice","Spinning Scythe","Nightmare Scythe","Shadow of Death","Whorl of Death",
             "Soul Slice","Soul Scythe","Gibbet","Gallows","Guillotine","Executioner's Gibbet","Executioner's Gallows","Executioner's Guillotine","Blood Stalk","Unveiled Gibbet","Unveiled Gallows","Grim Swathe","Gluttony",
             "Enshroud","Void Reaping","Cross Reaping","Grim Reaping","Communio","Arcane Circle","Lemure's Slice","Lemure's Scythe","Plentiful Harvest","Sacrificium","Perfectio","Soulsow","Harvest Moon","Harpe"],
@@ -754,6 +754,20 @@ internal sealed class MeleeAutoRotation
 
             case 34: // Samurai: keep Sen progression and only request named Iaijutsu results.
                 var sam = Plugin.JobGauges.Get<SAMGauge>();
+                if (!near)
+                {
+                    var pendingRepeat = Resolve(m, "Ogi Namikiri", ["Kaeshi: Namikiri"]).Name == "Kaeshi: Namikiri" ||
+                        XaiverMeleeFinisherTargets.ForKaeshi(Resolve(m, "Tsubame-gaeshi",
+                            ["Kaeshi: Setsugekka","Tendo Kaeshi Setsugekka","Kaeshi: Goken","Tendo Kaeshi Goken"]).Name)
+                            != XaiverMeleeFinisherTarget.None;
+                    if (pendingRepeat || Remaining(1233) > 0 ||
+                        !XaiverMeleeUptime.MayUseRangedFiller(job, distance, near, gcd, engaged))
+                        return;
+                    // Enpi generates ten Kenki above the trait breakpoint; don't knowingly overcap.
+                    if (sam.Kenki > 90) return;
+                    action = Target("Enpi");
+                    break;
+                }
                 var fugetsu = Remaining(1298);
                 var fuka = Remaining(1299);
                 float? maintainedFugetsu = Enabled("Jinpu") || (Enabled("Meikyo Shisui") && Enabled("Gekko")) ||

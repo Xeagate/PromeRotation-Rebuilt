@@ -9,6 +9,9 @@ public static class XaiverHealerLivePolicy
         bool healReady, uint currentMp) =>
         nativeWeaveOpen && hasHostileAnchor && !healReady && currentMp < 7500;
 
+    public static bool MayRecoverFairy(long absentMilliseconds, long sinceAcceptedSummonMilliseconds) =>
+        absentMilliseconds >= 1_000 && sinceAcceptedSummonMilliseconds >= 6_000;
+
     public static bool UseBenediction(double hpPercent) => double.IsFinite(hpPercent) && hpPercent is > 0 and <= 25;
 
     public static bool InSelfAreaDamageRange(float enemyEdgeDistance, float radius) =>

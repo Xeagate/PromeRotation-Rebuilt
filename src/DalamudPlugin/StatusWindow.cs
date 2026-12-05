@@ -20,6 +20,7 @@ internal sealed class StatusWindow : Window
     private readonly XaiverGameStatusPanel gameStatus;
     private readonly XaiverJobDefaultsPanel jobDefaults = new();
     private readonly XaiverSkillPanel skillPanel = new();
+    private readonly XaiverPvpPanel pvpPanel = new();
     private readonly RangedLivePreview rangedPreview = new();
     private bool rangedPreviewArea;
     private uint labJob = 21;
@@ -43,6 +44,7 @@ internal sealed class StatusWindow : Window
         ("診斷", "進階資料 連線 回歸 ACR"),
         ("快捷列巨集", "熱鍵 快捷鍵 指令 複製 toggle"),
         ("遊戲狀態", "角色 區域 卡片 小隊 目標 血量"),
+        ("PvP 職業參考", "pvp 競技 職能 職業 技能 唯讀"),
     ];
     private bool copiedShortcut;
     private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
@@ -120,6 +122,7 @@ internal sealed class StatusWindow : Window
                     case 5: DrawDiagnostics(); break;
                     case 6: DrawShortcuts(); break;
                     case 7: gameStatus.Draw(); break;
+                    case 8: pvpPanel.Draw(); break;
                     default: DrawOverview(); break;
                 }
             }

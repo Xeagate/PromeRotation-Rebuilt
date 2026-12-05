@@ -5,7 +5,7 @@ public static class XaiverMeleeUptime
 {
     public static float RangedAnchor(uint job) => job switch
     {
-        22 or 30 => 20f, // Piercing Talon / Throwing Dagger and Ninjutsu
+        22 or 30 or 34 => 20f, // Piercing Talon / Throwing Dagger / Enpi
         39 => 25f,       // Harvest Moon / Harpe
         _ => 0f,
     };

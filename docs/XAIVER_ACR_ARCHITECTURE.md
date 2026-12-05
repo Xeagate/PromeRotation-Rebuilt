@@ -16,6 +16,7 @@ Xaiver uses the [PromeRotation v1.5.1.8 reference manual](reference/PROMEROTATIO
 ## Live and offline paths
 
 - **Live**: Dalamud game state → PvE context and target checks → job candidate rules → native readiness and user gates → action submission (or a suggestion in practice mode). Do not submit from UI drawing or from timeline imports.
+- **PvP reference**: The [independent job catalog and display filter](PVP_ARCHITECTURE.md) read only the client action sheet; they do not enter the PvE resolver, practice mode, or the submission path.
 - **Offline**: `ICombatSnapshotSource` and `XaiverSnapshotSourceGuard` → validated immutable snapshot → `ResolverPipeline` / `XaiverPriorityRotation` → semantic decision and diagnostic trace. Use [versioned JSON profiles](XAIVER_PROFILE_FORMAT.md) or deterministic synthetic fixtures. This path has no game-action API.
 - **Job-specific policies**: Some jobs need independent charge, resource or short-cycle rules. The [Machinist charge-recast contract](MCH_CHARGE_RECAST_INTERACTIONS.md) is one example, not a model that every job needs.
 

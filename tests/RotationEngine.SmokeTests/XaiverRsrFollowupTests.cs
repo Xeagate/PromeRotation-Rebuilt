@@ -10,7 +10,7 @@ internal static class XaiverRsrFollowupTests
         {
             if (!pass) throw new Exception(failure);
         }
-        foreach (var (job, range) in new (uint, float)[] { (22, 20), (30, 20), (39, 25) })
+        foreach (var (job, range) in new (uint, float)[] { (22, 20), (30, 20), (34, 20), (39, 25) })
         {
             Check(XaiverMeleeUptime.MayUseRangedFiller(job, range, false, true, true), "Appropriate engaged ranged fallback lost.");
             Check(!XaiverMeleeUptime.MayUseRangedFiller(job, range + .01f, false, true, true), "Ranged fallback ignored range.");
@@ -35,6 +35,21 @@ internal static class XaiverRsrFollowupTests
             !XaiverHealerLivePolicy.MayRecoverMpWhenTriageBlocked(false, true, false, 100) &&
             !XaiverHealerLivePolicy.MayRecoverMpWhenTriageBlocked(true, false, false, 100),
             "Healer MP recovery superseded a heal or ignored the hostile/weave gate.");
+        Check(XaiverChargeReadiness.Allows(true, true, 0, false) &&
+            XaiverChargeReadiness.Allows(false, true, 1, true) &&
+            !XaiverChargeReadiness.Allows(false, true, 0, true) &&
+            !XaiverChargeReadiness.Allows(false, false, 1, true) &&
+            !XaiverChargeReadiness.Allows(false, true, 1, false),
+            "The charge recovery path must not ignore native rejection or invent charges.");
+        Check(!XaiverCasterLivePolicy.MayUseBlackMovementFiller(false, false, 449) &&
+            XaiverCasterLivePolicy.MayUseBlackMovementFiller(false, false, 450) &&
+            !XaiverCasterLivePolicy.MayUseBlackMovementFiller(true, false, 900) &&
+            !XaiverCasterLivePolicy.MayUseBlackMovementFiller(false, true, 900),
+            "BLM movement fallback displaced a better spell or fired on a short step.");
+        Check(XaiverHealerLivePolicy.MayRecoverFairy(1000, 6000) &&
+            !XaiverHealerLivePolicy.MayRecoverFairy(999, 6000) &&
+            !XaiverHealerLivePolicy.MayRecoverFairy(1000, 5999),
+            "Scholar fairy recovery ignored stable absence or duplicate summon cooldown.");
         var bard = new HashSet<XaiverBardAction> { XaiverBardAction.Barrage, XaiverBardAction.Sidewinder };
         Check(XaiverRangedRotation.EvaluateBard(true, true, false, false, true, true, 0, 0, false,
             bard, new(HawksEyeActive: true)).OffGcd == XaiverBardAction.Sidewinder, "Barrage overwrote Hawk's Eye.");

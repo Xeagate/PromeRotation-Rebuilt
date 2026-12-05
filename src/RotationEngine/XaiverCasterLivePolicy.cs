@@ -5,6 +5,9 @@ public static class XaiverCasterLivePolicy
     public static bool CanBeginCast(int adjustedMilliseconds, bool stationary) =>
         adjustedMilliseconds >= 0 && (adjustedMilliseconds == 0 || stationary);
 
+    public static bool MayUseBlackMovementFiller(bool betterActionReady, bool stationary, long movingMilliseconds) =>
+        !betterActionReady && !stationary && movingMilliseconds >= 450;
+
     public static bool PreferBlackMana(int white, int black) =>
         white is >= 0 and <= 100 && black is >= 0 and <= 100 && black <= white;
 

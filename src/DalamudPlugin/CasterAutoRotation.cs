@@ -20,7 +20,7 @@ internal sealed class CasterAutoRotation
     private static readonly Dictionary<uint, string[]> Allowed = new()
     {
         [25] = ["Fire","Fire III","Fire IV","High Fire II","Fire II","Blizzard","Blizzard III","Blizzard IV","Blizzard II","High Blizzard II",
-            "Freeze","Despair","Flare","Flare Star","Foul","Xenoglossy","Paradox","Transpose","Amplifier","Ley Lines","Triplecast","Manafont","Thunder","Thunder II","Thunder III","Thunder IV","High Thunder","High Thunder II"],
+            "Freeze","Despair","Flare","Flare Star","Foul","Xenoglossy","Paradox","Transpose","Amplifier","Ley Lines","Triplecast","Manafont","Scathe","Thunder","Thunder II","Thunder III","Thunder IV","High Thunder","High Thunder II"],
         [27] = ["Ruin","Ruin II","Ruin III","Ruin IV","Outburst","Tri-disaster","Aethercharge","Dreadwyrm Trance",
             "Summon Bahamut","Summon Phoenix","Summon Solar Bahamut","Astral Impulse","Astral Flare","Fountain of Fire","Brand of Purgatory",
             "Umbral Impulse","Umbral Flare","Summon Ruby","Summon Ifrit","Summon Ifrit II","Summon Topaz","Summon Titan","Summon Titan II",
@@ -48,6 +48,7 @@ internal sealed class CasterAutoRotation
     private bool area;
     private bool seenPosition;
     private Vector3 lastPosition;
+    private long movingSince;
     private long movingUntil, nextAttempt, emboldenReadySince, garudaHoldStartedAt;
     private long petAbsentSince, lastCarbuncleAt, searingReadySince;
     private int weavesUsed, localGcdRecastMilliseconds;
@@ -94,7 +95,7 @@ internal sealed class CasterAutoRotation
             Status = "無法驗證法系職業的起手技能，未啟動。";
             return false;
         }
-        job = selectedJob; area = areaMode; seenPosition = false;
+        job = selectedJob; area = areaMode; seenPosition = false; movingSince = 0;
         movingUntil = 0; nextAttempt = 0; emboldenReadySince = 0; garudaHoldStartedAt = 0; petAbsentSince = 0; lastCarbuncleAt = 0; searingReadySince = 0; weavesUsed = 0; lastGcdElapsed = 0; localGcdRecastMilliseconds = 0; localGcdPending = false;
         Status = "已啟動法系自動循環（預覽）。";
         return true;
@@ -107,8 +108,17 @@ internal sealed class CasterAutoRotation
         var now = Environment.TickCount64;
         var position = actor.Position;
         var delta = Vector3.DistanceSquared(position, lastPosition);
-        if (!seenPosition || !float.IsFinite(delta) || delta > 0.004f)
+        if (!seenPosition || !float.IsFinite(delta))
+        {
+            movingSince = 0;
             movingUntil = now + 280;
+        }
+        else if (delta > 0.004f)
+        {
+            if (movingSince == 0 || now >= movingUntil) movingSince = now;
+            movingUntil = now + 280;
+        }
+        else if (now >= movingUntil) movingSince = 0;
         lastPosition = position;
         seenPosition = true;
 
@@ -271,6 +281,10 @@ internal sealed class CasterAutoRotation
                         }
                     }
                     else choice = First(area ? RankedEnemy(iceArea, "Blizzard II") : To("Blizzard III"), To("Blizzard"), To("Fire"));
+                    // RSR's movement filler is last, never ahead of a legal proc/phase spell.
+                    if (XaiverCasterLivePolicy.MayUseBlackMovementFiller(choice.Valid, stationary,
+                        movingSince == 0 ? 0 : now - movingSince))
+                        choice = To("Scathe");
                 }
                 else choice = First(actor.Level >= 4 &&
                         (black.InAstralFire && !iceTransitionAvailable && mp < 800 ||
@@ -626,9 +640,12 @@ internal sealed class CasterAutoRotation
         var adjusted = m->GetAdjustedActionId(row);
         if (!Plugin.AllowsSkill(row, adjusted)) return default;
         var name = RowMatches(baseName, adjusted) ? baseName : upgrades.FirstOrDefault(x => RowMatches(x, adjusted));
-        if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action,adjusted), stationary) ||
-            (charged && m->GetCurrentCharges(adjusted) == 0) ||
-            m->GetActionStatus(ActionType.Action, adjusted, target, !charged) != 0)
+        if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action,adjusted), stationary))
+            return default;
+        var nativeReady = m->GetActionStatus(ActionType.Action, adjusted, target) == 0;
+        var observedCharges = !nativeReady && charged ? (int)m->GetCurrentCharges(adjusted) : 0;
+        if (!XaiverChargeReadiness.Allows(nativeReady, charged, observedCharges,
+            observedCharges > 0 && m->GetActionStatus(ActionType.Action, adjusted, target, false) == 0))
             return default;
         return new(adjusted, target, name);
     }

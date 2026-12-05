@@ -48,7 +48,7 @@ internal sealed class HealerAutoRotation
         [24] = ["Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Holy","Holy III","Cure","Cure II","Medica","Medica II","Medica III",
             "Afflatus Solace","Afflatus Rapture","Afflatus Misery","Benediction","Tetragrammaton","Assize","Presence of Mind","Glare IV",
             "Aero","Aero II","Dia","Lucid Dreaming"],
-        [28] = ["Ruin","Broil","Broil II","Broil III","Broil IV","Ruin II","Art of War","Art of War II",
+        [28] = ["Ruin","Summon Eos","Broil","Broil II","Broil III","Broil IV","Ruin II","Art of War","Art of War II",
             "Physick","Adloquium","Succor","Concitation","Lustrate","Indomitability","Aetherflow","Energy Drain",
             "Chain Stratagem","Baneful Impaction","Bio","Bio II","Biolysis","Lucid Dreaming"],
         [33] = ["Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic","Gravity","Gravity II","Benefic","Benefic II",
@@ -63,6 +63,7 @@ internal sealed class HealerAutoRotation
     private Vector3 lastPosition;
     private long movingUntil, nextAttempt, sageEukrasiaPendingUntil;
     private int weavesUsed, localGcdRecastMilliseconds;
+    private long eosAbsentSince, lastEosAt;
     private bool localGcdPending;
     private float lastGcdElapsed;
     private ulong cardTarget;
@@ -104,7 +105,7 @@ internal sealed class HealerAutoRotation
         job = selectedJob; area = areaMode; seenPosition = false; weavesUsed = 0;
         movingUntil = nextAttempt = sageEukrasiaPendingUntil = 0; lastGcdElapsed = 0; localGcdRecastMilliseconds = 0; localGcdPending = false;
         CancelCardRequest();
-        cardDrawPendingUntil = 0;
+        cardDrawPendingUntil = eosAbsentSince = lastEosAt = 0;
         Status = "已啟動治療優先循環（預覽）。";
         return true;
     }
@@ -259,6 +260,16 @@ internal sealed class HealerAutoRotation
         Spell TouchEnemy(float radius, string name, params string[] upgrades) =>
             XaiverHealerLivePolicy.InSelfAreaDamageRange(distance, radius) ? Center(name,upgrades) : default;
 
+        if (job == 28)
+        {
+            // A living pet, Seraph, and Dissipation are not a lost fairy.
+            var scholar = Plugin.JobGauges.Get<SCHGauge>();
+            if (Plugin.BuddyList.PetBuddy is not null || scholar.SeraphTimer > 0 || (int)scholar.DismissedFairy > 0 || OwnLiveStatus(791))
+                eosAbsentSince = 0;
+            else if (eosAbsentSince == 0)
+                eosAbsentSince = now;
+        }
+
         var action = default(Spell);
         if (need.Target != 0)
         {
@@ -289,7 +300,10 @@ internal sealed class HealerAutoRotation
                     OwnLiveStatus(SacredSightStatus) ? Enemy("Glare IV") : default, MaintainDot(WhiteMageDots, "Aero","Aero II","Dia"),
                     area ? TouchEnemy(8, "Holy","Holy III") : default,
                     Enemy("Stone","Stone II","Stone III","Stone IV","Glare","Glare III")),
-                28 => First(MaintainDot(ScholarDots, "Bio","Bio II","Biolysis"),
+                28 => First(eosAbsentSince != 0 && XaiverHealerLivePolicy.MayRecoverFairy(
+                        now - eosAbsentSince, lastEosAt == 0 ? long.MaxValue : now - lastEosAt)
+                        ? Ready("Summon Eos", actor.GameObjectId) : default,
+                    MaintainDot(ScholarDots, "Bio","Bio II","Biolysis"),
                     area ? TouchEnemy(5, "Art of War","Art of War II") : default, Enemy("Ruin","Broil","Broil II","Broil III","Broil IV"),
                     Enemy("Ruin II")),
                 33 => First(MaintainDot(AstrologianDots, "Combust","Combust II","Combust III"),
@@ -311,6 +325,7 @@ internal sealed class HealerAutoRotation
         if (!action.Valid || !Plugin.AllowsSkill(action.Row) || Plugin.TrainingBlocksSubmission(action.Row, action.Name) ||
             !manager->UseAction(ActionType.Action, action.Row, action.Target)) return;
         nextAttempt = now + (weave ? XaiverWeaveBudget.RetryMilliseconds : 600);
+        if (action.Name == "Summon Eos") lastEosAt = now;
         if (job == 40)
         {
             if (action.Name == "Eukrasia")
@@ -437,7 +452,8 @@ internal sealed class HealerAutoRotation
         Spell ChooseSageDamage()
         {
             var sage = Plugin.JobGauges.Get<SGEGauge>();
-            var phlegma = distance <= 6 ? Enemy("Phlegma","Phlegma II","Phlegma III") : default;
+            var phlegma = canDamage && distance <= 6
+                ? Resolve(manager, to, "Phlegma", ["Phlegma II","Phlegma III"], stationary, charged: true) : default;
             var toxikon = sage.Addersting > 0 ? Enemy("Toxikon","Toxikon II") : default;
             // Only the verified transformed DoT can consume our own preparation. If the target
             // moved, no longer needs a DoT, or the player has prepared Eukrasia manually, Phlegma
@@ -504,14 +520,19 @@ internal sealed class HealerAutoRotation
         }
     }
 
-    private unsafe Spell Resolve(ActionManager* m, ulong target, string key, string[] upgrades, bool stationary)
+    private unsafe Spell Resolve(ActionManager* m, ulong target, string key, string[] upgrades, bool stationary, bool charged = false)
     {
         if (!rows.TryGetValue(key, out var baseRow)) return default;
         var adjusted = m->GetAdjustedActionId(baseRow);
         if (!Plugin.AllowsSkill(baseRow, adjusted)) return default;
         var name = adjusted == baseRow ? key : upgrades.FirstOrDefault(a => rows.TryGetValue(a, out var r) && adjusted == r);
-        if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action, adjusted),stationary) ||
-            m->GetActionStatus(ActionType.Action, adjusted, target) != 0) return default;
+        if (name is null || !XaiverCasterLivePolicy.CanBeginCast(ActionManager.GetAdjustedCastTime(ActionType.Action, adjusted),stationary))
+            return default;
+        var nativeRejected = m->GetActionStatus(ActionType.Action, adjusted, target) != 0;
+        var observedCharges = nativeRejected && charged ? (int)m->GetCurrentCharges(adjusted) : 0;
+        if (!XaiverChargeReadiness.Allows(!nativeRejected, charged, observedCharges,
+            observedCharges > 0 && m->GetActionStatus(ActionType.Action, adjusted, target, false) == 0))
+            return default;
         return new(adjusted,target,name);
     }
     private readonly record struct Spell(uint Row, ulong Target, string Name) { public bool Valid => Row != 0; }
