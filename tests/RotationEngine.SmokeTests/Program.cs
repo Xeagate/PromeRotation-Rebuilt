@@ -27,6 +27,7 @@ XaiverTargetRankingTests.Run();
 XaiverWeaveBudgetTests.Run();
 XaiverRotationFollowupTests.Run();
 XaiverPvpCatalogTests.Run();
+XaiverRotationEngineTests.Run();
 XaiverPvpPracticeTests.Run();
 XaiverPvpJobMechanicTests.Run();
 var pvpAudit = XaiverPvpPracticeAudit.RunAll();

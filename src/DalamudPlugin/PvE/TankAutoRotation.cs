@@ -50,24 +50,6 @@ internal sealed class TankAutoRotation : IRotation
     private const uint BladeOfHonorReadyStatus = 3831;
     private const uint ReadyToReignStatus = 3840;
     private const uint ReadyToBreakStatus = 3886;
-    private static readonly string[] Swords =
-        ["Fast Blade","Riot Blade","Rage of Halone","Royal Authority","Total Eclipse","Prominence","Shield Lob",
-         "Holy Spirit","Holy Circle","Confiteor","Blade of Faith","Blade of Truth","Blade of Valor",
-         "Atonement","Supplication","Sepulchre","Goring Blade","Fight or Flight","Requiescat","Imperator","Blade of Honor",
-         "Circle of Scorn","Spirits Within","Expiacion"];
-    private static readonly string[] Axes =
-        ["Heavy Swing","Maim","Storm's Path","Storm's Eye","Overpower","Mythril Tempest","Tomahawk","Inner Beast","Fell Cleave",
-         "Steel Cyclone","Decimate","Inner Chaos","Chaotic Cyclone","Berserk","Inner Release","Infuriate","Upheaval","Orogeny",
-         "Primal Rend","Primal Ruination","Primal Wrath"];
-    private static readonly string[] Greatswords =
-        ["Hard Slash","Syphon Strike","Souleater","Unleash","Stalwart Soul","Bloodspiller","Quietus","Scarlet Delirium",
-         "Comeuppance","Torcleaver","Impalement","Flood of Darkness","Flood of Shadow","Edge of Darkness","Edge of Shadow",
-         "Blood Weapon","Delirium","Carve and Spit","Abyssal Drain","Living Shadow","Disesteem","Shadowbringer",
-         "Salted Earth","Salt and Darkness","Unmend"];
-    private static readonly string[] Gunblades =
-        ["Keen Edge","Brutal Shell","Solid Barrel","Demon Slice","Demon Slaughter","Burst Strike","Fated Circle","Lightning Shot",
-         "Gnashing Fang","Savage Claw","Wicked Talon","Double Down","Continuation","Jugular Rip","Abdomen Tear",
-         "Eye Gouge","Hypervelocity","Fated Brand","No Mercy","Danger Zone","Blasting Zone","Bow Shock","Sonic Break","Bloodfest","Reign of Beasts","Noble Blood","Lion Heart"];
 
     private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
     private XaiverTankJob job;
@@ -82,20 +64,12 @@ internal sealed class TankAutoRotation : IRotation
 
     public bool Start(uint jobRow, bool areaMode)
     {
-        string[] names;
-        uint baseJob;
-        (job, names, baseJob) = jobRow switch
-        {
-            19 => (XaiverTankJob.Paladin, Swords, 1u),
-            21 => (XaiverTankJob.Warrior, Axes, 3u),
-            32 => (XaiverTankJob.DarkKnight, Greatswords, 32u),
-            37 => (XaiverTankJob.Gunbreaker, Gunblades, 37u),
-            _ => (default, [], 0u)
-        };
-        if (names.Length == 0)
+        if (XaiverRotationEngine.FindPve(jobRow) is not { Adapter: XaiverPveAdapterKind.Tank, TankJob: { } nativeJob } rules)
             return false;
+        job = nativeJob;
+        var baseJob = rules.BaseJobRow;
         rows.Clear();
-        var expected = names.ToHashSet(StringComparer.Ordinal);
+        var expected = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
         foreach (var a in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
         {
@@ -110,7 +84,7 @@ internal sealed class TankAutoRotation : IRotation
         }
         foreach (var name in ambiguous)
             rows.Remove(name);
-        if (!rows.ContainsKey(names[0]))
+        if (!rows.ContainsKey(rules.StarterAction))
         {
             Status = "無法驗證該職業的起手技能，未啟動。";
             return false;

@@ -24,8 +24,8 @@ public sealed partial class XaiverPvpPractice
         public Slot? Timing { get; init; }
         public XaiverPvpPracticeKind? Kind { get; init; }
     }
-    private enum Focus { Chain, Intercept, Stabilize }
-    private sealed record Profile(Move Setup, Move FollowUp, Move Control, Move Defense, Move Filler,
+    internal enum Focus { Chain, Intercept, Stabilize }
+    internal sealed record Profile(Move Setup, Move FollowUp, Move Control, Move Defense, Move Filler,
         Focus Priority, int SetupDelay, int SafetyThreshold, string Lesson);
     private static Profile Job(string setup, string follow, string control, string defense, string filler,
         Focus priority, string lesson, int delay = 1, int safety = 72, int reuse = 8) =>
@@ -33,33 +33,7 @@ public sealed partial class XaiverPvpPractice
             new(control, XaiverPvpPracticeKind.Control, 7), new(defense, XaiverPvpPracticeKind.Defense, 9),
             new(filler, XaiverPvpPracticeKind.Filler, 2), priority, delay, safety, lesson);
 
-    private sealed record JobRules(Profile Profile, Mechanic Mechanic, Move[]? ComboExtensions = null);
-
-    // Per-job synthetic rules are in Jobs/<job>/PvP.cs, separate from PvE.
-    private static readonly IReadOnlyDictionary<uint, JobRules> Rules = new Dictionary<uint, JobRules>
-    {
-        [19] = BuildPLDPvP(),
-        [21] = BuildWARPvP(),
-        [32] = BuildDRKPvP(),
-        [37] = BuildGNBPvP(),
-        [24] = BuildWHMPvP(),
-        [28] = BuildSCHPvP(),
-        [33] = BuildASTPvP(),
-        [40] = BuildSGEPvP(),
-        [20] = BuildMNKPvP(),
-        [22] = BuildDRGPvP(),
-        [30] = BuildNINPvP(),
-        [34] = BuildSAMPvP(),
-        [39] = BuildRPRPvP(),
-        [41] = BuildVPRPvP(),
-        [23] = BuildBRDPvP(),
-        [31] = BuildMCHPvP(),
-        [38] = BuildDNCPvP(),
-        [25] = BuildBLMPvP(),
-        [27] = BuildSMNPvP(),
-        [35] = BuildRDMPvP(),
-        [42] = BuildPCTPvP(),
-    };
+    internal sealed record JobRules(Profile Profile, Mechanic Mechanic, Move[]? ComboExtensions = null);
 
     private const uint Machinist = 31;
     private const int ChargesForOverheat = 3;
@@ -83,7 +57,7 @@ public sealed partial class XaiverPvpPractice
 
     public XaiverPvpPractice(uint job, XaiverPvpExercise exercise)
     {
-        if (!Rules.TryGetValue(job, out var rules)) throw new ArgumentOutOfRangeException(nameof(job));
+        var rules = XaiverRotationEngine.FindOfflinePvp(job) ?? throw new ArgumentOutOfRangeException(nameof(job));
         if (!Enum.IsDefined(exercise)) throw new ArgumentOutOfRangeException(nameof(exercise));
         var p = rules.Profile;
         profile = p;

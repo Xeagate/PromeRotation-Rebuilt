@@ -11,8 +11,8 @@ class LiveTargetModeWiring(unittest.TestCase):
         self.assertIn("XaiverTargetSelector.Select(actor, Plugin.AutoTargetPriority, session.Target, dragonLine, area)", driver)
         self.assertIn("session = session with { Target = target.GameObjectId };", driver)
         self.assertIn("executor.Update(actor, target)", driver)
-        self.assertIn("31 => machinist", driver)
-        self.assertIn("23 or 38 => ranged", driver)
+        self.assertIn("XaiverPveAdapterKind.Machinist => machinist", driver)
+        self.assertIn("XaiverPveAdapterKind.Ranged => ranged", driver)
         self.assertNotIn("Plugin.TargetManager.Target =", driver + selector)
         self.assertIn("StatusFlags.InCombat", selector)
 

@@ -48,22 +48,9 @@ internal sealed class HealerAutoRotation : IRotation
         [7444] = "Lord of Crowns", [7445] = "Lady of Crowns"
     };
     private static readonly uint[] AstrologianDots = [838, 843, 1881]; // Combust tiers
-    private static readonly Dictionary<uint,string[]> Allowed = new()
-    {
-        [24] = ["Stone","Stone II","Stone III","Stone IV","Glare","Glare III","Holy","Holy III","Cure","Cure II","Medica","Medica II","Medica III",
-            "Afflatus Solace","Afflatus Rapture","Afflatus Misery","Benediction","Tetragrammaton","Assize","Presence of Mind","Glare IV",
-            "Aero","Aero II","Dia","Lucid Dreaming"],
-        [28] = ["Ruin","Summon Eos","Broil","Broil II","Broil III","Broil IV","Ruin II","Art of War","Art of War II",
-            "Physick","Adloquium","Succor","Concitation","Lustrate","Indomitability","Aetherflow","Energy Drain",
-            "Chain Stratagem","Baneful Impaction","Bio","Bio II","Biolysis","Lucid Dreaming"],
-        [33] = ["Malefic","Malefic II","Malefic III","Malefic IV","Fall Malefic","Gravity","Gravity II","Benefic","Benefic II",
-            "Helios","Aspected Helios","Helios Conjunction","Essential Dignity","Celestial Opposition","Celestial Intersection","Lightspeed","Divination","Oracle",
-            "Combust","Combust II","Combust III","Lucid Dreaming"],
-        [40] = ["Dosis","Dosis II","Dosis III","Toxikon","Toxikon II","Dyskrasia","Dyskrasia II","Phlegma","Phlegma II","Phlegma III",
-            "Diagnosis","Prognosis","Druochole","Ixochole","Physis","Physis II","Taurochole","Rhizomata","Psyche","Lucid Dreaming"],
-    };
     private readonly Dictionary<string,uint> rows = new(StringComparer.Ordinal);
     private uint job;
+    private string gcdStarter = "";
     private bool area, seenPosition;
     private Vector3 lastPosition;
     private long movingUntil, nextAttempt;
@@ -80,10 +67,10 @@ internal sealed class HealerAutoRotation : IRotation
 
     public bool Start(uint selectedJob, bool areaMode)
     {
-        if (!Allowed.TryGetValue(selectedJob, out var names)) return false;
+        if (XaiverRotationEngine.FindPve(selectedJob) is not { Adapter: XaiverPveAdapterKind.Healer } rules) return false;
         rows.Clear();
-        var baseJob = selectedJob == 24 ? 6u : selectedJob;
-        var allowed = names.ToHashSet(StringComparer.Ordinal);
+        var baseJob = rules.BaseJobRow;
+        var allowed = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
         var duplicates = new HashSet<string>(StringComparer.Ordinal);
         var verified = selectedJob switch { 28 => ScholarRows, 33 => AstrologianCardRows, 40 => SageEukrasiaRows, _ => null };
         var category = selectedJob switch { 28 => 29u, 33 => 99u, 40 => 181u, _ => 0u };
@@ -104,12 +91,12 @@ internal sealed class HealerAutoRotation : IRotation
             if (allowed.Contains(name) && !rows.TryAdd(name,row.RowId)) duplicates.Add(name);
         }
         foreach (var duplicate in duplicates) rows.Remove(duplicate);
-        if (!rows.ContainsKey(names[0]))
+        if (!rows.ContainsKey(rules.StarterAction))
         {
             Status = "無法驗證治療職業的起手技能，未啟動。";
             return false;
         }
-        job = selectedJob; area = areaMode; seenPosition = false; weavesUsed = 0;
+        job = selectedJob; gcdStarter = rules.StarterAction; area = areaMode; seenPosition = false; weavesUsed = 0;
         movingUntil = nextAttempt = 0; sagePreparation.Reset(); sageActor = 0; lastGcdElapsed = 0; localGcdRecastMilliseconds = 0; localGcdPending = false;
         CancelCardRequest();
         cardDrawPendingUntil = eosAbsentSince = lastEosAt = 0;
@@ -206,8 +193,8 @@ internal sealed class HealerAutoRotation : IRotation
 
     public unsafe void Update(IPlayerCharacter actor, IBattleNpc? enemy)
     {
-        if (!Plugin.Condition[ConditionFlag.InCombat] || !Allowed.TryGetValue(job, out var names) ||
-            !rows.TryGetValue(names[0], out var row)) return;
+        if (!Plugin.Condition[ConditionFlag.InCombat] ||
+            !rows.TryGetValue(gcdStarter, out var row)) return;
         if (enemy is not { IsTargetable: true, CurrentHp: > 0, GameObjectId: not 0 }) enemy = null;
 
         var now = Environment.TickCount64;

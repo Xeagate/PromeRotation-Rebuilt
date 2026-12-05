@@ -15,7 +15,6 @@ namespace Xaiver.Dalamud;
 internal sealed class RangedLivePreview
 {
     private const uint Bard = 23;
-    private const uint Archer = 5;
     private const uint Dancer = 38;
     private const uint BardCategory = 24;
     private const uint ArcherBardCategory = 50;
@@ -381,12 +380,15 @@ internal sealed class RangedLivePreview
         return result;
     }
 
-    internal bool HasStarter(uint job) => job is Bard or Dancer &&
-        Catalog(job).ContainsKey(job == Bard ? "Heavy Shot" : "Cascade");
+    internal bool HasStarter(uint job) =>
+        XaiverRotationEngine.FindPve(job) is { Adapter: XaiverPveAdapterKind.Ranged } rules &&
+        Catalog(job).ContainsKey(rules.StarterAction);
 
     private static Dictionary<string, uint> LoadCatalog(uint job)
     {
         var result = new Dictionary<string, uint>(StringComparer.Ordinal);
+        if (XaiverRotationEngine.FindPve(job) is not { Adapter: XaiverPveAdapterKind.Ranged } rules)
+            return result;
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
         foreach (var action in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
         {
@@ -415,7 +417,7 @@ internal sealed class RangedLivePreview
                 }
                 continue;
             }
-            if (action.IsPvP || (action.ClassJob.RowId != job && (job != Bard || action.ClassJob.RowId != Archer)))
+            if (action.IsPvP || (action.ClassJob.RowId != job && action.ClassJob.RowId != rules.BaseJobRow))
                 continue;
             var name = action.Name.ToString();
             if (!result.TryAdd(name, action.RowId))

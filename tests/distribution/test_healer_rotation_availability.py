@@ -27,7 +27,7 @@ class HealerRotationAvailabilityTests(unittest.TestCase):
     def test_verified_scholar_rows_do_not_compete_with_arcanist_names(self):
         self.assertIn('[17869] = "Ruin", [17870] = "Ruin II", [190] = "Physick"', SOURCE)
         self.assertIn('[167] = "Energy Drain", [16537] = "Whispering Dawn"', SOURCE)
-        self.assertIn('var baseJob = selectedJob == 24 ? 6u : selectedJob;', SOURCE)
+        self.assertIn('var baseJob = rules.BaseJobRow;', SOURCE)
         self.assertIn('28 => 29u, 33 => 99u, 40 => 181u', SOURCE)
         self.assertIn('row.ClassJobCategory.RowId == category', SOURCE)
         self.assertIn('rows.TryAdd(expectedName, row.RowId)', SOURCE)

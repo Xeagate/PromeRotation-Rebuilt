@@ -37,7 +37,7 @@ XaiverRotation 內建 21 個標準戰鬥職業的 PvE 循環：4 坦克、4 治�
 
 ### 3.1 `IRotation`：職業決策介面的寫法
 
-[21 職循環原始碼索引](../../src/RotationEngine/Jobs)：每職同一資料夾內分成 PvE 決策與 PvP 離線規則；遊戲接線仍集中在各職能的 PvE 適配器。
+[21 職循環原始碼索引](../../src/RotationEngine/Jobs)：每職同一份 `Rotation.cs` 內分成 PvE 決策與 PvP 離線規則；[共用引擎](../../src/RotationEngine/XaiverRotationEngine.cs) 按職業 ID 載入已編譯的規則。遊戲送招仍由 PvE 適配器處理，PvP 只供離線演練。
 
 [`IRotation`](../../src/DalamudPlugin/PvE/IRotation.cs) 是插件內部已接線的介面。[共用 PvE 控制器](../../src/DalamudPlugin/PvE/CombatAutoRotation.cs) 以它啟動、更新及停止內建的機工士、坦克、治療、近戰、遠程物理及法系執行器。它不是供外部 DLL 註冊的介面。
 

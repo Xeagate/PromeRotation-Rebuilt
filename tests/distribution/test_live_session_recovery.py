@@ -7,7 +7,7 @@ PLUGIN = Path(__file__).resolve().parents[2] / "src" / "DalamudPlugin"
 class LiveSessionRecovery(unittest.TestCase):
     def test_only_healers_continue_without_a_hostile_target(self):
         body = (PLUGIN / "PvE/CombatAutoRotation.cs").read_text()
-        self.assertIn('first == null && !PickRotation(armed.Job).AllowsTargetless', body)
+        self.assertIn('first == null && PickRotation(armed.Job)?.AllowsTargetless != true', body)
         self.assertIn("if (supportSession) activeRotation?.Update(actor, null);", body)
         self.assertIn("supportSession = executor.AllowsTargetless;", body)
         self.assertIn("supportSession = false;", body)

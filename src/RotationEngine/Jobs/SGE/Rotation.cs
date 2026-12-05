@@ -1,5 +1,7 @@
 namespace XaiverRotation.Engine;
 
+#region PvE
+
 public static partial class XaiverHealerRotation
 {
     private static XaiverHealerIntent HealSGE(XaiverHealerState state, bool partyHeal)
@@ -61,3 +63,25 @@ public sealed class XaiverSagePreparation
         OwnsPreparation = false;
     }
 }
+
+public static partial class XaiverRotationEngine
+{
+    private static JobRotation BuildSGERotation() => Job(
+        40, "SGE", XaiverPveAdapterKind.Healer, 40,
+        ["Dosis","Dosis II","Dosis III","Toxikon","Toxikon II","Dyskrasia","Dyskrasia II","Phlegma","Phlegma II","Phlegma III",
+            "Diagnosis","Prognosis","Druochole","Ixochole","Physis","Physis II","Taurochole","Rhizomata","Psyche","Lucid Dreaming"], XaiverPvpPractice.BuildSGEPvP());
+}
+
+#endregion
+
+#region PvP Offline
+
+public sealed partial class XaiverPvpPractice
+{
+    internal static JobRules BuildSGEPvP() => new(
+        Job("Eukrasia", "Eukrasian Dosis III", "Phlegma III", "Kardia", "Dosis III",
+            Focus.Chain, "先均衡，再用相應的均衡法術，別跳過準備步驟。", delay: 1, safety: 76),
+        new("均衡能量", "均衡生效", 55, 40, 17, Slot.Ogcd, Slot.Gcd, Slot.Gcd));
+}
+
+#endregion

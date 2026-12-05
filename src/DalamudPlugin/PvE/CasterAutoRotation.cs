@@ -25,34 +25,11 @@ internal sealed class CasterAutoRotation : IRotation
     }
 
     private const ulong Self = 0xE000_0000;
-    private static readonly Dictionary<uint, string[]> Allowed = new()
-    {
-        [25] = ["Fire","Fire III","Fire IV","High Fire II","Fire II","Blizzard","Blizzard III","Blizzard IV","Blizzard II","High Blizzard II",
-            "Freeze","Despair","Flare","Flare Star","Foul","Xenoglossy","Paradox","Transpose","Amplifier","Ley Lines","Triplecast","Manafont","Scathe","Thunder","Thunder II","Thunder III","Thunder IV","High Thunder","High Thunder II"],
-        [27] = ["Ruin","Ruin II","Ruin III","Ruin IV","Outburst","Tri-disaster","Aethercharge","Dreadwyrm Trance",
-            "Summon Bahamut","Summon Phoenix","Summon Solar Bahamut","Astral Impulse","Astral Flare","Fountain of Fire","Brand of Purgatory",
-            "Umbral Impulse","Umbral Flare","Summon Ruby","Summon Ifrit","Summon Ifrit II","Summon Topaz","Summon Titan","Summon Titan II",
-            "Summon Emerald","Summon Garuda","Summon Garuda II","Gemshine","Precious Brilliance",
-            "Ruby Ruin","Ruby Ruin II","Ruby Ruin III","Ruby Rite","Topaz Ruin","Topaz Ruin II","Topaz Ruin III","Topaz Rite",
-            "Emerald Ruin","Emerald Ruin II","Emerald Ruin III","Emerald Rite","Ruby Outburst","Ruby Disaster","Ruby Catastrophe",
-            "Topaz Outburst","Topaz Disaster","Topaz Catastrophe","Emerald Outburst","Emerald Disaster","Emerald Catastrophe",
-            "Energy Drain","Energy Siphon","Fester","Necrotize","Painflare","Enkindle Bahamut","Enkindle Phoenix","Enkindle Solar Bahamut","Searing Light","Searing Flash","Summon Carbuncle","Astral Flow","Deathflare","Sunflare","Mountain Buster","Slipstream","Crimson Strike"],
-        [35] = ["Jolt","Jolt II","Jolt III","Verthunder","Verthunder III","Veraero","Veraero III","Verfire","Verstone",
-            "Scatter","Impact","Verthunder II","Veraero II","Riposte","Enchanted Riposte","Zwerchhau","Enchanted Zwerchhau",
-            "Redoublement","Enchanted Redoublement","Moulinet","Enchanted Moulinet","Enchanted Moulinet Deux","Enchanted Moulinet Trois",
-            "Verholy","Verflare","Scorch","Resolution","Acceleration","Embolden","Manafication","Fleche","Contre Sixte","Grand Impact","Vice of Thorns","Prefulgence"],
-        [42] = ["Fire in Red","Aero in Green","Water in Blue","Fire II in Red","Aero II in Green","Water II in Blue",
-            "Blizzard in Cyan","Stone in Yellow","Thunder in Magenta","Blizzard II in Cyan","Stone II in Yellow","Thunder II in Magenta",
-            "Holy in White","Comet in Black","Subtractive Palette","Creature Motif","Pom Motif","Wing Motif","Claw Motif","Maw Motif",
-            "Weapon Motif","Hammer Motif","Landscape Motif","Starry Sky Motif",
-            "Living Muse","Pom Muse","Winged Muse","Clawed Muse","Fanged Muse",
-            "Steel Muse","Striking Muse","Scenic Muse","Starry Muse","Mog of the Ages","Retribution of the Madeen",
-            "Hammer Stamp","Hammer Brush","Polishing Hammer","Star Prism","Rainbow Drip"],
-    };
     private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
     private readonly Dictionary<uint, uint> unlockLinks = new();
     private readonly Dictionary<string, HashSet<uint>> pinnedMorphRows = new(StringComparer.Ordinal);
     private uint job;
+    private string gcdStarter = "";
     private bool area;
     private bool seenPosition;
     private Vector3 lastPosition;
@@ -66,12 +43,12 @@ internal sealed class CasterAutoRotation : IRotation
 
     public bool Start(uint selectedJob, bool areaMode)
     {
-        if (!Allowed.TryGetValue(selectedJob, out var names)) return false;
+        if (XaiverRotationEngine.FindPve(selectedJob) is not { Adapter: XaiverPveAdapterKind.Caster } rules) return false;
         rows.Clear();
         unlockLinks.Clear();
         pinnedMorphRows.Clear();
-        var baseJob = selectedJob == 25 ? 7u : selectedJob == 27 ? 26u : selectedJob;
-        var allowed = names.ToHashSet(StringComparer.Ordinal);
+        var baseJob = rules.BaseJobRow;
+        var allowed = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
         var duplicates = new HashSet<string>(StringComparer.Ordinal);
         foreach (var row in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
         {
@@ -98,12 +75,12 @@ internal sealed class CasterAutoRotation : IRotation
             rows.Remove(duplicate);
             pinnedMorphRows.Remove(duplicate);
         }
-        if (!rows.ContainsKey(names[0]))
+        if (!rows.ContainsKey(rules.StarterAction))
         {
             Status = "無法驗證法系職業的起手技能，未啟動。";
             return false;
         }
-        job = selectedJob; area = areaMode; seenPosition = false; movingSince = 0;
+        job = selectedJob; gcdStarter = rules.StarterAction; area = areaMode; seenPosition = false; movingSince = 0;
         movingUntil = 0; nextAttempt = 0; emboldenReadySince = 0; garudaHoldStartedAt = 0; petAbsentSince = 0; lastCarbuncleAt = 0; searingReadySince = 0; weavesUsed = 0; lastGcdElapsed = 0; localGcdRecastMilliseconds = 0; localGcdPending = false;
         Status = "已啟動法系自動循環（預覽）。";
         return true;
@@ -153,7 +130,7 @@ internal sealed class CasterAutoRotation : IRotation
         var singleRoot = job == 27 ? XaiverCasterLivePolicy.SummonerSingleRoot(actor.Level) : null;
         var referenceName = job == 35 ? XaiverCasterLivePolicy.RedJoltRoot(actor.Level) : singleRoot;
         var gcdReference = referenceName is not null && rows.TryGetValue(referenceName, out var learnedGcd)
-            ? learnedGcd : rows[Allowed[job][0]];
+            ? learnedGcd : rows[gcdStarter];
         var gcd = !m->IsRecastTimerActive(ActionType.Action, gcdReference);
         var recast = gcd ? 0f : m->GetRecastTime(ActionType.Action, gcdReference);
         var elapsed = gcd ? 0f : m->GetRecastTimeElapsed(ActionType.Action, gcdReference);

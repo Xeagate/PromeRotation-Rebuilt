@@ -47,7 +47,7 @@ See the [21-job review and in-game test checklist](docs/PVE_ROTATION_AUDIT_076.m
 
 ### Rotation source by job
 
-Open the [21-job source index](src/RotationEngine/Jobs). Each job folder contains separate `PvE.cs` and `PvP.cs` rules. PvP rules are for offline practice only.
+Open the [21-job source index](src/RotationEngine/Jobs). Each job folder contains one `Rotation.cs` with separate PvE and PvP regions. The [shared rotation engine](src/RotationEngine/XaiverRotationEngine.cs) loads those compiled job bindings; the installation does not require external rule files. PvP rules are for offline practice only.
 
 - **PvE:** [Shared decision engine](src/RotationEngine/PvE) · [Dalamud rotation adapters](src/DalamudPlugin/PvE)
 - **PvP:** [Offline simulator and action catalog](src/RotationEngine/PvP) · [Read-only job reference and offline practice panels](src/DalamudPlugin/PvP)

@@ -15,7 +15,7 @@ class BardChargePriority(unittest.TestCase):
         self.assertIn("SharedChargeCappingSoon: chargeCappingSoon", live)
 
     def test_empyreal_first_still_uses_the_native_weave_budget(self):
-        rules = (SRC / "RotationEngine/Jobs/BRD/PvE.cs").read_text()
+        rules = (SRC / "RotationEngine/Jobs/BRD/Rotation.cs").read_text()
         priorities = rules.split("var offGcd = XaiverBardAction.None;", 1)[1].split("return new(gcd, offGcd);", 1)[0]
         self.assertIn("if (canWeave)", priorities)
         self.assertLess(priorities.index("ready.Contains(XaiverBardAction.EmpyrealArrow)"),

@@ -76,7 +76,7 @@ internal sealed class CombatAutoRotation
         var job = player.ClassJob.RowId;
         if (player.GameObjectId == 0 || Plugin.ClientState.TerritoryType == 0)
             return "目前角色或區域資料不完整。";
-        if (XaiverRoleLab.Find(job).Capability != XaiverJobCapability.ManualStart)
+        if (XaiverRotationEngine.FindPve(job) is null || XaiverRoleLab.Find(job).Capability != XaiverJobCapability.ManualStart)
             return "此職業尚未支援循環。";
         if (!Plugin.RotationEnabledFor(job))
             return "此職業未設定 PvE 預設。";
@@ -114,6 +114,11 @@ internal sealed class CombatAutoRotation
     private bool ActivateSession(XaiverAutoRun candidate, IBattleNpc? current)
     {
         var executor = PickRotation(candidate.Job);
+        if (executor is null)
+        {
+            status = "找不到此職業的 PvE 循環規則。";
+            return false;
+        }
         // Target-less sessions exist only for healer triage, and never run an attack executor.
         if (current is null ? !executor.AllowsTargetless || candidate.Target != 0 || candidate.Actor == 0 || candidate.Territory == 0
             : !candidate.IsValid || candidate.Target != current.GameObjectId)
@@ -140,17 +145,15 @@ internal sealed class CombatAutoRotation
         return true;
     }
 
-    private IRotation PickRotation(uint job) => job switch
+    private IRotation? PickRotation(uint job) => XaiverRotationEngine.FindPve(job)?.Adapter switch
     {
-        31 => machinist,
-        23 or 38 => ranged,
-        _ => XaiverRoleLab.Find(job).Role switch
-        {
-            "Melee" => melee,
-            "Caster" => caster,
-            "Healer" => healer,
-            _ => tank
-        }
+        XaiverPveAdapterKind.Machinist => machinist,
+        XaiverPveAdapterKind.Ranged => ranged,
+        XaiverPveAdapterKind.Melee => melee,
+        XaiverPveAdapterKind.Caster => caster,
+        XaiverPveAdapterKind.Healer => healer,
+        XaiverPveAdapterKind.Tank => tank,
+        _ => null
     };
 
     private static bool AllyStillFightingEncounter(ulong actor, ulong enemyId)
@@ -289,7 +292,7 @@ internal sealed class CombatAutoRotation
             nextInitialTargetCheck = now + 250;
             var first = XaiverTargetSelector.Select(actor,
                 AutomaticTargeting ? Plugin.AutoTargetPriority : XaiverTargetPriority.Manual, 0, dragonLine, area);
-            if (first == null && !PickRotation(armed.Job).AllowsTargetless)
+            if (first == null && PickRotation(armed.Job)?.AllowsTargetless != true)
             {
                 waitingForTarget = true;
                 return;

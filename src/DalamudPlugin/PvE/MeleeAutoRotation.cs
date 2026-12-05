@@ -26,36 +26,11 @@ internal sealed class MeleeAutoRotation : IRotation
     }
 
     private const ulong Self = 0xE000_0000;
-    private static readonly IReadOnlyDictionary<uint, string[]> Allowed = new Dictionary<uint, string[]>
-    {
-        [20] = ["Bootshine","Leaping Opo","Dragon Kick","True Strike","Rising Raptor","Twin Snakes","Snap Punch","Pouncing Coeurl","Demolish",
-            "Arm of the Destroyer","Shadow of the Destroyer","Four-point Fury","Rockbreaker","Perfect Balance","Masterful Blitz","Elixir Field","Elixir Burst",
-            "Flint Strike","Rising Phoenix","Celestial Revolution","Tornado Kick","Phantom Rush","Steel Peak","The Forbidden Chakra",
-            "Howling Fist","Enlightenment","Brotherhood","Riddle of Fire","Riddle of Wind","Wind's Reply","Fire's Reply"],
-        [22] = ["True Thrust","Raiden Thrust","Vorpal Thrust","Lance Barrage","Full Thrust","Heavens' Thrust","Disembowel","Spiral Blow",
-            "Chaos Thrust","Chaotic Spring","Fang and Claw","Wheeling Thrust","Drakesbane",
-            "Doom Spike","Draconian Fury","Sonic Thrust","Coerthan Torment","Lance Charge","Battle Litany","Geirskogul","Nastrond",
-            "Mirage Dive","Wyrmwind Thrust","Jump","High Jump","Rise of the Dragon","Starcross","Life Surge","Piercing Talon"],
-        [30] = ["Spinning Edge","Gust Slash","Aeolian Edge","Armor Crush","Death Blossom","Hakke Mujinsatsu","Ten","Chi","Jin","Kassatsu","Ninjutsu",
-            "Fuma Shuriken","Raiton","Katon","Hyosho Ranryu","Goka Mekkyaku","Suiton","Huton","Trick Attack","Kunai's Bane","Rabbit Medium","Bhavacakra","Zesho Meppo","Hellfrog Medium","Deathfrog Medium","Bunshin","Mug","Dokumori","Dream Within a Dream","Assassinate","Phantom Kamaitachi","Fleeting Raiju","Doton","Ten Chi Jin","Tenri Jindo","Meisui","Throwing Dagger"],
-        [34] = ["Hakaze","Gyofu","Jinpu","Shifu","Gekko","Kasha","Yukikaze","Fuga","Fuko","Mangetsu","Oka",
-            "Iaijutsu","Higanbana","Tenka Goken","Midare Setsugekka","Tendo Goken","Tendo Setsugekka",
-            "Tsubame-gaeshi","Kaeshi: Goken","Kaeshi: Setsugekka","Tendo Kaeshi Goken","Tendo Kaeshi Setsugekka",
-            "Hissatsu: Shinten","Hissatsu: Kyuten","Hissatsu: Senei","Hissatsu: Guren","Meikyo Shisui","Ikishoten","Shoha","Ogi Namikiri","Kaeshi: Namikiri","Zanshin","Enpi"],
-        [39] = ["Slice","Waxing Slice","Infernal Slice","Spinning Scythe","Nightmare Scythe","Shadow of Death","Whorl of Death",
-            "Soul Slice","Soul Scythe","Gibbet","Gallows","Guillotine","Executioner's Gibbet","Executioner's Gallows","Executioner's Guillotine","Blood Stalk","Unveiled Gibbet","Unveiled Gallows","Grim Swathe","Gluttony",
-            "Enshroud","Void Reaping","Cross Reaping","Grim Reaping","Communio","Arcane Circle","Lemure's Slice","Lemure's Scythe","Plentiful Harvest","Sacrificium","Perfectio","Soulsow","Harvest Moon","Harpe"],
-        [41] = ["Steel Fangs","Reaving Fangs","Hunter's Sting","Swiftskin's Sting","Flanksting Strike","Flanksbane Fang","Hindsting Strike","Hindsbane Fang",
-            "Steel Maw","Reaving Maw","Hunter's Bite","Swiftskin's Bite","Jagged Maw","Bloodied Maw",
-            "Vicewinder","Vicepit","Hunter's Coil","Swiftskin's Coil","Hunter's Den","Swiftskin's Den","Uncoiled Fury",
-            "Twinfang","Twinblood","Twinfang Bite","Twinblood Bite","Twinfang Thresh","Twinblood Thresh","Uncoiled Twinfang","Uncoiled Twinblood",
-            "Writhing Snap","Reawaken","First Generation","Second Generation","Third Generation","Fourth Generation","Ouroboros","Serpent's Ire",
-            "Death Rattle","Last Lash","First Legacy","Second Legacy","Third Legacy","Fourth Legacy","Serpent's Tail"],
-    };
     private readonly Dictionary<string, uint> rows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> unlockLevels = new(StringComparer.Ordinal);
     private readonly HashSet<uint> tcjVariants = new();
     private uint job;
+    private string gcdStarter = "";
     private bool area;
     private long nextAttempt;
     private int weavesUsed;
@@ -87,13 +62,13 @@ internal sealed class MeleeAutoRotation : IRotation
 
     public bool Start(uint selectedJob, bool areaMode)
     {
-        if (!Allowed.TryGetValue(selectedJob, out var list))
+        if (XaiverRotationEngine.FindPve(selectedJob) is not { Adapter: XaiverPveAdapterKind.Melee } rules)
             return false;
         rows.Clear();
         unlockLevels.Clear();
         tcjVariants.Clear();
-        var required = list.ToHashSet(StringComparer.Ordinal);
-        var baseJob = selectedJob switch { 20 => 2u, 22 => 4u, 30 => 29u, _ => selectedJob };
+        var required = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
+        var baseJob = rules.BaseJobRow;
         var ambiguous = new HashSet<string>(StringComparer.Ordinal);
         foreach (var a in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
         {
@@ -132,12 +107,13 @@ internal sealed class MeleeAutoRotation : IRotation
         }
         foreach (var name in ambiguous)
             rows.Remove(name);
-        if (!rows.ContainsKey(list[0]))
+        if (!rows.ContainsKey(rules.StarterAction))
         {
             Status = "無法驗證該近戰職業的起手技能，未啟動。";
             return false;
         }
         job = selectedJob;
+        gcdStarter = rules.StarterAction;
         area = areaMode;
         nextAttempt = 0;
         weavesUsed = 0;
@@ -364,7 +340,7 @@ internal sealed class MeleeAutoRotation : IRotation
             return;
         }
 
-        var firstName = Allowed[job][0];
+        var firstName = gcdStarter;
         var referenceId = rows[firstName];
         bool gcd = !m->IsRecastTimerActive(ActionType.Action, referenceId);
         var baseCycle = gcd ? 0 : m->GetRecastTime(ActionType.Action, referenceId);

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Game;
@@ -46,14 +47,6 @@ internal sealed class MachinistAutoRotation : IRotation
     private const uint OverheatedStatus = 2688;
     private const uint FullMetalMachinistStatus = 3866;
     private const long StatusConfirmationMilliseconds = 1800;
-    private static readonly string[] SkillNames =
-    [
-        "Split Shot", "Slug Shot", "Clean Shot", "Heated Split Shot", "Heated Slug Shot",
-        "Heated Clean Shot", "Heat Blast", "Blazing Shot", "Hypercharge", "Drill",
-        "Hot Shot", "Air Anchor", "Rook Autoturret", "Automaton Queen",
-        "Gauss Round", "Ricochet",
-        "Wildfire", "Spread Shot", "Scattergun", "Auto Crossbow", "Bioblaster"
-    ];
 
     private readonly Dictionary<string, uint> skills = new(StringComparer.Ordinal);
     private ulong targetId;
@@ -107,6 +100,9 @@ internal sealed class MachinistAutoRotation : IRotation
     {
         try
         {
+            if (XaiverRotationEngine.FindPve(31) is not { Adapter: XaiverPveAdapterKind.Machinist } rules)
+                throw new InvalidOperationException("Machinist rotation rules are missing.");
+            var required = rules.ActionNames.ToHashSet(StringComparer.Ordinal);
             skills.Clear();
             foreach (var action in Plugin.DataManager.GetExcelSheet<GameAction>(ClientLanguage.English))
             {
@@ -135,11 +131,11 @@ internal sealed class MachinistAutoRotation : IRotation
                 }
                 if (action.ClassJob.RowId != 31 || name is "Rook Autoturret" or "Automaton Queen")
                     continue;
-                if (Array.IndexOf(SkillNames, name) >= 0 && !skills.TryAdd(name, action.RowId))
+                if (required.Contains(name) && !skills.TryAdd(name, action.RowId))
                     throw new InvalidOperationException($"Ambiguous action: {name}.");
             }
 
-            if (!Array.TrueForAll(SkillNames, skills.ContainsKey))
+            if (!required.All(skills.ContainsKey))
                 throw new InvalidOperationException("Machinist skill rows are incomplete.");
 
             targetId = target.GameObjectId;

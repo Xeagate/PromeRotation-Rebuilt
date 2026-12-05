@@ -1,5 +1,7 @@
 namespace XaiverRotation.Engine;
 
+#region PvE
+
 public static partial class XaiverRangedRotation
 {
     public static XaiverRangedPlan<XaiverBardAction> EvaluateBard(
@@ -131,3 +133,24 @@ public static partial class XaiverRangedRotation
             throw new ArgumentOutOfRangeException(nameof(seconds));
     }
 }
+
+public static partial class XaiverRotationEngine
+{
+    private static JobRotation BuildBRDRotation() => Job(
+        23, "BRD", XaiverPveAdapterKind.Ranged, 5,
+        ["Heavy Shot"], XaiverPvpPractice.BuildBRDPvP());
+}
+
+#endregion
+
+#region PvP Offline
+
+public sealed partial class XaiverPvpPractice
+{
+    internal static JobRules BuildBRDPvP() => new(
+        Job("Apex Arrow", "Blast Arrow", "Silent Nocturne", "The Warden's Paean", "Powerful Shot",
+            Focus.Intercept, "先看有沒有干擾機會，再銜接絕峰箭的後續。", delay: 1, safety: 75),
+        new("靈魂之聲", "爆破箭就緒", 65, 50, 20, Slot.Gcd, Slot.Gcd, Slot.Ogcd));
+}
+
+#endregion
