@@ -4,7 +4,7 @@
   "durationSeconds": 8,
   "events": [
     { "id": "mch-gcd-01", "name": "GCD 1：空氣錨（確認目標已進戰）", "startSeconds": 0, "durationSeconds": 0.5, "category": "manual" },
-    { "id": "mch-ogcd-01", "name": "oGCD：冷卻與動畫鎖允許才插入雙重將軍", "startSeconds": 0.8, "durationSeconds": 0.5, "category": "manual" },
+    { "id": "mch-ogcd-01", "name": "oGCD：冷卻與動畫鎖允許才插入雙將", "startSeconds": 0.8, "durationSeconds": 0.5, "category": "manual" },
     { "id": "mch-gcd-02", "name": "GCD 2：鑽頭（確認原生就緒）", "startSeconds": 2.5, "durationSeconds": 0.5, "category": "manual" }
   ]
 }

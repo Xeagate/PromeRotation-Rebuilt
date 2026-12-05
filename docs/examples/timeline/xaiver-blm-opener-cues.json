@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "title": "黑魔法師預讀後提示（教學）",
+  "title": "黑魔道士預讀後提示（教學）",
   "durationSeconds": 8,
   "events": [
     { "id": "blm-gcd-01", "name": "GCD：確認手動預讀已完成；以原生火冰狀態選下一招", "startSeconds": 0, "durationSeconds": 0.5, "category": "manual" },

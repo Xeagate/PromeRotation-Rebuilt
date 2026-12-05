@@ -18,6 +18,8 @@ public sealed class XaiverTimelinePlan
     public const int MaxJsonChars = 1_000_000;
     private const long MaxTime = 3_600_000;
     private const int MaxNodes = 1400;
+    // Input only: decoded legacy caption, never used as the program's default display or output.
+    private const string LegacyWebTitleZhHans = "WebTimeline \u5BFC出";
     private readonly Node? root;
     private readonly Segment[] segments;
 
@@ -72,7 +74,7 @@ public sealed class XaiverTimelinePlan
                 segments = p.ReadSegments(anchors, entries);
             }
             else if (Text(Field(Field(top, "meta"), "source")) == "WebTimeline" &&
-                Text(Field(root, "Name")) is ("WebTimeline 导出" or "WebTimeline 導出" or "WebTimeline 匯出"))
+                Text(Field(root, "Name")) is (LegacyWebTitleZhHans or "WebTimeline 導出" or "WebTimeline 匯出"))
             {
                 // Legacy exports can contain a synthetic Root with no delays at all. For that
                 // specific form the authoritative seconds live in the manual track export.

@@ -335,7 +335,7 @@ internal sealed class MachinistAutoRotation : IRotation
             _ => ""
         };
         if (excavatorRemaining > 0)
-            BurstStatus += $" 掘進機可用狀態剩 {excavatorRemaining:F1} 秒。";
+            BurstStatus += $" 掘地飛輪可用狀態剩 {excavatorRemaining:F1} 秒。";
         if (level >= 80)
         {
             BurstStatus += $" 電量 {gauge.Battery}/100・熱量 {gauge.Heat}/100";

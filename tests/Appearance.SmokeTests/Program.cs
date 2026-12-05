@@ -82,3 +82,11 @@ foreach (var term in terms)
         throw new InvalidOperationException($"Missing Traditional Chinese text or font glyphs for {term}.");
 }
 Console.WriteLine("PASS: Traditional Chinese theme, all job labels, action labels and font glyph ranges.");
+
+
+if (UiZhTw.Label("Double Check") != "雙將" || UiZhTw.Label("Automaton Queen") != "后型自走人偶" ||
+    UiZhTw.Label("Excavator") != "掘地飛輪" || UiZhTw.Label("Writhing Snap") != "飛蛇之牙" ||
+    UiZhTw.Label("Fan Dance") != "扇舞・序" || UiZhTw.PvpLabel("Fan Dance") != "扇舞" ||
+    UiZhTw.Label("UNMAPPED_NAME") != "UNMAPPED_NAME")
+    throw new InvalidOperationException("Official names must render in the correct PvE/PvP display lane without an unverified fallback translation.");
+Console.WriteLine("PASS: official action labels, separate PvE/PvP terminology, and unknown-name fallback.");

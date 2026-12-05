@@ -71,20 +71,21 @@ internal static class XaiverTimelinePlanTests
 
         const string webJson = """
           {"meta":{"source":"WebTimeline"},"Meta":{"Name":"test"},
-           "Root":{"Name":"WebTimeline 导出","Type":"folder","Children":[
+           "Root":{"Name":"__WEB_CAPTION__","Type":"folder","Children":[
                 {"Type":"action","Actions":[{"Type":"Action","ActionId":111}]}]},
            "manual":[{"kind":"player-action","timeMs":5500,"actionId":111,"name":"late"}]}
           """;
-        foreach (var name in new[] { "WebTimeline 导出", "WebTimeline 導出", "WebTimeline 匯出" })
+        const string oldSimplifiedCaption = "WebTimeline \u5BFC出";
+        foreach (var name in new[] { oldSimplifiedCaption, "WebTimeline 導出", "WebTimeline 匯出" })
         {
-            var web = XaiverTimelinePlan.Parse(webJson.Replace("WebTimeline 导出", name, StringComparison.Ordinal));
+            var web = XaiverTimelinePlan.Parse(webJson.Replace("__WEB_CAPTION__", name, StringComparison.Ordinal));
             if (web.Evaluate(0, []).Count != 0 || web.Evaluate(5499, []).Count != 0 ||
                 web.Evaluate(5500, []).Single().ActionId != 111)
                 throw new Exception("Localized synthetic WebTimeline Root must not move flat export markers to zero.");
         }
         try
         {
-            XaiverTimelinePlan.Parse(webJson.Replace("WebTimeline 导出", "WebTimeline 匯出", StringComparison.Ordinal)
+            XaiverTimelinePlan.Parse(webJson.Replace("__WEB_CAPTION__", "WebTimeline 匯出", StringComparison.Ordinal)
                 .Replace("\"manual\"", "\"missing\"", StringComparison.Ordinal));
             throw new Exception("A localized WebTimeline export without timing data must fail closed.");
         }

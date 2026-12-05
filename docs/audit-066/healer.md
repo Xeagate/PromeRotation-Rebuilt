@@ -2,7 +2,7 @@
 
 **驗證範圍：** 目前 PvE 實作對照官方技能資料、三個參考來源及離線回歸，不是國際服實戰紀錄。攻略中的倒數預讀、藥水、固定隊團減軸與不同 GCD 配速不等於自動循環；Xaiver 不代玩家戰前拉怪、移動、轉火或自行指定占星卡牌隊友。精確起手秒數、伺服器變身延遲與中途停手後的校正仍待實機驗收。
 
-## 白魔法師 WHM
+## 白魔道士 WHM
 
 | 檢查項 | 參考與目前實作 | 驗證／限制 |
 | --- | --- | --- |
@@ -24,7 +24,7 @@
 
 參考：[The Balance 學者指南及 Seraphism](https://www.thebalanceffxiv.com/jobs/healers/scholar/basic-guide/#seraphism)；外部循環參考 Scholar：爆發、超流、盾變身；外部 生態 外部職業參考 學者 核對超流保留、連環計及毒炎衝擊；其 Ultimate 起手不是通用 100 級範本；[官方指南](https://na.finalfantasyxiv.com/jobguide/scholar/)。
 
-## 占星術士 AST
+## 占星術師 AST
 
 | 檢查項 | 參考與目前實作 | 驗證／限制 |
 | --- | --- | --- |

@@ -600,7 +600,7 @@ internal sealed class StatusWindow : Window
     private void DrawMachinistSimulation()
     {
         ImGui.TextUnformatted("機工士模擬");
-        ImGui.TextWrapped("僅使用模擬輸入。不在清單中的技能預設未就緒，連擊、超荷及後式自走人偶除外。不會代為施放技能。");
+        ImGui.TextWrapped("僅使用模擬輸入。不在清單中的技能預設未就緒，連擊、超荷及后型自走人偶除外。不會代為施放技能。");
         ImGui.SliderInt("目標數", ref targets, 1, 20);
         ImGui.SliderInt("熱量", ref heat, 0, 100);
         ImGui.SliderInt("電量", ref battery, 0, 100);

@@ -15,7 +15,7 @@ public static class XaiverInCombatOpener
         XaiverMachinistOpener.AirAnchor => "空氣錨",
         XaiverMachinistOpener.Drill => "鑽頭",
         XaiverMachinistOpener.ChainSaw => "迴轉飛鋸",
-        XaiverMachinistOpener.Excavator => "掘進機",
+        XaiverMachinistOpener.Excavator => "掘地飛輪",
         _ => "無"
     };
 

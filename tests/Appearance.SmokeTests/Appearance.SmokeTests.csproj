@@ -8,6 +8,7 @@
   <ItemGroup>
     <Compile Include="../../src/DalamudPlugin/AppearanceCatalog.cs" Link="AppearanceCatalog.cs" />
     <Compile Include="../../src/DalamudPlugin/UiZhTw.cs" Link="UiZhTw.cs" />
+    <Compile Include="../../src/DalamudPlugin/UiZhTw.OfficialActionNames.cs" Link="UiZhTw.OfficialActionNames.cs" />
     <ProjectReference Include="../../src/RotationEngine/RotationEngine.csproj" />
     <Compile Include="../../src/DalamudPlugin/XaiverLook.cs" Link="XaiverLook.cs" />
     <Compile Include="../../src/DalamudPlugin/XaiverSurfaceStyle.cs" Link="XaiverSurfaceStyle.cs" />

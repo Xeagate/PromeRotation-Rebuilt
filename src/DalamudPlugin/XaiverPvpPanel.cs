@@ -59,7 +59,7 @@ internal sealed class XaiverPvpPanel
         rows = Plugin.DataManager.GetExcelSheet<GameAction>()
             .Where(a => a.Icon != 0 && !a.Name.IsEmpty && XaiverPvpCatalog.AllowsAction(job,
                 new(a.RowId, a.IsPvP, a.IsPlayerAction, a.ClassJob.RowId)))
-            .Select(a => new PvpRow(a.RowId, UiZhTw.Label(a.Name.ToString())))
+            .Select(a => new PvpRow(a.RowId, UiZhTw.PvpLabel(a.Name.ToString())))
             .OrderBy(a => a.Row).ToArray();
         cache[job] = rows;
         return rows;
