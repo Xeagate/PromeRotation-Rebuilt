@@ -35,14 +35,6 @@ internal static class XaiverTimelineInspectionTests
         if (playback.Journal.Snapshot().Single().State != XaiverTimelineJournalState.Cancelled)
             throw new Exception("Stop must preserve the last attempt's result for review.");
 
-        var actions = new[] { Item(-3000), Gcd(0, 1), Ability(700, 1), Ability(1350, 1),
-            Gcd(2500, 2), Ability(3200, 2), Ability(3900, 2), Gcd(4000, 3), Ability(6400, 3) };
-        var preview = XaiverOpenerPreview.Build(actions, 2500);
-        if (preview[0].Action.Kind != XaiverOpenerActionKind.Item ||
-            preview[2].Risk != XaiverOpenerPreviewRisk.None || preview[3].Risk != XaiverOpenerPreviewRisk.None ||
-            preview[6].Risk != XaiverOpenerPreviewRisk.ShortCycleLimit ||
-            preview[^1] is not { EndEstimated: true, Risk: XaiverOpenerPreviewRisk.WouldClipGcd })
-            throw new Exception("Offline preview missed the normal double weave, short cycle or final fallback cap.");
         var sequence = new XaiverOpenerSequence();
         sequence.Arm([Item(-3000), Gcd(0, 1), Ability(700, 1)]);
         var reasons = new List<XaiverTimelineJournalState>();
@@ -56,7 +48,7 @@ internal static class XaiverTimelineInspectionTests
         foreach (var i in new[] { "a", "b", "c" }) bounded.Record(new(i, i, 0, 0, XaiverTimelineJournalState.Accepted));
         if (!bounded.Snapshot().Select(x => x.Key).SequenceEqual(new[] { "c", "b" }))
             throw new Exception("Journal cap or ordering changed.");
-        Console.WriteLine("PASS: timed anchor observations, attempt isolation, skipped actions and offline weave preview.");
+        Console.WriteLine("PASS: timed anchor observations, attempt isolation, and skipped action causes.");
     }
 
     private static XaiverOpenerAction Item(long at) =>

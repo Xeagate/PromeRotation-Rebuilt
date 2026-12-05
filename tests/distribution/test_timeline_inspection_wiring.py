@@ -5,12 +5,13 @@ ROOT = Path(__file__).resolve().parents[2] / "src"
 
 
 class TimelineInspectionWiring(unittest.TestCase):
-    def test_preview_is_read_only_and_journal_observes_existing_execution(self):
+    def test_execution_journal_is_retained_without_the_offline_preview(self):
         window = (ROOT / "DalamudPlugin/ActionTimelineWindow.cs").read_text(encoding="utf-8")
-        preview = window.split("private void DrawOfflinePreview()", 1)[1].split("private void DrawExecutionJournal()", 1)[0]
-        self.assertIn("XaiverOpenerPreview.Build(plan.OpenerActions", preview)
-        for forbidden in ("UseAction", "ActionManager", "Plugin.", ".Arm(", "rotation.Start"):
-            self.assertNotIn(forbidden, preview)
+        for tab in ("時間軸規劃", "起手", "執行對照", "戰鬥紀錄"):
+            self.assertIn(f'BeginTabItem("{tab}")', window)
+        self.assertNotIn('BeginTabItem("離線預演")', window)
+        self.assertNotIn("XaiverOpenerPreview", window)
+        self.assertNotIn("UseAction", window)
         engine = (ROOT / "RotationEngine/XaiverTimelinePlayback.cs").read_text(encoding="utf-8")
         self.assertIn("Plan.Evaluate(Elapsed, casts, Journal.Record)", engine)
         executor = (ROOT / "DalamudPlugin/XaiverTimelineExecutor.cs").read_text(encoding="utf-8")
