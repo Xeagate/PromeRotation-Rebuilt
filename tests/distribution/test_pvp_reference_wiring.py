@@ -46,7 +46,7 @@ class PvpReferenceWiring(unittest.TestCase):
         maps = (ROOT / "UiZhTw.OfficialActionNames.cs").read_text(encoding="utf-8")
         official = set(re.findall(r'\["([^"]+)"\]', maps.split("OfficialPvpActionNames", 1)[1]))
         lessons = set()
-        for job in sorted(jobs.glob("*/Rotation.cs")):
+        for job in sorted(jobs.glob("*/*/Rotation.cs")):
             source = job.read_text(encoding="utf-8")
             with self.subTest(job=job.parent.name):
                 profile = source.split("#region PvP Offline", 1)[1].split('Job(', 1)[1].split('delay:', 1)[0]

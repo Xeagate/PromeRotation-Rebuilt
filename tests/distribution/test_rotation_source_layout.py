@@ -24,9 +24,12 @@ class RotationSourceLayout(unittest.TestCase):
         engine = ROOT / "RotationEngine"
         jobs = engine / "Jobs"
         catalog = (engine / "PvP/XaiverPvpCatalog.cs").read_text()
-        codes = set(re.findall(r'Job\(\d+, "([A-Z]+)"', catalog))
-        self.assertEqual(len(codes), 21)
-        self.assertEqual(codes, {p.name for p in jobs.iterdir() if p.is_dir()})
+        roles = dict(re.findall(r'Job\(\d+, "([A-Z]+)", XaiverPvpRole\.(\w+),', catalog))
+        self.assertEqual(len(roles), 21)
+        self.assertEqual(set(roles.values()), {p.name for p in jobs.iterdir() if p.is_dir()})
+        self.assertEqual({(role, code) for code, role in roles.items()},
+                         {(p.parent.name, p.name) for p in jobs.glob("*/*") if p.is_dir()})
+        index = (jobs / "README.md").read_text()
         runner = (engine / "XaiverRotationEngine.cs").read_text()
         offline = (engine / "PvP/XaiverPvpPractice.cs").read_text()
         self.assertIn("XaiverRotationEngine.FindOfflinePvp(job)", offline)
@@ -35,9 +38,10 @@ class RotationSourceLayout(unittest.TestCase):
             adapter = (ROOT / "DalamudPlugin/PvE" / f"{name}.cs").read_text()
             self.assertIn("XaiverRotationEngine.FindPve(", adapter, name)
             self.assertNotIn("FindOfflinePvp", adapter, name)
-        for code in codes:
-            with self.subTest(job=code):
-                folder = jobs / code
+        for code, role in roles.items():
+            with self.subTest(job=code, role=role):
+                folder = jobs / role / code
+                self.assertIn(f"]({role}/{code}/Rotation.cs)", index)
                 self.assertFalse((folder / "PvE.cs").exists() or (folder / "PvP.cs").exists())
                 merged = (folder / "Rotation.cs").read_text()
                 self.assertEqual(merged.count("#region PvE"), 1)

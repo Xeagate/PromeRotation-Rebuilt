@@ -27,7 +27,7 @@ class ProjectIdentityTests(unittest.TestCase):
 
     def test_owned_engine_namespaces_are_xaiver(self):
         engine = ROOT / "src/RotationEngine"
-        for path in [*engine.glob("*.cs"), *engine.glob("PvE/*.cs"), *engine.glob("PvP/*.cs"), *engine.glob("Jobs/*/*.cs")]:
+        for path in [*engine.glob("*.cs"), *engine.glob("PvE/*.cs"), *engine.glob("PvP/*.cs"), *engine.glob("Jobs/*/*/*.cs")]:
             with self.subTest(path=path.name):
                 source = path.read_text(encoding="utf-8-sig")
                 self.assertRegex(source, re.compile(r"^namespace XaiverRotation\.Engine;", re.M))
