@@ -33,6 +33,41 @@ XaiverRotation 內建 21 個標準戰鬥職業的 PvE 循環：4 坦克、4 治�
 
 新規則優先寫成純決策，接收明確數值，回傳候選或原因，不直接讀取遊戲物件。可先用 [Xaiver 職業 JSON 格式](../XAIVER_PROFILE_FORMAT.md) 建立離線情境；離線 JSON 不會替換遊戲中的職能執行器。
 
+<a name="xaiver-irotation"></a>
+
+### 3.1 `IRotation`：職業決策介面的寫法
+
+`IRotation` 在這份手冊是**範例對職業決策介面的命名**，不是 Xaiver 目前可讓外部 DLL 註冊的 API。現有機工士離線介面是 [`IXaiverSemanticRotation`](../../src/RotationEngine/XaiverSemanticRotation.cs)，遊戲內則由 [`CombatAutoRotation`](../../src/DalamudPlugin/CombatAutoRotation.cs) 派送給各職能執行器。兩者不要混接；這個範例也不是其他 20 職已實作相同介面的承諾。
+
+| 職責 | Xaiver 的寫法 |
+| --- | --- |
+| 識別職業 | 以 `Job` 與 `Name` 識別決策實作；在離線例中辨認機工士為 `MCH`。 |
+| GCD、oGCD、第二插技 | 對同一份狀態呼叫一次 `Evaluate`，再讀 `Gcd`、`FirstOffGcd`、`SecondOffGcd`，避免兩條路徑使用不同時間的狀態。沒有適合候選時回 `None`。 |
+| 除錯 | `Decisions` 提供決策路徑、是否選用和原因，不代表遊戲已收到或命中。 |
+| 起手、事件、介面 | 起手和進戰生命週期獨立管理。決策介面不註冊快捷列、不繪製視窗、不送技能；真正的原生檢查留給插件端。 |
+
+以下是本專案類別的離線包裝範例，不依賴外部宿主：
+
+```csharp
+using XaiverRotation.Engine;
+
+interface IRotation
+{
+    string Job { get; }
+    XaiverSemanticRotationEvaluation Decide(XaiverMachinistState state);
+}
+
+sealed class MachinistRotationExample : IRotation
+{
+    private readonly IXaiverSemanticRotation rotation = new XaiverMachinistSemanticRotation();
+
+    public string Job => rotation.Job;
+    public XaiverSemanticRotationEvaluation Decide(XaiverMachinistState state) => rotation.Evaluate(state);
+}
+```
+
+完整程式在 [RotationAndOpener](../examples/RotationAndOpener/Program.cs)。它用明確的模擬快照驗證「GCD 可用、沒有插技窗口」、「沒有目標」等情況。未來要新增通用介面時，先對不同職業的資料與回傳型別訂出規格，再接到現有執行器，不強迫所有職業都接受機工士量譜。
+
 <a name="xaiver-controls"></a>
 
 ## 4. 指令與介面
@@ -52,6 +87,39 @@ XaiverRotation 內建 21 個標準戰鬥職業的 PvE 循環：4 坦克、4 治�
 `XaiverCombatTimeline` 掌握觀測到的進戰邊緣；`XaiverInCombatOpener` 定義內建序列。以機工士為例，滿等單體可按空氣錨、鑽頭、迴轉飛鋸、掘進機的條件路徑執行；已有符合條件的空氣錨狀態時可從鑽頭開始。只有進戰後前 5 秒內可進入流程，每場一次。切換目標不把未完成的序列帶過去；若原生無法進行，須有短等候上限或回到一般循環。起手獨立於電量、熱量、機器人與野火的即時判定，不是固定秒數照表送技能。這個內建工具序列目前只屬於機工士，非其他職業的行為承諾。
 
 新增起手時，至少測試：準時進入、太晚啟動、失敗後回退、同場切換模式重啟、切敵和退戰後重新開始；不加入預拉或倒數排招。
+
+### 5.1 用狀態寫起手，不用固定秒數排招
+
+1. **進戰資格**：以現有 PvE 會話及原生狀態確認角色、職業、區域、目標與等級。機工士的 `BeginOpener` 先檢查單體、滿等、野火已就緒、熱量 0–30 與電量 0–20。
+2. **一場只進入一次**：讀到合適的第一步後才呼叫 `TryClaimOpener`。以觀測到的進戰時間為準，同場不能二次領取，5 秒後就走一般循環。
+3. **每次只處理目前步驟**：用該步驟的原生變招、距離、技能開關與就緒狀態驗證。原生接受才把進度交給 `AdvanceOpener`；不能把「候選存在」當作已施放。若預期變招還沒出現，現有掘進機分支最多短等，超過就回一般循環。
+4. **遇到變更就清掉**：切敵、退戰、死亡、換職、換區都不沿用舊起手。練習模式的提示與實際成功進度分開，不模擬開怪或倒數施放。
+
+下面用假時間重播門檻與第一步。範例中的 `actionAccepted: true` 是**測試輸入**；正式循環不得用固定的 `true` 取代原生回傳值。
+
+```csharp
+var battle = new XaiverCombatTimeline();
+battle.ObserveCombat(10, 50, inCombat: true, now: 10_000);
+
+var step = XaiverMachinistLivePolicy.BeginOpener(
+    level: 100, area: false, wildfireRecast: 0, heat: 0, battery: 0);
+
+if (step != XaiverMachinistOpener.Done &&
+    battle.TryClaimOpener(10, 50, now: 10_100))
+{
+    Console.WriteLine(XaiverInCombatOpener.Label(step)); // 空氣錨
+    step = XaiverMachinistLivePolicy.AdvanceOpener(step, actionAccepted: true);
+    Console.WriteLine(XaiverInCombatOpener.Label(step)); // 鑽頭
+}
+```
+
+從專案根目錄執行：
+
+```text
+dotnet run --project docs/examples/RotationAndOpener
+```
+
+預期會顯示 `GCD=ContinueCombo`、沒有插技，並列出「空氣錨 → 鑽頭 → 迴轉飛鋸 → 掘進機」。範例也會檢查同場二次起手被拒絕、超時回退、某步未被接受便停止，以及下一場重新判定。整段不連遊戲、不送按鍵。
 
 <a name="xaiver-timeline"></a>
 
