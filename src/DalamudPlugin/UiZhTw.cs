@@ -341,6 +341,17 @@ internal static partial class UiZhTw
 
     internal static string Label(string value)
     {
+        // The offline ranged planners return intent identifiers, not Action sheet names.
+        value = value switch
+        {
+            "ApexArrow" => "Apex Arrow",
+            "EmpyrealArrow" => "Empyreal Arrow",
+            "SaberDance" => "Saber Dance",
+            "TechnicalStep" => "Technical Step",
+            "FanDance" => "Fan Dance",
+            "FanDanceII" => "Fan Dance II",
+            _ => value
+        };
         const string prepared = "Spend Reassemble on ";
         if (value.StartsWith(prepared, StringComparison.Ordinal))
             return $"在{Label(value[prepared.Length..].TrimEnd('.'))}上消耗整備。";

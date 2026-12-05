@@ -22,6 +22,7 @@ internal sealed class StatusWindow : Window
     private readonly XaiverPvpPanel pvpPanel = new();
     private readonly XaiverPvpPracticePanel pveAi = new();
     private const int PveAiPage = 9;
+    private XaiverPracticeRules practiceRules = XaiverPracticeRules.Pve;
     private readonly RangedLivePreview rangedPreview = new();
     private bool rangedPreviewArea;
     private uint labJob = 21;
@@ -125,7 +126,7 @@ internal sealed class StatusWindow : Window
                     case 6: DrawShortcuts(); break;
                     case 7: gameStatus.Draw(); break;
                     case 8: pvpPanel.Draw(); break;
-                    case PveAiPage: pveAi.Draw(); break;
+                    case PveAiPage: DrawPracticeWorkspace(); break;
                     default: DrawOverview(); break;
                 }
             }
@@ -491,7 +492,22 @@ internal sealed class StatusWindow : Window
         finally { ImGui.EndTabBar(); }
     }
 
-    private void DrawJobLab()
+    private void DrawPracticeWorkspace()
+    {
+        ImGui.TextWrapped("兩套離線規則分開：PvE 用副本情境，PvP 用競技技能樣本。這裡不會向遊戲送出操作。");
+        if (ImGui.RadioButton("PvE 技能", practiceRules == XaiverPracticeRules.Pve))
+            practiceRules = XaiverPracticeRules.Pve;
+        ImGui.SameLine();
+        if (ImGui.RadioButton("PvP 技能樣本", practiceRules == XaiverPracticeRules.Pvp))
+        {
+            if (practiceRules != XaiverPracticeRules.Pvp) pveAi.SelectJob(labJob);
+            practiceRules = XaiverPracticeRules.Pvp;
+        }
+        if (practiceRules == XaiverPracticeRules.Pve) DrawJobLab(showPracticeLink: false);
+        else pveAi.Draw();
+    }
+
+    private void DrawJobLab(bool showPracticeLink = true)
     {
         if (ImGui.BeginCombo("職業", XaiverRoleLab.Find(labJob).Code))
         {
@@ -513,18 +529,19 @@ internal sealed class StatusWindow : Window
         }
 
         var job = XaiverRoleLab.Find(labJob);
-        if (ImGui.Button("開啟 PVE_AI 實戰情境演練"))
+        if (showPracticeLink && ImGui.Button("開啟 PVE_AI 實戰情境演練"))
         {
             pveAi.SelectJob(labJob);
             page = PveAiPage;
             return;
         }
-        if (job.Code == "MCH")
+        var backend = XaiverPracticeRouting.Resolve(job.Row, XaiverPracticeRules.Pve);
+        if (backend == XaiverPracticeBackend.PveMachinistFixture)
         {
             DrawMachinistSimulation();
             return;
         }
-        if (!XaiverRoleLab.CanSimulate(job))
+        if (backend != XaiverPracticeBackend.PveRoleFixture)
         {
             ImGui.TextWrapped("切換至該職業後，在「總覽」或「小型控制」手動啟動循環。");
             return;
@@ -547,7 +564,7 @@ internal sealed class StatusWindow : Window
         ImGui.InputInt("資源值（-1 為預設）", ref roleResource);
         try
         {
-            var plan = XaiverRoleLab.EvaluateJob(labJob,
+            var plan = XaiverPracticeRouting.EvaluatePve(labJob, XaiverPracticeRules.Pve,
                 new(roleCombat, roleTarget, roleArea, roleBurst, roleGcd, roleWeave, roleReady,
                     roleNeedsHealing, roleResource));
             ImGui.TextWrapped(plan.Scenario);

@@ -19,8 +19,12 @@ class PvpReferenceWiring(unittest.TestCase):
         panel = (ROOT / "XaiverPvpPanel.cs").read_text(encoding="utf-8")
         menu = (ROOT / "StatusWindow.cs").read_text(encoding="utf-8")
         self.assertIn('("PVE_AI",', menu)
-        self.assertIn("case PveAiPage: pveAi.Draw(); break;", menu)
+        self.assertIn("case PveAiPage: DrawPracticeWorkspace(); break;", menu)
         self.assertIn("pveAi.SelectJob(labJob);", menu)
+        workspace = menu.split("private void DrawPracticeWorkspace()", 1)[1].split("private void DrawJobLab(", 1)[0]
+        self.assertIn("XaiverPracticeRules.Pve", workspace)
+        self.assertIn("DrawJobLab(showPracticeLink: false)", workspace)
+        self.assertIn("else pveAi.Draw()", workspace)
         self.assertNotIn("XaiverPvpPracticePanel", panel)
         self.assertIn("GetExcelSheet<GameAction>(ClientLanguage.English)", panel)
         practice = (ROOT / "XaiverPvpPracticePanel.cs").read_text(encoding="utf-8")
@@ -28,6 +32,7 @@ class PvpReferenceWiring(unittest.TestCase):
         self.assertIn('ImGui.Checkbox("啟用 PVE_AI 情境演練", ref enabled)', practice)
         self.assertIn("if (!enabled) return;", practice)
         self.assertNotIn("木人", practice)
+        self.assertIn("CreatePvp(jobs[jobIndex].JobRow, XaiverPracticeRules.Pvp,", practice)
         model = (ROOT.parent / "RotationEngine/XaiverPvpPractice.cs").read_text(encoding="utf-8")
         for source in (practice, model):
             for operation in ("Plugin.", "UseAction", "ActionManager", "ObjectTable", "ClientState",

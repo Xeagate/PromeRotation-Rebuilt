@@ -30,6 +30,36 @@ internal static class XaiverRoleLabTests
                     throw new Exception("Lab readiness gate failed for " + job.Code);
             }
         }
+        if (jobs.Count(XaiverRoleLab.CanSimulate) != 20)
+            throw new Exception("All role fixtures except the dedicated MCH fixture must be reachable.");
+        foreach (var job in jobs)
+        {
+            var pve = XaiverPracticeRouting.Resolve(job.Row, XaiverPracticeRules.Pve);
+            var pvp = XaiverPracticeRouting.Resolve(job.Row, XaiverPracticeRules.Pvp);
+            if (pve != (job.Row == 31 ? XaiverPracticeBackend.PveMachinistFixture : XaiverPracticeBackend.PveRoleFixture) ||
+                pvp != XaiverPracticeBackend.PvpScenarios ||
+                XaiverPracticeRouting.CreatePvp(job.Row, XaiverPracticeRules.Pvp, XaiverPvpExercise.Burst).Finished)
+                throw new Exception("Both practice rulesets must resolve separately for " + job.Code);
+        }
+        if (XaiverPracticeRouting.Resolve(36, XaiverPracticeRules.Pve) is not null ||
+            XaiverPracticeRouting.Resolve(36, XaiverPracticeRules.Pvp) is not null ||
+            XaiverPracticeRouting.Resolve(31, (XaiverPracticeRules)999) is not null)
+            throw new Exception("Unknown modes and limited jobs must fail closed.");
+        var rejected = 0;
+        try { _ = XaiverPracticeRouting.EvaluatePve(23, XaiverPracticeRules.Pvp, basic); }
+        catch (ArgumentOutOfRangeException) { rejected++; }
+        try { _ = XaiverPracticeRouting.CreatePvp(23, XaiverPracticeRules.Pve, XaiverPvpExercise.Burst); }
+        catch (ArgumentOutOfRangeException) { rejected++; }
+        if (rejected != 2) throw new Exception("Cross-mode route must not fall back.");
+        var bard = XaiverPracticeRouting.EvaluatePve(23, XaiverPracticeRules.Pve, basic);
+        var bardAoe = XaiverPracticeRouting.EvaluatePve(23, XaiverPracticeRules.Pve,
+            basic with { Area = true, Burst = false, ResourceOverride = 45 });
+        var dancer = XaiverPracticeRouting.EvaluatePve(38, XaiverPracticeRules.Pve, basic);
+        var dancerAoe = XaiverPracticeRouting.EvaluatePve(38, XaiverPracticeRules.Pve,
+            basic with { Area = true, Burst = false, ResourceOverride = 40 });
+        if (bard.Gcd != "ApexArrow" || bard.OffGcd != "EmpyrealArrow" || bardAoe.Gcd != "AreaFiller" ||
+            dancer.Gcd != "TechnicalStep" || dancer.OffGcd != "None" || dancerAoe.Gcd != "AreaCombo")
+            throw new Exception("PvE ranged readiness, AoE, and dance-window regression.");
         var war = XaiverRoleLab.EvaluateJob(21, basic with { ResourceOverride = 50, Burst = false });
         var low = XaiverRoleLab.EvaluateJob(21, basic with { ResourceOverride = 49, Burst = false });
         if (war.Gcd != "BeastSingleSpender" || low.Gcd != "SingleCombo")

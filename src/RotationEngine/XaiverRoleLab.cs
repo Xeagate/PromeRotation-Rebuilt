@@ -43,7 +43,8 @@ public static class XaiverRoleLab
         new(42, "PCT", "Caster", XaiverJobCapability.ManualStart),
     ]);
 
-    public static bool CanSimulate(XaiverJobEntry entry) => entry.Role is "Tank" or "Healer" or "Caster" or "Melee";
+    public static bool CanSimulate(XaiverJobEntry entry) =>
+        entry.Role is "Tank" or "Healer" or "Caster" or "Melee" || entry.Row is 23 or 38;
 
     public static XaiverJobEntry Find(uint jobRow) => Jobs.FirstOrDefault(x => x.Row == jobRow);
 
@@ -56,8 +57,31 @@ public static class XaiverRoleLab
             "Healer" => Healer(job.Code, i),
             "Caster" => Caster(job.Code, i),
             "Melee" => Melee(job.Code, i),
+            "Physical ranged" when job.Row == 23 => Bard(i),
+            "Physical ranged" when job.Row == 38 => Dancer(i),
             _ => throw new ArgumentOutOfRangeException(nameof(jobRow), "Select an offline role fixture.")
         };
+    }
+
+    private static XaiverRoleLabResult Bard(XaiverRoleLabInput input)
+    {
+        var soulVoice = Resource(input, 100, 80);
+        var ready = Sample(input, new[] { XaiverBardAction.SingleFiller, XaiverBardAction.AreaFiller,
+            XaiverBardAction.ApexArrow, XaiverBardAction.EmpyrealArrow });
+        var plan = XaiverRangedRotation.EvaluateBard(input.InCombat, input.HasTarget, input.Area,
+            input.GcdReady, input.CanWeave, input.Burst, soulVoice, 0, false, ready);
+        return new(plan.Gcd.ToString(), plan.OffGcd.ToString(), $"靈魂之聲：{soulVoice}/100；範例未包含歌曲切換或持續傷害。");
+    }
+
+    private static XaiverRoleLabResult Dancer(XaiverRoleLabInput input)
+    {
+        var esprit = Resource(input, 100, 50);
+        var ready = Sample(input, new[] { XaiverDancerAction.SingleCombo, XaiverDancerAction.AreaCombo,
+            XaiverDancerAction.SaberDance, XaiverDancerAction.TechnicalStep, XaiverDancerAction.FanDance,
+            XaiverDancerAction.FanDanceII });
+        var plan = XaiverRangedRotation.EvaluateDancer(input.InCombat, input.HasTarget, input.Area,
+            input.GcdReady, input.CanWeave, input.Burst, esprit, 2, false, XaiverDancerAction.None, ready);
+        return new(plan.Gcd.ToString(), plan.OffGcd.ToString(), $"伶俐：{esprit}/100；幻扇 2/4，尚未進入舞步。");
     }
 
     private static XaiverRoleLabResult Tank(string job, XaiverRoleLabInput i)

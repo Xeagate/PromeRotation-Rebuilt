@@ -49,7 +49,7 @@ internal sealed class XaiverPvpPracticePanel
             finally { ImGui.EndCombo(); }
         }
         if (ImGui.Combo("模擬情境", ref scenario, ScenarioNames, ScenarioNames.Length)) Reset();
-        session ??= new XaiverPvpPractice(jobs[jobIndex].JobRow, (XaiverPvpExercise)scenario);
+        session ??= XaiverPracticeRouting.CreatePvp(jobs[jobIndex].JobRow, XaiverPracticeRules.Pvp, (XaiverPvpExercise)scenario);
         var run = session;
         if (ImGui.Button("重設")) { Reset(); return; }
         ImGui.SameLine();
