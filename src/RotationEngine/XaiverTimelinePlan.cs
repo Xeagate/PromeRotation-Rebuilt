@@ -9,7 +9,8 @@ public readonly record struct XaiverCountdownNote(long RemainingMs, string Label
 public enum XaiverOpenerActionKind { Gcd, Ability, Item }
 public readonly record struct XaiverOpenerAction(
     long At, long ExpiresAt, uint Row, string Label, XaiverOpenerActionKind Kind, bool Self, bool HighQuality = false, int Slot = 0);
-public readonly record struct XaiverTimelineCast(uint ActionId, long At, ulong Source = 0);
+public readonly record struct XaiverTimelineCast(uint ActionId, long At, ulong Source = 0,
+    uint NpcNameId = 0, bool Selected = true);
 
 /// <summary>Supported subset of legacy timeline JSON. Inputs describe cues and one allowlisted session-local setting;
 /// imported actions never call the game client, run scripts, or send chat.</summary>
@@ -22,13 +23,17 @@ public sealed class XaiverTimelinePlan
     private const string LegacyWebTitleZhHans = "WebTimeline \u5BFC出";
     private readonly Node? root;
     private readonly Segment[] segments;
+    private readonly HashSet<uint> watchedSelectedCasts;
 
     private XaiverTimelinePlan(string title, string format, uint job, uint territory, Node? root,
-        Segment[] segments, List<string> warnings, HashSet<uint> watched, List<XaiverTimelineCue> preview, List<XaiverCountdownNote> countdown, List<XaiverOpenerAction> actions)
+        Segment[] segments, List<string> warnings, HashSet<uint> watched, HashSet<uint> watchedSelectedCasts,
+        HashSet<(uint NpcNameId, uint ActionId)> watchedNpcCasts, List<XaiverTimelineCue> preview,
+        List<XaiverCountdownNote> countdown, List<XaiverOpenerAction> actions)
     {
         Title = title; Format = format; Job = job; Territory = territory;
         this.root = root; this.segments = segments;
         Warnings = warnings.ToArray(); WatchedActions = watched;
+        this.watchedSelectedCasts = watchedSelectedCasts; WatchedNpcCasts = watchedNpcCasts;
         Preview = preview.ToArray();
         Countdown = countdown.OrderByDescending(x => x.RemainingMs).ToArray();
         OpenerActions = actions.OrderBy(x => x.At).ToArray();
@@ -45,6 +50,9 @@ public sealed class XaiverTimelinePlan
     public int CueCount => Preview.Count;
     public IReadOnlyList<string> Warnings { get; }
     public IReadOnlySet<uint> WatchedActions { get; }
+    public IReadOnlySet<(uint NpcNameId, uint ActionId)> WatchedNpcCasts { get; }
+    public bool WatchesCast(uint npcNameId, uint actionId, bool selected) =>
+        (selected && watchedSelectedCasts.Contains(actionId)) || WatchedNpcCasts.Contains((npcNameId, actionId));
     public bool Matches(uint job, uint territory) => (Job == 0 || Job == job) && (Territory == 0 || Territory == territory);
 
     public static XaiverTimelinePlan Parse(string text)
@@ -104,7 +112,8 @@ public sealed class XaiverTimelinePlan
             }
             else throw new FormatException("不支援的 JSON：找不到 Root 觸發樹、PTL 的 Anchors／Entries 或 Xaiver 事件。");
             if (p.Cues == 0) throw new FormatException("找不到可用的提示或支援的職業節點。");
-            return new(title, format, job, territory, tree, segments, p.Warnings, p.Watched, p.Preview, p.Countdown, p.OpenerActions);
+            return new(title, format, job, territory, tree, segments, p.Warnings, p.Watched, p.WatchedSelectedCasts,
+                p.WatchedNpcCasts, p.Preview, p.Countdown, p.OpenerActions);
         }
         catch (JsonException ex) { throw new FormatException("JSON 格式不正確或節點巢狀太深。", ex); }
     }
@@ -115,13 +124,14 @@ public sealed class XaiverTimelinePlan
     {
         var output = new List<XaiverTimelineCue>();
         if (elapsed < 0 || elapsed > MaxTime) return output;
-        if (root is not null) Walk(root, 0, elapsed, casts, output);
+        if (root is not null) Walk(root, 0, elapsed, casts, output, observe);
         long correction = 0;
         long previous = -1;
         for (var index = 0; index < segments.Length; index++)
         {
             var segment = segments[index];
             var anchor = Math.Max(0, segment.Nominal + correction);
+            XaiverTimelineCast? observed = null;
             if (segment.Anchor is { } condition)
             {
                 var lower = previous + 1;
@@ -131,33 +141,34 @@ public sealed class XaiverTimelinePlan
                     lower = Math.Max(lower, anchor - window.Before);
                     upper = Math.Min(upper, anchor + window.After);
                 }
-                var observed = Observed(condition, lower, upper, casts);
+                observed = Observed(condition, lower, upper, casts);
                 if (!observed.HasValue)
                 {
                     // A bounded editor rule can expire. Never play the missed section using
                     // a guess; later independent anchors can still use the nominal clock.
                     var waiting = segment.Window is not { } missed || elapsed <= anchor + missed.After;
-                    observe?.Invoke(new($"anchor:{index}", segment.Label, segment.Nominal, elapsed,
+                    observe?.Invoke(new($"anchor:{index}", segment.Label, segment.Nominal, null,
                         waiting ? XaiverTimelineJournalState.WaitingForAnchor : XaiverTimelineJournalState.AnchorMissed,
-                        waiting ? "尚未觀察到符合條件的同步事件" : "同步窗結束；略過此段"));
+                        (waiting ? "尚未觀察到符合條件的同步事件；" : "同步窗結束，略過此段；") + SourceDetail(condition, null)));
                     if (waiting) break;
                     continue;
                 }
-                anchor = observed.Value;
+                anchor = observed.Value.At;
                 correction = anchor - segment.Nominal;
             }
             if (anchor > elapsed) break;
             observe?.Invoke(new($"anchor:{index}", segment.Label, segment.Nominal, anchor,
-                segment.Anchor is null ? XaiverTimelineJournalState.Nominal : XaiverTimelineJournalState.Synced));
+                segment.Anchor is null ? XaiverTimelineJournalState.Nominal : XaiverTimelineJournalState.Synced,
+                segment.Anchor is { } triggered ? SourceDetail(triggered, observed) : "", observed?.ActionId ?? 0));
             foreach (var entry in segment.Entries)
-                Walk(entry.Tree, anchor + entry.Offset, elapsed, casts, output);
+                Walk(entry.Tree, anchor + entry.Offset, elapsed, casts, output, observe);
             previous = anchor;
         }
         return output.Where(x => x.At >= 0).OrderBy(x => x.At).ThenBy(x => int.Parse(x.Key, CultureInfo.InvariantCulture)).ToArray();
     }
 
     private static long? Walk(Node node, long from, long elapsed, IReadOnlyList<XaiverTimelineCast> casts,
-        List<XaiverTimelineCue> output)
+        List<XaiverTimelineCue> output, Action<XaiverTimelineJournalEntry>? observe)
     {
         if (from > elapsed || node.Kind == "blocked") return null;
         switch (node.Kind)
@@ -165,13 +176,19 @@ public sealed class XaiverTimelinePlan
             case "delay":
                 return from + node.Delay <= elapsed ? from + node.Delay : null;
             case "condition":
-                return node.Trigger is { } trigger ? Observed(trigger, from, elapsed, casts) : null;
+                if (node.Trigger is not { } trigger) return null;
+                var cast = Observed(trigger, from, elapsed, casts);
+                if (!trigger.InCombat && node.JournalKey is { } key)
+                    observe?.Invoke(new(key, node.Label, from, cast?.At,
+                        cast.HasValue ? XaiverTimelineJournalState.Synced : XaiverTimelineJournalState.WaitingForAnchor,
+                        SourceDetail(trigger, cast), cast?.ActionId ?? 0));
+                return cast?.At;
             case "parallel":
                 long end = from;
                 var allDone = true;
                 foreach (var child in node.Children)
                 {
-                    var done = Walk(child, from, elapsed, casts, output);
+                    var done = Walk(child, from, elapsed, casts, output, observe);
                     if (done is null) allDone = false;
                     else end = Math.Max(end, done.Value);
                 }
@@ -181,26 +198,38 @@ public sealed class XaiverTimelinePlan
                 long? cursor = from;
                 foreach (var child in node.Children)
                 {
-                    cursor = Walk(child, cursor.Value, elapsed, casts, output);
+                    cursor = Walk(child, cursor.Value, elapsed, casts, output, observe);
                     if (cursor is null) break;
                 }
                 return cursor;
         }
     }
 
-    private static long? Observed(Trigger trigger, long from, long elapsed, IReadOnlyList<XaiverTimelineCast> casts)
+    private static XaiverTimelineCast? Observed(Trigger trigger, long from, long elapsed, IReadOnlyList<XaiverTimelineCast> casts)
     {
-        if (trigger.InCombat) return from <= elapsed ? from : null;
-        long? time = null;
+        if (trigger.InCombat) return from <= elapsed ? new XaiverTimelineCast(0, from) : null;
+        XaiverTimelineCast? match = null;
         foreach (var cast in casts)
             if (cast.At >= from && cast.At <= elapsed && trigger.Actions.Contains(cast.ActionId) &&
-                (!time.HasValue || cast.At < time.Value))
-                time = cast.At;
-        return time;
+                (trigger.NpcNameId == 0 ? cast.Selected : cast.NpcNameId == trigger.NpcNameId) &&
+                (!match.HasValue || cast.At < match.Value.At))
+                match = cast;
+        return match;
     }
 
-    private sealed record Trigger(bool InCombat, uint[] Actions);
-    private sealed record Node(string Kind, long Delay, Trigger? Trigger, Node[] Children, XaiverTimelineCue[] Cues);
+    private static string SourceDetail(Trigger trigger, XaiverTimelineCast? observed)
+    {
+        if (trigger.InCombat) return "";
+        var expected = trigger.NpcNameId == 0 ? "目前選取的敵對目標" : $"NPC 名稱 ID {trigger.NpcNameId}";
+        var detail = $"預期來源：{expected}；技能 ID：{string.Join("|", trigger.Actions)}";
+        if (observed is not { } cast) return detail;
+        var actual = cast.NpcNameId != 0 ? $"NPC 名稱 ID {cast.NpcNameId}" : "NPC 名稱 ID 未知";
+        return $"{detail}；實際來源：{actual}（{(cast.Selected ? "已選取" : "未選取")}）；技能 ID：{cast.ActionId}";
+    }
+
+    private sealed record Trigger(bool InCombat, uint[] Actions, uint NpcNameId = 0);
+    private sealed record Node(string Kind, long Delay, Trigger? Trigger, Node[] Children, XaiverTimelineCue[] Cues,
+        string? JournalKey = null, string Label = "");
     private sealed record SyncWindow(long Before, long After);
     private sealed record Segment(long Nominal, Trigger? Anchor, Entry[] Entries, SyncWindow? Window, string Label);
     private sealed record Entry(long Offset, Node Tree);
@@ -213,6 +242,8 @@ public sealed class XaiverTimelinePlan
         public List<XaiverTimelineCue> Preview { get; } = [];
         public List<string> Warnings { get; } = [];
         public HashSet<uint> Watched { get; } = [];
+        public HashSet<uint> WatchedSelectedCasts { get; } = [];
+        public HashSet<(uint NpcNameId, uint ActionId)> WatchedNpcCasts { get; } = [];
 
         private void Count()
         {
@@ -242,7 +273,7 @@ public sealed class XaiverTimelinePlan
                 var conditions = Items(obj, "Conditions", "Condition").ToArray();
                 var mode = Text(Field(obj, "Mode"))?.ToLowerInvariant();
                 if (conditions.Length == 1 && mode is null or "wait" && ReadTrigger(conditions[0]) is { } trigger)
-                    return new("condition", 0, trigger, [], []);
+                    return new("condition", 0, trigger, [], [], $"condition:{nodes}", name);
                 Warn($"{name}：不支援的等待條件，該序列不會繼續。");
                 return Empty("blocked");
             }
@@ -440,9 +471,12 @@ public sealed class XaiverTimelinePlan
             if (anchors[0].At != 0 || !string.Equals(Text(Field(anchors[0].Sync, "Type")), "InCombat", StringComparison.OrdinalIgnoreCase))
                 Warn("建議將第一個功能錨點設為 0 秒／InCombat；以相容模式讀入。");
             foreach (var a in anchors.Take(anchors.Count - 1))
-                if (a.Enabled && string.Equals(Text(Field(a.Sync, "Type")), "CastStart", StringComparison.OrdinalIgnoreCase) &&
-                    ReadCastIds(a.Sync) is null)
-                    throw new FormatException($"{a.Name}：CastStart 需要有效的正整數技能 ID，可用 | 分隔。");
+                if (a.Enabled && string.Equals(Text(Field(a.Sync, "Type")), "CastStart", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (ReadCastIds(a.Sync) is null)
+                        throw new FormatException($"{a.Name}：CastStart 需要有效的正整數技能 ID，可用 | 分隔。");
+                    ReadNpcNameId(a.Sync);
+                }
             var entries = new Dictionary<string, List<Entry>>(StringComparer.OrdinalIgnoreCase);
             foreach (var e in Array(sourceEntries))
             {
@@ -516,10 +550,30 @@ public sealed class XaiverTimelinePlan
             if (True(Field(condition, "Negate")) || True(Field(condition, "Immediate"))) return null;
             if (type == "incombat") return new(true, []);
             if (type != "caststart") return null;
+            var npcNameId = ReadNpcNameId(condition);
             var ids = ReadCastIds(condition);
             if (ids is null) return null;
-            foreach (var id in ids) Watched.Add(id);
-            return new(false, ids);
+            foreach (var id in ids)
+            {
+                Watched.Add(id);
+                if (npcNameId != 0) WatchedNpcCasts.Add((npcNameId, id));
+                else WatchedSelectedCasts.Add(id);
+            }
+            return new(false, ids, npcNameId);
+        }
+
+        private static uint ReadNpcNameId(JsonElement rule)
+        {
+            uint id = 0;
+            foreach (var field in new[] { Field(rule, "NpcNameId"), Field(Field(rule, "Params"), "NpcNameId") })
+            {
+                if (field.ValueKind == JsonValueKind.Undefined) continue;
+                if (field.ValueKind != JsonValueKind.Number || !field.TryGetUInt32(out var next) ||
+                    next == 0 || (id != 0 && id != next))
+                    throw new FormatException("CastStart 的 NpcNameId 必須是單一有效的正整數 NPC 名稱 ID。");
+                id = next;
+            }
+            return id;
         }
 
         private static uint[]? ReadCastIds(JsonElement rule)

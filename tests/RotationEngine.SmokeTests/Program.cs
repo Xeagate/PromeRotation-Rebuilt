@@ -13,6 +13,7 @@ if (args is ["--audit-108", var auditRound] && int.TryParse(auditRound, out var 
 XaiverOfflineAudit108.Run();
 XaiverManualMacroQueueTests.Run();
 XaiverJobOptionsTests.Run();
+XaiverJobCombatOptionsTests.Run();
 XaiverSystemOptionsTests.Run();
 XaiverPresentationOptionsTests.Run();
 XaiverNextHudAndPostCombatTests.Run();
@@ -56,6 +57,7 @@ XaiverCasterLivePolicyTests.Run();
 XaiverActionTraceTests.Run();
 XaiverTimelinePlanTests.Run();
 XaiverTimelineInspectionTests.Run();
+XaiverCastSourceTests.Run();
 XaiverDiagnosticsExportTests.Run();
 XaiverTrainingHintTests.Run();
 XaiverHealerLivePolicyTests.Run();

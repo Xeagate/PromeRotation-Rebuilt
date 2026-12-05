@@ -67,3 +67,65 @@ test('Windows project launcher opens the full Xaiver timeline editor',async()=>{
   const command=await readFile(new URL('../../scripts/start-timeline.cmd',import.meta.url),'utf8');
   assert.match(command,/Start-Process 'http:\/\/127\.0\.0\.1:4173\/ptl\.html'/);
 });
+
+test('PTL diagnostics identify anchor, group, child and specific skill row; unsupported content only warns',()=>{
+  const d=M.sample(),group=d.Entries[1].EntryGroup;
+  d.Anchors[1].Sync.NpcNameId='123';
+  d.Entries[1].Offset=45;
+  group.Children[1].DelayMs=-1;
+  group.Children[2].Actions[0].Skills[1].ActionId=0;
+  group.Children[2].Actions.push({Type:'csharpaction',Script:'do not execute'});
+  const issues=M.diagnostics(d);
+  assert.deepEqual(issues.map(x=>[x.severity,x.code,x.path]),[
+    ['error','cast-npc-id','/Anchors/1/Sync'],
+    ['error','group-offset','/Entries/1/Offset'],
+    ['error','delay-range','/Entries/1/EntryGroup/Children/1/DelayMs'],
+    ['error','skill-id','/Entries/1/EntryGroup/Children/2/Actions/0/Skills/1/ActionId'],
+    ['warning','unsupported-action','/Entries/1/EntryGroup/Children/2/Actions/1']
+  ]);
+  assert.deepEqual([issues[3].anchor,issues[3].group,issues[3].node],[d.Anchors[1].Name,d.Entries[1].Name,group.Children[2].Name]);
+  d.Anchors[1].Sync.NpcNameId=123;
+  d.Entries[1].Offset=1.5;
+  group.Children[1].DelayMs=0;
+  group.Children[2].Actions[0].Skills[1].ActionId=2878;
+  assert.equal(M.errors(d).length,0);
+  assert.equal(M.diagnostics(d)[0].severity,'warning');
+  group.Children[2].Actions=[null];
+  assert.equal(M.diagnostics(d)[0].path,'/Entries/1/EntryGroup/Children/2/Actions/0');
+  assert.throws(()=>M.checkShape(d),{path:'/Entries/1/EntryGroup/Children/2/Actions/0'});
+});
+
+test('PTL accepts only positive numeric cast NPC filters, also for waiting conditions',()=>{
+  const d=M.sample(),a=d.Anchors[1],group=d.Entries[1].EntryGroup;
+  a.Sync.Params.npcNameId=234;
+  assert.equal(M.npc(a.Sync),234);
+  a.Sync.NpcNameId=123;
+  assert.ok(M.diagnostics(d).some(x=>x.code==='cast-npc-id'));
+  M.setNpc(a.Sync,123);
+  assert.equal(a.Sync.Params.npcNameId,undefined);
+  group.Children.push({...M.makeNode('condition',99),Conditions:[{Type:'caststart',ActionId:1,NpcNameId:null}]});
+  assert.ok(M.diagnostics(d).some(x=>x.code==='condition-npc-id'));
+  M.setNpc(group.Children.at(-1).Conditions[0],null);
+  assert.equal(M.errors(d).length,0);
+});
+
+test('four built-in and locally saved custom presets insert independent prompt-only groups',()=>{
+  const d=M.sample(),anchor=d.Anchors[0].Guid;
+  for(const key of Object.keys(M.presets)){
+    const group=M.makePreset(key,d,anchor);
+    assert.ok(group.EntryGroup.Children.every(x=>x.Actions.every(a=>a.Type==='showhint')));
+    d.Entries.push(group);
+  }
+  const e=d.Entries.at(-1),first=M.maxNodeId(d),saved=M.customPreset('自訂單插',e.EntryGroup);
+  const x=M.insertCustomPreset(saved,d,d.Anchors[1].Guid);
+  assert.equal(x.Name,'自訂單插');
+  assert.notEqual(x.Guid,e.Guid);
+  assert.ok(x.EntryGroup.Id>first);
+  assert.ok(x.EntryGroup.Children[0].Id>x.EntryGroup.Id);
+  x.EntryGroup.Children[0].Actions[0].Message='new';
+  assert.notEqual(saved.node.Children[0].Actions[0].Message,'new');
+  d.Entries.push(x);
+  assert.equal(M.errors(d).length,0);
+  assert.throws(()=>M.makePreset('potion',d,d.Anchors.at(-1).Guid),/非結束/);
+  assert.throws(()=>M.customPreset('不支援',{Type:'action',Actions:[{Type:'csharpaction',Script:'x'}]}),/只支援/);
+});

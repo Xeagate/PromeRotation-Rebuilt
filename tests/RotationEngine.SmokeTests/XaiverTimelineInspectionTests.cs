@@ -15,7 +15,7 @@ internal static class XaiverTimelineInspectionTests
         var journal = new XaiverTimelineJournal();
         ptl.Evaluate(11_000, [], journal.Record);
         ptl.Evaluate(11_005, [], journal.Record);
-        if (journal.Snapshot().Single(x => x.Label == "讀條") is not { State: XaiverTimelineJournalState.WaitingForAnchor, ObservedAt: 11_000 })
+        if (journal.Snapshot().Single(x => x.Label == "讀條") is not { State: XaiverTimelineJournalState.WaitingForAnchor, ObservedAt: null })
             throw new Exception("Each unresolved anchor should report once until its state changes.");
         if (ptl.Evaluate(11_000, [new(601, 10_700)], journal.Record).Count != 1 ||
             journal.Snapshot().Single(x => x.Label == "讀條") is not

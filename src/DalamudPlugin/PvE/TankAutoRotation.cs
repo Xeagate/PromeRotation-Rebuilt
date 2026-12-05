@@ -158,6 +158,16 @@ internal sealed class TankAutoRotation : IRotation
         if (!gcd && !weave)
             return;
 
+        if (weave && XaiverJobUtilityWeave.Find(m, actor, target) is { } utility)
+        {
+            if (Submit(m, new(utility.Row, utility.Target, utility.Name), weave: true))
+            {
+                weavesUsed++;
+                return;
+            }
+            if (Plugin.IsTraining) return;
+        }
+
         var singleTarget = target.GameObjectId;
         var source = actor.EntityId;
         var mp = (int)actor.CurrentMp;

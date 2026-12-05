@@ -9,7 +9,9 @@ class TimelineRuntimeWiring(unittest.TestCase):
     def test_plan_native_observation_does_not_schedule_skill_submissions(self):
         observer = (PLUGIN / "XaiverTimelineObservation.cs").read_text()
         plan = (PLUGIN / "ActionTimelineWindow.cs").read_text()
-        self.assertIn("target.IsCasting", observer)
+        self.assertIn("target is { IsCasting: true }", observer)
+        self.assertIn("IBattleNpc { IsCasting: true, CurrentHp: > 0", observer)
+        self.assertIn("plan.WatchedNpcCasts.Contains((npc.NameId, npc.CastActionId))", observer)
         self.assertIn("target.CastActionId", observer)
         self.assertIn("XaiverPveTarget.IsAttackable", observer)
         self.assertIn("playback.RecordCast", observer)

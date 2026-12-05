@@ -72,7 +72,7 @@ internal sealed class ActionTimelineWindow : Window
 
     private void DrawPlan()
     {
-        ImGui.TextWrapped("支援 相容 PTL、傳統觸發軸及 Xaiver 編輯器 JSON。讀條條件只比對你目前選取的敵人。");
+        ImGui.TextWrapped("支援 相容 PTL、傳統觸發軸及 Xaiver 編輯器 JSON。讀條條件預設比對目前選取的敵人；可在時間軸明確指定 NPC 名稱 ID。");
         ImGui.TextWrapped("停止、死亡、團滅或換區不會卸載時間軸。僅本次遊戲開啟期間保留；重開遊戲後不會自動載入。");
         if (ImGui.TreeNode("支援的職業節點"))
         {
@@ -114,7 +114,7 @@ internal sealed class ActionTimelineWindow : Window
         if (playback.Plan is not { } plan) return;
         DrawCueText($"已載入：{plan.Title}｜{plan.Format}｜{plan.CueCount} 個提示或職業節點");
         ImGui.TextDisabled($"職業：{(plan.Job == 0 ? "不限" : plan.Job.ToString())}　區域：{(plan.Territory == 0 ? "不限" : plan.Territory.ToString())}");
-        if (plan.Warnings.Count > 0 && ImGui.TreeNode($"未支援的內容（{plan.Warnings.Count}）"))
+        if (plan.Warnings.Count > 0 && ImGui.TreeNode($"匯入與播放警告（{plan.Warnings.Count}）"))
         {
             foreach (var warning in plan.Warnings) DrawCueText(warning);
             ImGui.TreePop();

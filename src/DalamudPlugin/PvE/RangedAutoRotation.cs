@@ -17,7 +17,7 @@ internal sealed class RangedAutoRotation : IRotation
 
     void IRotation.Update(IPlayerCharacter player, IBattleNpc? enemy)
     {
-        if (enemy is not null) Update(runtimeArea, enemy);
+        if (enemy is not null) Update(runtimeArea, player, enemy);
     }
 
     private readonly RangedLivePreview policy = new();
@@ -44,7 +44,7 @@ internal sealed class RangedAutoRotation : IRotation
 
     public void Stop(string reason) => Status = reason;
 
-    public unsafe void Update(bool area, IBattleNpc target)
+    private unsafe void Update(bool area, IPlayerCharacter player, IBattleNpc target)
     {
         var now = Environment.TickCount64;
         if (now < nextAttempt)
@@ -62,11 +62,21 @@ internal sealed class RangedAutoRotation : IRotation
             weavesUsed = 0;
         lastRemaining = policy.GcdRemaining;
         if (policy.GcdAction is { } gcd && Submit(m, gcd)) return;
-        if (!policy.GcdWindow && policy.OffGcdAction is { } weave &&
-            XaiverWeaveBudget.CanWeave(weavesUsed, policy.GcdRemaining,
-                shortGcd: policy.ShortGcd || acceptedShortDanceCycle,
-                animationLock: m->AnimationLock) && Submit(m, weave, weave: true))
-            weavesUsed++;
+        if (!policy.GcdWindow && XaiverWeaveBudget.CanWeave(weavesUsed, policy.GcdRemaining,
+                shortGcd: policy.ShortGcd || acceptedShortDanceCycle, animationLock: m->AnimationLock))
+        {
+            if (!policy.ShortGcd && !acceptedShortDanceCycle &&
+                XaiverJobUtilityWeave.Find(m, player, target) is { } utility)
+            {
+                if (Submit(m, new(utility.Row, utility.Target, utility.Name, false), weave: true))
+                {
+                    weavesUsed++;
+                    return;
+                }
+                if (Plugin.IsTraining) return;
+            }
+            if (policy.OffGcdAction is { } weave && Submit(m, weave, weave: true)) weavesUsed++;
+        }
     }
 
     private unsafe bool Submit(ActionManager* manager, RangedLivePreview.Candidate action, bool weave = false)

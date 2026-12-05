@@ -99,17 +99,27 @@ public sealed class XaiverTimelinePlayback
         if (Elapsed > 3_600_000) Stop("已到一小時播放上限。");
     }
 
-    public void RecordCast(uint actionId, long onsetTick, ulong source = 0)
+    public void RecordCast(uint actionId, long onsetTick, ulong source = 0, uint npcNameId = 0, bool selected = true)
     {
-        if (!InProgress || Plan?.WatchedActions.Contains(actionId) != true || onsetTick < started || onsetTick > now)
+        if (!InProgress || Plan?.WatchesCast(npcNameId, actionId, selected) != true ||
+            (!selected && source == 0) || onsetTick < started || onsetTick > now)
             return;
         // Target switches can make the observer rediscover the same cast with a
         // slightly different onset estimate. Keep genuine recasts and other targets.
         var elapsedOnset = onsetTick - started;
-        if (casts.Any(c => c.Source == source && c.ActionId == actionId &&
-            Math.Abs(c.At - elapsedOnset) <= (source == 0 ? 0 : CastResampleToleranceMs))) return;
+        for (var i = 0; i < casts.Count; i++)
+        {
+            var cast = casts[i];
+            if (cast.Source != source || cast.NpcNameId != npcNameId || cast.ActionId != actionId ||
+                Math.Abs(cast.At - elapsedOnset) > (source == 0 ? 0 : CastResampleToleranceMs))
+                continue;
+            // A previously observed scoped cast can subsequently become the selected
+            // target's real cast. Keep the original onset and permit legacy matching.
+            if (selected && !cast.Selected) casts[i] = cast with { Selected = true };
+            return;
+        }
         if (casts.Count >= 512) { Stop("讀條同步事件超過上限，已停止。"); return; }
-        casts.Add(new(actionId, elapsedOnset, source));
+        casts.Add(new(actionId, elapsedOnset, source, npcNameId, selected));
     }
 
     public void Process()

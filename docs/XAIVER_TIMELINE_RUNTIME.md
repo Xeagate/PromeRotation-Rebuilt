@@ -4,7 +4,7 @@
 
 1. 在遊戲輸入 `/xaiver timeline` →「時間軸規劃」。
 2. 選本機 UTF-8 JSON／PTL，或複製明文 JSON 後按「從剪貼簿載入 JSON」。[相容觸發軸範例](examples/xaiver-trigger-timeline-demo.json)會在進戰第 5 秒顯示一條提示；[開發手冊](reference/XAIVER_DEVELOPER_MANUAL_ZH_TW.md#xaiver-timeline)也有本專案 v1 格式範例。
-3. 核對副本、職業、提示與警告後，在**脫戰**時按「預備下一場戰鬥」。進入 PvE 戰鬥才播放，讀條條件只觀察目前選取的敵人。
+3. 核對副本、職業、提示與警告後，在**脫戰**時按「預備下一場戰鬥」。進入 PvE 戰鬥才播放。未指定來源的讀條條件維持只觀察目前選取的敵人。
 4. 普通提示出現在規劃頁和技能 HUD，不施放技能；明確加入 `executeOpener` 的自動起手檔另見[技能與物品 ID 寫法](reference/XAIVER_TIMELINE_OPENER_ZH_TW.md#automated-opener)。退戰、死亡、換職或換區會停止並清除本場覆寫。普通提示下一場須重新預備；v0.1.84.0 起，已啟用的自動起手可在同角色、職業與區域的原生團滅後自動預備下一把，單人死亡不觸發。
 5. 「起手」顯示內建機工士工具路徑，與匯入軸獨立；「戰鬥紀錄」只記下客戶端接受的 Xaiver 動作，不等於命中。
 
@@ -26,3 +26,19 @@ v0.1.87.0 起，時間軸中的機工士迴轉飛鋸／掘地飛輪，以及槍�
 
 
 Xaiver 自身顯示與文件使用繁體中文。舊格式的外部欄位和固定標記仍能匯入，不需要改原檔；匯入者自己填寫的事件名稱與提示文字則照原文呈現。
+
+## 指定讀條來源
+
+在 `CastStart` 的 `Sync` 或舊格式的讀條條件裡，可選填 NPC 名稱資料列 ID：
+
+```json
+{
+  "Type": "CastStart",
+  "ActionId": 601,
+  "NpcNameId": 12345,
+  "WindowBefore": 1,
+  "WindowAfter": 2
+}
+```
+
+以上 ID 僅示範格式，請換成該副本實際資料。可下載 [含錨點的完整 PTL 格式範例](examples/timeline/xaiver-scoped-cast-anchor-ptl.json)。指定 `NpcNameId` 後，僅匹配這一類敵方 NPC 和對應技能 ID；不需要選取該 NPC，也不會替你切目標。沒有寫 `NpcNameId` 的舊時間軸維持原本的選取目標規則。讀條來源不是顯示名稱，不會因日文或英文客戶端而改動。同步窗的例子是錨點前 1 秒、後 2 秒；錯過時不會猜測觸發。可在「執行對照」查看來源和同步結果。

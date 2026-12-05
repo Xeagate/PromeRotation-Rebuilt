@@ -113,6 +113,7 @@ internal static class XaiverDecisionPanel
         XaiverDecisionReason.AnimationLock => "等待動畫鎖",
         XaiverDecisionReason.Recast => "觀察到公共冷卻",
         XaiverDecisionReason.SkillDisabled => "候選技能未啟用",
+        XaiverDecisionReason.BurstHeldByJob => "依職業設定保留爆發技",
         XaiverDecisionReason.NativeNotReady => "遊戲回報候選未就緒",
         XaiverDecisionReason.Training => "練習模式，只提示",
         XaiverDecisionReason.NativeRejected => "遊戲未接受送出",

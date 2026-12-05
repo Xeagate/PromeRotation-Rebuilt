@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using XaiverRotation.Engine;
@@ -8,10 +10,10 @@ namespace Xaiver.Dalamud;
 
 internal static class XaiverTimelineObservation
 {
-    private static ulong lastCaster;
-    private static uint lastAction;
-    private static float lastCastTime;
+    private static Dictionary<ulong, CastSample> last = new();
+    private static Dictionary<ulong, CastSample> current = new();
     private static long nextPoll;
+    private readonly record struct CastSample(uint Action, uint NpcNameId, float Time, bool Selected);
 
     internal static XaiverTimelineContext Context(bool requireAlive = true)
     {
@@ -23,28 +25,50 @@ internal static class XaiverTimelineObservation
 
     internal static void Update(XaiverTimelinePlayback playback, long now)
     {
-        if (!playback.IsArmed)
+        if (playback.IsArmed)
+            playback.Observe(Context(), Plugin.Condition[ConditionFlag.InCombat], now);
+        if (!playback.InProgress || playback.Plan is not { } plan)
         {
-            lastCaster = 0; lastAction = 0; nextPoll = 0; return;
+            last.Clear(); current.Clear(); nextPoll = 0;
+            return;
         }
-        playback.Observe(Context(), Plugin.Condition[ConditionFlag.InCombat], now);
-        if (!playback.InProgress || now < nextPoll) return;
+        if (now < nextPoll) return;
         nextPoll = now + 80;
-        // Only the currently selected hostile is a supported source. This is read-only
-        // and does not watch or infer casts from nearby unrelated mobs or packet hooks.
-        if (Plugin.TargetManager.Target is IBattleNpc target && target.IsCasting &&
-            playback.Plan?.WatchedActions.Contains(target.CastActionId) == true &&
-            XaiverPveTarget.IsAttackable(target))
-        {
-            var castTime = target.CurrentCastTime;
-            if (float.IsFinite(castTime) && castTime >= 0 &&
-                (target.GameObjectId != lastCaster || target.CastActionId != lastAction || castTime + .15f < lastCastTime))
-                playback.RecordCast(target.CastActionId, now - (long)(Math.Min(castTime, 60f) * 1000), target.GameObjectId);
-            lastCaster = target.GameObjectId;
-            lastAction = target.CastActionId;
-            lastCastTime = castTime;
-        }
-        else { lastCaster = 0; lastAction = 0; }
+        var target = Plugin.TargetManager.Target as IBattleNpc;
+        var selected = target is { IsCasting: true } && plan.WatchesCast(target.NameId, target.CastActionId, selected: true) &&
+            XaiverPveTarget.IsAttackable(target);
+        if (selected) ObserveCast(target!, true, playback, now);
+
+        // Without an explicit pair of NPC name row and action row, do not inspect
+        // other objects. Across target changes only this read-only, positive-hostility
+        // path applies; friendly, unknown, and dead entities do not synthesize events.
+        if (plan.WatchedNpcCasts.Count != 0)
+            foreach (var obj in Plugin.ObjectTable)
+            {
+                if (obj is not IBattleNpc { IsCasting: true, CurrentHp: > 0, GameObjectId: not 0 } npc ||
+                    (selected && target!.GameObjectId == npc.GameObjectId) ||
+                    !plan.WatchedNpcCasts.Contains((npc.NameId, npc.CastActionId)))
+                    continue;
+                var flags = npc.StatusFlags;
+                if ((flags & StatusFlags.Hostile) == 0 ||
+                    (flags & (StatusFlags.PartyMember | StatusFlags.AllianceMember | StatusFlags.Friend)) != 0)
+                    continue;
+                ObserveCast(npc, false, playback, now);
+            }
+        (last, current) = (current, last);
+        current.Clear();
         playback.Process();
+    }
+
+    private static void ObserveCast(IBattleNpc npc, bool selected, XaiverTimelinePlayback playback, long now)
+    {
+        var caster = npc.GameObjectId;
+        var time = npc.CurrentCastTime;
+        if (caster == 0 || !float.IsFinite(time) || time < 0) return;
+        var sample = new CastSample(npc.CastActionId, npc.NameId, time, selected);
+        if (!last.TryGetValue(caster, out var previous) || sample.Action != previous.Action ||
+            sample.NpcNameId != previous.NpcNameId || time + .15f < previous.Time || (selected && !previous.Selected))
+            playback.RecordCast(sample.Action, now - (long)(Math.Min(time, 60f) * 1_000), caster, sample.NpcNameId, selected);
+        current[caster] = sample;
     }
 }

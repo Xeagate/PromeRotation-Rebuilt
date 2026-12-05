@@ -702,6 +702,8 @@ public static class XaiverPveActionIdentity
 
     public static IEnumerable<uint> RowIds => Pins.Keys;
 
+    public static string? Key(uint row) => Pins.TryGetValue(row, out var pin) ? pin.Key : null;
+
     public static string? Resolve(uint row, uint job, uint category, bool isPvp, bool isRole)
     {
         if (isPvp || !Pins.TryGetValue(row, out var pin) || category != pin.Category || isRole != pin.Role)

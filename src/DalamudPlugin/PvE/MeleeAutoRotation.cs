@@ -291,7 +291,9 @@ internal sealed class MeleeAutoRotation : IRotation
                 return;
             }
             if (!Enabled("Ninjutsu") || !Enabled(XaiverMeleeLivePolicy.MudraResult(mudraRoute)) ||
-                (XaiverMeleeLivePolicy.MudraThird(mudraRoute) is not null && !Resolve(m, "Trick Attack", ["Kunai's Bane"]).IsValid))
+                // Holding an automatic burst must not abort an in-progress mudra sequence.
+                (XaiverMeleeLivePolicy.MudraThird(mudraRoute) is not null &&
+                 !Resolve(m, "Trick Attack", ["Kunai's Bane"], automaticBurst: false).IsValid))
             {
                 Status = "結印所需技能已停用，循環已停止。";
                 IsHalted = true;
@@ -375,6 +377,17 @@ internal sealed class MeleeAutoRotation : IRotation
                 recentWeaponskill ? lastWeaponskill : null, viperMeasuredCycle);
         bool weave = !gcd && XaiverWeaveBudget.CanWeave(weavesUsed, remaining, shortGcd, m->AnimationLock);
         if (!gcd && !weave) return;
+
+        // Locked mudra / Ten Chi Jin sequences have already returned; reserve short-cycle windows for their rotation.
+        if (weave && !shortGcd && XaiverJobUtilityWeave.Find(m, actor, target) is { } utility)
+        {
+            if (Submit(m, new(utility.Row, utility.Target, utility.Name), XaiverWeaveBudget.RetryMilliseconds))
+            {
+                weavesUsed++;
+                return;
+            }
+            if (Plugin.IsTraining) return;
+        }
 
         XaiverEnemyArc? observation = null;
         XaiverEnemyArc EnemyArc()
@@ -1297,11 +1310,11 @@ internal sealed class MeleeAutoRotation : IRotation
         }
     }
 
-    private unsafe ActionChoice Resolve(ActionManager* m, string baseName, string[] upgrades)
+    private unsafe ActionChoice Resolve(ActionManager* m, string baseName, string[] upgrades, bool automaticBurst = true)
     {
         if (!rows.TryGetValue(baseName, out var row)) return default;
         var adjusted = m->GetAdjustedActionId(row);
-        if (!Plugin.AllowsSkill(row, adjusted)) return default;
+        if (!Plugin.AllowsSkill(row, adjusted, automaticBurst)) return default;
         if (adjusted == row) return new(row, 0, baseName);
         foreach (var name in upgrades)
             if (rows.TryGetValue(name, out var allowed) && allowed == adjusted) return new(adjusted, 0, name);

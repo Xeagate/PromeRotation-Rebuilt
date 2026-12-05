@@ -343,7 +343,9 @@ internal sealed class XaiverTimelineExecutor
     private static bool AllowsActionForm(uint row, uint job)
     {
         var parent = XaiverOpenerValidation.RequiredActionParent(job, row);
-        return parent == 0 ? Plugin.AllowsSkill(row) : Plugin.AllowsSkill(parent, row);
+        // Explicit timeline rows retain their existing individual skill gates; automatic burst hold is not a timeline veto.
+        return parent == 0 ? Plugin.AllowsSkill(row, automaticBurst: false) :
+            Plugin.AllowsSkill(parent, row, automaticBurst: false);
     }
 
     private static bool HasOwnStatus(IPlayerCharacter player, uint id)

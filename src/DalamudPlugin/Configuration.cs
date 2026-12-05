@@ -66,6 +66,20 @@ public sealed class Configuration : IPluginConfiguration
     public Dictionary<uint, XaiverTargetPriority> TargetPriorityByJob { get; set; } = new();
     public Dictionary<uint, bool> TrueNorthByJob { get; set; } = new();
 
+    public Dictionary<uint, XaiverJobCombatOption> CombatOptionsByJob { get; set; } = new();
+
+    internal XaiverJobCombatOption CombatOptionsFor(uint job) =>
+        XaiverJobCombatOptions.Selected(job, CombatOptionsByJob);
+
+    internal void SetCombatOptionsFor(uint job, XaiverJobCombatOption options)
+    {
+        var enabled = options & XaiverJobCombatOptions.Supported(job);
+        CombatOptionsByJob ??= new();
+        if (enabled == XaiverJobCombatOption.None) CombatOptionsByJob.Remove(job);
+        else CombatOptionsByJob[job] = enabled;
+        Save();
+    }
+
     internal XaiverTargetPriority TargetPriorityFor(uint job) =>
         XaiverJobOptions.TargetPriority(job, AutomaticTargetPriority, TargetPriorityByJob);
 

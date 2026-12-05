@@ -365,6 +365,16 @@ internal sealed class MachinistAutoRotation : IRotation
             var queenFirst = level >= 80 && (openQueen ||
                 XaiverBatteryPlanner.QueenTakesNextLegalWeave(robotWindow, gauge.Battery, batteryPlan));
             var overheatCheck = XaiverWeaveCheck.InvalidTiming;
+            if (legalWeave && !actualOverheatShot && XaiverJobUtilityWeave.Find(manager, player, target) is { } utility)
+            {
+                if (SubmitAction(manager, utility.Row, utility.Name, utility.Target))
+                {
+                    weavesUsed++;
+                    nextAttempt = now + XaiverWeaveBudget.RetryMilliseconds;
+                    return;
+                }
+                if (Plugin.IsTraining) return;
+            }
             if ((legalWeave && queenFirst &&
                     TryDeployRobot(manager, gauge, level, now, robotWindow, opening, partyBuffSeconds, fullMetalNow)) ||
                 (actualOverheatShot && (overheatCheck = XaiverMachinistLivePolicy.CheckOverheatDamageWeave(

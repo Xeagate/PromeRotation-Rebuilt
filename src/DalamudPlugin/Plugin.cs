@@ -82,7 +82,9 @@ public sealed class Plugin : IDalamudPlugin
 
     internal static XaiverTargetPriority AutoTargetPriority =>
         skillConfiguration?.TargetPriorityFor(ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0) ?? XaiverTargetPriority.HighestHp;
-    internal static bool AllowsSkill(uint row, uint adjusted = 0)
+    internal static XaiverJobCombatOption CombatOptionsFor(uint job) =>
+        skillConfiguration?.CombatOptionsFor(job) ?? XaiverJobCombatOption.None;
+    internal static bool AllowsSkill(uint row, uint adjusted = 0, bool automaticBurst = true)
     {
         var disabled = skillConfiguration?.DisabledSkillsByJob;
         var job = ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
@@ -91,6 +93,11 @@ public sealed class Plugin : IDalamudPlugin
         {
             var blockedRow = adjusted != 0 && XaiverSkillSwitches.Allows(disabled, job, row) ? adjusted : row;
             XaiverLiveDiagnostics.Candidate(XaiverDecisionReason.SkillDisabled, blockedRow);
+        }
+        if (allowed && automaticBurst && XaiverJobCombatOptions.HoldsBurst(job, CombatOptionsFor(job), row, adjusted))
+        {
+            XaiverLiveDiagnostics.Candidate(XaiverDecisionReason.BurstHeldByJob, adjusted == 0 ? row : adjusted);
+            return false;
         }
         return allowed;
     }

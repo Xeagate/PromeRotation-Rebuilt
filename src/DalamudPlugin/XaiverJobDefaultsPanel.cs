@@ -97,6 +97,7 @@ internal sealed class XaiverJobDefaultsPanel
         }
         ImGui.TextWrapped("只影響此職業的自動選敵；手動選敵不受影響。");
         if (entry.Role == "Melee") DrawTrueNorth(config);
+        DrawCombatOptions(config);
         if (entry.Code == "BRD")
         {
             ImGui.Separator();
@@ -104,6 +105,37 @@ internal sealed class XaiverJobDefaultsPanel
         }
         ImGui.Spacing();
         ImGui.TextDisabled("PvP：唯讀參考與離線練習，不會在遊戲內執行。");
+    }
+
+    private void DrawCombatOptions(Configuration config)
+    {
+        var supported = XaiverJobCombatOptions.Supported(selected);
+        if (supported == XaiverJobCombatOption.None) return;
+        ImGui.Separator();
+        ImGui.TextUnformatted("PvE 戰鬥選項");
+        var options = config.CombatOptionsFor(selected);
+        var previous = options;
+        if (DrawOption(XaiverJobCombatOption.HoldBurst, "保留爆發技"))
+        {
+            var names = new System.Collections.Generic.List<string>();
+            foreach (var row in XaiverJobCombatOptions.BurstActionRows(selected))
+                if (XaiverPveActionIdentity.Key(row) is { } key) names.Add(UiZhTw.Label(key));
+            ImGui.TextWrapped($"不由自動循環施放：{string.Join("、", names)}。手動施放及明確設定的時間軸不受影響。");
+        }
+        if (DrawOption(XaiverJobCombatOption.AllowInterrupt, "允許打斷"))
+            ImGui.TextWrapped($"只在插技窗口內對目前正在讀條、且可打斷的敵人使用{UiZhTw.Label(XaiverJobCombatOptions.InterruptFor(selected).Key)}。");
+        if (DrawOption(XaiverJobCombatOption.AllowSelfProtection, "允許自保"))
+            ImGui.TextWrapped($"只在自身生命值不高於 {XaiverJobCombatOptions.LowHpPercent}% 且能安全插技時使用內丹。");
+        if (options != previous) config.SetCombatOptionsFor(selected, options);
+
+        bool DrawOption(XaiverJobCombatOption option, string label)
+        {
+            if ((supported & option) == 0) return false;
+            var enabled = (options & option) != 0;
+            if (ImGui.Checkbox(label, ref enabled))
+                options = enabled ? options | option : options & ~option;
+            return true;
+        }
     }
 
     private void DrawTrueNorth(Configuration config)

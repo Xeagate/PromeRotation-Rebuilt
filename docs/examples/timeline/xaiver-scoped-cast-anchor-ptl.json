@@ -1,0 +1,42 @@
+{
+  "Version": 1,
+  "Meta": { "Name": "指定 NPC 讀條同步：格式示例" },
+  "Anchors": [
+    {
+      "Guid": "10000000-0000-4000-8000-000000000001",
+      "Name": "進戰",
+      "Time": 0,
+      "Sync": { "Type": "InCombat" }
+    },
+    {
+      "Guid": "10000000-0000-4000-8000-000000000002",
+      "Name": "機制怪讀條",
+      "Time": 10,
+      "Sync": {
+        "Type": "CastStart",
+        "ActionId": 601,
+        "NpcNameId": 12345,
+        "WindowBefore": 1,
+        "WindowAfter": 2
+      }
+    },
+    {
+      "Guid": "10000000-0000-4000-8000-000000000003",
+      "Name": "結束",
+      "Time": 30,
+      "IsEndAnchor": true
+    }
+  ],
+  "Entries": [
+    {
+      "Guid": "10000000-0000-4000-8000-000000000004",
+      "Name": "同步後顯示提示",
+      "StartAnchorGuid": "10000000-0000-4000-8000-000000000002",
+      "Offset": 0.5,
+      "EntryGroup": {
+        "Type": "action",
+        "Action": { "Type": "ShowHint", "Text": "符合指定 NPC 與技能 ID，這只是一條提示。" }
+      }
+    }
+  ]
+}
