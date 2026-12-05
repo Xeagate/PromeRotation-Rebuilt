@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using Dalamud.Game;
 using Dalamud.Game.ClientState.Conditions;
@@ -168,28 +169,13 @@ internal sealed class XaiverTimelineExecutor
         if (step.Kind == XaiverOpenerActionKind.Item)
         {
             if (fighting || countdown is null) return false;
-            // Do not treat arbitrary inventory objects as consumable burst medicine. Read a fixed-language
-            // sheet for classification, not the client UI language; selection and dispatch always use the row ID.
-            if (!Plugin.DataManager.GetExcelSheet<GameItem>(ClientLanguage.English).TryGetRow(step.Row, out var item) ||
-                !Regex.IsMatch(item.Name.ToString(), @"^Grade [0-9]{1,2} (?:Gemdraught|Tincture) of (?:Strength|Dexterity|Intelligence|Mind|Vitality)$",
-                    RegexOptions.CultureInvariant))
-                return false;
-            var inventory = InventoryManager.Instance();
-            if (inventory == null || inventory->GetInventoryItemCount(step.Row, step.HighQuality) <= 0) return false;
+            if (ValidateItem(step) != XaiverOpenerIssue.None || !HasItem(step)) return false;
             var itemAction = step.Row + (step.HighQuality ? 1_000_000u : 0u);
             return SubmitNative(manager, ActionType.Item, itemAction, step, 0xE0000000, 65535);
         }
 
-        var sheet = Plugin.DataManager.GetExcelSheet<GameAction>();
-        if (!sheet.TryGetRow(step.Row, out var row) || row.IsPvP ||
-            !BelongsTo(row, player.ClassJob.RowId) || row.TargetArea || !Plugin.AllowsSkill(step.Row))
+        if (ValidateAction(step, player.ClassJob.RowId) != XaiverOpenerIssue.None || !Plugin.AllowsSkill(step.Row))
             return false;
-        // Do not silently substitute a different move for a conditional action. The actual native
-        // action is checked every frame; caller supplies the concrete row to be used in this slot.
-        var category = row.ActionCategory.RowId;
-        if (step.Kind == XaiverOpenerActionKind.Gcd ? category is not (2 or 3) : category != 4)
-            return false;
-        if (step.Self ? !row.CanTargetSelf : !row.CanTargetHostile) return false;
 
         var targetId = step.Self ? player.GameObjectId : enemy?.GameObjectId ?? 0;
         if (targetId == 0 || (!step.Self && (enemy is null || !enemy.IsTargetable || enemy.CurrentHp == 0 ||
@@ -227,6 +213,74 @@ internal sealed class XaiverTimelineExecutor
             return false;
         Plugin.Trace.Accepted(step.Row, step.Label, Environment.TickCount64);
         return true;
+    }
+
+    internal readonly record struct PreflightFinding(XaiverOpenerAction Step, XaiverOpenerIssue Issue)
+    {
+        internal string Describe()
+        {
+            var position = Step.At < 0 ? $"倒數剩 {-Step.At / 1000d:0.###} 秒" : $"第 {Step.Slot} 個 GCD";
+            var field = Step.Kind == XaiverOpenerActionKind.Item ? "itemId" : "actionId";
+            var how = Issue switch
+            {
+                XaiverOpenerIssue.UnknownSkill => "查無此技能，請核對技能 ID。",
+                XaiverOpenerIssue.PvpSkill => "這是 PvP 技能，不能用於 PvE 自動起手。",
+                XaiverOpenerIssue.WrongJob => "不是此職業可使用的技能形態。",
+                XaiverOpenerIssue.WrongKind => Step.Kind == XaiverOpenerActionKind.Gcd
+                    ? "不是武器技或法術，請確認是否應放在插技欄。" : "不是 oGCD 能力，請確認是否應放在主技能欄。",
+                XaiverOpenerIssue.GroundTarget => "地面指定技能不支援自動起手。",
+                XaiverOpenerIssue.WrongTarget => Step.Self ? "此技能不能套用到自身，請核對 self。"
+                    : "此技能不能對敵使用；自身技能請設 self: true。",
+                XaiverOpenerIssue.UnknownItem => "查無此物品，請填未加 HQ 偏移的原始道具 ID。",
+                XaiverOpenerIssue.NotBurstMedicine => "不是支援的爆發藥。",
+                XaiverOpenerIssue.SkillDisabled => "這個技能已停用，起手會跳過。",
+                XaiverOpenerIssue.ItemMissing => "背包中沒有指定品質的爆發藥，起手會跳過。",
+                _ => ""
+            };
+            return $"{position}｜{Step.Label}（{field} {Step.Row}）：{how}";
+        }
+    }
+
+    internal static List<PreflightFinding> Preflight(XaiverTimelinePlan plan)
+    {
+        var findings = new List<PreflightFinding>();
+        var local = Plugin.ObjectTable.LocalPlayer;
+        var hasMatchingActor = Plugin.ClientState.IsLoggedIn && local?.ClassJob.RowId == plan.Job;
+        foreach (var step in plan.OpenerActions)
+        {
+            var issue = step.Kind == XaiverOpenerActionKind.Item ? ValidateItem(step) : ValidateAction(step, plan.Job);
+            if (issue == XaiverOpenerIssue.None && hasMatchingActor)
+            {
+                if (step.Kind == XaiverOpenerActionKind.Item && !HasItem(step)) issue = XaiverOpenerIssue.ItemMissing;
+                if (step.Kind != XaiverOpenerActionKind.Item && !Plugin.AllowsSkill(step.Row)) issue = XaiverOpenerIssue.SkillDisabled;
+            }
+            if (issue != XaiverOpenerIssue.None) findings.Add(new(step, issue));
+        }
+        return findings;
+    }
+
+    private static unsafe bool HasItem(XaiverOpenerAction step)
+    {
+        var inventory = InventoryManager.Instance();
+        return inventory != null && inventory->GetInventoryItemCount(step.Row, step.HighQuality) > 0;
+    }
+
+    private static XaiverOpenerIssue ValidateItem(XaiverOpenerAction step)
+    {
+        // Fixed language classification; never inspect localized client UI or the user-written label.
+        if (!Plugin.DataManager.GetExcelSheet<GameItem>(ClientLanguage.English).TryGetRow(step.Row, out var item))
+            return XaiverOpenerValidation.CheckItem(false, false);
+        return XaiverOpenerValidation.CheckItem(true,
+            Regex.IsMatch(item.Name.ToString(), @"^Grade [0-9]{1,2} (?:Gemdraught|Tincture) of (?:Strength|Dexterity|Intelligence|Mind|Vitality)$",
+                RegexOptions.CultureInvariant));
+    }
+
+    private static XaiverOpenerIssue ValidateAction(XaiverOpenerAction step, uint job)
+    {
+        if (!Plugin.DataManager.GetExcelSheet<GameAction>().TryGetRow(step.Row, out var row))
+            return XaiverOpenerValidation.CheckAction(step, default);
+        return XaiverOpenerValidation.CheckAction(step, new(true, row.IsPvP,
+            BelongsTo(row, job), row.ActionCategory.RowId, row.TargetArea, row.CanTargetSelf, row.CanTargetHostile));
     }
 
     private static bool BelongsTo(GameAction action, uint job)

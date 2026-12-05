@@ -22,6 +22,7 @@ internal sealed class ActionTimelineWindow : Window
     private readonly CombatAutoRotation rotation;
     private string importStatus = "";
     private bool useBardSettings;
+    private List<XaiverTimelineExecutor.PreflightFinding>? preflight;
     private readonly FileDialogManager dialogs = new();
     private readonly Dictionary<uint, string> categoryLabels = new();
 
@@ -121,6 +122,7 @@ internal sealed class ActionTimelineWindow : Window
             if (plan.Preview.Count > 40) ImGui.TextDisabled("此處只預覽前 40 個節點。");
             ImGui.TreePop();
         }
+        if (plan.ExecutesOpener && ImGui.Button("檢查起手 ID")) RunPreflight(plan);
         if (!playback.IsArmed && XaiverTimelineObservation.Context().Job == 23)
             ImGui.Checkbox("允許這場戰鬥使用時間軸指定的詩人歌長", ref useBardSettings);
         if (playback.IsArmed || Plugin.TimelineExecutor.RetryPending)
@@ -136,7 +138,8 @@ internal sealed class ActionTimelineWindow : Window
         {
             if (plan.ExecutesOpener && Plugin.IsTraining)
                 importStatus = "練習模式不會提交技能；請先關閉練習模式。";
-            else if (playback.Arm(XaiverTimelineObservation.Context(), Plugin.Condition[ConditionFlag.InCombat], useBardSettings) &&
+            else if ((!plan.ExecutesOpener || RunPreflight(plan)) &&
+                     playback.Arm(XaiverTimelineObservation.Context(), Plugin.Condition[ConditionFlag.InCombat], useBardSettings) &&
                      plan.ExecutesOpener)
             {
                 rotation.Start(areaMode: false, automatic: rotation.AutomaticTargeting);
@@ -146,12 +149,43 @@ internal sealed class ActionTimelineWindow : Window
                     playback.Stop("無法啟動自動起手：請確認職業循環已啟用。");
             }
         }
+        if (plan.ExecutesOpener && preflight is { Count: > 0 } report)
+        {
+            for (var i = 0; i < Math.Min(report.Count, 20); i++)
+            {
+                var finding = report[i];
+                DrawCueText((XaiverOpenerValidation.BlocksArming(finding.Issue) ? "錯誤｜" : "提醒｜") + finding.Describe());
+            }
+            if (report.Count > 20) DrawCueText($"另有 {report.Count - 20} 項未列出。");
+        }
         ImGui.TextWrapped(playback.Status);
         if (plan.ExecutesOpener && Plugin.TimelineExecutor.Status.Length != 0)
             DrawCueText(Plugin.TimelineExecutor.Status);
         if (playback.InProgress) ImGui.TextUnformatted($"當前時間　{FormatTime(playback.Elapsed)}");
         foreach (var cue in playback.Recent)
             DrawCueText($"{FormatTime(cue.At)}　{CueLabel(cue)}");
+    }
+
+    private bool RunPreflight(XaiverTimelinePlan plan)
+    {
+        preflight = null;
+        try
+        {
+            var findings = XaiverTimelineExecutor.Preflight(plan);
+            preflight = findings;
+            var errors = findings.FindAll(row => XaiverOpenerValidation.BlocksArming(row.Issue)).Count;
+            var warnings = findings.Count - errors;
+            importStatus = errors > 0 ? $"發現 {errors} 項起手設定錯誤；修正並重新匯入後才能預備。"
+                : warnings > 0 ? $"ID 檢查通過，有 {warnings} 項提醒。"
+                : "起手 ID、技能類型與目標欄位檢查通過；冷卻與變招仍以實際戰鬥為準。";
+            return errors == 0;
+        }
+        catch (Exception ex)
+        {
+            Plugin.Log.Warning(ex, "Xaiver opener preflight could not read game data.");
+            importStatus = "無法讀取遊戲技能資料，起手尚未預備。";
+            return false;
+        }
     }
 
     private void LoadPlan(string json)
@@ -161,6 +195,7 @@ internal sealed class ActionTimelineWindow : Window
             var parsed = XaiverTimelinePlan.Parse(json);
             StopOldOpener();
             playback.Load(parsed);
+            preflight = null;
             useBardSettings = false;
             importStatus = "載入成功。請先確認規劃再預備。";
         }
@@ -171,6 +206,7 @@ internal sealed class ActionTimelineWindow : Window
     {
         StopOldOpener();
         playback.Unload();
+        preflight = null;
         useBardSettings = false;
         importStatus = "已卸載時間軸，原始匯入檔不受影響。";
     }

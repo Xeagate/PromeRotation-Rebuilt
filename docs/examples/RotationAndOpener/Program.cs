@@ -230,6 +230,27 @@ Require(retained.Plan is null && !retained.IsArmed && !retained.InProgress && re
     "重開遊戲後重新開始，不載入先前規劃或還原執行狀態");
 Console.WriteLine("PASS：同一遊戲時段保留已載入時間軸，手動卸載及新時段確實清空。");
 
+var exampleGcd = autoPlan.OpenerActions.First(a => a.At == 0);
+var hostileWeaponskill = new XaiverOpenerActionFacts(true, false, true, 3, false, false, true);
+Require(XaiverOpenerValidation.CheckAction(exampleGcd, hostileWeaponskill) == XaiverOpenerIssue.None,
+    "正常主技能通過靜態檢查");
+Require(XaiverOpenerValidation.CheckAction(exampleGcd, default) == XaiverOpenerIssue.UnknownSkill &&
+        XaiverOpenerValidation.CheckAction(exampleGcd, hostileWeaponskill with { PvP = true }) == XaiverOpenerIssue.PvpSkill &&
+        XaiverOpenerValidation.CheckAction(exampleGcd, hostileWeaponskill with { MatchesJob = false }) == XaiverOpenerIssue.WrongJob &&
+        XaiverOpenerValidation.CheckAction(exampleGcd, hostileWeaponskill with { Category = 4 }) == XaiverOpenerIssue.WrongKind &&
+        XaiverOpenerValidation.CheckAction(exampleGcd with { Kind = XaiverOpenerActionKind.Ability }, hostileWeaponskill) == XaiverOpenerIssue.WrongKind &&
+        XaiverOpenerValidation.CheckAction(exampleGcd, hostileWeaponskill with { Ground = true }) == XaiverOpenerIssue.GroundTarget &&
+        XaiverOpenerValidation.CheckAction(exampleGcd with { Self = true }, hostileWeaponskill) == XaiverOpenerIssue.WrongTarget,
+    "診斷須分開技能 ID、PvP、職業、類型、地面和自身目標錯誤");
+Require(XaiverOpenerValidation.CheckItem(false, false) == XaiverOpenerIssue.UnknownItem &&
+        XaiverOpenerValidation.CheckItem(true, false) == XaiverOpenerIssue.NotBurstMedicine &&
+        XaiverOpenerValidation.CheckItem(true, true) == XaiverOpenerIssue.None &&
+        XaiverOpenerValidation.BlocksArming(XaiverOpenerIssue.WrongKind) &&
+        !XaiverOpenerValidation.BlocksArming(XaiverOpenerIssue.SkillDisabled) &&
+        !XaiverOpenerValidation.BlocksArming(XaiverOpenerIssue.ItemMissing),
+    "設定錯誤阻擋預備；庫存不足與停用技能保留警告、允許略過");
+Console.WriteLine("PASS：起手預備與執行共用技能形態、職業、目標與爆發藥檢查。");
+
 static void RejectSectioned(string json)
 {
     try { _ = XaiverTimelinePlan.Parse(json); }
