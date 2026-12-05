@@ -73,18 +73,32 @@ internal static class XaiverWindowSurface
             return;
 
         var strength = float.IsFinite(amount) ? Math.Clamp(amount, 0, 1) : .75f;
-        var fillOpacity = Plugin.UsesNativeGlass ? .69f + strength * .19f : .83f + strength * .13f;
+        var fillOpacity = Plugin.UsesNativeGlass ? appearance.PanelOpacity() : Math.Max(.9f, appearance.PanelOpacity());
         var amethyst = AppearanceCatalog.FamilyOf(look.Name) == AppearanceCatalog.Amethyst;
         var end = start + size;
         var radius = Math.Clamp(ImGui.GetStyle().WindowRounding, 0, MathF.Min(size.X, size.Y) * .5f);
         var draw = ImGui.GetWindowDrawList();
-        // Draw into this window's normal content clip, leaving title bar and scroll bars alone.
+        // This window's body clip stays in force; the title bar and adjacent windows remain untouched.
         draw.AddRectFilled(start, end, look.Background.WithAlpha(fillOpacity).ToAbgr(), radius);
-        var edge = look.Separator.WithAlpha(amethyst ? .82f : .43f).ToAbgr();
+        var edge = look.Separator.WithAlpha(amethyst ? .86f : .52f).ToAbgr();
         DrawRim(start, end, edge, radius, MathF.Max(1, scale), MathF.Max(1, scale));
         if (amethyst)
-            DrawRim(start, end, look.Separator.WithAlpha(.29f).ToAbgr(), radius,
-                4 * scale, MathF.Max(1, scale));
+            DrawRim(start, end, look.Separator.WithAlpha(.34f).ToAbgr(), radius, 4 * scale, MathF.Max(1, scale));
+
+        var top = ImGui.GetCursorScreenPos().Y - MathF.Max(0, ImGui.GetStyle().WindowPadding.Y - 2 * scale);
+        var inset = Math.Clamp(radius * .6f, 5 * scale, size.X * .48f > 5 * scale ? size.X * .48f : 5 * scale);
+        if (size.X > 2 * inset && top >= start.Y && top + 8 * scale < end.Y)
+        {
+            var gleam = amethyst ? look.Separator : look.Accent;
+            // Four thin lines create a quiet edge sheen; no sampling or shader is involved.
+            for (var i = 0; i < 4; i++)
+            {
+                var alpha = (.16f + strength * .18f) * (1 - i / 4f);
+                var y = top + i * scale;
+                draw.AddLine(new Vector2(start.X + inset, y), new Vector2(end.X - inset, y),
+                    gleam.WithAlpha(alpha).ToAbgr(), MathF.Max(1, scale));
+            }
+        }
     }
 
     private static void DrawRim(Vector2 start, Vector2 end, uint color, float radius, float inset, float thickness)

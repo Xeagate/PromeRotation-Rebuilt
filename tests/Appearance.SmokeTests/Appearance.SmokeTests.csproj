@@ -10,5 +10,6 @@
     <Compile Include="../../src/DalamudPlugin/UiZhTw.cs" Link="UiZhTw.cs" />
     <ProjectReference Include="../../src/RotationEngine/RotationEngine.csproj" />
     <Compile Include="../../src/DalamudPlugin/XaiverLook.cs" Link="XaiverLook.cs" />
+    <Compile Include="../../src/DalamudPlugin/XaiverSurfaceStyle.cs" Link="XaiverSurfaceStyle.cs" />
   </ItemGroup>
 </Project>

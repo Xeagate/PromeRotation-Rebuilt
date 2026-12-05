@@ -14,12 +14,17 @@ internal sealed class FloatingControlWindow : Window
     private uint SoftGold => Palette(0xAA497C9D, appearance.Look.Separator, .52f);
     private uint Lavender => Palette(0xFFECC6DB, appearance.Look.Accent, .94f);
     private uint Ink => Palette(0xFFF6EDF2, appearance.Look.Label, 1f);
-    private uint MutedInk => Palette(0xFFD9B7CB, appearance.Look.SecondaryLabel, 1f);
+    private uint MutedInk => Palette(0xFFE6C8DA,
+        XaiverColor.Lerp(appearance.Look.SecondaryLabel, appearance.Look.Label, .28f), 1f);
+    private float SurfaceDensity => float.IsFinite(appearance.Density) ? Math.Clamp(appearance.Density, 0, 1) : .65f;
     private bool Ornate => !configuration.FloatingFollowTheme ||
         AppearanceCatalog.FamilyOf(appearance.Look.Name) == AppearanceCatalog.Amethyst;
 
     private uint Palette(uint legacy, XaiverColor color, float alpha) =>
         configuration.FloatingFollowTheme ? color.WithAlpha(alpha).ToAbgr() : legacy;
+
+    private static uint WithOpacity(uint color, float alpha) =>
+        (color & 0x00FFFFFFu) | ((uint)MathF.Round(Math.Clamp(alpha, 0, 1) * 255) << 24);
 
     private static readonly string[] Modes = ["自動", "手動", "關閉"];
     private readonly Configuration configuration;
@@ -99,9 +104,23 @@ internal sealed class FloatingControlWindow : Window
         var size = ImGui.GetWindowSize();
         var end = start + size;
         var radius = Math.Min(23 * scale, size.Y * .45f);
-        draw.AddRectFilled(start + new Vector2(2 * scale), end - new Vector2(2 * scale), Palette(0xD9130D14u, appearance.Look.Background, .85f), radius);
-        Outline(start + new Vector2(3 * scale), end - new Vector2(3 * scale), Gold, radius, 1.1f * scale);
-        Outline(start + new Vector2(7 * scale), end - new Vector2(7 * scale), SoftGold, radius - 4 * scale);
+        var panelMin = start + new Vector2(2 * scale);
+        var panelMax = end - new Vector2(2 * scale);
+        var panelTint = Palette(0xFF130D14u, appearance.Look.Background, 1f);
+        // Retain a legible base at low density rather than letting bright scenes wash out the ink.
+        draw.AddRectFilled(panelMin, panelMax, WithOpacity(panelTint, .72f + .24f * SurfaceDensity), radius);
+
+        var outerInset = new Vector2(3 * scale);
+        var innerInset = new Vector2(7 * scale);
+        var outerMin = start + outerInset;
+        var outerMax = end - outerInset;
+        var innerMin = start + innerInset;
+        var innerMax = end - innerInset;
+        // A dark keyline behind both rims works without sampling the scene or changing the panel bounds.
+        Outline(outerMin, outerMax, 0xDF0B070Du, radius, 3.2f * scale);
+        Outline(outerMin, outerMax, Gold, radius, 1.25f * scale);
+        Outline(innerMin, innerMax, 0x9E0B070Du, radius - 4 * scale, 2.4f * scale);
+        Outline(innerMin, innerMax, SoftGold, radius - 4 * scale, scale);
         var middle = start.X + size.X * .5f;
         if (Ornate)
         {
@@ -179,7 +198,7 @@ internal sealed class FloatingControlWindow : Window
         var max = start + new Vector2(3 * commandWidth, layout.HeaderHeight - inset);
         var radius = (max.Y - min.Y) * .5f;
         DrawControlFill(min, max, radius, Palette(0xAF281A2Au, appearance.Look.SecondaryBackground, .66f), scale);
-        Outline(min, max, Gold, radius, scale);
+        DrawControlRim(min, max, Gold, radius, scale);
         for (var i = 0; i < 3; i++)
         {
             if (i > 0)
@@ -308,7 +327,7 @@ internal sealed class FloatingControlWindow : Window
         var height = layout.RailHeight;
         var end = start + new Vector2(width, height);
         DrawControlFill(start, end, height * .5f, Palette(0xA4211423u, appearance.Look.SecondaryBackground, .64f), scale);
-        Outline(start, end, Gold, height * .5f, 1.1f * scale);
+        DrawControlRim(start, end, Gold, height * .5f, scale);
 
         var selected = rotation.SelectedMode;
         var inset = layout.ModeRailInset;
@@ -334,7 +353,10 @@ internal sealed class FloatingControlWindow : Window
                 var fill = highlight
                     ? Palette(0xDB864C73u, highlightBackground, .86f)
                     : Palette(0x99413244, appearance.Look.Fill, .58f);
-                draw.AddRectFilled(pillMin, pillMax, fill, height * .5f);
+                if (highlight)
+                    DrawControlFill(pillMin, pillMax, height * .5f, fill, scale);
+                else
+                    draw.AddRectFilled(pillMin, pillMax, fill, height * .5f);
                 if (highlight)
                 {
                     Outline(pillMin - new Vector2(scale), pillMax + new Vector2(scale), Palette(0x887F3CF0, appearance.Look.Accent, .43f), height * .5f, 3 * scale);
@@ -382,7 +404,7 @@ internal sealed class FloatingControlWindow : Window
         var fill = ImGui.IsItemActive() ? 0xDF422641u : ImGui.IsItemHovered() ? 0xC7372637u : 0xAA281A2Au;
         var token = ImGui.IsItemActive() || ImGui.IsItemHovered() ? appearance.Look.TertiaryBackground : appearance.Look.SecondaryBackground;
         DrawControlFill(min, max, radius, Palette(fill, token, .65f), scale);
-        Outline(min, max, ImGui.IsItemFocused() ? Lavender : Gold, radius, scale);
+        DrawControlRim(min, max, ImGui.IsItemFocused() ? Lavender : Gold, radius, scale);
         return pressed;
     }
 
@@ -391,12 +413,20 @@ internal sealed class FloatingControlWindow : Window
     {
         if (max.X <= min.X || max.Y <= min.Y) return;
         var draw = ImGui.GetWindowDrawList();
-        draw.AddRectFilled(min, max, fill, radius);
+        var alpha = (fill >> 24) / 255f;
+        var opacity = Math.Clamp(.20f + alpha * .53f + .20f * SurfaceDensity, .53f, .94f);
+        draw.AddRectFilled(min, max, WithOpacity(fill, opacity), radius);
         var halfWidth = (max.X - min.X) * .5f;
         var inset = MathF.Min(radius * .8f + scale, halfWidth * .85f);
         var y = min.Y + MathF.Min(3 * scale, (max.Y - min.Y) * .24f);
         draw.AddLine(new Vector2(min.X + inset, y), new Vector2(max.X - inset, y),
             Palette(0x407D6985u, appearance.Look.Label, .18f), MathF.Max(1, scale));
+    }
+
+    private static void DrawControlRim(Vector2 min, Vector2 max, uint rim, float radius, float scale)
+    {
+        Outline(min, max, 0xBE0D080Fu, radius, 2.65f * scale);
+        Outline(min, max, rim, radius, 1.12f * scale);
     }
 
     private void Ornament(Vector2 at, float scale, float windowWidth)
@@ -432,6 +462,12 @@ internal sealed class FloatingControlWindow : Window
         var draw = ImGui.GetWindowDrawList();
         var x = new Vector2(7 * scale, 0);
         var y = new Vector2(0, 6 * scale);
+        const uint keyline = 0xED100912u;
+        var stroke = Math.Max(1, 2.2f * scale);
+        draw.AddLine(at - x, at - y, keyline, stroke);
+        draw.AddLine(at - y, at + x, keyline, stroke);
+        draw.AddLine(at + x, at + y, keyline, stroke);
+        draw.AddLine(at + y, at - x, keyline, stroke);
         draw.AddTriangleFilled(at - x, at - y, at + x, Lavender);
         draw.AddTriangleFilled(at - x, at + x, at + y, 0xFF956791);
         draw.AddLine(at - y, at + y, 0xFFD1A6D2, Math.Max(1, scale));
@@ -468,9 +504,14 @@ internal sealed class FloatingControlWindow : Window
             center - measured * .5f, color, text.AsSpan());
     }
 
-    private static void Outline(Vector2 min, Vector2 max, uint color, float radius, float thickness = 1) =>
-        ImGui.GetWindowDrawList().AddRect(min, max, color, Math.Max(0, radius), ImDrawFlags.RoundCornersAll,
+    private static void Outline(Vector2 min, Vector2 max, uint color, float radius, float thickness = 1)
+    {
+        var size = max - min;
+        if (size.X <= 0 || size.Y <= 0) return;
+        var boundedRadius = Math.Clamp(radius, 0, .5f * Math.Min(size.X, size.Y));
+        ImGui.GetWindowDrawList().AddRect(min, max, color, boundedRadius, ImDrawFlags.RoundCornersAll,
             Math.Max(1, thickness));
+    }
 
     private void CaptureHeaderDrag()
     {

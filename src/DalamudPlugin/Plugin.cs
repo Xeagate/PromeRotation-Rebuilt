@@ -182,6 +182,7 @@ public sealed class Plugin : IDalamudPlugin
         if (appearance.Look != look)
             appearance.Look = look;
 
+        appearance.Density = XaiverSurfaceStyle.Density(Configuration.AppearanceDensity);
         var native = UsesNativeGlass;
         SetBackground(statusWindow);
         SetBackground(settingsWindow);
@@ -190,7 +191,7 @@ public sealed class Plugin : IDalamudPlugin
         SetBackground(actionTimeline);
         // The floating controller has its own dark Liquid profile, independent of the other windows.
         floatingControl.Flags |= ImGuiWindowFlags.NoBackground;
-        var titleOpacity = native ? 0.62f : 1f;
+        var titleOpacity = native ? XaiverSurfaceStyle.ControlOpacity(appearance.Density, look.IsLight) : 1f;
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding,
             (native ? XaiverWindowSurface.NativeRadius : look.RadiusMedium) * appearance.Scale);
         ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 1f);

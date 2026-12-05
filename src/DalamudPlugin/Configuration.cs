@@ -33,6 +33,7 @@ public sealed class Configuration : IPluginConfiguration
     public int AppearanceVariant { get; set; }
     public bool UseGlassBackground { get; set; }
     public bool UseNativeGlass { get; set; }
+    public int AppearanceDensity { get; set; } = XaiverSurfaceStyle.DefaultDensityPercent;
     public uint AppearanceAccent { get; set; }
 
     public bool MachinistAreaMode { get; set; }

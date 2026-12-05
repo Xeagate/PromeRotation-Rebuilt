@@ -48,6 +48,25 @@ if (AppearanceCatalog.Resolve("Nord Light").Name != "Winter Mist Light" ||
     throw new InvalidOperationException("Saved appearance migration or ImGui color byte order failed.");
 Console.WriteLine("PASS: independent palettes, day/night variants, legacy migration, and contrast.");
 
+if (XaiverSurfaceStyle.Density(-1) != 0 || XaiverSurfaceStyle.Density(101) != 1 ||
+    XaiverSurfaceStyle.PanelOpacity(float.NaN, false) !=
+    XaiverSurfaceStyle.PanelOpacity(XaiverSurfaceStyle.Density(XaiverSurfaceStyle.DefaultDensityPercent), false))
+    throw new InvalidOperationException("Surface density must be bounded and recover default for invalid input.");
+foreach (var look in appearances)
+{
+    var faint = XaiverSurfaceStyle.PanelOpacity(0, look.IsLight);
+    var dense = XaiverSurfaceStyle.PanelOpacity(1, look.IsLight);
+    if (faint >= dense || dense >= 1 || XaiverSurfaceStyle.ControlOpacity(1, look.IsLight) < dense)
+        throw new InvalidOperationException("Panel density must scale monotonically with readable controls.");
+    foreach (var back in new[] { XaiverColor.Black, XaiverColor.White })
+    {
+        var filled = XaiverSurfaceStyle.Composite(look.Background, back, faint);
+        if (XaiverColor.ContrastRatio(look.Label, filled) < 4.5f)
+            throw new InvalidOperationException($"Insufficient contrast for '{look.Name}' at minimum density.");
+    }
+}
+Console.WriteLine("PASS: bounded surface density and text contrast on dark and light reference backgrounds.");
+
 var terms = XaiverRoleLab.Jobs.Select(x => x.Code)
     .Concat(Enum.GetNames<XaiverMachinistIntent>())
     .Concat(Enum.GetNames<XaiverDecisionLane>())

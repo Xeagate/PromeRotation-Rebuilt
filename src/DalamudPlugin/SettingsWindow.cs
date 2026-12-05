@@ -133,7 +133,16 @@ internal sealed class SettingsWindow : Window
             configuration.UseNativeGlass = native;
             ApplyTheme();
         }
-        ImGui.TextWrapped("Xaiver 自繪半透明面板與柔光邊框，不擷取背景或即時折射。風格與配色可分開調整。");
+        ImGui.TextWrapped("Xaiver 自繪半透明面板與柔光邊框。不擷取畫面；遇到太亮的場景可提高底色濃度。");
+        if (native || configuration.UseGlassBackground || configuration.FloatingControlVisible)
+        {
+            var density = Math.Clamp(configuration.AppearanceDensity, 0, 100);
+            ImGui.SetNextItemWidth(-1);
+            if (ImGui.SliderInt("##AppearanceDensity", ref density, 0, 100, "底色濃度：%d%%"))
+                configuration.AppearanceDensity = density;
+            if (ImGui.IsItemDeactivatedAfterEdit()) configuration.Save();
+            DrawSurfacePreview();
+        }
         ImGui.Separator();
         ImGui.TextUnformatted("戰鬥懸浮窗");
         var floating = configuration.FloatingControlVisible;
@@ -181,6 +190,8 @@ internal sealed class SettingsWindow : Window
             configuration.AppearanceVariant = AppearanceCatalog.Original;
             configuration.AppearanceAccent = 0;
             configuration.UseGlassBackground = false;
+            configuration.UseNativeGlass = false;
+            configuration.AppearanceDensity = XaiverSurfaceStyle.DefaultDensityPercent;
             ApplyTheme();
         }
         ImGui.Separator();
@@ -192,6 +203,35 @@ internal sealed class SettingsWindow : Window
             configuration.Save();
         }
 
+    }
+
+    private void DrawSurfacePreview()
+    {
+        var opacity = XaiverSurfaceStyle.PanelOpacity(
+            XaiverSurfaceStyle.Density(configuration.AppearanceDensity), SelectedLook.IsLight);
+        if (!ImGui.BeginTable("##XaiverSurfacePreview", 2, ImGuiTableFlags.SizingStretchSame)) return;
+        try
+        {
+            ImGui.TableNextColumn();
+            Paint("亮背景", XaiverColor.White);
+            ImGui.TableNextColumn();
+            Paint("暗背景", XaiverColor.Black);
+        }
+        finally { ImGui.EndTable(); }
+
+        void Paint(string label, XaiverColor background)
+        {
+            var width = ImGui.GetContentRegionAvail().X;
+            if (!float.IsFinite(width) || width < 16) return;
+            var bounds = new Vector2(width, ImGui.GetFrameHeight() + 8);
+            var p = ImGui.GetCursorScreenPos();
+            var draw = ImGui.GetWindowDrawList();
+            draw.AddRectFilled(p, p + bounds, background.ToAbgr(), 5);
+            var fill = XaiverSurfaceStyle.Composite(SelectedLook.Background, background, opacity);
+            draw.AddRectFilled(p + new Vector2(3), p + bounds - new Vector2(3), fill.ToAbgr(), 5);
+            draw.AddText(p + new Vector2(9, 5), SelectedLook.Label.ToAbgr(), label);
+            ImGui.Dummy(bounds);
+        }
     }
 
     private void DrawThemeSelector()

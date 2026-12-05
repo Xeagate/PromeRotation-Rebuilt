@@ -35,3 +35,16 @@ class ProjectIdentityTests(unittest.TestCase):
         source = (ROOT / "src/RotationEngine/XaiverTimelinePlan.cs").read_text(encoding="utf-8")
         self.assertEqual(re.findall(r'format = "([^"]+)"', source),
                          ["相容 PTL", "相容網頁匯出", "相容觸發軸", "Xaiver 編輯器"])
+
+    def test_appearance_preview_has_no_external_tool_or_scene_capture(self):
+        plugin = ROOT / "src/DalamudPlugin"
+        surface = (plugin / "XaiverWindowSurface.cs").read_text()
+        settings = (plugin / "SettingsWindow.cs").read_text()
+        self.assertIn('appearance.PanelOpacity()', surface)
+        self.assertIn('DrawSurfacePreview()', settings)
+        self.assertIn('XaiverSurfaceStyle.Composite', settings)
+        self.assertIn('configuration.AppearanceDensity = density', settings)
+        self.assertNotIn('Texture', surface)
+        self.assertNotIn('Refraction', surface)
+        for workflow in (ROOT / ".github/workflows").glob("*.yml"):
+            self.assertNotIn("run-" + "gemini-cli", workflow.read_text().lower())
