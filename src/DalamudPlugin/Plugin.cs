@@ -78,6 +78,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private static XaiverCombatTimeline Timeline { get; } = new();
     internal static XaiverTimelinePlayback TimelinePlayback { get; } = new();
+    internal static XaiverTimelineExecutor TimelineExecutor { get; } = new();
     internal static bool TryClaimMachinistOpener(ulong actor, long now) =>
         Timeline.TryClaimOpener(actor, ClientState.TerritoryType, now);
     internal static XaiverActionTrace Trace { get; } = new(onAccepted: Timeline.RecordAccepted);
@@ -262,6 +263,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             autoRotation.OnDutyWipe();
             Timeline.ObserveCombat(0, 0, false, 0);
+            TimelineExecutor.Reset();
             TimelinePlayback.Stop("團滅：已停止規劃並清除本場覆寫，下一場請重新預備。");
             return;
         }
@@ -280,20 +282,32 @@ public sealed class Plugin : IDalamudPlugin
             Log.Error(ex, "Xaiver timeline observation stopped.");
         }
         if (!autoRotation.IsEnabled)
+        {
+            if (TimelineExecutor.Active) TimelinePlayback.Stop("自動循環已關閉，起手已停止。");
+            TimelineExecutor.Reset();
             return;
+        }
         if (!statusWindow.IsOpen && !controlWindow.IsOpen && !floatingControl.IsOpen &&
-            !(IsTraining && actionHud.IsOpen))
+            !(actionTimeline.IsOpen && TimelinePlayback.IsArmed && TimelinePlayback.Plan?.ExecutesOpener == true) && !(IsTraining && actionHud.IsOpen))
         {
             autoRotation.Stop("所有 Xaiver 控制視窗都已關閉，自動循環已停止。");
+            if (TimelineExecutor.Active) TimelinePlayback.Stop("控制視窗已關閉，自動起手已停止。");
+            TimelineExecutor.Reset();
             return;
         }
         try
         {
             TrainingHint.BeginFrame();
-            autoRotation.Update();
+            var now = System.Environment.TickCount64;
+            var ownsOpening = TimelineExecutor.Active && TimelinePlayback.InProgress;
+            if (ownsOpening && ObjectTable.LocalPlayer is { } openerActor)
+                Timeline.TryClaimOpener(openerActor.GameObjectId, ClientState.TerritoryType, now);
+            var suppress = TimelineExecutor.Tick(TimelinePlayback, now);
+            autoRotation.Update(suppress);
         }
         catch (System.Exception ex)
         {
+            TimelineExecutor.Reset();
             autoRotation.Stop("執行發生錯誤，自動循環已停止。");
             Log.Error(ex, "Xaiver automatic rotation stopped.");
         }

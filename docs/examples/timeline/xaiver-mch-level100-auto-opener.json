@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "title": "機工士：自動倒數與 15 格起手",
+  "Meta": {
+    "JobId": 31
+  },
+  "durationSeconds": 35,
+  "executeOpener": true,
+  "countdown": [
+    {"secondsRemaining": 4, "name": "整備", "actionId": 2876},
+    {"secondsRemaining": 2, "name": "四級靈巧爆發藥（HQ）", "itemId": 49235, "hq": true}
+  ],
+  "opener": [
+    {"gcd": "空氣錨", "gcdSeconds": 2.5, "weaves": [{"name": "槍管加熱", "offsetSeconds": 0.7, "actionId": 7414, "self": true}, {"name": "雙重將軍", "offsetSeconds": 1.4, "actionId": 36979}], "actionId": 16500},
+    {"gcd": "鑽頭", "gcdSeconds": 2.5, "weaves": [{"name": "將死", "offsetSeconds": 0.7, "actionId": 36980}, {"name": "雙重將軍", "offsetSeconds": 1.4, "actionId": 36979}], "actionId": 16498},
+    {"gcd": "迴轉飛鋸", "gcdSeconds": 2.5, "weaves": [{"name": "將死", "offsetSeconds": 0.7, "actionId": 36980}, {"name": "整備", "offsetSeconds": 1.4, "actionId": 2876, "self": true}], "actionId": 25788},
+    {"gcd": "掘進機", "gcdSeconds": 2.5, "weaves": [{"name": "自走人偶后式（60 電）", "offsetSeconds": 0.7, "actionId": 16501, "self": true}, {"name": "野火（晚插）", "offsetSeconds": 1.65, "actionId": 2878}], "actionId": 36981},
+    {"gcd": "全金屬爆發", "gcdSeconds": 2.5, "weaves": [{"name": "超荷", "offsetSeconds": 0.7, "actionId": 17209, "self": true}], "actionId": 36982},
+    {"gcd": "烈焰彈 1", "gcdSeconds": 1.5, "weaves": [{"name": "雙重將軍", "offsetSeconds": 0.65, "actionId": 36979}], "actionId": 36978},
+    {"gcd": "烈焰彈 2", "gcdSeconds": 1.5, "weaves": [{"name": "將死", "offsetSeconds": 0.65, "actionId": 36980}], "actionId": 36978},
+    {"gcd": "烈焰彈 3", "gcdSeconds": 1.5, "weaves": [{"name": "雙重將軍", "offsetSeconds": 0.65, "actionId": 36979}], "actionId": 36978},
+    {"gcd": "烈焰彈 4", "gcdSeconds": 1.5, "weaves": [{"name": "將死", "offsetSeconds": 0.65, "actionId": 36980}], "actionId": 36978},
+    {"gcd": "烈焰彈 5", "gcdSeconds": 1.5, "weaves": [{"name": "雙重將軍", "offsetSeconds": 0.65, "actionId": 36979}], "actionId": 36978},
+    {"gcd": "鑽頭", "gcdSeconds": 2.5, "weaves": [{"name": "將死（有充能才插）", "offsetSeconds": 0.7, "actionId": 36980}], "actionId": 16498},
+    {"gcd": "熱分裂彈", "gcdSeconds": 2.5, "actionId": 7411},
+    {"gcd": "熱獨頭彈", "gcdSeconds": 2.5, "actionId": 7412},
+    {"gcd": "熱狙擊彈", "gcdSeconds": 2.5, "actionId": 7413},
+    {"gcd": "熱分裂彈", "gcdSeconds": 2.5, "actionId": 7411}
+  ],
+  "events": [
+    {"id": "mch-handoff", "name": "【循環】依原生冷卻、熱量與電量銜接", "startSeconds": 32.5, "durationSeconds": 0.5, "category": "manual"}
+  ]
+}

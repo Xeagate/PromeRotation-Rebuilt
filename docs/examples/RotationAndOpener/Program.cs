@@ -130,6 +130,40 @@ RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"countdown":[{"name":"
 RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"opener":[]}""");
 Console.WriteLine("PASS：分段起手與平面版一致，手動倒數與播放隔離，無效插技拒絕匯入。");
 
+var autoPlan = XaiverTimelinePlan.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+    "xaiver-mch-level100-auto-opener.json")));
+Require(!sectioned.ExecutesOpener && autoPlan.ExecutesOpener && autoPlan.OpenerActions.Count == 32 &&
+        autoPlan.OpenerActions[0] is { At: -4000, Row: 2876, Self: true } &&
+        autoPlan.OpenerActions[1] is { At: -2000, Row: 49235, HighQuality: true, Kind: XaiverOpenerActionKind.Item } &&
+        autoPlan.Evaluate(0, []).Single().ActionId == 0,
+    "舊檔維持提示；繁中自動檔用 ID，倒數與提示不進同一條播放路徑");
+
+var queue = new XaiverOpenerSequence();
+queue.Arm(autoPlan.OpenerActions);
+Require(queue.Next(700, false, 0, null) is null &&
+        queue.Next(1000, false, 0, 3999)?.Row == 2876, "只在已觀測原生倒數後送出整備");
+queue.Accepted();
+Require(queue.Next(1050, false, 0, 3950) is null &&
+        queue.Next(3000, false, 0, 1999)?.Row == 49235, "同一步不重複，接著用指定爆發藥");
+queue.Accepted();
+Require(queue.Next(3100, false, 0, null) is null && !queue.IsActive,
+    "倒數取消後不能等待下一次倒數或進戰補打");
+queue.Arm(autoPlan.OpenerActions);
+Require(queue.Next(5000, true, 0, null)?.Row == 16500, "已進戰只候選主技能，不補倒數動作");
+queue.Accepted();
+Require(queue.Next(5700, true, 700, null)?.Row == 7414, "已接受 GCD 才能執行同格插技");
+queue.Accepted();
+Require(queue.Next(5800, false, 0, null) is null && !queue.IsActive, "退戰停止且不重播");
+queue.Arm(autoPlan.OpenerActions);
+Require(queue.Next(8000, true, 1400, null) is null &&
+        queue.Next(9100, true, 2500, null)?.Row == 16498, "第一格主技能過期時跳過該格所有插技");
+queue.Stop();
+Require(queue.Next(9200, true, 2600, null) is null, "取消、團滅及重設不能送出舊動作");
+
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"executeOpener":true,"opener":[{"gcd":"空氣錨","actionId":16500,"gcdSeconds":2.5}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"Meta":{"JobId":31},"executeOpener":true,"opener":[{"gcd":"空氣錨","gcdSeconds":2.5}]}""");
+Console.WriteLine("PASS：自動起手以 ID 調度，驗證倒數、用藥、逾時、取消與退戰。");
+
 static void RejectSectioned(string json)
 {
     try { _ = XaiverTimelinePlan.Parse(json); }

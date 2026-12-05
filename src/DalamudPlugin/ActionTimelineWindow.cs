@@ -99,7 +99,7 @@ internal sealed class ActionTimelineWindow : Window
             foreach (var warning in plan.Warnings) DrawCueText(warning);
             ImGui.TreePop();
         }
-        if (plan.Countdown.Count > 0 && ImGui.TreeNode("倒數手動清單（不自動播放）"))
+        if (plan.Countdown.Count > 0 && ImGui.TreeNode(plan.ExecutesOpener ? "倒數起手動作" : "倒數手動清單（不自動播放）"))
         {
             foreach (var note in plan.Countdown)
                 DrawCueText($"倒數剩 {note.RemainingMs / 1000d:0.###} 秒　{note.Label}");
@@ -120,11 +120,30 @@ internal sealed class ActionTimelineWindow : Window
             ImGui.Checkbox("允許這場戰鬥使用時間軸指定的詩人歌長", ref useBardSettings);
         if (playback.IsArmed)
         {
-            if (ImGui.Button("停止規劃")) playback.Stop();
+            if (ImGui.Button("停止規劃"))
+            {
+                if (plan.ExecutesOpener) rotation.Stop("已停止時間軸起手及自動循環。");
+                Plugin.TimelineExecutor.Reset();
+                playback.Stop();
+            }
         }
-        else if (ImGui.Button("預備下一場戰鬥"))
-            playback.Arm(XaiverTimelineObservation.Context(), Plugin.Condition[ConditionFlag.InCombat], useBardSettings);
+        else if (ImGui.Button(plan.ExecutesOpener ? "預備下一場自動起手" : "預備下一場戰鬥"))
+        {
+            if (plan.ExecutesOpener && Plugin.IsTraining)
+                importStatus = "練習模式不會提交技能；請先關閉練習模式。";
+            else if (playback.Arm(XaiverTimelineObservation.Context(), Plugin.Condition[ConditionFlag.InCombat], useBardSettings) &&
+                     plan.ExecutesOpener)
+            {
+                rotation.Start(areaMode: false, automatic: rotation.AutomaticTargeting);
+                if (rotation.IsEnabled)
+                    Plugin.TimelineExecutor.Arm(plan);
+                else
+                    playback.Stop("無法啟動自動起手：請確認職業循環已啟用。");
+            }
+        }
         ImGui.TextWrapped(playback.Status);
+        if (plan.ExecutesOpener && Plugin.TimelineExecutor.Status.Length != 0)
+            DrawCueText(Plugin.TimelineExecutor.Status);
         if (playback.InProgress) ImGui.TextUnformatted($"當前時間　{FormatTime(playback.Elapsed)}");
         foreach (var cue in playback.Recent)
             DrawCueText($"{FormatTime(cue.At)}　{CueLabel(cue)}");

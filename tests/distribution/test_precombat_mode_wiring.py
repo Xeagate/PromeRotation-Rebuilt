@@ -10,8 +10,9 @@ class PrecombatModeWiring(unittest.TestCase):
         self.assertIn("mode.Select(automatic ? XaiverFloatingMode.Auto : XaiverFloatingMode.Manual)", start)
         self.assertNotIn("ActivateSession(", start)
         self.assertNotIn("ConditionFlag.InCombat", start)
-        update = src.split("public void Update()", 1)[1]
+        update = src.split("public void Update(bool timelineOwnsActions = false)", 1)[1]
         self.assertLess(update.index("XaiverRotationPhase.WaitingForCombat"), update.index("ActivateSession(next, first)"))
         self.assertLess(update.index("if (first == null &&"), update.index("ActivateSession(next, first)"))
+        self.assertLess(update.index("if (timelineOwnsActions) return;"), update.index("ActivateSession(next, first)"))
         self.assertIn("mode.Select(XaiverFloatingMode.Off)", src)
         self.assertIn("if (!autoRotation.IsEnabled)", (d / "Plugin.cs").read_text())

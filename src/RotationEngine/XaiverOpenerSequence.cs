@@ -1,0 +1,81 @@
+namespace XaiverRotation.Engine;
+
+/// <summary>One local, explicitly armed attempt. No pulling or casting is performed by this class.</summary>
+public sealed class XaiverOpenerSequence
+{
+    private IReadOnlyList<XaiverOpenerAction> actions = [];
+    private int index;
+    private int acceptedGcdSlot;
+    private long nextAttempt;
+    private long lastCountdown = long.MaxValue;
+    private long incompletePullAt = -1;
+    private bool sawCountdown;
+    private bool inCombat;
+
+    public bool IsActive => index < actions.Count;
+
+    public void Arm(IReadOnlyList<XaiverOpenerAction> plan)
+    {
+        Stop();
+        actions = plan;
+    }
+
+    public void Stop()
+    {
+        actions = [];
+        index = 0;
+        acceptedGcdSlot = 0;
+        nextAttempt = 0;
+        incompletePullAt = -1;
+        lastCountdown = long.MaxValue;
+        sawCountdown = inCombat = false;
+    }
+
+    // Input (negative while counting down, nonnegative in combat) comes from observed native state only.
+    // Invalid/stale/cancelled countdowns never start a replacement pull or replay already accepted steps.
+    public XaiverOpenerAction? Next(long now, bool combat, long elapsed, long? countdown)
+    {
+        if (!IsActive) return null;
+        if (combat)
+        {
+            inCombat = true;
+            while (IsActive && actions[index].At < 0) index++;
+        }
+        else
+        {
+            if (inCombat) { Stop(); return null; }
+            if (countdown is not (> 0 and <= 120_000))
+            {
+                if (sawCountdown && lastCountdown > 400) { Stop(); return null; }
+                if (sawCountdown && incompletePullAt < 0) incompletePullAt = now;
+                if (incompletePullAt >= 0 && now - incompletePullAt > 2000) Stop();
+                return null;
+            }
+            if (sawCountdown && countdown.Value > lastCountdown + 250)
+            {
+                Stop();
+                return null;
+            }
+            lastCountdown = countdown.Value;
+            sawCountdown = true;
+            elapsed = -countdown.Value;
+        }
+
+        while (IsActive && (elapsed >= actions[index].ExpiresAt ||
+            (combat && actions[index].Kind == XaiverOpenerActionKind.Ability &&
+             actions[index].Slot != acceptedGcdSlot)))
+            index++;
+        if (!IsActive || elapsed < actions[index].At || now < nextAttempt)
+            return null;
+        nextAttempt = now + 100;
+        return actions[index];
+    }
+
+    public void Accepted()
+    {
+        if (!IsActive) return;
+        if (actions[index].Kind == XaiverOpenerActionKind.Gcd)
+            acceptedGcdSlot = actions[index].Slot;
+        index++;
+    }
+}

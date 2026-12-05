@@ -6,6 +6,9 @@ namespace XaiverRotation.Engine;
 public readonly record struct XaiverTimelineCue(string Key, string Label, long At, uint ActionId,
     XaiverBardSongDurations? SongDurations);
 public readonly record struct XaiverCountdownNote(long RemainingMs, string Label);
+public enum XaiverOpenerActionKind { Gcd, Ability, Item }
+public readonly record struct XaiverOpenerAction(
+    long At, long ExpiresAt, uint Row, string Label, XaiverOpenerActionKind Kind, bool Self, bool HighQuality = false, int Slot = 0);
 public readonly record struct XaiverTimelineCast(uint ActionId, long At);
 
 /// <summary>Supported subset of legacy timeline JSON. Inputs describe cues and one allowlisted session-local setting;
@@ -19,13 +22,14 @@ public sealed class XaiverTimelinePlan
     private readonly Segment[] segments;
 
     private XaiverTimelinePlan(string title, string format, uint job, uint territory, Node? root,
-        Segment[] segments, List<string> warnings, HashSet<uint> watched, List<XaiverTimelineCue> preview, List<XaiverCountdownNote> countdown)
+        Segment[] segments, List<string> warnings, HashSet<uint> watched, List<XaiverTimelineCue> preview, List<XaiverCountdownNote> countdown, List<XaiverOpenerAction> actions)
     {
         Title = title; Format = format; Job = job; Territory = territory;
         this.root = root; this.segments = segments;
         Warnings = warnings.ToArray(); WatchedActions = watched;
         Preview = preview.ToArray();
         Countdown = countdown.OrderByDescending(x => x.RemainingMs).ToArray();
+        OpenerActions = actions.OrderBy(x => x.At).ToArray();
     }
 
     public string Title { get; }
@@ -34,6 +38,8 @@ public sealed class XaiverTimelinePlan
     public uint Territory { get; }
     public IReadOnlyList<XaiverTimelineCue> Preview { get; }
     public IReadOnlyList<XaiverCountdownNote> Countdown { get; }
+    public IReadOnlyList<XaiverOpenerAction> OpenerActions { get; }
+    public bool ExecutesOpener => OpenerActions.Count > 0;
     public int CueCount => Preview.Count;
     public IReadOnlyList<string> Warnings { get; }
     public IReadOnlySet<uint> WatchedActions { get; }
@@ -89,7 +95,7 @@ public sealed class XaiverTimelinePlan
             }
             else throw new FormatException("不支援的 JSON：找不到 Root 觸發樹、PTL 的 Anchors／Entries 或 Xaiver 事件。");
             if (p.Cues == 0) throw new FormatException("找不到可用的提示或支援的職業節點。");
-            return new(title, format, job, territory, tree, segments, p.Warnings, p.Watched, p.Preview, p.Countdown);
+            return new(title, format, job, territory, tree, segments, p.Warnings, p.Watched, p.Preview, p.Countdown, p.OpenerActions);
         }
         catch (JsonException ex) { throw new FormatException("JSON 格式不正確或節點巢狀太深。", ex); }
     }
@@ -231,15 +237,20 @@ public sealed class XaiverTimelinePlan
         }
 
         public List<XaiverCountdownNote> Countdown { get; } = [];
+        public List<XaiverOpenerAction> OpenerActions { get; } = [];
 
         public Node ReadOwnEvents(JsonElement top, long duration)
         {
             if (duration <= 0) throw new FormatException("Xaiver 時間軸長度必須大於零。");
-            ReadCountdown(Field(top, "countdown"));
+            var execute = True(Field(top, "executeOpener"));
+            if (execute && (UInt(Field(Field(top, "Meta"), "JobId")) == 0 ||
+                Field(top, "opener").ValueKind != JsonValueKind.Array))
+                throw new FormatException("自動起手必須指定 Meta.JobId 與 opener。");
+            ReadCountdown(Field(top, "countdown"), execute);
             var children = new List<Node>();
             var opener = Field(top, "opener");
             if (opener.ValueKind != JsonValueKind.Undefined)
-                ReadOpener(opener, duration, children);
+                ReadOpener(opener, duration, children, execute);
             var events = Field(top, "events");
             if (events.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Array))
                 throw new FormatException("events 必須是 JSON 陣列。");
@@ -255,7 +266,7 @@ public sealed class XaiverTimelinePlan
         }
 
         // Pre-pull notes are displayed in the planning panel only. They are never added to the playback tree.
-        private void ReadCountdown(JsonElement source)
+        private void ReadCountdown(JsonElement source, bool execute)
         {
             if (source.ValueKind == JsonValueKind.Undefined) return;
             if (source.ValueKind != JsonValueKind.Array || source.GetArrayLength() > 20)
@@ -266,11 +277,30 @@ public sealed class XaiverTimelinePlan
                 var remaining = Milliseconds(Field(item, "secondsRemaining"), 1000);
                 if (remaining is <= 0 or > 120_000)
                     throw new FormatException("倒數剩餘秒數必須大於 0，且不得超過 120 秒。");
-                Countdown.Add(new(remaining, RequiredName(Field(item, "name"), "倒數項目")));
+                var label = RequiredName(Field(item, "name"), "倒數項目");
+                if (execute)
+                {
+                    var row = UInt(Field(item, "itemId"));
+                    if (row != 0)
+                    {
+                        if (row >= 1_000_000 || OpenerActions.Exists(a => a.Kind == XaiverOpenerActionKind.Item))
+                            throw new FormatException("倒數只允許一個爆發藥，itemId 須用普通品質 ID。");
+                        OpenerActions.Add(new(-remaining, Math.Min(-50, -remaining + 450),
+                            row, label, XaiverOpenerActionKind.Item, true, True(Field(item, "hq"))));
+                    }
+                    else
+                    {
+                        var cast = True(Field(item, "precast"));
+                        var action = ReadActionRow(item, "倒數項目");
+                        OpenerActions.Add(new(-remaining, Math.Min(-50, -remaining + 450), action,
+                            label, cast ? XaiverOpenerActionKind.Gcd : XaiverOpenerActionKind.Ability, !cast));
+                    }
+                }
+                Countdown.Add(new(remaining, label));
             }
         }
 
-        private void ReadOpener(JsonElement source, long duration, List<Node> children)
+        private void ReadOpener(JsonElement source, long duration, List<Node> children, bool execute)
         {
             if (source.ValueKind != JsonValueKind.Array || source.GetArrayLength() == 0)
                 throw new FormatException("opener 必須是至少一格的 GCD 陣列。");
@@ -285,7 +315,11 @@ public sealed class XaiverTimelinePlan
                 if (length is < 500 or > 10_000 || start + length > duration)
                     throw new FormatException($"{field}：公冷須為 0.5–10 秒，且整格不得超出規劃長度。");
 
-                AddManualCue(children, start, $"第 {slotNumber} 個 GCD：{RequiredName(Field(slot, "gcd"), field)}");
+                var gcdLabel = RequiredName(Field(slot, "gcd"), field);
+                AddManualCue(children, start, $"第 {slotNumber} 個 GCD：{gcdLabel}");
+                if (execute)
+                    OpenerActions.Add(new(start, start + Math.Min(length, 1250), ReadActionRow(slot, field),
+                        gcdLabel, XaiverOpenerActionKind.Gcd, True(Field(slot, "self")), Slot: slotNumber));
                 var weaves = Field(slot, "weaves");
                 if (weaves.ValueKind != JsonValueKind.Undefined)
                 {
@@ -303,10 +337,20 @@ public sealed class XaiverTimelinePlan
                         previousOffset = offset;
                         var name = RequiredName(Field(weave, "name"), field);
                         AddManualCue(children, start + offset, $"GCD {slotNumber}｜第 {++weaveNumber} 插：{name}");
+                        if (execute)
+                            OpenerActions.Add(new(start + offset, start + length, ReadActionRow(weave, field),
+                                name, XaiverOpenerActionKind.Ability, True(Field(weave, "self")), Slot: slotNumber));
                     }
                 }
                 start += length;
             }
+        }
+
+        private static uint ReadActionRow(JsonElement value, string field)
+        {
+            var id = UInt(Field(value, "actionId"));
+            return id is > 0 and < 1_000_000 ? id :
+                throw new FormatException($"{field}：自動起手項目需要有效的 actionId。");
         }
 
         private void AddManualCue(List<Node> children, long at, string name)

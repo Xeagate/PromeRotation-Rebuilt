@@ -211,7 +211,7 @@ internal sealed class CombatAutoRotation
         status = reason;
     }
 
-    public void Update()
+    public void Update(bool timelineOwnsActions = false)
     {
         if (!IsEnabled)
             return;
@@ -261,6 +261,8 @@ internal sealed class CombatAutoRotation
             status = "模式已選擇；等待進入戰鬥。";
             return;
         }
+
+        if (timelineOwnsActions) return; // Recovery still observes the encounter while the timeline owns submission.
 
         var dragonLine = armed.Job == 22 && area;
         if (!IsRunning)
