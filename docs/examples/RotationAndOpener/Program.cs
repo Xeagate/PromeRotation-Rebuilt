@@ -109,6 +109,34 @@ Require(openerCues.Single(c => c.Label.Contains("野火", StringComparison.Ordin
     "野火先於全金屬爆發，第 2 發鑽頭接在第 5 發烈焰彈後");
 Console.WriteLine("PASS：機工士第 1～15 個 GCD 與超荷單插。");
 
+var sectioned = XaiverTimelinePlan.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,
+    "xaiver-mch-level100-sectioned-opener.json")));
+var sectionedOpening = sectioned.Evaluate(32499, []);
+Require(sectioned.Matches(31, 0) && !sectioned.Matches(25, 0) &&
+        sectioned.Countdown.Select(n => n.RemainingMs).SequenceEqual(new long[] { 4000, 2000 }) &&
+        sectioned.Evaluate(-1, []).Count == 0 && sectioned.Evaluate(0, []).Count == 1,
+    "倒數只保留手動清單，不進播放事件");
+Require(sectionedOpening.SequenceEqual(openerCues) &&
+        sectioned.Preview.Take(openerCues.Count).Select(c => c.At).SequenceEqual(openerCues.Select(c => c.At)) &&
+        sectioned.Evaluate(32500, []).Count == 31 &&
+        sectioned.Evaluate(32500, [])[30].At == 32500,
+    "分段版與 15 格平面版相同，預覽同秒，並可接續同一時間零點");
+
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"opener":[{"gcd":"烈焰彈","gcdSeconds":1.5,"weaves":[{"name":"A","offsetSeconds":0.5},{"name":"B","offsetSeconds":1}]}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"opener":[{"gcd":"空氣錨","gcdSeconds":2.5,"weaves":[{"name":"A","offsetSeconds":2.5}]}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"opener":[{"gcd":"空氣錨","gcdSeconds":2.5,"weaves":[{"name":"A","offsetSeconds":1.4},{"name":"B","offsetSeconds":0.7}]}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":2,"opener":[{"gcd":"空氣錨","gcdSeconds":2.5}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"countdown":[{"name":"藥水","secondsRemaining":-2}],"opener":[{"gcd":"空氣錨","gcdSeconds":2.5}]}""");
+RejectSectioned("""{"schemaVersion":1,"durationSeconds":5,"opener":[]}""");
+Console.WriteLine("PASS：分段起手與平面版一致，手動倒數與播放隔離，無效插技拒絕匯入。");
+
+static void RejectSectioned(string json)
+{
+    try { _ = XaiverTimelinePlan.Parse(json); }
+    catch (FormatException) { return; }
+    throw new InvalidOperationException("無效分段起手不應匯入：" + json);
+}
+
 Require(XaiverWeaveBudget.CanWeave(used: 0, gcdRemaining: 1.45f, shortGcd: false, animationLock: 0f) &&
         !XaiverWeaveBudget.CanWeave(used: 0, gcdRemaining: .70f, shortGcd: false, animationLock: 0f) &&
         !XaiverWeaveBudget.CanWeave(used: 1, gcdRemaining: 1.45f, shortGcd: true, animationLock: 0f),

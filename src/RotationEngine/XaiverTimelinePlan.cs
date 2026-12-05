@@ -5,6 +5,7 @@ namespace XaiverRotation.Engine;
 
 public readonly record struct XaiverTimelineCue(string Key, string Label, long At, uint ActionId,
     XaiverBardSongDurations? SongDurations);
+public readonly record struct XaiverCountdownNote(long RemainingMs, string Label);
 public readonly record struct XaiverTimelineCast(uint ActionId, long At);
 
 /// <summary>Supported subset of legacy timeline JSON. Inputs describe cues and one allowlisted session-local setting;
@@ -18,12 +19,13 @@ public sealed class XaiverTimelinePlan
     private readonly Segment[] segments;
 
     private XaiverTimelinePlan(string title, string format, uint job, uint territory, Node? root,
-        Segment[] segments, List<string> warnings, HashSet<uint> watched, List<XaiverTimelineCue> preview)
+        Segment[] segments, List<string> warnings, HashSet<uint> watched, List<XaiverTimelineCue> preview, List<XaiverCountdownNote> countdown)
     {
         Title = title; Format = format; Job = job; Territory = territory;
         this.root = root; this.segments = segments;
         Warnings = warnings.ToArray(); WatchedActions = watched;
         Preview = preview.ToArray();
+        Countdown = countdown.OrderByDescending(x => x.RemainingMs).ToArray();
     }
 
     public string Title { get; }
@@ -31,6 +33,7 @@ public sealed class XaiverTimelinePlan
     public uint Job { get; }
     public uint Territory { get; }
     public IReadOnlyList<XaiverTimelineCue> Preview { get; }
+    public IReadOnlyList<XaiverCountdownNote> Countdown { get; }
     public int CueCount => Preview.Count;
     public IReadOnlyList<string> Warnings { get; }
     public IReadOnlySet<uint> WatchedActions { get; }
@@ -78,14 +81,15 @@ public sealed class XaiverTimelinePlan
                 format = "相容觸發軸";
                 tree = p.ReadNode(root);
             }
-            else if (UInt(Field(top, "schemaVersion")) == 1 && Field(top, "events").ValueKind == JsonValueKind.Array)
+            else if (UInt(Field(top, "schemaVersion")) == 1 &&
+                (Field(top, "events").ValueKind == JsonValueKind.Array || Field(top, "opener").ValueKind != JsonValueKind.Undefined))
             {
                 format = "Xaiver 編輯器";
-                tree = p.ReadOwnEvents(Field(top, "events"), Milliseconds(Field(top, "durationSeconds"), 1000));
+                tree = p.ReadOwnEvents(top, Milliseconds(Field(top, "durationSeconds"), 1000));
             }
             else throw new FormatException("不支援的 JSON：找不到 Root 觸發樹、PTL 的 Anchors／Entries 或 Xaiver 事件。");
             if (p.Cues == 0) throw new FormatException("找不到可用的提示或支援的職業節點。");
-            return new(title, format, job, territory, tree, segments, p.Warnings, p.Watched, p.Preview);
+            return new(title, format, job, territory, tree, segments, p.Warnings, p.Watched, p.Preview, p.Countdown);
         }
         catch (JsonException ex) { throw new FormatException("JSON 格式不正確或節點巢狀太深。", ex); }
     }
@@ -226,20 +230,97 @@ public sealed class XaiverTimelinePlan
             return new("parallel", 0, null, children.ToArray(), []);
         }
 
-        public Node ReadOwnEvents(JsonElement source, long duration)
+        public List<XaiverCountdownNote> Countdown { get; } = [];
+
+        public Node ReadOwnEvents(JsonElement top, long duration)
         {
             if (duration <= 0) throw new FormatException("Xaiver 時間軸長度必須大於零。");
+            ReadCountdown(Field(top, "countdown"));
             var children = new List<Node>();
-            foreach (var item in Array(source))
+            var opener = Field(top, "opener");
+            if (opener.ValueKind != JsonValueKind.Undefined)
+                ReadOpener(opener, duration, children);
+            var events = Field(top, "events");
+            if (events.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Array))
+                throw new FormatException("events 必須是 JSON 陣列。");
+            foreach (var item in Array(events))
             {
                 Count();
                 var at = Milliseconds(Field(item, "startSeconds"), 1000);
                 var length = Milliseconds(Field(item, "durationSeconds"), 1000);
                 if (length == 0 || at + length > duration) throw new FormatException("事件超出時間軸長度。");
-                children.Add(new("serial", 0, null,
-                    [new("delay", at, null, [], []), new("serial", 0, null, [], [Cue(Label(Text(Field(item, "name")), "時間軸提示"), 0, null)])], []));
+                AddManualCue(children, at, Label(Text(Field(item, "name")), "時間軸提示"));
             }
             return new("parallel", 0, null, children.ToArray(), []);
+        }
+
+        // Pre-pull notes are displayed in the planning panel only. They are never added to the playback tree.
+        private void ReadCountdown(JsonElement source)
+        {
+            if (source.ValueKind == JsonValueKind.Undefined) return;
+            if (source.ValueKind != JsonValueKind.Array || source.GetArrayLength() > 20)
+                throw new FormatException("countdown 必須是至多 20 筆的倒數手動清單。");
+            foreach (var item in source.EnumerateArray())
+            {
+                Count();
+                var remaining = Milliseconds(Field(item, "secondsRemaining"), 1000);
+                if (remaining is <= 0 or > 120_000)
+                    throw new FormatException("倒數剩餘秒數必須大於 0，且不得超過 120 秒。");
+                Countdown.Add(new(remaining, RequiredName(Field(item, "name"), "倒數項目")));
+            }
+        }
+
+        private void ReadOpener(JsonElement source, long duration, List<Node> children)
+        {
+            if (source.ValueKind != JsonValueKind.Array || source.GetArrayLength() == 0)
+                throw new FormatException("opener 必須是至少一格的 GCD 陣列。");
+            long start = 0;
+            var slotNumber = 0;
+            foreach (var slot in source.EnumerateArray())
+            {
+                Count();
+                slotNumber++;
+                var field = $"起手 GCD {slotNumber}";
+                var length = Milliseconds(Field(slot, "gcdSeconds"), 1000);
+                if (length is < 500 or > 10_000 || start + length > duration)
+                    throw new FormatException($"{field}：公冷須為 0.5–10 秒，且整格不得超出規劃長度。");
+
+                AddManualCue(children, start, $"第 {slotNumber} 個 GCD：{RequiredName(Field(slot, "gcd"), field)}");
+                var weaves = Field(slot, "weaves");
+                if (weaves.ValueKind != JsonValueKind.Undefined)
+                {
+                    var limit = XaiverWeaveBudget.IsShortCycle(length / 1000f) ? 1 : 2;
+                    if (weaves.ValueKind != JsonValueKind.Array || weaves.GetArrayLength() > limit)
+                        throw new FormatException($"{field}：weaves 必須是陣列，這格最多 {limit} 筆插技。");
+                    var weaveNumber = 0;
+                    long previousOffset = 0;
+                    foreach (var weave in weaves.EnumerateArray())
+                    {
+                        Count();
+                        var offset = Milliseconds(Field(weave, "offsetSeconds"), 1000);
+                        if (offset <= previousOffset || offset >= length)
+                            throw new FormatException($"{field}：插技秒數必須依序遞增，並落在當格公冷內。");
+                        previousOffset = offset;
+                        var name = RequiredName(Field(weave, "name"), field);
+                        AddManualCue(children, start + offset, $"GCD {slotNumber}｜第 {++weaveNumber} 插：{name}");
+                    }
+                }
+                start += length;
+            }
+        }
+
+        private void AddManualCue(List<Node> children, long at, string name)
+        {
+            var cue = Cue(Label(name, "時間軸提示"), 0, null, at);
+            children.Add(new("serial", 0, null,
+                [new("delay", at, null, [], []), new("serial", 0, null, [], [cue])], []));
+        }
+
+        private static string RequiredName(JsonElement value, string field)
+        {
+            var name = value.ValueKind == JsonValueKind.String ? Label(value.GetString(), "") : "";
+            if (string.IsNullOrWhiteSpace(name)) throw new FormatException($"{field}：名稱不可空白。");
+            return name;
         }
 
         public Segment[] ReadSegments(JsonElement sourceAnchors, JsonElement sourceEntries)
@@ -337,9 +418,9 @@ public sealed class XaiverTimelinePlan
             return null;
         }
 
-        private XaiverTimelineCue Cue(string name, uint id, XaiverBardSongDurations? songs)
+        private XaiverTimelineCue Cue(string name, uint id, XaiverBardSongDurations? songs, long at = 0)
         {
-            var cue = new XaiverTimelineCue((++identity).ToString(CultureInfo.InvariantCulture), name, 0, id, songs);
+            var cue = new XaiverTimelineCue((++identity).ToString(CultureInfo.InvariantCulture), name, at, id, songs);
             Preview.Add(cue);
             return cue;
         }

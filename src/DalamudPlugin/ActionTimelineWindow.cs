@@ -99,10 +99,20 @@ internal sealed class ActionTimelineWindow : Window
             foreach (var warning in plan.Warnings) DrawCueText(warning);
             ImGui.TreePop();
         }
+        if (plan.Countdown.Count > 0 && ImGui.TreeNode("倒數手動清單（不自動播放）"))
+        {
+            foreach (var note in plan.Countdown)
+                DrawCueText($"倒數剩 {note.RemainingMs / 1000d:0.###} 秒　{note.Label}");
+            ImGui.TreePop();
+        }
         if (ImGui.TreeNode("瞭解規劃中的提示"))
         {
             // Sample only a bounded number of preview rows; all enabled cues still run.
-            for (var i = 0; i < Math.Min(40, plan.Preview.Count); i++) DrawCueText($"• {CueLabel(plan.Preview[i])}");
+            for (var i = 0; i < Math.Min(40, plan.Preview.Count); i++)
+            {
+                var cue = plan.Preview[i];
+                DrawCueText(plan.Format == "Xaiver 編輯器" ? $"{FormatTime(cue.At)}　{CueLabel(cue)}" : $"• {CueLabel(cue)}");
+            }
             if (plan.Preview.Count > 40) ImGui.TextDisabled("此處只預覽前 40 個節點。");
             ImGui.TreePop();
         }

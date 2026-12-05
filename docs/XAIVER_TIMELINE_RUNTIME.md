@@ -10,7 +10,7 @@
 
 | 匯入內容 | Xaiver 行為 |
 | --- | --- |
-| Xaiver v1 JSON | 使用事件的 `startSeconds`，從進戰起算；事件不能超過規劃長度。 |
+| Xaiver v1 JSON | 平面 `events` 從進戰起算；v0.1.82.0 起也可用 `opener` 逐格排 GCD 與插技。`countdown` 只顯示手動清單。見[分段寫法](reference/XAIVER_TIMELINE_OPENER_ZH_TW.md#sectioned-opener)。 |
 | 相容觸發軸 `Meta/Root` | 支援序列、並行、延遲、啟用開關，及 `InCombat` 或指定技能 ID 的 `CastStart`。 |
 | 相容 PTL `Anchors/Entries` | 錨點 + Offset；Offset 可為零，但必須嚴格小於下一有效錨點的間距。 |
 | 相容網頁匯出 | 只使用有效的 `manual.timeMs`；缺少時間資料時拒絕，不把提示全部擠到第 0 秒。 |

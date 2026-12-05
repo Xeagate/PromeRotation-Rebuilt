@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "title": "機工士：15 格分段起手",
+  "Meta": {
+    "JobId": 31
+  },
+  "durationSeconds": 35,
+  "countdown": [
+    {"secondsRemaining": 4, "name": "手動整備"},
+    {"secondsRemaining": 2, "name": "只有安排開場藥才手動用藥"}
+  ],
+  "opener": [
+    {"gcd": "空氣錨", "gcdSeconds": 2.5, "weaves": [{"name": "槍管加熱（Barrel Stabilizer）", "offsetSeconds": 0.7}, {"name": "雙重將軍", "offsetSeconds": 1.4}]},
+    {"gcd": "鑽頭", "gcdSeconds": 2.5, "weaves": [{"name": "將死", "offsetSeconds": 0.7}, {"name": "雙重將軍", "offsetSeconds": 1.4}]},
+    {"gcd": "迴轉飛鋸", "gcdSeconds": 2.5, "weaves": [{"name": "將死", "offsetSeconds": 0.7}, {"name": "整備", "offsetSeconds": 1.4}]},
+    {"gcd": "掘進機", "gcdSeconds": 2.5, "weaves": [{"name": "自走人偶后式（60 電）", "offsetSeconds": 0.7}, {"name": "野火（晚插）", "offsetSeconds": 1.65}]},
+    {"gcd": "全金屬爆發（Full Metal Field）", "gcdSeconds": 2.5, "weaves": [{"name": "超荷", "offsetSeconds": 0.7}]},
+    {"gcd": "烈焰彈 1", "gcdSeconds": 1.5, "weaves": [{"name": "雙重將軍", "offsetSeconds": 0.65}]},
+    {"gcd": "烈焰彈 2", "gcdSeconds": 1.5, "weaves": [{"name": "將死", "offsetSeconds": 0.65}]},
+    {"gcd": "烈焰彈 3", "gcdSeconds": 1.5, "weaves": [{"name": "雙重將軍", "offsetSeconds": 0.65}]},
+    {"gcd": "烈焰彈 4", "gcdSeconds": 1.5, "weaves": [{"name": "將死", "offsetSeconds": 0.65}]},
+    {"gcd": "烈焰彈 5", "gcdSeconds": 1.5, "weaves": [{"name": "雙重將軍", "offsetSeconds": 0.65}]},
+    {"gcd": "鑽頭（第 2 發）", "gcdSeconds": 2.5, "weaves": [{"name": "將死（有充能才插）", "offsetSeconds": 0.7}]},
+    {"gcd": "熱分裂彈（Heated Split Shot）", "gcdSeconds": 2.5},
+    {"gcd": "熱獨頭彈（Heated Slug Shot）", "gcdSeconds": 2.5},
+    {"gcd": "熱狙擊彈（Heated Clean Shot）", "gcdSeconds": 2.5},
+    {"gcd": "熱分裂彈（Heated Split Shot）", "gcdSeconds": 2.5}
+  ],
+  "events": [
+    {"id": "mch-handoff", "name": "【循環】依原生冷卻、熱量與電量銜接", "startSeconds": 32.5, "durationSeconds": 0.5, "category": "manual"}
+  ]
+}
