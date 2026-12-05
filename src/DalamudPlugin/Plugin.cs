@@ -112,6 +112,9 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin()
     {
+        // Keep the document in memory for this plugin session only. Never restore from disk.
+        TimelineExecutor.Forget();
+        TimelinePlayback.ResetForNewSession();
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         skillConfiguration = Configuration;
         uiFont = PluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(toolkit =>
@@ -172,8 +175,8 @@ public sealed class Plugin : IDalamudPlugin
         Framework.Update -= OnFrameworkUpdate;
         DutyState.DutyWiped -= dutyWipeHandler;
         TimelineExecutor.Forget();
-        TimelinePlayback.Stop();
         autoRotation.Stop();
+        TimelinePlayback.ResetForNewSession();
         PluginInterface.UiBuilder.Draw -= DrawWindows;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleSettingsUi;

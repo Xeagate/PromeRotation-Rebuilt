@@ -199,6 +199,37 @@ wipeRetry.Cancel();
 Require(ObserveRetry(58000) is null, "手動停止後不重新預備");
 Console.WriteLine("PASS：團滅後只重新預備同一個已啟用的自動起手；單人死亡不重播。");
 
+var retained = new XaiverTimelinePlayback();
+retained.Load(autoPlan);
+Require(ReferenceEquals(retained.Plan, autoPlan) && !retained.IsArmed, "載入不是預備");
+Require(retained.Arm(wipeOwner, false), "已載入規劃可預備");
+retained.Observe(wipeOwner, true, 1000);
+retained.Process();
+Require(retained.InProgress && retained.Recent.Count > 0, "進戰後有暫存提示");
+retained.Observe(wipeOwner, false, 2000);
+Require(!retained.IsArmed && ReferenceEquals(retained.Plan, autoPlan), "正常退戰不卸載");
+Require(retained.Arm(wipeOwner, false), "免重匯即可再次預備");
+retained.Stop("團滅");
+Require(!retained.IsArmed && ReferenceEquals(retained.Plan, autoPlan), "團滅不卸載");
+Require(retained.Arm(wipeOwner, false), "團滅後仍保留可預備的檔案");
+retained.Observe(default, false, 3000);
+Require(!retained.IsArmed && ReferenceEquals(retained.Plan, autoPlan), "死亡或角色資料暫時不可用不卸載");
+Require(retained.Arm(wipeOwner, false), "仍可預備");
+retained.Observe(wipeOwner with { Territory = 1001 }, false, 3500);
+Require(!retained.IsArmed && ReferenceEquals(retained.Plan, autoPlan), "換區不卸載");
+retained.Unload();
+Require(retained.Plan is null && !retained.IsArmed && retained.Recent.Count == 0,
+    "手動卸載後沒有規劃或殘留動作");
+retained.Load(autoPlan);
+Require(retained.Arm(wipeOwner, false), "重啟前的執行狀態可被清除");
+retained.Observe(wipeOwner, true, 4000);
+retained.Process();
+retained.ResetForNewSession();
+Require(retained.Plan is null && !retained.IsArmed && !retained.InProgress && retained.Elapsed == 0 &&
+        retained.Recent.Count == 0 && retained.SongOverride is null,
+    "重開遊戲後重新開始，不載入先前規劃或還原執行狀態");
+Console.WriteLine("PASS：同一遊戲時段保留已載入時間軸，手動卸載及新時段確實清空。");
+
 static void RejectSectioned(string json)
 {
     try { _ = XaiverTimelinePlan.Parse(json); }

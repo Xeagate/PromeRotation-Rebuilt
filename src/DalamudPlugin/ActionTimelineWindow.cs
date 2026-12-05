@@ -65,7 +65,7 @@ internal sealed class ActionTimelineWindow : Window
     private void DrawPlan()
     {
         ImGui.TextWrapped("支援 相容 PTL、傳統觸發軸及 Xaiver 編輯器 JSON。讀條條件只比對你目前選取的敵人。");
-        ImGui.TextWrapped("已匯入的技能節點顯示提醒，不替你施放；詩人歌長節點只覆寫當場戰鬥的歌長。");
+        ImGui.TextWrapped("停止、死亡、團滅或換區不會卸載時間軸。僅本次遊戲開啟期間保留；重開遊戲後不會自動載入。");
         if (ImGui.TreeNode("支援的職業節點"))
         {
             foreach (var node in XaiverTimelineJobNodes.Supported) DrawCueText($"{node.Label}（{node.Type}）：{node.Description}");
@@ -90,9 +90,14 @@ internal sealed class ActionTimelineWindow : Window
             });
         ImGui.SameLine();
         if (ImGui.Button("從剪貼簿載入 JSON")) LoadPlan(ImGui.GetClipboardText());
+        if (playback.Plan is not null)
+        {
+            ImGui.SameLine();
+            if (ImGui.Button("卸載時間軸")) UnloadPlan();
+        }
         if (importStatus.Length != 0) DrawCueText(importStatus);
         if (playback.Plan is not { } plan) return;
-        DrawCueText($"{plan.Title}｜{plan.Format}｜{plan.CueCount} 個提示或職業節點");
+        DrawCueText($"已載入：{plan.Title}｜{plan.Format}｜{plan.CueCount} 個提示或職業節點");
         ImGui.TextDisabled($"職業：{(plan.Job == 0 ? "不限" : plan.Job.ToString())}　區域：{(plan.Territory == 0 ? "不限" : plan.Territory.ToString())}");
         if (plan.Warnings.Count > 0 && ImGui.TreeNode($"未支援的內容（{plan.Warnings.Count}）"))
         {
@@ -120,7 +125,7 @@ internal sealed class ActionTimelineWindow : Window
             ImGui.Checkbox("允許這場戰鬥使用時間軸指定的詩人歌長", ref useBardSettings);
         if (playback.IsArmed || Plugin.TimelineExecutor.RetryPending)
         {
-            if (ImGui.Button(Plugin.TimelineExecutor.RetryPending ? "取消自動重新預備" : "停止規劃"))
+            if (ImGui.Button(Plugin.TimelineExecutor.RetryPending ? "取消自動重新預備" : "停止執行"))
             {
                 if (plan.ExecutesOpener) rotation.Stop("已停止時間軸起手及自動循環。");
                 Plugin.TimelineExecutor.Reset();
@@ -154,11 +159,27 @@ internal sealed class ActionTimelineWindow : Window
         try
         {
             var parsed = XaiverTimelinePlan.Parse(json);
+            StopOldOpener();
             playback.Load(parsed);
             useBardSettings = false;
             importStatus = "載入成功。請先確認規劃再預備。";
         }
         catch (FormatException ex) { importStatus = ex.Message; }
+    }
+
+    private void UnloadPlan()
+    {
+        StopOldOpener();
+        playback.Unload();
+        useBardSettings = false;
+        importStatus = "已卸載時間軸，原始匯入檔不受影響。";
+    }
+
+    private void StopOldOpener()
+    {
+        if (playback.Plan?.ExecutesOpener == true && (playback.IsArmed || Plugin.TimelineExecutor.RetryPending))
+            rotation.Stop("原時間軸的自動起手已停止。");
+        Plugin.TimelineExecutor.Forget();
     }
 
     internal static void DrawCueText(string text)

@@ -32,6 +32,18 @@ public sealed class XaiverTimelinePlayback
         recent.Clear();
     }
 
+    public void Unload() => ClearLoadedPlan("已手動卸載時間軸。");
+
+    public void ResetForNewSession() => ClearLoadedPlan("尚未載入規劃。");
+
+    private void ClearLoadedPlan(string message)
+    {
+        Stop(message);
+        Plan = null;
+        now = 0;
+        recent.Clear();
+    }
+
     public bool Arm(XaiverTimelineContext context, bool alreadyInCombat, bool useBardSettings = false)
     {
         if (alreadyInCombat || Plan is null || !context.IsValid || !Plan.Matches(context.Job, context.Territory))
